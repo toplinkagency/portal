@@ -314,7 +314,30 @@
     <h1>Acesso administrativo</h1>
     <p>Entre com a sua conta autorizada.</p>
 
-    <form id="login-form">
+   
+<div class="field">
+  <label for="login-method">Tipo de acesso</label>
+  <select id="login-method">
+    <option value="super">Super Administrador</option>
+    <option value="organizer">Administrador</option>
+  </select>
+</div>
+
+<div class="field" id="super-email-field">
+  <label for="email">Email do Super Admin</label>
+  <input id="email" type="email"
+         autocomplete="username" required>
+</div>
+
+<div class="field" id="organizer-username-field" hidden>
+  <label for="login-username">Username</label>
+  <input id="login-username" type="text"
+         minlength="4" maxlength="24"
+         autocomplete="username"
+         autocapitalize="none"
+         spellcheck="false">
+</div>
+
       <div class="field">
         <label for="email">Email</label>
         <input id="email" type="email"
@@ -336,6 +359,59 @@
          role="status"></p>
     </form>
   </section>
+
+  
+<!-- PRIMEIRO ACESSO V3 -->
+<section id="first-password-panel"
+         class="panel login-panel" hidden>
+
+  <h2>Primeiro acesso</h2>
+  <p>
+    Por segurança, deve alterar a palavra-passe
+    temporária antes de utilizar o painel.
+  </p>
+
+  <form id="first-password-form">
+    <div class="field">
+      <label for="first-current-password">
+        Palavra-passe temporária
+      </label>
+      <input id="first-current-password"
+             type="password"
+             autocomplete="current-password"
+             required>
+    </div>
+
+    <div class="field">
+      <label for="first-new-password">
+        Nova palavra-passe
+      </label>
+      <input id="first-new-password"
+             type="password"
+             autocomplete="new-password"
+             minlength="12" maxlength="72"
+             required>
+    </div>
+
+    <div class="field">
+      <label for="first-confirm-password">
+        Confirmar nova palavra-passe
+      </label>
+      <input id="first-confirm-password"
+             type="password"
+             autocomplete="new-password"
+             minlength="12" maxlength="72"
+             required>
+    </div>
+
+    <button id="first-password-button" type="submit">
+      Alterar palavra-passe
+    </button>
+
+    <p id="first-password-message"
+       class="message" role="status"></p>
+  </form>
+</section>
 
   <!-- ADMIN -->
 
@@ -697,11 +773,14 @@ function setMessage(id, message, ok = false) {
   element.classList.toggle("success", ok);
 }
 
+
 function showLogin(message = "") {
   $("admin-panel").hidden = true;
+  $("first-password-panel").hidden = true;
   $("login-panel").hidden = false;
   setMessage("login-message", message);
 }
+
 
 
 function showAdmin(user, admin) {
@@ -734,18 +813,53 @@ function showAdmin(user, admin) {
 // ========================================
 
 
+function showFirstPassword() {
+  $("login-panel").hidden = true;
+  $("admin-panel").hidden = true;
+  $("first-password-panel").hidden = false;
+  $("first-password-form").reset();
+  setMessage("first-password-message", "");
+}
+
+function updateLoginMethod() {
+  const organizer =
+    $("login-method").value === "organizer";
+
+  $("super-email-field").hidden = organizer;
+  $("organizer-username-field").hidden = !organizer;
+
+  $("email").required = !organizer;
+  $("login-username").required = organizer;
+}
+
+$("login-method").addEventListener(
+  "change", updateLoginMethod
+);
+
+updateLoginMethod();
+
 async function verifyAdministrator(user) {
-  const { data: admin, error } = await supabase
-    .from("admin_users")
-    .select(
-      "user_id,display_name,role,is_active," +
-      "account_status,must_change_password"
-    )
-    .eq("user_id", user.id)
-    .maybeSingle();
+  const { data, error } = await supabase.rpc(
+    "tla_admin_login_state"
+  );
+
+  const admin =
+    !error && Array.isArray(data) && data.length === 1
+      ? data[0]
+      : null;
+
+  const pending =
+    admin?.role === "organizer" &&
+    admin.is_active === false &&
+    admin.account_status === "pending_password" &&
+    admin.must_change_password === true;
+
+  if (pending) {
+    showFirstPassword();
+    return;
+  }
 
   const authorized =
-    !error &&
     admin &&
     admin.is_active === true &&
     admin.account_status === "active" &&
@@ -758,42 +872,162 @@ async function verifyAdministrator(user) {
     return;
   }
 
+  $("first-password-panel").hidden = true;
   showAdmin(user, admin);
 }
 
-
 $("login-form").addEventListener(
   "submit",
-  async event => {
+  async (event) => {
     event.preventDefault();
 
     const button = $("login-button");
     button.disabled = true;
 
     try {
-      const { data, error } =
-        await supabase.auth.signInWithPassword({
-          email: $("email").value.trim(),
-          password: $("password").value
-        });
+      const password = $("password").value;
+      let user;
 
-      if (error || !data.user) {
-        throw new Error(
-          "Email ou palavra-passe incorretos."
-        );
+      if ($("login-method").value === "super") {
+        const { data, error } =
+          await supabase.auth.signInWithPassword({
+            email: $("email").value.trim(),
+            password
+          });
+
+        if (error || !data.user) {
+          throw new Error("Credenciais inválidas.");
+        }
+
+        user = data.user;
+
+      } else {
+        const { data, error } =
+          await supabase.functions.invoke(
+            "tla-admin-login",
+            {
+              body: {
+                username:
+                  $("login-username").value.trim()
+                    .toLowerCase(),
+                password
+              }
+            }
+          );
+
+        if (
+          error ||
+          !data?.success ||
+          !data.access_token ||
+          !data.refresh_token
+        ) {
+          throw new Error("Credenciais inválidas.");
+        }
+
+        const { data: sessionData,
+                error: sessionError } =
+          await supabase.auth.setSession({
+            access_token: data.access_token,
+            refresh_token: data.refresh_token
+          });
+
+        if (sessionError || !sessionData.user) {
+          throw new Error(
+            "Não foi possível iniciar a sessão."
+          );
+        }
+
+        user = sessionData.user;
       }
 
-      await verifyAdministrator(data.user);
-      $("password").value = "";
+      await verifyAdministrator(user);
 
     } catch (error) {
-      showLogin(error.message);
+      showLogin(
+        error.message || "Erro de autenticação."
+      );
 
     } finally {
+      $("password").value = "";
       button.disabled = false;
     }
   }
 );
+
+$("first-password-form").addEventListener(
+  "submit",
+  async (event) => {
+    event.preventDefault();
+
+    const button = $("first-password-button");
+    const current =
+      $("first-current-password").value;
+    const next =
+      $("first-new-password").value;
+    const confirmation =
+      $("first-confirm-password").value;
+
+    if (
+      next !== confirmation ||
+      next === current ||
+      next.length < 12 ||
+      next.length > 72
+    ) {
+      setMessage(
+        "first-password-message",
+        "Verifique a nova palavra-passe e a confirmação."
+      );
+      return;
+    }
+
+    button.disabled = true;
+
+    try {
+      const { data, error } =
+        await supabase.functions.invoke(
+          "tla-admin-change-password",
+          {
+            body: {
+              current_password: current,
+              new_password: next,
+              confirm_password: confirmation
+            }
+          }
+        );
+
+      if (error || !data?.success) {
+        throw new Error(
+          data?.error ||
+          "Não foi possível concluir a alteração. " +
+          "Contacte o Super Admin."
+        );
+      }
+
+      await supabase.auth.signOut();
+
+      $("first-password-form").reset();
+
+      showLogin(
+        "Palavra-passe alterada com sucesso. " +
+        "Entre novamente com o seu username."
+      );
+
+    } catch (error) {
+      setMessage(
+        "first-password-message",
+        error.message || "Erro ao alterar palavra-passe."
+      );
+
+    } finally {
+      $("first-current-password").value = "";
+      $("first-new-password").value = "";
+      $("first-confirm-password").value = "";
+      button.disabled = false;
+    }
+  }
+);
+
+
 
 $("logout-button").addEventListener(
   "click",
@@ -811,9 +1045,11 @@ async function loadAdminAccounts() {
   area.replaceChildren();
   status.textContent = "A carregar administradores...";
 
-  const { data, error } = await supabase.rpc(
-    "tla_admin_list_accounts"
-  );
+  
+const { data, error } = await supabase.rpc(
+  "tla_admin_login_state_v2"
+);
+
 
   if (error) {
     status.textContent =
