@@ -314,34 +314,28 @@
     <h1>Acesso administrativo</h1>
     <p>Entre com a sua conta autorizada.</p>
 
-   
-<div class="field">
-  <label for="login-method">Tipo de acesso</label>
-  <select id="login-method">
-    <option value="super">Super Administrador</option>
-    <option value="organizer">Administrador</option>
-  </select>
-</div>
-
-<div class="field" id="super-email-field">
-  <label for="email">Email do Super Admin</label>
-  <input id="email" type="email"
-         autocomplete="username" required>
-</div>
-
-<div class="field" id="organizer-username-field" hidden>
-  <label for="login-username">Username</label>
-  <input id="login-username" type="text"
-         minlength="4" maxlength="24"
-         autocomplete="username"
-         autocapitalize="none"
-         spellcheck="false">
-</div>
-
+    <form id="login-form">
       <div class="field">
-        <label for="email">Email</label>
+        <label for="login-method">Tipo de acesso</label>
+        <select id="login-method">
+          <option value="super">Super Administrador</option>
+          <option value="organizer">Administrador</option>
+        </select>
+      </div>
+
+      <div class="field" id="super-email-field">
+        <label for="email">Email do Super Admin</label>
         <input id="email" type="email"
                autocomplete="username" required>
+      </div>
+
+      <div class="field" id="organizer-username-field" hidden>
+        <label for="login-username">Username</label>
+        <input id="login-username" type="text"
+               minlength="4" maxlength="24"
+               autocomplete="username"
+               autocapitalize="none"
+               spellcheck="false">
       </div>
 
       <div class="field">
@@ -525,6 +519,37 @@
 
   
   <div id="accounts-list"></div>
+
+  <section id="reset-credentials-panel"
+           class="event-card" hidden
+           aria-labelledby="reset-credentials-title">
+    <h3 id="reset-credentials-title">
+      Palavra-passe temporária gerada
+    </h3>
+    <p>
+      Estas credenciais aparecem apenas agora.
+      Entregue-as ao administrador por um canal privado.
+      Nunca as envie para um grupo público.
+    </p>
+    <p>
+      Username: <strong id="reset-credentials-username"></strong>
+    </p>
+    <p>
+      Palavra-passe temporária:
+      <strong id="reset-credentials-password"
+              style="display:block;overflow-wrap:anywhere;user-select:all"></strong>
+    </p>
+    <div class="actions">
+      <button id="copy-reset-credentials"
+              type="button">Copiar credenciais</button>
+      <button id="close-reset-credentials"
+              class="secondary" type="button">
+        Ocultar credenciais
+      </button>
+    </div>
+    <p id="reset-credentials-message"
+       role="status" class="message"></p>
+  </section>
 
 </section>
 
@@ -775,6 +800,7 @@ function setMessage(id, message, ok = false) {
 
 
 function showLogin(message = "") {
+  clearResetCredentials();
   $("admin-panel").hidden = true;
   $("first-password-panel").hidden = true;
   $("login-panel").hidden = false;
@@ -801,6 +827,7 @@ function showAdmin(user, admin) {
   $("admin-panel").hidden = false;
 
   if (isSuperAdmin) {
+    clearResetCredentials();
     loadAdminAccounts();
   }
 
@@ -814,6 +841,7 @@ function showAdmin(user, admin) {
 
 
 function showFirstPassword() {
+  clearResetCredentials();
   $("login-panel").hidden = true;
   $("admin-panel").hidden = true;
   $("first-password-panel").hidden = false;
@@ -840,7 +868,7 @@ updateLoginMethod();
 
 async function verifyAdministrator(user) {
   const { data, error } = await supabase.rpc(
-    "tla_admin_login_state"
+    "tla_admin_login_state_v2"
   );
 
   const admin =
@@ -1038,6 +1066,55 @@ $("logout-button").addEventListener(
   }
 );
 
+// O resultado do reset não é guardado em localStorage nem em logs.
+// A palavra-passe temporária só fica visível até ser ocultada.
+function clearResetCredentials() {
+  $("reset-credentials-username").textContent = "";
+  $("reset-credentials-password").textContent = "";
+  $("reset-credentials-panel").hidden = true;
+  setMessage("reset-credentials-message", "");
+}
+
+function showResetCredentials(username, temporaryPassword) {
+  $("reset-credentials-username").textContent = username;
+  $("reset-credentials-password").textContent = temporaryPassword;
+  setMessage("reset-credentials-message", "");
+  $("reset-credentials-panel").hidden = false;
+  $("reset-credentials-panel").scrollIntoView({
+    behavior: "smooth",
+    block: "nearest"
+  });
+}
+
+$("close-reset-credentials").addEventListener(
+  "click", clearResetCredentials
+);
+
+$("copy-reset-credentials").addEventListener(
+  "click", async () => {
+    const username = $("reset-credentials-username").textContent;
+    const password = $("reset-credentials-password").textContent;
+
+    if (!username || !password) return;
+
+    try {
+      await navigator.clipboard.writeText(
+        `Username: ${username}\nPalavra-passe temporária: ${password}`
+      );
+      setMessage(
+        "reset-credentials-message",
+        "Credenciais copiadas. Tenha atenção ao conteúdo da área de transferência.",
+        true
+      );
+    } catch {
+      setMessage(
+        "reset-credentials-message",
+        "Não foi possível copiar. Selecione os dados manualmente."
+      );
+    }
+  }
+);
+
 async function loadAdminAccounts() {
   const area = $("accounts-list");
   const status = $("accounts-message");
@@ -1045,20 +1122,19 @@ async function loadAdminAccounts() {
   area.replaceChildren();
   status.textContent = "A carregar administradores...";
 
-  
-const { data, error } = await supabase.rpc(
-  "tla_admin_login_state_v2"
-);
+  const { data, error } = await supabase.functions.invoke(
+    "tla-admin-manage-accounts",
+    { body: { action: "list" } }
+  );
 
-
-  if (error) {
+  if (error || !data?.success || !Array.isArray(data.accounts)) {
     status.textContent =
-      "Não foi possível consultar os administradores.";
+      "Não foi possível consultar os administradores. " +
+      "Verifique se a função de gestão V3 está publicada no Supabase.";
     return;
   }
 
-  const accounts = Array.isArray(data) ? data : [];
-
+  const accounts = data.accounts;
   status.textContent =
     `${accounts.length} conta(s) administrativa(s).`;
 
@@ -1067,28 +1143,108 @@ const { data, error } = await supabase.rpc(
     card.className = "event-card";
 
     const name = document.createElement("h3");
-    name.textContent = account.display_name;
+    name.textContent = account.display_name || account.username;
+
+    const username = document.createElement("p");
+    username.textContent =
+      account.role === "super_admin"
+        ? "Super Administrador"
+        : `Username: ${account.username}`;
 
     const role = document.createElement("p");
     role.textContent =
       account.role === "super_admin"
-        ? "Super Administrador"
-        : "Administrador";
+        ? "Permissão: Super Administrador"
+        : "Permissão: Administrador";
 
     const state = document.createElement("p");
-    state.textContent =
-      account.is_active
-        ? "Estado: Ativo"
-        : "Estado: Inativo";
+    const stateLabels = {
+      active: "Ativo",
+      pending_password: "Pendente: alteração de palavra-passe",
+      suspended: "Suspenso",
+      blocked: "Bloqueado"
+    };
+    state.textContent = "Estado: " +
+      (stateLabels[account.account_status] || account.account_status);
 
-    card.append(name, role, state);
+    card.append(name, username, role, state);
+
+    const canReset =
+      account.role === "organizer" &&
+      ["active", "pending_password"].includes(account.account_status);
+
+    if (canReset) {
+      const button = document.createElement("button");
+      button.className = "secondary";
+      button.type = "button";
+      button.textContent = "Redefinir palavra-passe";
+      button.addEventListener("click", async () => {
+        const approved = window.confirm(
+          "Redefinir a palavra-passe de " +
+          `${account.display_name} (@${account.username})?\n\n` +
+          "A conta ficará temporariamente inativa até " +
+          "a nova palavra-passe ser definida."
+        );
+        if (!approved) return;
+
+        clearResetCredentials();
+        button.disabled = true;
+        status.textContent = "A redefinir palavra-passe...";
+
+        try {
+          const { data: result, error: resetError } =
+            await supabase.functions.invoke(
+              "tla-admin-manage-accounts",
+              {
+                body: {
+                  action: "reset_password",
+                  target_user_id: account.user_id
+                }
+              }
+            );
+
+          if (
+            resetError || !result?.success ||
+            !result.temporary_password || !result.username
+          ) {
+            throw new Error(
+              result?.error ||
+              "Não foi possível redefinir a palavra-passe."
+            );
+          }
+
+          showResetCredentials(
+            result.username,
+            result.temporary_password
+          );
+          status.textContent =
+            "Palavra-passe redefinida. Guarde as credenciais " +
+            "temporárias apresentadas abaixo.";
+
+          // Não atualizar a lista automaticamente:
+          // as credenciais temporárias devem permanecer visíveis.
+          state.textContent =
+            "Estado: Pendente: alteração de palavra-passe";
+        } catch (resetError) {
+          status.textContent =
+            resetError.message ||
+            "Erro ao redefinir a palavra-passe.";
+        } finally {
+          button.disabled = false;
+        }
+      });
+
+      card.appendChild(button);
+    }
     area.appendChild(card);
   }
 }
 
 $("reload-accounts").addEventListener(
-  "click",
-  loadAdminAccounts
+  "click", () => {
+    clearResetCredentials();
+    loadAdminAccounts();
+  }
 );
 
 $("create-admin-form").addEventListener(
