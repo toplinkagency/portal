@@ -388,6 +388,66 @@
      class="muted"
      role="status"></p>
 
+
+<details id="create-admin-details">
+  <summary>+ Criar administrador</summary>
+
+  <form id="create-admin-form">
+    <div class="grid">
+      <div class="field">
+        <label for="admin-new-name">
+          Nome do administrador
+        </label>
+        <input id="admin-new-name"
+               required minlength="3" maxlength="80"
+               autocomplete="off">
+      </div>
+
+      <div class="field">
+        <label for="admin-new-username">
+          Username
+        </label>
+        <input id="admin-new-username"
+               required minlength="4" maxlength="24"
+               pattern="[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*"
+               autocomplete="off"
+               placeholder="ex.: maria.tla">
+      </div>
+
+      <div class="field">
+        <label for="admin-new-password">
+          Palavra-passe temporária
+        </label>
+        <input id="admin-new-password"
+               type="password"
+               required minlength="12" maxlength="72"
+               autocomplete="new-password">
+      </div>
+
+      <div class="field">
+        <label for="admin-new-confirm">
+          Confirmar palavra-passe
+        </label>
+        <input id="admin-new-confirm"
+               type="password"
+               required minlength="12" maxlength="72"
+               autocomplete="new-password">
+      </div>
+    </div>
+
+    <button id="create-admin-button"
+            type="submit">
+      Criar conta administrativa
+    </button>
+  </form>
+</details>
+
+<p id="create-admin-message"
+   class="message"
+   role="status"></p>
+
+
+  
   <div id="accounts-list"></div>
 
 </section>
@@ -793,6 +853,88 @@ async function loadAdminAccounts() {
 $("reload-accounts").addEventListener(
   "click",
   loadAdminAccounts
+);
+
+$("create-admin-form").addEventListener(
+  "submit",
+  async (event) => {
+    event.preventDefault();
+
+    const button = $("create-admin-button");
+    const message = $("create-admin-message");
+    const form = $("create-admin-form");
+
+    const displayName =
+      $("admin-new-name").value.trim();
+
+    const username =
+      $("admin-new-username").value.trim()
+        .toLowerCase();
+
+    const password =
+      $("admin-new-password").value;
+
+    const confirmation =
+      $("admin-new-confirm").value;
+
+    message.textContent = "";
+
+    if (password !== confirmation) {
+      message.textContent =
+        "As palavras-passe não coincidem.";
+      return;
+    }
+
+    if (password.length < 12 ||
+        password.length > 72) {
+      message.textContent =
+        "A palavra-passe deve ter entre 12 e 72 caracteres.";
+      return;
+    }
+
+    button.disabled = true;
+
+    try {
+      const { data, error } =
+        await supabase.functions.invoke(
+          "tla-admin-create-account",
+          {
+            body: {
+              display_name: displayName,
+              username: username,
+              password: password
+            }
+          }
+        );
+
+      if (error || !data?.success) {
+        throw new Error(
+          data?.error ||
+          "Não foi possível criar o administrador."
+        );
+      }
+
+      form.reset();
+
+      message.textContent =
+        "Administrador criado. " +
+        "A conta aguarda a alteração " +
+        "da palavra-passe temporária.";
+
+      message.classList.add("success");
+
+      await loadAdminAccounts();
+
+    } catch (error) {
+      message.classList.remove("success");
+      message.textContent =
+        error.message ||
+        "Erro ao criar administrador.";
+
+    } finally {
+      button.disabled = false;
+    }
+  }
 );
 
 // ========================================
