@@ -123,8 +123,16 @@ BEGIN
  SELECT status,registration_enabled,archived_at INTO v_status,v_gate,v_archived
  FROM public.events WHERE id=p_event_id FOR UPDATE;
  IF NOT FOUND OR v_archived IS NOT NULL THEN RAISE EXCEPTION 'Evento indisponível'; END IF;
- IF p_is_open AND (v_status<>'open' OR v_gate IS DISTINCT FROM true) THEN
-   RAISE EXCEPTION 'Antes de abrir inscrições, abra o evento e ative as inscrições gerais';
+ IF p_is_open AND v_status<>'open' THEN
+   RAISE EXCEPTION 'Abra o evento antes de abrir inscrições';
+ END IF;
+ IF p_is_open AND v_gate IS DISTINCT FROM true THEN
+   UPDATE public.events
+   SET registration_enabled=true,updated_at=now()
+   WHERE id=p_event_id;
+   INSERT INTO public.audit_logs(event_id,actor_user_id,action,entity_type,entity_id,details)
+   VALUES(p_event_id,v_actor,'registration_gate_changed','event',p_event_id,
+     jsonb_build_object('before',false,'after',true,'via','bulk_category_open'));
  END IF;
 
  SELECT count(*) INTO v_groups FROM public.event_rounds WHERE event_id=p_event_id;
@@ -172,7 +180,9 @@ BEGIN
    RAISE EXCEPTION 'É obrigatório aceitar o regulamento';
  END IF;
 
- SELECT coalesce(e.rules,'') INTO v_rules FROM public.events e WHERE id=p_event_id;
+ SELECT coalesce(nullif(btrim(e.rules),''),
+   'Uma inscrição ativa por ID Poppo em cada evento. Após a confirmação, não é possível alterar, cancelar ou trocar de grupo.')
+ INTO v_rules FROM public.events e WHERE id=p_event_id;
  IF NOT FOUND THEN RAISE EXCEPTION 'Evento não encontrado'; END IF;
 
  v_registration := public.tla_register_internal(
