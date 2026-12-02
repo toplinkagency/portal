@@ -2560,146 +2560,82 @@ if (
       );
     }
 
-    // CONVERTER VAGAS RESERVADAS
-    // APENAS EM EVENTOS ABERTOS
-
-    if (
-      !event.archived &&
-      event.event_status === "open" &&
-      Number(event.rounds_count) > 0
-    ) {
+    // V4.5: Liberar TODAS as vagas livres TLA/Sponsor de um grupo,
+    // excluindo inscrições pendentes e confirmadas, num único comando.
+    if (!event.archived && event.event_status === "open" &&
+        Number(event.rounds_count) > 0) {
       const section = document.createElement("details");
-
-      section.style.marginTop = "16px";
-
+      section.className = "v45-release-section";
       const summary = document.createElement("summary");
-      summary.textContent =
-        "Converter vagas TLA/Sponsor para Público";
+      summary.textContent = "Liberar vagas TLA/Sponsor para Público";
+      const listOfGroups = document.createElement("div");
+      listOfGroups.className = "v45-release-groups";
+      section.append(summary, listOfGroups);
 
-      const slotList = document.createElement("div");
-      slotList.style.marginTop = "16px";
-
-      section.append(summary, slotList);
-
-      async function loadReservedSlots() {
-        slotList.textContent =
-          "A consultar vagas reservadas...";
-
-        const { data, error } = await supabase.rpc(
-          "tla_admin_free_reserved_slots",
-          {
-            p_event_id: event.event_id
-          }
-        );
-
-        if (error) {
-          slotList.textContent = error.message;
+      async function renderReleaseGroups() {
+        listOfGroups.textContent = "Consultando vagas livres...";
+        const {data,error} = await supabase.rpc(
+          "tla_v45_release_group_summary",{p_event_id:event.event_id});
+        if(error || !Array.isArray(data)) {
+          listOfGroups.textContent = error?.message || "Erro ao consultar vagas.";
           return;
         }
+        listOfGroups.replaceChildren();
+        const availableTotal = data.reduce((sum,g) =>
+          sum + Number(g.tla_free||0) + Number(g.sponsor_free||0),0);
+        const info=document.createElement("p");
+        info.className="muted";
+        info.textContent="Vagas TLA/Sponsor disponíveis para liberar: "+availableTotal+
+          ". Apenas posições livres serão convertidas; inscrições ativas ficam protegidas.";
+        listOfGroups.append(info);
 
-        slotList.replaceChildren();
-
-        const slots = Array.isArray(data) ? data : [];
-
-        if (slots.length === 0) {
-          slotList.textContent =
-            "Não existem vagas reservadas livres.";
-          return;
-        }
-
-        for (const slot of slots) {
-          const row = document.createElement("div");
-
-          row.style.cssText =
-            "display:flex;flex-wrap:wrap;" +
-            "align-items:center;" +
-            "justify-content:space-between;" +
-            "gap:12px;padding:12px 0;" +
-            "border-bottom:1px solid #30405b;";
-
-          const description =
-            document.createElement("span");
-
-          const categoryLabel =
-            slot.category === "tla"
-              ? "TLA"
-              : "Sponsor";
-
-          description.textContent =
-            `Grupo ${slot.round_number}` +
-            ` · Posição ${slot.position}` +
-            ` · ${categoryLabel}`;
-
-          const button =
-            document.createElement("button");
-
-          button.type = "button";
-          button.className = "secondary";
-          button.textContent = "Libertar para Público";
-
-          button.addEventListener("click", async () => {
-            if (!confirm(
-              `Converter a posição ${slot.position} ` +
-              `da Grupo ${slot.round_number}, ` +
-              `atualmente ${categoryLabel}, ` +
-              `numa vaga Público?\n\n` +
-              "Esta operação não deve ser " +
-              "utilizada para participantes inscritos."
-            )) return;
-
-            button.disabled = true;
-
-            operationMessage.classList.remove("success");
-            operationMessage.textContent =
-              "A converter vaga...";
-
-            try {
-              const { data: result, error: saveError } =
-                await supabase.rpc(
-                  "tla_admin_operate",
-                  {
-                    p_event_id: event.event_id,
-                    p_operation: "release",
-                    p_slot_id: slot.slot_id
-                  }
-                );
-
-              if (saveError) {
-                throw new Error(saveError.message);
-              }
-
-              if (result?.success !== true) {
-                throw new Error(
-                  "Conversão não confirmada."
-                );
-              }
-
-              operationMessage.textContent =
-                "Vaga convertida para Público.";
+        for(const group of data) {
+          const count=Number(group.tla_free||0)+Number(group.sponsor_free||0);
+          const line=document.createElement("div");
+          line.className="v45-release-row";
+          const label=document.createElement("div");
+          label.textContent="Grupo "+group.round_number+" · "+
+            "TLA "+group.tla_free+" · Sponsor "+group.sponsor_free+
+            " · Público livre "+group.public_free;
+          const action=document.createElement("button");
+          action.type="button";
+          action.className=count>0?"v45-gold":"secondary";
+          action.textContent=count>0
+            ?"Liberar "+count+" vaga(s) para Público"
+            :"Sem vagas para liberar";
+          action.disabled=count===0;
+          action.addEventListener("click",async()=>{
+            if(!confirm("Liberar "+count+" vaga(s) TLA/Sponsor para Público no Grupo "+
+              group.round_number+"?\n\nSomente vagas livres serão liberadas. "+
+              "Esta operação não poderá ser desfeita automaticamente."))return;
+            action.disabled=true;
+            operationMessage.textContent="Liberando vagas do Grupo "+group.round_number+"...";
+            try{
+              const {data:result,error:saveError}=await supabase.rpc(
+                "tla_v45_release_group",{
+                  p_event_id:event.event_id,p_round_id:group.round_id
+                });
+              if(saveError||result?.success!==true)throw new Error(
+                saveError?.message||"Liberação não confirmada.");
+              operationMessage.textContent=result.released+
+                " vaga(s) liberada(s) para Público no Grupo "+group.round_number+".";
               operationMessage.classList.add("success");
-
-              await loadReservedSlots();
-
-            } catch (error) {
-              operationMessage.textContent =
-                error.message ||
-                "Não foi possível converter a vaga.";
-
-              button.disabled = false;
+              await renderReleaseGroups();
+              if(typeof refreshRoundPanel==="function")await refreshRoundPanel();
+            }catch(error){
+              operationMessage.textContent=error.message||"Erro ao liberar vagas.";
+              action.disabled=false;
             }
           });
-
-          row.append(description, button);
-          slotList.append(row);
+          line.append(label,action);
+          listOfGroups.append(line);
         }
+        if(data.length===0)listOfGroups.append(
+          document.createTextNode("Não existem grupos configurados."));
       }
-
-      section.addEventListener("toggle", () => {
-        if (section.open) {
-          loadReservedSlots();
-        }
+      section.addEventListener("toggle",()=>{
+        if(section.open)renderReleaseGroups();
       });
-
       finalOperations.append(section);
     }
 
