@@ -11,8 +11,8 @@ COMMENT ON COLUMN public.registrations.rules_accepted_at
 COMMENT ON COLUMN public.registrations.rules_fingerprint
  IS 'MD5 do texto do regulamento do evento no momento do consentimento';
 
--- Authenticated super admin only. Hard delete is restricted to *draft*
--- events without ANY registrations, including rejected/cancelled.
+-- Authenticated super admin only. Hard delete is restricted to
+-- non-archived/non-completed events without ANY registration history.
 CREATE OR REPLACE FUNCTION public.tla_v42_delete_draft_event(
  p_event_id uuid,p_confirm_slug text
 ) RETURNS jsonb
@@ -37,8 +37,8 @@ BEGIN
  FROM public.events e
  WHERE e.id=p_event_id FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Evento não encontrado'; END IF;
- IF v_status<>'draft' OR v_archived IS NOT NULL THEN
-   RAISE EXCEPTION 'A exclusão definitiva só é permitida em eventos em rascunho';
+ IF v_status='completed' OR v_archived IS NOT NULL THEN
+   RAISE EXCEPTION 'Evento concluído/arquivado: a exclusão definitiva está bloqueada';
  END IF;
  IF p_confirm_slug IS DISTINCT FROM v_slug THEN
    RAISE EXCEPTION 'Confirmação inválida: digite exatamente o identificador do evento';
