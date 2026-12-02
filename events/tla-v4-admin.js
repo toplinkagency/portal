@@ -113,9 +113,10 @@
         customFee.type="number";customFee.min="1";customFee.max="10000";customFee.step="1";
         if(currentFee!=null)customFee.value=String(Number(currentFee)/1000);
         customWrap.append(customFee);
-        customWrap.hidden=feeSelect.value!=="custom";
+        customWrap.style.display=feeSelect.value==="custom"?"grid":"none";
+        customFee.required=feeSelect.value==="custom";
         feeSelect.addEventListener("change",()=>{
-          customWrap.hidden=feeSelect.value!=="custom";
+          customWrap.style.display=feeSelect.value==="custom"?"grid":"none";
           customFee.required=feeSelect.value==="custom";
         });
         feeWrap.append(feeSelect,customWrap);
