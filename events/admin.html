@@ -282,6 +282,7 @@
 <link rel="stylesheet" href="./tla-v2-1.css">
 <link rel="stylesheet" href="./tla-v22.css">
 
+      <link rel="stylesheet" href="./tla-v42-compact.css">
 </head>
 
 
@@ -584,7 +585,7 @@
       <h2>Criar novo evento</h2>
       <p>
         O evento será criado como rascunho.
-        Poderá configurar as rondas a seguir.
+        Poderá configurar as grupos a seguir.
       </p>
 
       <form id="event-form">
@@ -705,7 +706,7 @@
     <section id="rounds-panel"
              class="panel" hidden>
 
-      <h2>Configurar rondas</h2>
+      <h2>Configurar grupos</h2>
       <p>
         Evento:
         <strong id="rounds-event-name"></strong>
@@ -724,11 +725,11 @@
         <div class="actions">
           <button id="add-round" type="button"
                   class="secondary">
-            + Adicionar ronda
+            + Adicionar grupo
           </button>
 
           <button id="save-rounds" type="submit">
-            Guardar rondas
+            Guardar grupos
           </button>
 
           <button id="cancel-rounds"
@@ -743,9 +744,9 @@
       </form>
 
       <p class="muted">
-        Cada ronda permite distribuir vagas
+        Cada grupo permite distribuir vagas
         entre TLA, Sponsor e Público.
-        As rondas são criadas com as
+        As grupos são criadas com as
         inscrições fechadas.
       </p>
     </section>
@@ -1164,7 +1165,8 @@ async function loadAdminAccounts() {
   for (const account of accounts) {
     const card = document.createElement("article");
     card.className = "event-card";
-    card.dataset.eventId = event.event_id;
+    // Administrative accounts are not events. Do not access an undefined "event" here.
+    card.dataset.accountId = account.user_id;
 
     const name = document.createElement("h3");
     name.textContent = account.display_name || account.username;
@@ -1259,6 +1261,80 @@ async function loadAdminAccounts() {
       });
 
       card.appendChild(button);
+    }
+
+    if (account.role === "organizer") {
+      const currentStatus = account.account_status;
+      const availableActions = [];
+      if (currentStatus === "active" || currentStatus === "pending_password") {
+        availableActions.push(["suspended", "Suspender"]);
+        availableActions.push(["blocked", "Bloquear"]);
+      } else if (currentStatus === "suspended") {
+        availableActions.push(["active", "Ativar"]);
+        availableActions.push(["blocked", "Bloquear"]);
+      } else if (currentStatus === "blocked") {
+        availableActions.push(["active", "Desbloquear / ativar"]);
+        availableActions.push(["suspended", "Suspender"]);
+      }
+      const actions = document.createElement("div");
+      actions.className = "actions";
+      actions.style.marginTop = "8px";
+      for (const [nextState, label] of availableActions) {
+        const actionButton = document.createElement("button");
+        actionButton.type = "button";
+        actionButton.className = "secondary";
+        actionButton.textContent = label;
+        if (nextState === "blocked") actionButton.classList.add("tla-danger");
+        actionButton.addEventListener("click", async () => {
+          const reason = prompt(
+            label + " a conta de " + (account.display_name || account.username) +
+            " (@"+account.username+")?\n\nDigite o motivo da alteração (mínimo 5 caracteres)."
+          );
+          if (reason === null) return;
+          const explanation = reason.trim();
+          if (explanation.length < 5 || explanation.length > 500) {
+            status.textContent = "O motivo deve ter entre 5 e 500 caracteres.";
+            return;
+          }
+          if (!confirm(
+            "Confirmar: "+label+"\n\nAdministrador: "+
+            (account.display_name || account.username)+"\nMotivo: "+explanation
+          )) return;
+          actionButton.disabled = true;
+          status.textContent = "A atualizar conta administrativa...";
+          try {
+            const {data: result,error: updateError} = await supabase.rpc(
+              "tla_v42_set_admin_status",
+              {
+                p_target_user_id:account.user_id,
+                p_next_status:nextState,
+                p_reason:explanation
+              }
+            );
+            if (updateError || result?.success !== true) {
+              throw new Error(updateError?.message ||
+                result?.error || "Não foi possível alterar a conta.");
+            }
+            await loadAdminAccounts();
+            $("accounts-message").textContent =
+              result.account_status === "pending_password"
+                ? "Conta reativada: aguarda a definição de uma nova palavra-passe."
+                : "Estado do administrador atualizado com sucesso.";
+          } catch (updateError) {
+            status.textContent = updateError.message ||
+              "Não foi possível atualizar a conta.";
+            actionButton.disabled = false;
+          }
+        });
+        actions.append(actionButton);
+      }
+      if (currentStatus === "pending_password") {
+        const note = document.createElement("p");
+        note.className = "muted";
+        note.textContent = "Esta conta só ficará ativa depois de definir a palavra-passe inicial.";
+        card.append(note);
+      }
+      card.append(actions);
     }
     area.appendChild(card);
   }
@@ -1531,7 +1607,7 @@ function addParticipantTools(
         "Poppo ID",
         "Categoria",
         "Estado",
-        "Ronda",
+        "Grupo",
         "Posicao"
       ],
       ...visibleRows.map(row => [
@@ -1620,7 +1696,7 @@ async function loadAdminEvents() {
 
     const stats = document.createElement("p");
     stats.textContent =
-      `Rondas: ${event.rounds_count}` +
+      `Grupos: ${event.rounds_count}` +
       ` | Inscrições ativas: ${event.registrations_count}`;
 
     const identifier = document.createElement("p");
@@ -1636,7 +1712,7 @@ async function loadAdminEvents() {
     ) {
       const button = document.createElement("button");
       button.type = "button";
-      button.textContent = "Configurar rondas";
+      button.textContent = "Configurar grupos";
 
       button.addEventListener("click", () => {
         openRoundEditor({
@@ -1733,136 +1809,7 @@ async function loadAdminEvents() {
 
       card.append(actions);
 
-      // Categorias apenas para eventos abertos
-      if (event.event_status === "open") {
-
-        const categoryTitle = document.createElement("p");
-        categoryTitle.textContent =
-          "Inscrições por categoria — todas as rondas";
-        categoryTitle.style.fontWeight = "700";
-
-        const categorySelect =
-          document.createElement("select");
-
-        categorySelect.setAttribute(
-          "aria-label", "Categoria de inscrição"
-        );
-
-        categorySelect.style.maxWidth = "240px";
-
-        const categoryNames = {
-          public: "Público",
-          tla: "TLA",
-          sponsor: "Sponsor"
-        };
-
-        for (const [value, name] of
-          Object.entries(categoryNames)) {
-
-          categorySelect.add(
-            new Option(name, value)
-          );
-        }
-
-        const categoryActions =
-          document.createElement("div");
-
-        categoryActions.className = "actions";
-
-      function createCategoryButton(isOpen) {
-  const button =
-    document.createElement("button");
-
-          button.type = "button";
-          button.className =
-            isOpen ? "" : "secondary";
-
-          button.textContent = isOpen
-            ? "Abrir inscrições"
-            : "Fechar inscrições";
-
-          button.addEventListener("click", async () => {
-            const category = categorySelect.value;
-            const name = categoryNames[category];
-
-            const operation = isOpen
-              ? "Abrir"
-              : "Fechar";
-
-            if (!confirm(
-              `${operation} inscrições ${name} ` +
-              `em TODAS as rondas de ` +
-              `"${event.event_name}"?`
-            )) return;
-
-            button.disabled = true;
-            categorySelect.disabled = true;
-
-            feedback.classList.remove("success");
-            feedback.textContent =
-              "A atualizar inscrições...";
-
-            try {
-              const { data, error } =
-                await supabase.rpc(
-                  "tla_set_category_access_batch",
-                  {
-                    p_event_id: event.event_id,
-                    p_category: category,
-                    p_is_open: isOpen,
-                    p_round_ids: null
-                  }
-                );
-
-              if (error) {
-                throw new Error(error.message);
-              }
-
-              if (data?.success === false) {
-                throw new Error(
-                  data.error || "Operação não confirmada."
-                );
-              }
-
-              feedback.textContent =
-                `Inscrições ${name} ` +
-                (isOpen ? "abertas" : "fechadas") +
-                " em todas as rondas.";
-
-          
-feedback.classList.add("success");
-
-if (refreshRoundPanel) {
-  await refreshRoundPanel();
-}
-
-} catch (error) {
-
-              feedback.textContent =
-                error.message ||
-                "Erro ao atualizar inscrições.";
-
-            } finally {
-              button.disabled = false;
-              categorySelect.disabled = false;
-            }
-          });
-
-          return button;
-        }
-
-        categoryActions.append(
-          createCategoryButton(true),
-          createCategoryButton(false)
-        );
-
-        card.append(
-          categoryTitle,
-          categorySelect,
-          categoryActions
-        );
-      }
-
+      // V4.2: A gestão em massa está centralizada em tla-v42-admin.js.
       card.append(feedback);
     }
 
@@ -1879,7 +1826,7 @@ if (refreshRoundPanel) {
 
       manageButton.type = "button";
       manageButton.className = "secondary";
-      manageButton.textContent = "Gerir rondas";
+      manageButton.textContent = "Gerir grupos";
 
       const roundArea =
         document.createElement("div");
@@ -1888,7 +1835,7 @@ if (refreshRoundPanel) {
       roundArea.style.marginTop = "18px";
 
       async function renderRoundDetails() {
-        roundArea.textContent = "A carregar rondas...";
+        roundArea.textContent = "A carregar grupos...";
 
         const { data, error } = await supabase.rpc(
           "tla_admin_get_rounds",
@@ -1897,7 +1844,7 @@ if (refreshRoundPanel) {
 
         if (error) {
           roundArea.textContent =
-            "Erro ao carregar rondas: " + error.message;
+            "Erro ao carregar grupos: " + error.message;
           return;
         }
 
@@ -1926,7 +1873,7 @@ if (refreshRoundPanel) {
 
           const heading = document.createElement("h3");
           heading.textContent =
-            `Ronda ${round.number} — ` +
+            `Grupo ${round.number} — ` +
             dateFormatter.format(
               new Date(round.start_time)
             );
@@ -1952,8 +1899,8 @@ if (event.event_status === "open") {
 
   roundButton.textContent =
     nextStatus === "open"
-      ? "Abrir ronda"
-      : "Fechar ronda";
+      ? "Abrir grupo"
+      : "Fechar grupo";
 
   roundButton.style.marginBottom = "16px";
 
@@ -1963,7 +1910,7 @@ if (event.event_status === "open") {
       : "fechar";
 
     if (!confirm(
-      `Pretende ${action} a Ronda ${round.number}?`
+      `Pretende ${action} a Grupo ${round.number}?`
     )) return;
 
     roundButton.disabled = true;
@@ -1993,7 +1940,7 @@ if (event.event_status === "open") {
     } catch (error) {
       alert(
         error.message ||
-        "Não foi possível alterar a ronda."
+        "Não foi possível alterar a grupo."
       );
       roundButton.disabled = false;
     }
@@ -2040,7 +1987,7 @@ if (event.event_status === "open") {
                 if (!confirm(
                   `${nextOpen ? "Abrir" : "Fechar"} ` +
                   `${categories[category.category]} ` +
-                  `na Ronda ${round.number}?`
+                  `na Grupo ${round.number}?`
                 )) return;
 
                 toggle.disabled = true;
@@ -2143,7 +2090,7 @@ refreshRoundPanel = async () => {
       ).length;
 
       stats.textContent =
-        `Rondas: ${event.rounds_count}` +
+        `Grupos: ${event.rounds_count}` +
         ` | Inscrições ativas: ${activeCount}`;
 
       const heading = document.createElement("h3");
@@ -2187,7 +2134,7 @@ refreshRoundPanel = async () => {
         const details = document.createElement("p");
         details.textContent =
           `Poppo ID: ${registration.poppo_id}` +
-          ` | Ronda ${registration.round_number}` +
+          ` | Grupo ${registration.round_number}` +
           ` | Posição ${registration.position}`;
 
         const status = document.createElement("p");
@@ -2550,7 +2497,7 @@ if (
               : "Sponsor";
 
           description.textContent =
-            `Ronda ${slot.round_number}` +
+            `Grupo ${slot.round_number}` +
             ` · Posição ${slot.position}` +
             ` · ${categoryLabel}`;
 
@@ -2564,7 +2511,7 @@ if (
           button.addEventListener("click", async () => {
             if (!confirm(
               `Converter a posição ${slot.position} ` +
-              `da Ronda ${slot.round_number}, ` +
+              `da Grupo ${slot.round_number}, ` +
               `atualmente ${categoryLabel}, ` +
               `numa vaga Público?\n\n` +
               "Esta operação não deve ser " +
@@ -2769,7 +2716,7 @@ function brazilLocalToUTC(local) {
   );
 
   if (!match) {
-    throw new Error("Horário da ronda inválido.");
+    throw new Error("Horário da grupo inválido.");
   }
 
   const fields = match.slice(1).map(Number);
@@ -2822,7 +2769,7 @@ function addRoundRow(defaultDate = "") {
   if (container.children.length >= 20) {
     setMessage(
       "rounds-message",
-      "Máximo de 20 rondas por evento."
+      "Máximo de 20 grupos por evento."
     );
     return;
   }
@@ -2861,7 +2808,7 @@ function addRoundRow(defaultDate = "") {
     <div class="actions">
       <button class="remove-round secondary"
               type="button">
-        Remover ronda
+        Remover grupo
       </button>
     </div>
   `;
@@ -2922,7 +2869,7 @@ $("rounds-form").addEventListener(
 
     setMessage(
       "rounds-message",
-      "A configurar rondas..."
+      "A configurar grupos..."
     );
 
     try {
@@ -2937,7 +2884,7 @@ $("rounds-form").addEventListener(
 
       if (rows.length === 0 || rows.length > 20) {
         throw new Error(
-          "O evento deve conter entre 1 e 20 rondas."
+          "O evento deve conter entre 1 e 20 grupos."
         );
       }
 
@@ -2968,7 +2915,7 @@ $("rounds-form").addEventListener(
           counts.some(n => n > 8)
         ) {
           throw new Error(
-            "Cada ronda deve ter 8, 10, 12 ou 14 vagas no total, com maximo 8 por categoria."
+            "Cada grupo deve ter 8, 10, 12 ou 14 vagas no total, com maximo 8 por categoria."
           );
         }
 
@@ -2990,7 +2937,7 @@ $("rounds-form").addEventListener(
           new Date(rounds[i - 1].starts_at)
         ) {
           throw new Error(
-            "As rondas devem estar por " +
+            "As grupos devem estar por " +
             "ordem cronológica."
           );
         }
@@ -3016,7 +2963,7 @@ $("rounds-form").addEventListener(
 
       setMessage(
         "rounds-message",
-        "Rondas configuradas com sucesso!",
+        "Grupos configuradas com sucesso!",
         true
       );
 
@@ -3070,5 +3017,6 @@ initialize();
 </script>
 <script src="./tla-v22.js" defer></script>
 <script type="module" src="./tla-v4-admin.js"></script>
+<script src="./tla-v42-admin.js" defer></script>
 </body>
 </html>

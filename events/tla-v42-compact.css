@@ -1,0 +1,93 @@
+/* TLA Events V4.2 — compact + accessible desktop/mobile presentation */
+:root{--tla-v42-gap:10px}
+*{scroll-margin-top:12px}
+main .hero{padding:24px 0 15px}
+main .hero h1{font-size:clamp(28px,4vw,40px);margin:7px 0}
+#content .status-line{margin-top:12px}
+#content .card{padding:15px 18px;border-radius:12px}
+#content .event-meta{margin-top:12px;gap:8px}
+#content .meta-cell{padding:10px 12px}
+#content .stats{gap:9px;margin:12px 0 19px}
+#content .stat{padding:12px 10px}
+#content .stat-number{font-size:25px}
+#content .section-heading{margin:0 0 9px}
+#content .section-heading h2{font-size:22px}
+#content .rounds{gap:9px}
+#content .round-head{margin-bottom:5px}
+#content .round-title{font-size:17px}
+#content .round-time{margin:0 0 11px;gap:5px 15px;font-size:12px}
+#content .categories{gap:8px}
+#content .category{padding:10px 12px;border-radius:10px}
+#content .category-name{font-size:12px}
+#content .category-count{font-size:22px;margin-top:3px}
+#content .category-caption{font-size:11px;margin:0 0 7px}
+#content .badge{font-size:11px;padding:4px 9px}
+#content .details{margin-top:12px;gap:10px}
+#content .notice{padding:12px 16px;margin:12px 0}
+#content #registration-panel{margin-bottom:18px!important;padding:17px 19px}
+#content #registration-form>div{gap:10px!important}
+#content #registration-form label{gap:5px!important}
+#content #registration-form input,#content #registration-form select{padding:10px 12px!important;font-size:15px}
+#content #registration-submit{padding:11px!important}
+#content #registration-confirmation>div{padding:15px!important}
+#content #registration-confirmation p{margin:6px 0}
+#content #registration-success>div{padding:17px!important}
+#content .tla-rule-details{padding:12px 15px;border:1px solid #675387;border-radius:12px;background:#1a1531}
+#content .tla-rule-details summary{cursor:pointer;color:var(--gold);font-weight:750}
+#content .tla-rule-preview{font-size:12px;color:var(--muted);margin:6px 0 0}
+#content .tla-rule-full{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:var(--text);line-height:1.55;margin:10px 0 0;max-height:300px;overflow:auto}
+#content .tla-consent{display:flex!important;align-items:flex-start!important;gap:10px!important;border:1px solid #54466b;border-radius:10px;padding:11px!important;background:#18132a}
+#content .tla-consent input{width:19px!important;height:19px!important;flex-shrink:0;margin:1px 0 0;accent-color:var(--gold)}
+#content .tla-consent span{font-size:13px;line-height:1.5}
+#content .tla-availability-notice{margin:8px 0 15px;border:1px solid #675387;background:#17112c;color:#f4dfad;border-radius:10px;padding:12px 15px;font-size:14px}
+#content .tla-availability-notice p{margin:0}
+#content .tla-registration-hidden{display:none!important}
+#admin-panel .panel{padding:15px}
+#admin-panel .event-card{padding:12px 15px;margin-top:9px;border-radius:11px}
+#admin-panel .event-card h3{margin:0 0 7px;font-size:17px}
+#admin-panel .event-card>p{margin:5px 0;font-size:13px}
+#admin-panel .event-card>button,#admin-panel .event-card>.public-event-link{margin:7px 8px 5px 0;min-height:36px;padding:8px 12px;font-size:12px}
+#admin-panel .event-card .actions{margin-top:9px;gap:7px}
+#admin-panel .event-card .actions button{padding:8px 10px}
+#admin-panel .event-card .round-row{padding:11px 13px;margin:7px 0;border-radius:10px}
+#admin-panel .event-card .round-row h3{font-size:15px;margin:0 0 6px}
+#admin-panel .event-card .round-row p{margin:3px 0;font-size:12px}
+#admin-panel .event-card .round-row>button{margin:5px 0!important;min-height:32px;padding:7px 11px}
+#admin-panel .event-card .round-row>div{padding:5px 0!important}
+#admin-panel .event-card .round-row>div p{display:inline-block;margin:0 9px 0 0}
+#admin-panel details{padding:10px 12px;margin:9px 0;border-radius:10px}
+#admin-panel summary{font-size:13px}
+#admin-panel .participant-toolbar{padding:9px 0;margin:8px 0}
+#admin-panel .round-fields{gap:9px}
+.tla-v42-management{border:1px solid #54446f;background:#17112b;border-radius:11px;padding:11px 13px;margin:9px 0}
+.tla-v42-management h4{margin:0 0 8px;color:#f0c767;font-size:14px}
+.tla-v42-management p{margin:6px 0!important;font-size:12px}
+.tla-v42-management .tla-v42-button-grid{display:flex;flex-wrap:wrap;gap:7px}
+.tla-v42-management button{font-size:12px;padding:8px 10px;min-height:34px}
+.tla-v42-management button.tla-danger{border:1px solid #a85870;color:#ffc1ce;background:#3a1c30}
+.tla-v42-management .tla-v42-state{font-weight:700;color:#e6d3fc}
+@media(max-width:720px){
+ main .hero{padding:15px 0 10px}
+ #content .event-meta{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #content .stats{gap:6px;margin:10px 0 15px}
+ #content .stat{padding:8px 6px}
+ #content .stat-number{font-size:20px}
+ #content .card{padding:12px}
+ #content .categories{grid-template-columns:1fr;gap:5px}
+ #content .category{display:grid;grid-template-columns:1fr auto;align-items:center;gap:3px 9px;padding:8px 10px}
+ #content .category-name{grid-column:1;grid-row:1}
+ #content .category-count{grid-column:2;grid-row:1;text-align:right;font-size:20px;margin:0}
+ #content .category-caption{grid-column:1;grid-row:2;margin:0}
+ #content .category .badge{grid-column:2;grid-row:2;justify-self:end}
+ #content .round-time{font-size:11px}
+ #content #registration-panel{padding:12px!important;margin-bottom:12px!important}
+ #admin-panel .event-card{padding:11px}
+ #admin-panel .event-card>button{margin:5px 5px 3px 0}
+ .tla-v42-management .tla-v42-button-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .tla-v42-management button{width:100%}
+}
+@media(max-width:390px){
+ #content .event-meta{grid-template-columns:1fr}
+ #content .round-time{display:grid}
+ .tla-v42-management .tla-v42-button-grid{grid-template-columns:1fr}
+}
