@@ -949,6 +949,26 @@ $("login-form").addEventListener(
           !data.access_token ||
           !data.refresh_token
         ) {
+          // Supabase FunctionsHttpError: the JSON response is available
+          // through error.context, even when invoke() returns no data.
+          let errorPayload = data;
+          if (error?.context && !errorPayload?.error) {
+            try {
+              errorPayload = await error.context.json();
+            } catch { /* Network and gateway failures have no JSON. */ }
+          }
+          if (errorPayload?.retry_after_seconds) {
+            const minutes = Math.max(1,
+              Math.ceil(errorPayload.retry_after_seconds / 60));
+            throw new Error(
+              `Demasiadas tentativas. Tente novamente em cerca de ${minutes} minuto(s).`
+            );
+          }
+          if (errorPayload?.error?.includes("indisponível")) {
+            throw new Error(
+              "O login está temporariamente indisponível. Tente mais tarde."
+            );
+          }
           throw new Error("Credenciais inválidas.");
         }
 
