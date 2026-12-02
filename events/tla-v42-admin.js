@@ -58,6 +58,7 @@
     let currentSettings = null;
     async function refresh() {
       buttons.replaceChildren();
+      display.querySelectorAll(".v45-manage-summary").forEach(node=>node.remove());
       try {
         currentSettings = await query("tla_v4_get_event_settings",{p_event_id:eventId});
         const isSuperAdmin=$("admin-role")?.textContent?.trim()==="Super Administrador";
@@ -68,47 +69,67 @@
           }[currentSettings.status] || currentSettings.status)+
           " · Inscrições gerais: "+(currentSettings.registration_enabled?"ATIVAS":"DESATIVADAS");
 
-        if (!currentSettings.archived && ["draft","open","paused"].includes(currentSettings.status)) {
-          const enable = !currentSettings.registration_enabled;
-          buttons.append(button(enable ? "Ativar inscrições gerais" : "Desativar inscrições gerais",async () => {
-            if (!confirm((enable?"Ativar":"Desativar")+
-              " inscrições gerais no evento "+title+"?")) return;
-            try {
+        const current = await query("tla_v45_management_summary",{p_event_id:eventId});
+        const isEnabled = current.registration_enabled===true;
+        if(!currentSettings.archived && ["draft","open","paused"].includes(currentSettings.status)){
+          const label=isEnabled?"Desativar inscrições gerais":"Ativar inscrições gerais";
+          const toggle=button(label,async()=>{
+            if(!confirm("Tem a certeza que quer "+(isEnabled?"desativar":"ativar")+
+              " as inscrições gerais?\n\nEvento: "+title))return;
+            toggle.disabled=true;
+            try{
               await rpc("tla_v4_set_registration_enabled",{
-                p_event_id:eventId,p_enabled:enable
+                p_event_id:eventId,p_enabled:!isEnabled
               });
               await refresh();
-            } catch(error) {state.textContent=error.message;}
-          },!enable));
+            }catch(error){state.textContent=error.message;toggle.disabled=false;}
+          },isEnabled);
+          toggle.classList.add(isEnabled?"v45-red":"v45-gold");
+          buttons.append(toggle);
         }
 
-        if (!currentSettings.archived && currentSettings.status==="open") {
-          for (const [open,desc] of [[true,"Abrir todos os grupos"],[false,"Fechar todos os grupos"]]) {
-            buttons.append(button(desc,async () => {
-              if(!confirm(desc+" do evento "+title+"?")) return;
-              try {
-                const result=await rpc("tla_v42_bulk_group_status",{p_event_id:eventId,p_open:open});
-                state.textContent=result.groups_changed+" grupos atualizados. Atualize a visualização dos grupos se estiver aberta.";
-              } catch(error) {state.textContent=error.message;}
-            },!open));
+        if(!currentSettings.archived && currentSettings.status==="open"){
+          const total=Number(current.groups_total||0);
+          const allGroupsOpen=total>0&&Number(current.groups_open)===total;
+          const groupLabel=allGroupsOpen?"Fechar todos os grupos":"Abrir todos os grupos";
+          const groupToggle=button(groupLabel,async()=>{
+            if(!confirm("Tem a certeza que quer "+(allGroupsOpen?"fechar":"abrir")+
+              " todos os grupos do evento "+title+"?"))return;
+            groupToggle.disabled=true;
+            try{
+              await rpc("tla_v42_bulk_group_status",{p_event_id:eventId,p_open:!allGroupsOpen});
+              await refresh();
+            }catch(error){state.textContent=error.message;groupToggle.disabled=false;}
+          },allGroupsOpen);
+          groupToggle.classList.add(allGroupsOpen?"v45-red":"v45-gold");
+          buttons.append(groupToggle);
+
+          for(const category of categories){
+            const entry=current.categories?.[category.value]||{open:0,total};
+            const allOpen=Number(entry.total)>0&&Number(entry.open)===Number(entry.total);
+            const next=!allOpen;
+            const label=(next?"Abrir ":"Fechar ")+category.name;
+            const toggle=button(label,async()=>{
+              if(!confirm("Tem a certeza que quer "+(next?"abrir":"fechar")+
+                " as inscrições "+category.name+" em todos os grupos?\n\nEvento: "+title+
+                (next?"\nA abertura também ativa as inscrições gerais e os grupos necessários.":"")))return;
+              toggle.disabled=true;
+              try{
+                await rpc("tla_v42_bulk_category",{
+                  p_event_id:eventId,p_category:category.value,p_is_open:next
+                });
+                await refresh();
+              }catch(error){state.textContent=error.message;toggle.disabled=false;}
+            },!next);
+            toggle.classList.add(next?"v45-gold":"v45-red");
+            buttons.append(toggle);
           }
-          for (const category of categories) {
-            for (const isOpen of [true,false]) {
-              const action=(isOpen?"Abrir":"Fechar")+" "+category.name+" · Todos os grupos";
-              buttons.append(button(action,async () => {
-                if(!confirm(action+"?\n\nEvento: "+title+
-                  (isOpen?"\nAo abrir, os grupos serão abertos e as inscrições gerais serão ativadas, caso ainda estejam desativadas.":""))) return;
-                try {
-                  const result=await rpc("tla_v42_bulk_category",{
-                    p_event_id:eventId,p_category:category.value,p_is_open:isOpen
-                  });
-                  state.textContent=category.name+": "+
-                    result.categories_changed+" grupo(s) atualizado(s).";
-                  await refresh();
-                } catch(error) {state.textContent=error.message;}
-              },!isOpen));
-            }
-          }
+          const hint=el("p","Grupos abertos: "+current.groups_open+"/"+total+
+            " · TLA "+(current.categories?.tla?.open||0)+"/"+total+
+            " · Sponsor "+(current.categories?.sponsor?.open||0)+"/"+total+
+            " · Público "+(current.categories?.public?.open||0)+"/"+total);
+          hint.className="v45-manage-summary";
+          display.append(hint);
         }
 
         if (!currentSettings.archived && currentSettings.status!=="completed" && isSuperAdmin) {

@@ -283,6 +283,7 @@
 <link rel="stylesheet" href="./tla-v22.css">
 
       <link rel="stylesheet" href="./tla-v42-compact.css">
+  <link rel="stylesheet" href="./tla-v45-premium.css">
 </head>
 
 
@@ -643,14 +644,6 @@
         <div class="grid">
 
           <div class="field">
-            <label for="ev-slug">
-              Identificador URL
-            </label>
-            <input id="ev-slug"
-                   placeholder="Gerado automaticamente">
-          </div>
-
-          <div class="field">
             <label for="ev-date">
               Data do evento *
             </label>
@@ -706,6 +699,25 @@
               Sponsors
             </label>
             <textarea id="ev-sponsors"></textarea>
+          </div>
+
+          <div class="field">
+            <label for="ev-fee-select">Taxa de inscrição · Público</label>
+            <select id="ev-fee-select">
+              <option value="">Selecione a taxa</option>
+              <option value="10">10k</option>
+              <option value="15">15k</option>
+              <option value="20">20k</option>
+              <option value="25">25k</option>
+              <option value="30">30k</option>
+              <option value="custom">Outro valor</option>
+            </select>
+            <label id="ev-fee-custom-wrap" for="ev-fee-custom" hidden>
+              Outro valor (em milhares de moedas, k)
+              <input id="ev-fee-custom" type="number" min="1" max="10000" step="1"
+                     inputmode="numeric" placeholder="Ex.: 12 para 12k">
+            </label>
+            <p class="muted">Valor apenas informativo para inscrições Público. O portal não cobra nem verifica pagamentos.</p>
           </div>
 
           <div class="field">
@@ -826,6 +838,13 @@ let activeRoundEvent = null;
 
 function optionalValue(id) {
   return $(id).value.trim() || null;
+}
+
+function shortDateBR(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value||""))) return value||"—";
+  const [year,month,day]=value.split("-");
+  const months=["Jan.","Fev.","Mar.","Abr.","Mai.","Jun.","Jul.","Ago.","Set.","Out.","Nov.","Dez."];
+  return Number(day)+" "+months[Number(month)-1]+" "+year.slice(-2);
 }
 
 function slugify(value) {
@@ -1380,6 +1399,15 @@ async function loadAdminAccounts() {
       }
       card.append(actions);
     }
+    // Each account starts collapsed; the summary remains visible at all times.
+    const folded = document.createElement("details");
+    folded.className = "v45-admin-folded";
+    const caption = document.createElement("summary");
+    caption.textContent = (account.display_name || account.username || "Administrador") +
+      " · " + (stateLabels[account.account_status] || account.account_status);
+    folded.append(caption);
+    while (card.firstChild) folded.append(card.firstChild);
+    card.append(folded);
     area.appendChild(card);
   }
 }
@@ -1792,7 +1820,7 @@ async function loadAdminEvents() {
         ? "Arquivado"
         : (labels[event.event_status] ||
            event.event_status)}` +
-      ` | Data: ${event.event_date || "—"}`;
+      ` | Data: ${shortDateBR(event.event_date)}`;
 
     const stats = document.createElement("p");
     stats.textContent =
@@ -1802,6 +1830,7 @@ async function loadAdminEvents() {
     const identifier = document.createElement("p");
     identifier.textContent =
       `Identificador: ${event.event_slug}`;
+    identifier.hidden = true; // Visible only under Super Admin event details.
 
     card.append(title, details, stats, identifier);
 
@@ -2222,14 +2251,11 @@ refreshRoundPanel = async () => {
 
       for (const registration of registrations) {
         const item = document.createElement("article");
-        item.className = "round-row";
+        item.className = "round-row v45-participant";
 
         const name = document.createElement("h4");
         name.textContent =
-          registration.participant_name +
-          " — " +
-          (categoryLabels[registration.category] ||
-            registration.category);
+          registration.participant_name;
 
         const details = document.createElement("p");
         details.textContent =
@@ -2238,12 +2264,14 @@ refreshRoundPanel = async () => {
           ` | Posição ${registration.position}`;
 
         const status = document.createElement("p");
+        status.className="v45-status v45-status-"+registration.status;
         status.textContent =
-          "Estado: " +
-          (statusLabels[registration.status] ||
-            registration.status);
+          statusLabels[registration.status] || registration.status;
 
-        item.append(name, details, status);
+        const categoryBadge=document.createElement("span");
+        categoryBadge.className="v45-participant-category v45-cat-"+registration.category;
+        categoryBadge.textContent=categoryLabels[registration.category]||registration.category;
+        item.append(name, categoryBadge, details, status);
 
         if (registration.flagged) {
           const warning = document.createElement("p");
@@ -2532,146 +2560,82 @@ if (
       );
     }
 
-    // CONVERTER VAGAS RESERVADAS
-    // APENAS EM EVENTOS ABERTOS
-
-    if (
-      !event.archived &&
-      event.event_status === "open" &&
-      Number(event.rounds_count) > 0
-    ) {
+    // V4.5: Liberar TODAS as vagas livres TLA/Sponsor de um grupo,
+    // excluindo inscrições pendentes e confirmadas, num único comando.
+    if (!event.archived && event.event_status === "open" &&
+        Number(event.rounds_count) > 0) {
       const section = document.createElement("details");
-
-      section.style.marginTop = "16px";
-
+      section.className = "v45-release-section";
       const summary = document.createElement("summary");
-      summary.textContent =
-        "Converter vagas TLA/Sponsor para Público";
+      summary.textContent = "Liberar vagas TLA/Sponsor para Público";
+      const listOfGroups = document.createElement("div");
+      listOfGroups.className = "v45-release-groups";
+      section.append(summary, listOfGroups);
 
-      const slotList = document.createElement("div");
-      slotList.style.marginTop = "16px";
-
-      section.append(summary, slotList);
-
-      async function loadReservedSlots() {
-        slotList.textContent =
-          "A consultar vagas reservadas...";
-
-        const { data, error } = await supabase.rpc(
-          "tla_admin_free_reserved_slots",
-          {
-            p_event_id: event.event_id
-          }
-        );
-
-        if (error) {
-          slotList.textContent = error.message;
+      async function renderReleaseGroups() {
+        listOfGroups.textContent = "Consultando vagas livres...";
+        const {data,error} = await supabase.rpc(
+          "tla_v45_release_group_summary",{p_event_id:event.event_id});
+        if(error || !Array.isArray(data)) {
+          listOfGroups.textContent = error?.message || "Erro ao consultar vagas.";
           return;
         }
+        listOfGroups.replaceChildren();
+        const availableTotal = data.reduce((sum,g) =>
+          sum + Number(g.tla_free||0) + Number(g.sponsor_free||0),0);
+        const info=document.createElement("p");
+        info.className="muted";
+        info.textContent="Vagas TLA/Sponsor disponíveis para liberar: "+availableTotal+
+          ". Apenas posições livres serão convertidas; inscrições ativas ficam protegidas.";
+        listOfGroups.append(info);
 
-        slotList.replaceChildren();
-
-        const slots = Array.isArray(data) ? data : [];
-
-        if (slots.length === 0) {
-          slotList.textContent =
-            "Não existem vagas reservadas livres.";
-          return;
-        }
-
-        for (const slot of slots) {
-          const row = document.createElement("div");
-
-          row.style.cssText =
-            "display:flex;flex-wrap:wrap;" +
-            "align-items:center;" +
-            "justify-content:space-between;" +
-            "gap:12px;padding:12px 0;" +
-            "border-bottom:1px solid #30405b;";
-
-          const description =
-            document.createElement("span");
-
-          const categoryLabel =
-            slot.category === "tla"
-              ? "TLA"
-              : "Sponsor";
-
-          description.textContent =
-            `Grupo ${slot.round_number}` +
-            ` · Posição ${slot.position}` +
-            ` · ${categoryLabel}`;
-
-          const button =
-            document.createElement("button");
-
-          button.type = "button";
-          button.className = "secondary";
-          button.textContent = "Libertar para Público";
-
-          button.addEventListener("click", async () => {
-            if (!confirm(
-              `Converter a posição ${slot.position} ` +
-              `da Grupo ${slot.round_number}, ` +
-              `atualmente ${categoryLabel}, ` +
-              `numa vaga Público?\n\n` +
-              "Esta operação não deve ser " +
-              "utilizada para participantes inscritos."
-            )) return;
-
-            button.disabled = true;
-
-            operationMessage.classList.remove("success");
-            operationMessage.textContent =
-              "A converter vaga...";
-
-            try {
-              const { data: result, error: saveError } =
-                await supabase.rpc(
-                  "tla_admin_operate",
-                  {
-                    p_event_id: event.event_id,
-                    p_operation: "release",
-                    p_slot_id: slot.slot_id
-                  }
-                );
-
-              if (saveError) {
-                throw new Error(saveError.message);
-              }
-
-              if (result?.success !== true) {
-                throw new Error(
-                  "Conversão não confirmada."
-                );
-              }
-
-              operationMessage.textContent =
-                "Vaga convertida para Público.";
+        for(const group of data) {
+          const count=Number(group.tla_free||0)+Number(group.sponsor_free||0);
+          const line=document.createElement("div");
+          line.className="v45-release-row";
+          const label=document.createElement("div");
+          label.textContent="Grupo "+group.round_number+" · "+
+            "TLA "+group.tla_free+" · Sponsor "+group.sponsor_free+
+            " · Público livre "+group.public_free;
+          const action=document.createElement("button");
+          action.type="button";
+          action.className=count>0?"v45-gold":"secondary";
+          action.textContent=count>0
+            ?"Liberar "+count+" vaga(s) para Público"
+            :"Sem vagas para liberar";
+          action.disabled=count===0;
+          action.addEventListener("click",async()=>{
+            if(!confirm("Liberar "+count+" vaga(s) TLA/Sponsor para Público no Grupo "+
+              group.round_number+"?\n\nSomente vagas livres serão liberadas. "+
+              "Esta operação não poderá ser desfeita automaticamente."))return;
+            action.disabled=true;
+            operationMessage.textContent="Liberando vagas do Grupo "+group.round_number+"...";
+            try{
+              const {data:result,error:saveError}=await supabase.rpc(
+                "tla_v45_release_group",{
+                  p_event_id:event.event_id,p_round_id:group.round_id
+                });
+              if(saveError||result?.success!==true)throw new Error(
+                saveError?.message||"Liberação não confirmada.");
+              operationMessage.textContent=result.released+
+                " vaga(s) liberada(s) para Público no Grupo "+group.round_number+".";
               operationMessage.classList.add("success");
-
-              await loadReservedSlots();
-
-            } catch (error) {
-              operationMessage.textContent =
-                error.message ||
-                "Não foi possível converter a vaga.";
-
-              button.disabled = false;
+              await renderReleaseGroups();
+              if(typeof refreshRoundPanel==="function")await refreshRoundPanel();
+            }catch(error){
+              operationMessage.textContent=error.message||"Erro ao liberar vagas.";
+              action.disabled=false;
             }
           });
-
-          row.append(description, button);
-          slotList.append(row);
+          line.append(label,action);
+          listOfGroups.append(line);
         }
+        if(data.length===0)listOfGroups.append(
+          document.createTextNode("Não existem grupos configurados."));
       }
-
-      section.addEventListener("toggle", () => {
-        if (section.open) {
-          loadReservedSlots();
-        }
+      section.addEventListener("toggle",()=>{
+        if(section.open)renderReleaseGroups();
       });
-
       finalOperations.append(section);
     }
 
@@ -2709,6 +2673,14 @@ $("cancel-event").addEventListener(
   }
 );
 
+$("ev-fee-select").addEventListener("change",()=>{
+  const custom=$("ev-fee-select").value==="custom";
+  $("ev-fee-custom-wrap").hidden=!custom;
+  $("ev-fee-custom").required=custom;
+  if (!custom) $("ev-fee-custom").value="";
+});
+
+
 $("event-form").addEventListener(
   "submit",
   async event => {
@@ -2720,8 +2692,17 @@ $("event-form").addEventListener(
 
     try {
       const name = $("ev-name").value.trim();
-      const slug =
-        $("ev-slug").value.trim() || slugify(name);
+      const randomSuffix = [...crypto.getRandomValues(new Uint8Array(3))]
+        .map(n => n.toString(16).padStart(2,"0")).join("");
+      const slug = (slugify(name).slice(0,90).replace(/-+$/,"") || "evento") + "-" + randomSuffix;
+      const feeK = $("ev-fee-select").value === "custom"
+        ? Number($("ev-fee-custom").value)
+        : Number($("ev-fee-select").value);
+      if (!Number.isInteger(feeK) || feeK < 1 || feeK > 10000) {
+        $("ev-fee-select").closest("details").open = true;
+        $("ev-fee-select").focus();
+        throw new Error("Selecione uma taxa de inscrição válida.");
+      }
 
       if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
         throw new Error(
@@ -2741,11 +2722,12 @@ $("event-form").addEventListener(
         p_prize_description: optionalValue("ev-prize"),
         p_sponsors: optionalValue("ev-sponsors"),
         p_rules: optionalValue("ev-rules"),
-        p_whatsapp_url: optionalValue("ev-whatsapp")
+        p_whatsapp_url: optionalValue("ev-whatsapp"),
+        p_registration_fee_coins: feeK * 1000
       };
 
       const { data, error } = await supabase.rpc(
-        "tla_create_event",
+        "tla_v45_create_event",
         params
       );
 

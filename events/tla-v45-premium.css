@@ -1,0 +1,289 @@
+/* TLA Events V4.5 — compact premium design.
+   Reference: purple / gold cards with restrained neon accents.
+   Keep true green for success and red for destructive/closed status. */
+
+:root{
+ --v45-ink:#140d2a;
+ --v45-panel:#1c1534;
+ --v45-purple:#8648ca;
+ --v45-border:#70449e;
+ --v45-gold:#efc56e;
+ --v45-gold-strong:#ffda8b;
+ --v45-green:#78e6b6;
+ --v45-red:#ff9daf;
+}
+#content .v45-group{
+ display:grid;
+ grid-template-columns:minmax(135px,.52fr) minmax(0,2fr);
+ grid-template-areas:"head categories" "time categories";
+ gap:5px 13px;
+ align-items:center;
+ padding:13px 15px;
+ background:
+  radial-gradient(ellipse at 99% 100%,rgba(153,47,196,.11),transparent 50%),
+  linear-gradient(125deg,#21173b 0%,#18112d 65%,#21153a 100%);
+ border:1px solid #6f4097;
+ box-shadow:inset 0 1px rgba(255,255,255,.03);
+ border-radius:14px;
+}
+#content .v45-group .round-head{
+ grid-area:head;
+ margin:0;
+ display:flex;
+ flex-wrap:wrap;
+ align-items:center;
+ gap:6px 12px;
+}
+#content .v45-group .round-title{
+ color:#f6f3ff;
+ font-size:clamp(16px,1.8vw,20px);
+}
+#content .v45-group .round-time{
+ grid-area:time;
+ color:#b5a6cb;
+ display:grid;
+ gap:3px;
+ margin:0;
+ font-size:11px;
+ line-height:1.35;
+}
+#content .v45-group .categories{
+ grid-area:categories;
+ display:grid;
+ grid-template-columns:repeat(3,minmax(0,1fr));
+ gap:8px;
+}
+#content .v45-group .v45-category{
+ display:flex;
+ flex-direction:column;
+ align-items:center;
+ justify-content:center;
+ min-height:104px;
+ text-align:center;
+ padding:8px 7px!important;
+ gap:4px;
+ background:linear-gradient(145deg,#2c1e49,#1a1433);
+ border:1px solid #7647aa;
+ box-shadow:inset 0 1px rgba(255,255,255,.04);
+ border-radius:12px;
+}
+#content .v45-group .v45-cat-tla{
+ background:linear-gradient(135deg,#40205b,#211434);
+ border-color:#a04ee2;
+ box-shadow:inset 0 1px rgba(255,255,255,.06),
+    0 0 12px rgba(189,65,231,.12);
+}
+#content .v45-group .v45-cat-sponsor{border-color:#7951a0}
+#content .v45-group .v45-cat-public{border-color:#7854a6}
+#content .v45-group .category-name{
+ display:flex;
+ flex-wrap:wrap;
+ align-items:center;
+ justify-content:center;
+ gap:6px;
+ color:#fff4db;
+ font-size:12px;
+}
+#content .v45-group .v45-category-icon{
+ font-size:21px;
+ line-height:1;
+ color:#ebb35f;
+ font-weight:500;
+}
+#content .v45-group .v45-cat-sponsor .v45-category-icon,
+#content .v45-group .v45-cat-public .v45-category-icon{color:#d39cff}
+#content .v45-group .category-count{
+ font-size:25px;
+ margin:0;
+ font-variant-numeric:tabular-nums;
+ color:#fff;
+}
+#content .v45-group .category-count span{font-size:15px}
+#content .v45-group .category-caption{
+ font-size:10px;
+ margin:0;
+ color:#bcadcf;
+}
+#content .v45-group .badge{font-size:10px; padding:3px 8px;line-height:1.2}
+#content #registration-panel{
+ background:linear-gradient(150deg,#241839,#180f2d);
+ border:1px solid #7541a9;
+ box-shadow:0 10px 24px rgba(4,3,14,.12);
+}
+#content #registration-panel .section-heading h2{color:#fff;font-size:23px}
+#content #registration-form input,
+#content #registration-form select{
+ border:1px solid #6e459c!important;
+ background:#201637!important;
+ color:#f7f0ff!important;
+ border-radius:10px!important;
+ min-height:43px!important;
+}
+#content #registration-form input:focus,
+#content #registration-form select:focus{
+ border-color:#d97aff!important;
+ outline:2px solid rgba(192,91,241,.24)!important;
+}
+#content #registration-submit,#content #confirmation-submit,
+#content .catalog-action{
+ background:linear-gradient(105deg,#ffdf94,#e5af4d,#f6d280)!important;
+ color:#23192f!important;
+ border:1px solid #ffe4a0!important;
+ border-radius:11px!important;
+ font-weight:850!important;
+ box-shadow:0 3px 14px rgba(226,162,53,.13);
+}
+#content #registration-submit:hover,#content #confirmation-submit:hover{filter:brightness(1.05)}
+#content .v45-fee-notice{
+ padding:12px 14px;
+ margin:3px 0 8px;
+ border:1px solid #c69b48;
+ border-radius:10px;
+ color:#f8dfac;
+ background:#31241e;
+ font-size:13px;
+ line-height:1.5;
+}
+#content #registration-confirmation{
+ border-color:#794d9b!important;
+ background:#211735!important;
+}
+#content #registration-success{
+ border-radius:13px;
+}
+#content .v45-catalog-toolbar{display:flex;justify-content:flex-end;margin-bottom:12px}
+#content .v45-catalog-refresh{
+ background:#2b2045;
+ border-color:#8152bd;
+ border-radius:9px;
+ color:#f5e1ff;
+ padding:9px 13px;
+}
+#content .catalog-card{
+ border-color:#69418f;
+ background:linear-gradient(145deg,#241a3e,#140e2a);
+ border-radius:13px;
+}
+#admin-panel .event-card{
+ border-color:#694091;
+ background:linear-gradient(140deg,#211635,#151026);
+}
+#admin-panel .v45-admin-folded{margin:0;padding:9px 12px;border-color:#78519a;background:#1a1330}
+#admin-panel .v45-admin-folded summary{color:#fff4d8;font-size:14px}
+#admin-panel .v45-admin-folded > *:not(summary){margin:7px 0}
+#admin-panel .v45-participant{
+ display:grid;
+ grid-template-columns:minmax(150px,1.5fr) minmax(80px,.65fr)
+  minmax(170px,1.75fr) minmax(105px,.7fr);
+ align-items:center;
+ gap:8px 12px;
+ min-height:61px;
+ margin:5px 0;
+ padding:10px 12px;
+ background:linear-gradient(95deg,#25173b,#181128);
+ border:1px solid #624386;
+ border-radius:10px;
+}
+#admin-panel .v45-participant h4{margin:0;font-size:13px;color:#fff}
+#admin-panel .v45-participant p{margin:0;font-size:12px}
+#admin-panel .v45-participant .actions{grid-column:1/-1;margin:0;gap:6px}
+#admin-panel .v45-participant .actions button{padding:6px 11px;font-size:12px;min-height:30px}
+#admin-panel .v45-participant-category{
+ justify-self:start;
+ display:inline-flex;align-items:center;
+ padding:4px 11px;
+ font-size:12px;font-weight:750;
+ border-radius:999px;
+ background:#3a254a;border:1px solid #8a64b0;
+ color:#e7c8ff;
+}
+#admin-panel .v45-participant-category.v45-cat-tla{color:#ffe7a2;border-color:#c49b4f}
+#admin-panel .v45-participant-category.v45-cat-public{color:#f5f1ff}
+#admin-panel .v45-status{
+ justify-self:start;
+ display:inline-block;
+ padding:5px 9px;
+ border-radius:999px;
+ color:#efc66c;
+ background:#3a2a27;
+ border:1px solid #a68b60;
+ font-weight:700;
+}
+#admin-panel .v45-status-confirmed{color:#7ee9ac;background:#143a2f;border-color:#248553}
+#admin-panel .v45-status-rejected,#admin-panel .v45-status-cancelled{
+ color:#ffc0cc;background:#44222e;border-color:#a55164;
+}
+#admin-panel .tla-v42-management .tla-v42-button-grid{
+ display:flex;flex-wrap:wrap;gap:7px;
+}
+#admin-panel .tla-v42-button-grid button{
+ min-height:35px;
+ font-size:12px;
+ padding:8px 12px;
+ background:#301f4b;
+ color:#f5edff;
+ border:1px solid #8154ab;
+ box-shadow:none;
+}
+#admin-panel .tla-v42-button-grid .v45-gold,
+#admin-panel .v45-gold{
+ background:linear-gradient(120deg,#ffe39a,#e7b554);
+ color:#21152c;
+ border:1px solid #f7d27b;
+}
+#admin-panel .tla-v42-button-grid .v45-red{
+ background:#3d1c34;
+ color:#ffb6c8;
+ border:1px solid #a75476;
+}
+#admin-panel .v45-manage-summary{font-size:12px;color:#c7acd9}
+#admin-panel .v45-release-section{margin:7px 0;padding:11px}
+#admin-panel .v45-release-groups{display:grid;gap:7px;margin-top:8px}
+#admin-panel .v45-release-row{
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ flex-wrap:wrap;
+ gap:8px 12px;
+ padding:9px 11px;
+ border:1px solid #654783;
+ border-radius:9px;
+ background:#1b1431;
+ font-size:13px;
+}
+#admin-panel .v45-release-row button{font-size:12px;padding:8px 11px}
+#admin-panel .v45-super-slug{font-size:12px;color:#c7afda}
+@media (max-width:900px){
+ #admin-panel .v45-participant{
+  grid-template-columns:minmax(120px,1fr) minmax(60px,.6fr);
+ }
+ #admin-panel .v45-participant .actions{grid-column:1/-1}
+ #content .v45-group{grid-template-columns:1fr;grid-template-areas:"head" "time" "categories"}
+ #content .v45-group .round-time{display:flex;flex-wrap:wrap;gap:4px 15px}
+}
+@media (max-width:600px){
+ #content .v45-group{padding:10px!important;gap:7px}
+ #content .v45-group .categories{
+  display:grid!important;
+  grid-template-columns:repeat(3,minmax(0,1fr))!important;
+  gap:5px;
+ }
+ #content .v45-group .v45-category{
+  display:flex!important;
+  min-height:88px;
+  padding:6px 4px!important;
+  gap:3px;
+ }
+ #content .v45-group .category-name{font-size:10px;gap:3px}
+ #content .v45-group .v45-category-icon{font-size:17px}
+ #content .v45-group .category-count{font-size:20px;text-align:center}
+ #content .v45-group .category-count span{font-size:12px}
+ #content .v45-group .category-caption{font-size:9px}
+ #content .v45-group .badge{font-size:9px}
+ #admin-panel .v45-participant{padding:9px;gap:5px}
+ #admin-panel .v45-release-row button{width:100%}
+ #admin-panel .tla-v42-management .tla-v42-button-grid{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;
+ }
+ #admin-panel .tla-v42-button-grid button{width:100%}
+}
