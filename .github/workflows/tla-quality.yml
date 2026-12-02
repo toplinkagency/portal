@@ -286,3 +286,10 @@ jobs:
           assert.match(first,/newPassword\.length < 8/);
           console.log("TLA V4.4 source contract: PASS");
           NODE
+
+      - name: Validate V4.5 generated URLs, fees, release safety and responsive UI
+        run: |
+          node --check events/tla-v4-admin.js
+          node --check events/tla-v42-admin.js
+          node --check events/tla-v42-public.js
+          node tests/v45-contracts.cjs
