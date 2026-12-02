@@ -2250,14 +2250,11 @@ refreshRoundPanel = async () => {
 
       for (const registration of registrations) {
         const item = document.createElement("article");
-        item.className = "round-row";
+        item.className = "round-row v45-participant";
 
         const name = document.createElement("h4");
         name.textContent =
-          registration.participant_name +
-          " — " +
-          (categoryLabels[registration.category] ||
-            registration.category);
+          registration.participant_name;
 
         const details = document.createElement("p");
         details.textContent =
@@ -2266,12 +2263,14 @@ refreshRoundPanel = async () => {
           ` | Posição ${registration.position}`;
 
         const status = document.createElement("p");
+        status.className="v45-status v45-status-"+registration.status;
         status.textContent =
-          "Estado: " +
-          (statusLabels[registration.status] ||
-            registration.status);
+          statusLabels[registration.status] || registration.status;
 
-        item.append(name, details, status);
+        const categoryBadge=document.createElement("span");
+        categoryBadge.className="v45-participant-category v45-cat-"+registration.category;
+        categoryBadge.textContent=categoryLabels[registration.category]||registration.category;
+        item.append(name, categoryBadge, details, status);
 
         if (registration.flagged) {
           const warning = document.createElement("p");
