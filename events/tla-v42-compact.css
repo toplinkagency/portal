@@ -117,3 +117,37 @@ main .hero h1{font-size:clamp(28px,4vw,40px);margin:7px 0}
   #tla-security-confirmation{padding:10px}
   #tla-security-widget{overflow-x:auto}
 }
+
+/* V4.4 — visible approvals and restrained account self-management */
+#pending-review-notice.v44-pending-notice{
+  margin:12px 0 15px;
+  padding:12px 15px;
+  background:#2e2119;
+  border:1px solid #bc8844;
+  border-radius:11px;
+  color:#f7d797;
+}
+#pending-review-notice[hidden]{display:none!important}
+#pending-review-notice strong{display:block;font-size:15px;margin-bottom:5px}
+#pending-review-notice p{margin:4px 0;font-size:13px}
+#admin-events .v44-pending-badge{
+  display:block;
+  width:fit-content;
+  margin:7px 0 10px;
+  border:1px solid #b78a43;
+  border-radius:8px;
+  background:#443019;
+  color:#ffe09e;
+  font-weight:750;
+  padding:7px 11px;
+  font-size:12px;
+}
+#admin-events .v44-pending-badge:hover{background:#58401f}
+#own-account-panel{padding:12px 16px}
+#own-account-panel details{padding:11px 14px}
+#own-account-panel form{max-width:660px}
+#own-account-panel button{padding:9px 14px}
+@media(max-width:600px){
+  #admin-events .v44-pending-badge{width:100%}
+  #own-account-panel{padding:10px}
+}

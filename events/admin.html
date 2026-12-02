@@ -384,7 +384,7 @@
       <input id="first-new-password"
              type="password"
              autocomplete="new-password"
-             minlength="12" maxlength="72"
+             minlength="8" maxlength="72"
              required>
     </div>
 
@@ -395,7 +395,7 @@
       <input id="first-confirm-password"
              type="password"
              autocomplete="new-password"
-             minlength="12" maxlength="72"
+             minlength="8" maxlength="72"
              required>
     </div>
 
@@ -434,6 +434,44 @@
 </div>
 
     </section>
+
+<!-- DEFINIÇÕES PRÓPRIAS — Super Admin e Administrador -->
+<section class="panel" id="own-account-panel">
+  <details id="own-account-details">
+    <summary>Minha conta · Alterar nome e palavra-passe</summary>
+    <p class="muted">O nome apresentado pode ser alterado. O username de login mantém-se igual.</p>
+    <form id="own-name-form">
+      <div class="field">
+        <label for="own-name">Nome do administrador</label>
+        <input id="own-name" type="text" minlength="3" maxlength="80"
+               autocomplete="name" required>
+      </div>
+      <button id="own-name-save" type="submit">Guardar nome</button>
+      <p id="own-name-feedback" class="message" role="status"></p>
+    </form>
+    <form id="own-password-form" style="margin-top:20px">
+      <h3>Alterar palavra-passe</h3>
+      <p class="muted">Mínimo de 8 caracteres. É necessário introduzir a palavra-passe atual.</p>
+      <div class="field">
+        <label for="own-current-password">Palavra-passe atual</label>
+        <input id="own-current-password" type="password"
+               autocomplete="current-password" required>
+      </div>
+      <div class="field">
+        <label for="own-new-password">Nova palavra-passe</label>
+        <input id="own-new-password" type="password" minlength="8" maxlength="72"
+               autocomplete="new-password" required>
+      </div>
+      <div class="field">
+        <label for="own-confirm-password">Confirmar nova palavra-passe</label>
+        <input id="own-confirm-password" type="password" minlength="8" maxlength="72"
+               autocomplete="new-password" required>
+      </div>
+      <button id="own-password-save" type="submit">Atualizar palavra-passe</button>
+      <p id="own-password-feedback" class="message" role="status"></p>
+    </form>
+  </details>
+</section>
 
 <!-- GESTAO DE ADMINISTRADORES V3 -->
 
@@ -491,7 +529,7 @@
         </label>
         <input id="admin-new-password"
                type="password"
-               required minlength="12" maxlength="72"
+               required minlength="8" maxlength="72"
                autocomplete="new-password">
       </div>
 
@@ -501,7 +539,7 @@
         </label>
         <input id="admin-new-confirm"
                type="password"
-               required minlength="12" maxlength="72"
+               required minlength="8" maxlength="72"
                autocomplete="new-password">
       </div>
     </div>
@@ -570,7 +608,10 @@
         </button>
       </div>
 
-      <p id="events-status" role="status">
+      <div id="pending-review-notice" class="v44-pending-notice"
+            role="status" aria-live="polite" hidden></div>
+
+       <p id="events-status" role="status">
         A carregar eventos...
       </p>
 
@@ -621,7 +662,7 @@
 
         <p class="muted">
           Fuso horário:
-          <strong>America/Sao_Paulo</strong>
+          <strong>Brasília (BRT)</strong>
           (horário de Brasília)
         </p>
 
@@ -816,6 +857,9 @@ function showLogin(message = "") {
 function showAdmin(user, admin) {
   $("admin-email").textContent =
     admin.display_name || "Conta administrativa";
+  $("own-name").value = admin.display_name || "";
+  $("own-name-feedback").textContent = "";
+  $("own-password-feedback").textContent = "";
 
   $("admin-role").textContent =
     admin.role === "super_admin"
@@ -1022,7 +1066,7 @@ $("first-password-form").addEventListener(
     if (
       next !== confirmation ||
       next === current ||
-      next.length < 12 ||
+      next.length < 8 ||
       next.length > 72
     ) {
       setMessage(
@@ -1377,10 +1421,10 @@ $("create-admin-form").addEventListener(
       return;
     }
 
-    if (password.length < 12 ||
+    if (password.length < 8 ||
         password.length > 72) {
       message.textContent =
-        "A palavra-passe deve ter entre 12 e 72 caracteres.";
+        "A palavra-passe deve ter entre 8 e 72 caracteres.";
       return;
     }
 
@@ -1646,6 +1690,60 @@ function addParticipantTools(
   });
 
   applyFilters();
+}
+
+// V4.4 — notificações de aprovações pendentes, por evento autorizado.
+async function refreshPendingSummary() {
+  const panel=$("admin-panel");
+  const notice=$("pending-review-notice");
+  if (panel.hidden || !notice) return;
+  const {data,error}=await supabase.rpc("tla_v44_pending_summary");
+  if (error || !Array.isArray(data)) {
+    // A falta de ligação nunca deve impedir a lista de eventos de carregar.
+    notice.hidden=false;
+    notice.textContent="Não foi possível verificar as aprovações pendentes. Clique em Atualizar eventos.";
+    return;
+  }
+  const total=data.reduce((sum,row)=>sum+Number(row.pending_count||0),0);
+  const reviewEvents=data.filter(row=>Number(row.pending_count)>0);
+  notice.replaceChildren();
+  notice.hidden=total===0;
+  if (total>0) {
+    const title=document.createElement("strong");
+    title.textContent="⏳ "+total+" inscrição(ões) aguardam aprovação";
+    notice.append(title);
+    for(const entry of reviewEvents) {
+      const row=document.createElement("p");
+      row.textContent=entry.event_name+": "+entry.pending_count+" pendente(s)";
+      notice.append(row);
+    }
+    const note=document.createElement("p");
+    note.textContent="Abra o evento e clique em Ver participantes para aprovar ou rejeitar.";
+    notice.append(note);
+  }
+
+  const counts=new Map(data.map(row=>[String(row.event_id),Number(row.pending_count)||0]));
+  for(const card of $("admin-events").querySelectorAll(".event-card[data-event-id]")) {
+    const count=counts.get(card.dataset.eventId)||0;
+    let badge=card.querySelector(".v44-pending-badge");
+    if (count===0) {badge?.remove();continue;}
+    if (!badge) {
+      badge=document.createElement("button");
+      badge.type="button";
+      badge.className="v44-pending-badge";
+      badge.setAttribute("aria-label","Ver inscrições pendentes");
+      const title=card.querySelector(":scope > h3");
+      title?.insertAdjacentElement("afterend",badge);
+      badge.addEventListener("click",()=>{
+        const participantButton=[...card.querySelectorAll("button")]
+          .find(button=>["Ver participantes","Ocultar participantes"].includes(
+            button.textContent.trim()));
+        if(participantButton?.textContent.trim()==="Ver participantes") participantButton.click();
+        if(participantButton) participantButton.scrollIntoView({behavior:"smooth",block:"center"});
+      });
+    }
+    badge.textContent="⏳ "+count+" participante(s) por aprovar";
+  }
 }
 
 async function loadAdminEvents() {
@@ -2238,6 +2336,7 @@ refreshRoundPanel = async () => {
                 }
 
                 await loadParticipants();
+                await refreshPendingSummary();
 
                 participantsMessage.textContent =
                   "Decisão guardada com sucesso.";
@@ -2583,6 +2682,7 @@ if (
 
     list.append(card);
   }
+  await refreshPendingSummary();
 }
 
 // ========================================
@@ -2987,6 +3087,75 @@ $("rounds-form").addEventListener(
 );
 
 // ========================================
+// V4.4 — AUTOGESTÃO DO PERFIL ADMINISTRATIVO
+// ========================================
+$("own-name-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const name = $("own-name").value.trim();
+  const button = $("own-name-save");
+  if (name.length < 3 || name.length > 80) {
+    setMessage("own-name-feedback", "O nome deve ter entre 3 e 80 caracteres.");
+    return;
+  }
+  button.disabled = true;
+  try {
+    const { data, error } = await supabase.rpc(
+      "tla_v44_update_own_name", { p_display_name: name }
+    );
+    if (error || data?.success !== true) {
+      throw new Error(error?.message || "A alteração do nome não foi confirmada.");
+    }
+    $("admin-email").textContent = data.display_name;
+    $("own-name").value = data.display_name;
+    setMessage("own-name-feedback", "Nome atualizado com sucesso.", true);
+    if (!$("accounts-panel").hidden) loadAdminAccounts();
+  } catch (error) {
+    setMessage("own-name-feedback", error.message || "Erro ao guardar o nome.");
+  } finally { button.disabled = false; }
+});
+
+$("own-password-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const current = $("own-current-password").value;
+  const next = $("own-new-password").value;
+  const confirmation = $("own-confirm-password").value;
+  const button = $("own-password-save");
+  if (next.length < 8 || next.length > 72 || next !== confirmation || next === current) {
+    setMessage("own-password-feedback",
+      "A palavra-passe deve ter 8 a 72 caracteres, ser diferente da anterior e coincidir com a confirmação.");
+    return;
+  }
+  button.disabled = true;
+  try {
+    // The existing Edge Function checks the current password against
+    // Supabase Auth, updates only the authenticated user and audits the action.
+    const { data, error } = await supabase.functions.invoke(
+      "tla-admin-change-password", {
+        body: {
+          current_password: current,
+          new_password: next,
+          confirm_password: confirmation
+        }
+      }
+    );
+    if (error || data?.success !== true) {
+      throw new Error(data?.error || "A palavra-passe não foi alterada. Verifique a atual e a política de segurança.");
+    }
+    $("own-password-form").reset();
+    await supabase.auth.signOut();
+    showLogin("Palavra-passe alterada. Entre novamente com a nova palavra-passe.");
+  } catch (error) {
+    setMessage("own-password-feedback",
+      error.message || "Não foi possível alterar a palavra-passe. Confirme a palavra-passe atual.");
+  } finally {
+    $("own-current-password").value = "";
+    $("own-new-password").value = "";
+    $("own-confirm-password").value = "";
+    button.disabled = false;
+  }
+});
+
+// ========================================
 // ATUALIZACAO E SESSAO
 // ========================================
 
@@ -2994,6 +3163,15 @@ $("reload-events").addEventListener(
   "click",
   loadAdminEvents
 );
+
+// Atualizar apenas as notificações ao regressar ao painel, sem
+// recarregar ou recolher o formulário de participantes.
+document.addEventListener("visibilitychange",()=>{
+  if (!document.hidden && !$("admin-panel").hidden) refreshPendingSummary();
+});
+setInterval(()=>{
+  if (!document.hidden && !$("admin-panel").hidden) refreshPendingSummary();
+},60000);
 
 async function initialize() {
   try {

@@ -98,13 +98,16 @@
     if (submit) submit.disabled=!allowed;
     const checkbox = $("registration-rules-consent");
     if (checkbox) checkbox.required=allowed;
-    // Registration and regulations are above the potentially long group list.
+    // Availability goes BEFORE the registration form, as requested.
+    // Preview the first three groups to keep the form within easy reach.
     const stats=document.querySelector("#content .stats");
+    const groupsSection=$("rounds")?.closest("section");
     const ruleBox=$("event-rules");
     if (stats) {
       stats.after(notice);
-      if (ruleBox) notice.after(ruleBox);
-      (ruleBox||notice).after(panel);
+      if (groupsSection) notice.after(groupsSection);
+      if (ruleBox) (groupsSection||notice).after(ruleBox);
+      (ruleBox||groupsSection||notice).after(panel);
     }
     const groupList=$("rounds");
     if (groupList) {
