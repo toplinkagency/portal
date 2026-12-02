@@ -1165,7 +1165,8 @@ async function loadAdminAccounts() {
   for (const account of accounts) {
     const card = document.createElement("article");
     card.className = "event-card";
-    card.dataset.eventId = event.event_id;
+    // Administrative accounts are not events. Do not access an undefined "event" here.
+    card.dataset.accountId = account.user_id;
 
     const name = document.createElement("h3");
     name.textContent = account.display_name || account.username;
@@ -1260,6 +1261,80 @@ async function loadAdminAccounts() {
       });
 
       card.appendChild(button);
+    }
+
+    if (account.role === "organizer") {
+      const currentStatus = account.account_status;
+      const availableActions = [];
+      if (currentStatus === "active" || currentStatus === "pending_password") {
+        availableActions.push(["suspended", "Suspender"]);
+        availableActions.push(["blocked", "Bloquear"]);
+      } else if (currentStatus === "suspended") {
+        availableActions.push(["active", "Ativar"]);
+        availableActions.push(["blocked", "Bloquear"]);
+      } else if (currentStatus === "blocked") {
+        availableActions.push(["active", "Desbloquear / ativar"]);
+        availableActions.push(["suspended", "Suspender"]);
+      }
+      const actions = document.createElement("div");
+      actions.className = "actions";
+      actions.style.marginTop = "8px";
+      for (const [nextState, label] of availableActions) {
+        const actionButton = document.createElement("button");
+        actionButton.type = "button";
+        actionButton.className = "secondary";
+        actionButton.textContent = label;
+        if (nextState === "blocked") actionButton.classList.add("tla-danger");
+        actionButton.addEventListener("click", async () => {
+          const reason = prompt(
+            label + " a conta de " + (account.display_name || account.username) +
+            " (@"+account.username+")?\n\nDigite o motivo da alteração (mínimo 5 caracteres)."
+          );
+          if (reason === null) return;
+          const explanation = reason.trim();
+          if (explanation.length < 5 || explanation.length > 500) {
+            status.textContent = "O motivo deve ter entre 5 e 500 caracteres.";
+            return;
+          }
+          if (!confirm(
+            "Confirmar: "+label+"\n\nAdministrador: "+
+            (account.display_name || account.username)+"\nMotivo: "+explanation
+          )) return;
+          actionButton.disabled = true;
+          status.textContent = "A atualizar conta administrativa...";
+          try {
+            const {data: result,error: updateError} = await supabase.rpc(
+              "tla_v42_set_admin_status",
+              {
+                p_target_user_id:account.user_id,
+                p_next_status:nextState,
+                p_reason:explanation
+              }
+            );
+            if (updateError || result?.success !== true) {
+              throw new Error(updateError?.message ||
+                result?.error || "Não foi possível alterar a conta.");
+            }
+            await loadAdminAccounts();
+            $("accounts-message").textContent =
+              result.account_status === "pending_password"
+                ? "Conta reativada: aguarda a definição de uma nova palavra-passe."
+                : "Estado do administrador atualizado com sucesso.";
+          } catch (updateError) {
+            status.textContent = updateError.message ||
+              "Não foi possível atualizar a conta.";
+            actionButton.disabled = false;
+          }
+        });
+        actions.append(actionButton);
+      }
+      if (currentStatus === "pending_password") {
+        const note = document.createElement("p");
+        note.className = "muted";
+        note.textContent = "Esta conta só ficará ativa depois de definir a palavra-passe inicial.";
+        card.append(note);
+      }
+      card.append(actions);
     }
     area.appendChild(card);
   }
