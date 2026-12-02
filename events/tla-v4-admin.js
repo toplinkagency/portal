@@ -1,0 +1,210 @@
+/* TLA Events V4 — event management extension.
+ * Uses the authenticated Supabase client from admin.html.
+ * No global deployment side effects; every operation requires a user action.
+ */
+(() => {
+  "use strict";
+  const list = document.getElementById("admin-events");
+  if (!list) return;
+  const supabase = () => window.tlaV4Supabase;
+  const el = (tag, text, cls = "") => {
+    const node = document.createElement(tag);
+    if (text !== undefined && text !== null) node.textContent = text;
+    if (cls) node.className = cls;
+    return node;
+  };
+  const button = (text, handler, secondary = false) => {
+    const node = el("button", text, secondary ? "secondary" : "");
+    node.type = "button";
+    node.addEventListener("click", handler);
+    return node;
+  };
+  const field = (label, value, multiline) => {
+    const wrap = el("label");
+    wrap.style.cssText = "display:grid;gap:7px;margin:6px 0;";
+    wrap.append(el("span", label));
+    const input = document.createElement(multiline ? "textarea" : "input");
+    input.value = value || "";
+    input.maxLength = multiline ? 8000 : 500;
+    input.style.width = "100%";
+    wrap.append(input);
+    return { wrap, input };
+  };
+  async function rpc(name, params) {
+    const client = supabase();
+    if (!client) throw new Error("Sessão administrativa indisponível.");
+    const { data, error } = await client.rpc(name, params);
+    if (error) throw new Error(error.message || "Falha na base de dados.");
+    if (data?.success === false) throw new Error(data.error || "A operação não foi confirmada.");
+    return data;
+  }
+  async function mount(card) {
+    if (card.dataset.v4Mounted === "1") return;
+    const eventId = card.dataset.eventId;
+    if (!eventId) return;
+    card.dataset.v4Mounted = "1";
+    const details = el("details");
+    details.style.cssText = "margin:18px 0;border:1px solid #30405b;border-radius:12px;padding:14px;";
+    details.append(el("summary", "V4 · Configuração, permissões e auditoria"));
+    const area = el("div");
+    area.style.cssText = "display:grid;gap:14px;padding-top:14px;";
+    details.append(area);
+    card.append(details);
+    details.addEventListener("toggle", () => { if (details.open) render(); });
+
+    async function render() {
+      area.replaceChildren();
+      const info = el("p", "A carregar configuração...");
+      info.setAttribute("role", "status");
+      area.append(info);
+      let config;
+      try {
+        config = await rpc("tla_v4_get_event_settings", { p_event_id: eventId });
+      } catch (e) {
+        info.textContent = e.message;
+        return;
+      }
+      info.textContent = "Inscrições do evento: " +
+        (config.registration_enabled ? "ATIVADAS" : "DESATIVADAS") +
+        " · Rondas e categorias têm controlos independentes.";
+
+      if (!config.archived && ["draft","open","paused"].includes(config.status)) {
+        const enable = !config.registration_enabled;
+        const gate = button(enable ? "Ativar inscrições do evento" : "Desativar inscrições do evento", async () => {
+          if (!confirm((enable ? "Ativar" : "Desativar") +
+            " inscrições? É necessário abrir também o evento, a ronda e a categoria.")) return;
+          gate.disabled = true;
+          try {
+            await rpc("tla_v4_set_registration_enabled", {
+              p_event_id: eventId, p_enabled: enable
+            });
+            await render();
+          } catch (e) { info.textContent = e.message; gate.disabled = false; }
+        });
+        area.append(gate);
+      }
+
+      if (!config.archived && config.status !== "completed") {
+        const edit = el("details");
+        edit.append(el("summary", "Editar dados do evento"));
+        const form = el("form");
+        form.style.cssText = "display:grid;gap:12px;margin:12px 0;";
+        const fields = [
+          ["Nome do evento", "p_name", config.name, false],
+          ["Descrição", "p_description", config.description, true],
+          ["Organizador / Host", "p_host_name", config.host_name, false],
+          ["Poppo ID do Host", "p_host_poppo_id", config.host_poppo_id, false],
+          ["Premiação", "p_prize_description", config.prize_description, true],
+          ["Patrocinadores", "p_sponsors", config.sponsors, true],
+          ["Regras", "p_rules", config.rules, true],
+          ["Link WhatsApp", "p_whatsapp_url", config.whatsapp_url, false]
+        ];
+        const inputs = {};
+        for (const [label, key, value, multi] of fields) {
+          const f = field(label, value, multi);
+          inputs[key] = f.input;
+          if (key === "p_name") f.input.required = true;
+          form.append(f.wrap);
+        }
+        const submit = el("button", "Guardar informações");
+        submit.type = "submit";
+        form.append(submit);
+        form.addEventListener("submit", async ev => {
+          ev.preventDefault();
+          submit.disabled = true;
+          const values = { p_event_id: eventId };
+          for (const [key, inp] of Object.entries(inputs)) values[key] = inp.value.trim() || null;
+          try {
+            await rpc("tla_v4_update_event", values);
+            info.textContent = "Informações atualizadas. Atualiza a lista para ver o novo nome.";
+            await render();
+          } catch (e) { info.textContent = e.message; submit.disabled = false; }
+        });
+        edit.append(form);
+        area.append(edit);
+      }
+
+      if (document.getElementById("admin-role")?.textContent === "Super Administrador") {
+        const section = el("details");
+        section.append(el("summary", "Autorizações dos organizadores"));
+        const contents = el("div");
+        contents.style.marginTop = "12px";
+        section.append(contents);
+        section.addEventListener("toggle", async () => {
+          if (!section.open) return;
+          contents.textContent = "A consultar organizadores...";
+          try {
+            const organizers = await rpc("tla_v4_list_organizers", { p_event_id: eventId });
+            contents.replaceChildren();
+            if (!organizers.length) contents.append(el("p", "Ainda não existem organizadores."));
+            for (const person of organizers) {
+              const row = el("div");
+              row.style.cssText = "display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #30405b;";
+              const name = el("span");
+              const refreshLabel = () => {
+                name.textContent = (person.display_name || person.username) +
+                  (person.is_active ? "" : " (inativo)") +
+                  (person.assigned ? " — com acesso" : " — sem acesso");
+              };
+              refreshLabel();
+              const grant = button(person.assigned ? "Revogar acesso" : "Autorizar", async () => {
+                const allow = !person.assigned;
+                if (!confirm((allow ? "Autorizar " : "Revogar acesso de ") +
+                  (person.display_name || person.username) + "?")) return;
+                grant.disabled = true;
+                try {
+                  await rpc("tla_v4_set_organizer_access", {
+                    p_event_id: eventId, p_user_id: person.user_id, p_can_manage: allow
+                  });
+                  person.assigned = allow;
+                  refreshLabel();
+                  grant.textContent = allow ? "Revogar acesso" : "Autorizar";
+                } catch (e) { info.textContent = e.message; }
+                grant.disabled = !person.is_active && !person.assigned;
+              }, true);
+              grant.disabled = !person.is_active && !person.assigned;
+              row.append(name, grant);
+              contents.append(row);
+            }
+          } catch (e) { contents.textContent = e.message; }
+        });
+        area.append(section);
+      }
+
+      const audit = el("details");
+      audit.append(el("summary", "Histórico de auditoria"));
+      const log = el("div");
+      log.style.marginTop = "12px";
+      audit.append(log);
+      audit.addEventListener("toggle", async () => {
+        if (!audit.open) return;
+        log.textContent = "A carregar histórico...";
+        try {
+          const entries = await rpc("tla_v4_list_audit_logs", { p_event_id: eventId, p_limit: 50 });
+          log.replaceChildren();
+          if (!entries.length) log.append(el("p", "Sem alterações registadas."));
+          for (const entry of entries) {
+            log.append(el("p", new Date(entry.created_at).toLocaleString("pt-PT") +
+              " · " + entry.action + " · " + entry.actor));
+          }
+        } catch (e) { log.textContent = e.message; }
+      });
+      area.append(audit);
+    }
+  }
+
+  // The legacy screen rebuilds the list after every action.
+  let scheduled = false;
+  function decorate() {
+    scheduled = false;
+    for (const card of list.querySelectorAll(".event-card[data-event-id]")) {
+      mount(card);
+    }
+  }
+  new MutationObserver(() => {
+    if (scheduled) return;
+    scheduled = true;
+    queueMicrotask(decorate);
+  }).observe(list, { childList: true });
+  decorate();
+})();
