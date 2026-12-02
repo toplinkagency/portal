@@ -26,7 +26,7 @@
     const link=el("a","","Ler regulamento");
     link.href="#event-rules";
     link.style.cssText="text-decoration:underline;color:#efc66c;";
-    text.textContent="Li, li as regras e concordo com o regulamento do evento. Minha inscrição será definitiva. ";
+    text.textContent="Li e concordo com o regulamento do evento. Minha inscrição será definitiva. ";
     text.append(link);
     label.append(box,text);
     const parent = $("registration-submit")?.parentElement;
