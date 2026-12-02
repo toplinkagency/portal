@@ -190,6 +190,46 @@ GRANT EXECUTE ON FUNCTION public.tla_v45_management_summary(uuid) TO authenticat
 GRANT EXECUTE ON FUNCTION public.tla_v45_release_group_summary(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.tla_v45_release_group(uuid,uuid) TO authenticated;
 
+-- Keep a per-registration snapshot of the disclosed public fee for audit.
+ALTER TABLE public.registrations ADD COLUMN IF NOT EXISTS public_fee_coins_at_registration integer;
+COMMENT ON COLUMN public.registrations.public_fee_coins_at_registration IS
+ 'Informational public-category fee at the moment of registration; not payment evidence.';
+CREATE OR REPLACE FUNCTION public.tla_v42_register_with_consent(p_event_id uuid, p_round_id uuid, p_category text, p_name text, p_poppo_id text, p_flagged boolean, p_rules_accepted boolean)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+ v_registration jsonb;
+ v_rules text;
+ v_fee integer;
+ v_id uuid;
+BEGIN
+ IF p_rules_accepted IS DISTINCT FROM true THEN
+   RAISE EXCEPTION 'É obrigatório aceitar o regulamento';
+ END IF;
+
+ SELECT coalesce(nullif(btrim(e.rules),''),
+   'Uma inscrição ativa por ID Poppo em cada evento. Após a confirmação, não é possível alterar, cancelar ou trocar de grupo.')
+ , e.registration_fee_coins INTO v_rules,v_fee FROM public.events e WHERE id=p_event_id;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Evento não encontrado'; END IF;
+
+ v_registration := public.tla_register_internal(
+   p_event_id,p_round_id,p_category,p_name,p_poppo_id,p_flagged
+ );
+ v_id:=(v_registration->>'registration_id')::uuid;
+ UPDATE public.registrations SET
+   rules_accepted_at=now(),
+   rules_fingerprint=md5(v_rules),
+   public_fee_coins_at_registration=CASE WHEN lower(p_category)='public' THEN v_fee ELSE NULL END
+ WHERE id=v_id AND event_id=p_event_id;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Não foi possível registrar o consentimento'; END IF;
+ RETURN v_registration;
+END
+$function$
+;
+
 -- Append fee to existing snapshot and editing settings (keep all existing keys).
 CREATE OR REPLACE FUNCTION public.tla_get_event_snapshot(p_slug text)
  RETURNS jsonb
