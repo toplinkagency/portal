@@ -200,8 +200,8 @@ jobs:
           assert.doesNotMatch(accountList,/event\.event_id/);
           assert.match(accountList,/tla_v42_set_admin_status/);
           const eventList=admin.slice(admin.indexOf("async function loadAdminEvents()"),admin.indexOf("// CRIAR EVENTO",admin.indexOf("async function loadAdminEvents()")));
-          assert.match(eventList,/card\\.dataset\\.eventId = event\\.event_id/);
-          assert.match(adminScript,/\\.event-card\\[data-event-id\\]/);
+          assert.match(eventList,/card\.dataset\.eventId = event\.event_id/);
+          assert.match(adminScript,/\.event-card\[data-event-id\]/);
           assert.match(migration,/tla_v42_set_admin_status/);
           assert.match(admin,/tla-v42-compact\.css/);
           assert.match(api,/rules_accepted === true/);
