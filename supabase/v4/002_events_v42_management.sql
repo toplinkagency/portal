@@ -208,4 +208,69 @@ GRANT EXECUTE ON FUNCTION public.tla_v42_bulk_group_status(uuid,boolean) TO auth
 GRANT EXECUTE ON FUNCTION public.tla_v42_bulk_category(uuid,text,boolean) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.tla_v42_register_with_consent(uuid,uuid,text,text,text,boolean,boolean) TO service_role;
 
+-- All status changes are atomic with an audit record. Never change the sole
+-- Super Admin, including when authenticated callers manipulate RPC arguments.
+CREATE OR REPLACE FUNCTION public.tla_v42_set_admin_status(
+ p_target_user_id uuid,p_next_status text,p_reason text
+) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
+AS $v42$
+DECLARE
+ v_actor uuid := auth.uid();
+ v_role text;
+ v_previous text;
+ v_must_change boolean;
+ v_username text;
+ v_name text;
+ v_next text;
+ v_active boolean;
+ v_reason text := nullif(btrim(p_reason),'');
+BEGIN
+ IF v_actor IS NULL OR NOT EXISTS(
+   SELECT 1 FROM public.admin_users
+   WHERE user_id=v_actor AND role='super_admin' AND is_active=true
+     AND account_status='active' AND must_change_password=false
+ ) THEN
+   RAISE EXCEPTION 'Acesso exclusivo ao Super Administrador' USING ERRCODE='42501';
+ END IF;
+ IF p_target_user_id IS NULL OR p_target_user_id=v_actor
+    OR p_next_status IS NULL OR p_next_status NOT IN ('active','suspended','blocked')
+    OR length(coalesce(v_reason,'')) NOT BETWEEN 5 AND 500
+ THEN RAISE EXCEPTION 'Estado ou motivo inválido'; END IF;
+ SELECT role,account_status,must_change_password,username,display_name
+ INTO v_role,v_previous,v_must_change,v_username,v_name
+ FROM public.admin_users WHERE user_id=p_target_user_id FOR UPDATE;
+ IF NOT FOUND OR v_role<>'organizer' THEN
+   RAISE EXCEPTION 'Conta de administrador não elegível';
+ END IF;
+
+ IF p_next_status='active' THEN
+   -- Activation never bypasses a temporary password / mandatory password change.
+   v_next:= CASE WHEN v_must_change THEN 'pending_password' ELSE 'active' END;
+   v_active:=NOT v_must_change;
+ ELSE
+   v_next:=p_next_status;
+   v_active:=false;
+ END IF;
+ IF v_previous=v_next THEN
+   RETURN jsonb_build_object('success',true,'changed',false,
+       'account_status',v_next,'is_active',v_active);
+ END IF;
+
+ UPDATE public.admin_users
+ SET account_status=v_next,is_active=v_active
+ WHERE user_id=p_target_user_id AND role='organizer';
+ INSERT INTO public.audit_logs(actor_user_id,action,entity_type,entity_id,details)
+ VALUES(v_actor,'admin_status_changed','admin_user',p_target_user_id,
+   jsonb_build_object('username',v_username,'display_name',v_name,
+     'previous_status',v_previous,'new_status',v_next,
+     'is_active',v_active,'reason',v_reason));
+ RETURN jsonb_build_object('success',true,'changed',true,
+   'account_status',v_next,'is_active',v_active);
+END
+$v42$;
+
+REVOKE ALL ON FUNCTION public.tla_v42_set_admin_status(uuid,text,text) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.tla_v42_set_admin_status(uuid,text,text) TO authenticated;
+
 COMMIT;
