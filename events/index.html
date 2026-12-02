@@ -1279,6 +1279,32 @@ const CATALOG_API_URL =
     }
 
 
+function feeNoticeText(event) {
+  const coins=event?.registration_fee_coins;
+  if (coins == null || !Number.isInteger(Number(coins)) || Number(coins)<1000) {
+    return "Taxa de inscrição Público: valor ainda não informado pelo organizador. Verifique as condições antes de participar.";
+  }
+  const inK=Number(coins)/1000;
+  return "Taxa de inscrição Público: "+inK+"k moedas Poppo. "+
+    "O pagamento é combinado com o organizador; este portal NÃO processa nem confirma pagamentos.";
+}
+
+function updatePublicFeeNotice() {
+  const category=$("registration-category")?.value;
+  const roundId=$("registration-round")?.value;
+  const visible=Boolean(currentEvent && category==="public" && roundId);
+  const inline=$("public-fee-notice");
+  if (inline) {
+    inline.hidden=!visible;
+    if (visible) inline.textContent=feeNoticeText(currentEvent);
+  }
+  const final=$("confirm-fee-notice");
+  if (final) {
+    final.hidden=!visible;
+    if (visible) final.textContent=feeNoticeText(currentEvent);
+  }
+}
+
 function updateRegistrationRounds(event) {
   const select = $("registration-round");
   const categorySelect = $("registration-category");
@@ -1307,6 +1333,7 @@ function updateRegistrationRounds(event) {
   select.disabled = availableRounds === 0;
   select.value = "";
   $("registration-category-label").textContent = categoryNames[category] || category;
+  updatePublicFeeNotice();
 }
 function updateRegistrationCategories(event) {
   const select = $("registration-category");
@@ -1582,6 +1609,7 @@ async function refreshLiveAvailability() {
     categoryField.append(categoryInput);
     $("registration-round").closest("label").before(categoryField);
     categoryInput.addEventListener("change", () => updateRegistrationRounds(currentEvent));
+    $("registration-round").addEventListener("change", updatePublicFeeNotice);
     const registrationForm = $("registration-form");
     const confirmationPanel = $("registration-confirmation");
     const confirmationBack = $("confirmation-back");
@@ -1623,6 +1651,7 @@ async function refreshLiveAvailability() {
       $("confirm-poppo").textContent = poppo;
       $("confirm-round").textContent = selectedOption.textContent.trim();
       $("confirm-category").textContent = categoryNames[category] || category;
+      updatePublicFeeNotice();
 
       // Mostrar painel de confirmacao
       registrationForm.hidden = true;
