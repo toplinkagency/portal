@@ -71,6 +71,25 @@ BEGIN
  RETURN jsonb_build_object('success',true,'registration_fee_coins',p_fee_coins);
 END $f$;
 
+CREATE OR REPLACE FUNCTION public.tla_v45_update_event(
+ p_event_id uuid,p_name text,p_description text,p_host_name text,
+ p_host_poppo_id text,p_prize_description text,p_sponsors text,
+ p_rules text,p_whatsapp_url text,p_registration_fee_coins integer
+) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
+AS $f$
+DECLARE v_details jsonb;v_fee jsonb;
+BEGIN
+ v_details:=public.tla_v4_update_event(
+   p_event_id,p_name,p_description,p_host_name,p_host_poppo_id,
+   p_prize_description,p_sponsors,p_rules,p_whatsapp_url
+ );
+ v_fee:=public.tla_v45_set_registration_fee(p_event_id,p_registration_fee_coins);
+ IF v_details->>'success' <> 'true' OR v_fee->>'success' <> 'true' THEN
+   RAISE EXCEPTION 'Alteração de evento não confirmada'; END IF;
+ RETURN jsonb_build_object('success',true,'registration_fee_coins',p_registration_fee_coins);
+END $f$;
+
 CREATE OR REPLACE FUNCTION public.tla_v45_management_summary(p_event_id uuid)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
 AS $f$
@@ -160,11 +179,13 @@ END $f$;
 
 REVOKE ALL ON FUNCTION public.tla_v45_create_event(text,text,date,text,text,text,text,text,text,text,text,integer) FROM PUBLIC,anon;
 REVOKE ALL ON FUNCTION public.tla_v45_set_registration_fee(uuid,integer) FROM PUBLIC,anon;
+REVOKE ALL ON FUNCTION public.tla_v45_update_event(uuid,text,text,text,text,text,text,text,text,integer) FROM PUBLIC,anon;
 REVOKE ALL ON FUNCTION public.tla_v45_management_summary(uuid) FROM PUBLIC,anon;
 REVOKE ALL ON FUNCTION public.tla_v45_release_group_summary(uuid) FROM PUBLIC,anon;
 REVOKE ALL ON FUNCTION public.tla_v45_release_group(uuid,uuid) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.tla_v45_create_event(text,text,date,text,text,text,text,text,text,text,text,integer) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.tla_v45_set_registration_fee(uuid,integer) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.tla_v45_update_event(uuid,text,text,text,text,text,text,text,text,integer) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.tla_v45_management_summary(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.tla_v45_release_group_summary(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.tla_v45_release_group(uuid,uuid) TO authenticated;
