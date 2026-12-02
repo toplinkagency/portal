@@ -624,6 +624,10 @@
   class="catalog-section"
   hidden
 >
+  <div class="v45-catalog-toolbar">
+    <button id="catalog-refresh" class="refresh v45-catalog-refresh"
+      type="button">↻ Atualizar eventos</button>
+  </div>
   <div class="section-heading">
     <h2>Próximos eventos TLA</h2>
     <p>
@@ -768,7 +772,7 @@
       </label>
 
       <label style="display: grid; gap: 7px;">
-        <span>Selecione o grupo</span>
+        <span>Selecione o grupo e horário</span>
         <select
           id="registration-round"
           name="round_id"
@@ -790,6 +794,9 @@
           Público
         </strong>
       </div>
+
+      <p id="public-fee-notice" class="v45-fee-notice" hidden
+         role="status" aria-live="polite"></p>
 
       <div>
         <p style="margin-bottom: 12px;">
@@ -874,6 +881,7 @@
         Categoria:
         <strong id="confirm-category">Público</strong>
       </p>
+      <p id="confirm-fee-notice" class="v45-fee-notice" hidden></p>
 
     </div>
 
@@ -1109,23 +1117,25 @@ const CATALOG_API_URL =
       return node;
     }
 
+    const MONTHS_SHORT = ["Jan.","Fev.","Mar.","Abr.","Mai.","Jun.",
+      "Jul.","Ago.","Set.","Out.","Nov.","Dez."];
+
     function formatDateOnly(date) {
-      if (!date) return "—";
+      const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(date||""));
+      if (!match) return "—";
+      return Number(match[3])+" "+MONTHS_SHORT[Number(match[2])-1]+" "+match[1].slice(-2);
+    }
 
-      const parts = date.split("-").map(Number);
-      const value = new Date(Date.UTC(
-        parts[0],
-        parts[1] - 1,
-        parts[2],
-        12
-      ));
-
-      return new Intl.DateTimeFormat("pt-BR", {
-        day: "2-digit",
-        month: "long",
-        year: "numeric",
-        timeZone: "UTC"
-      }).format(value);
+    function formatGroupTime(stamp,timeZone) {
+      try {
+        const parts = new Intl.DateTimeFormat("en-US",{
+          timeZone:timeZone||"America/Sao_Paulo",day:"2-digit",month:"2-digit",
+          year:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"
+        }).formatToParts(new Date(stamp));
+        const get = type => parts.find(part=>part.type===type)?.value;
+        return Number(get("day"))+" "+MONTHS_SHORT[Number(get("month"))-1]+
+          " "+get("year")+" · "+get("hour")+":"+get("minute")+" BRT";
+      } catch { return "Horário indisponível"; }
     }
 
     function formatDateTime(date, timeZone) {
@@ -1164,7 +1174,7 @@ const CATALOG_API_URL =
     }
 
     function makeCategory(event, round, category) {
-      const card = element("div", "category");
+      const card = element("div", "category v45-category v45-cat-"+category.category);
       const total = Number(category.total) || 0;
       const available = Number(category.available) || 0;
       const [label, status] =
@@ -1195,12 +1205,16 @@ const CATALOG_API_URL =
         label
       );
 
+      const icon = element("span","v45-category-icon",
+        category.category==="tla"?"♛":category.category==="sponsor"?"◇":"♧");
+      icon.setAttribute("aria-hidden","true");
+      name.prepend(icon);
       card.append(name, count, subtitle, badge);
       return card;
     }
 
     function makeRound(event, round) {
-      const card = element("article", "card");
+      const card = element("article", "card v45-group");
 
       const head = element("div", "round-head");
       const title = element(
@@ -1214,7 +1228,7 @@ const CATALOG_API_URL =
         "badge " +
           (event.status === "open" &&
            round.status === "open" ? "open" : "closed"),
-        round.status === "open" ? "Aberta" : "Fechada"
+        round.status === "open" ? "Aberto" : "Fechado"
       );
 
       head.append(title, state);
@@ -1281,8 +1295,9 @@ function updateRegistrationRounds(event) {
     const canRegister = event.registration_enabled === true &&
       event.status === "open" && round.status === "open" &&
       slots?.registration_open === true && available > 0;
-    const label = "Grupo " + round.number +
-      (canRegister ? " — " + available + " vaga(s)" : " — Indisponível");
+    const label = "Grupo " + round.number + " · " +
+      formatGroupTime(round.start_time,event.timezone) +
+      (canRegister ? " · " + available + " vaga(s)" : " · Indisponível");
     const option = new Option(label, round.id);
     option.disabled = !canRegister;
     select.add(option);
@@ -2012,6 +2027,11 @@ document.addEventListener("visibilitychange", () => {
 });
 
 $("refresh").addEventListener("click", loadEvent);
+$("catalog-refresh").addEventListener("click", async()=>{
+  const btn=$("catalog-refresh");
+  btn.disabled=true;
+  try { await loadCatalog(); } finally { btn.disabled=false; }
+});
 
 if (slug) {
   $("catalog").hidden = true;
