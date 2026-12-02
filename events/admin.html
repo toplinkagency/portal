@@ -1681,6 +1681,8 @@ async function loadAdminEvents() {
   for (const event of events) {
     const card = document.createElement("article");
     card.className = "event-card";
+    // Required by the V4/V4.2 event-management extensions.
+    card.dataset.eventId = event.event_id;
     let refreshRoundPanel = null;
 
     const title = document.createElement("h3");
