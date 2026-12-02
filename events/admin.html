@@ -384,7 +384,7 @@
       <input id="first-new-password"
              type="password"
              autocomplete="new-password"
-             minlength="12" maxlength="72"
+             minlength="8" maxlength="72"
              required>
     </div>
 
@@ -395,7 +395,7 @@
       <input id="first-confirm-password"
              type="password"
              autocomplete="new-password"
-             minlength="12" maxlength="72"
+             minlength="8" maxlength="72"
              required>
     </div>
 
@@ -434,6 +434,44 @@
 </div>
 
     </section>
+
+<!-- DEFINIÇÕES PRÓPRIAS — Super Admin e Administrador -->
+<section class="panel" id="own-account-panel">
+  <details id="own-account-details">
+    <summary>Minha conta · Alterar nome e palavra-passe</summary>
+    <p class="muted">O nome apresentado pode ser alterado. O username de login mantém-se igual.</p>
+    <form id="own-name-form">
+      <div class="field">
+        <label for="own-name">Nome do administrador</label>
+        <input id="own-name" type="text" minlength="3" maxlength="80"
+               autocomplete="name" required>
+      </div>
+      <button id="own-name-save" type="submit">Guardar nome</button>
+      <p id="own-name-feedback" class="message" role="status"></p>
+    </form>
+    <form id="own-password-form" style="margin-top:20px">
+      <h3>Alterar palavra-passe</h3>
+      <p class="muted">Mínimo de 8 caracteres. É necessário introduzir a palavra-passe atual.</p>
+      <div class="field">
+        <label for="own-current-password">Palavra-passe atual</label>
+        <input id="own-current-password" type="password"
+               autocomplete="current-password" required>
+      </div>
+      <div class="field">
+        <label for="own-new-password">Nova palavra-passe</label>
+        <input id="own-new-password" type="password" minlength="8" maxlength="72"
+               autocomplete="new-password" required>
+      </div>
+      <div class="field">
+        <label for="own-confirm-password">Confirmar nova palavra-passe</label>
+        <input id="own-confirm-password" type="password" minlength="8" maxlength="72"
+               autocomplete="new-password" required>
+      </div>
+      <button id="own-password-save" type="submit">Atualizar palavra-passe</button>
+      <p id="own-password-feedback" class="message" role="status"></p>
+    </form>
+  </details>
+</section>
 
 <!-- GESTAO DE ADMINISTRADORES V3 -->
 
@@ -491,7 +529,7 @@
         </label>
         <input id="admin-new-password"
                type="password"
-               required minlength="12" maxlength="72"
+               required minlength="8" maxlength="72"
                autocomplete="new-password">
       </div>
 
@@ -501,7 +539,7 @@
         </label>
         <input id="admin-new-confirm"
                type="password"
-               required minlength="12" maxlength="72"
+               required minlength="8" maxlength="72"
                autocomplete="new-password">
       </div>
     </div>
@@ -570,7 +608,10 @@
         </button>
       </div>
 
-      <p id="events-status" role="status">
+      <div id="pending-review-notice" class="v44-pending-notice"
+            role="status" aria-live="polite" hidden></div>
+
+       <p id="events-status" role="status">
         A carregar eventos...
       </p>
 
@@ -621,7 +662,7 @@
 
         <p class="muted">
           Fuso horário:
-          <strong>America/Sao_Paulo</strong>
+          <strong>Brasília (BRT)</strong>
           (horário de Brasília)
         </p>
 
@@ -816,6 +857,9 @@ function showLogin(message = "") {
 function showAdmin(user, admin) {
   $("admin-email").textContent =
     admin.display_name || "Conta administrativa";
+  $("own-name").value = admin.display_name || "";
+  $("own-name-feedback").textContent = "";
+  $("own-password-feedback").textContent = "";
 
   $("admin-role").textContent =
     admin.role === "super_admin"
@@ -1022,7 +1066,7 @@ $("first-password-form").addEventListener(
     if (
       next !== confirmation ||
       next === current ||
-      next.length < 12 ||
+      next.length < 8 ||
       next.length > 72
     ) {
       setMessage(
@@ -1377,10 +1421,10 @@ $("create-admin-form").addEventListener(
       return;
     }
 
-    if (password.length < 12 ||
+    if (password.length < 8 ||
         password.length > 72) {
       message.textContent =
-        "A palavra-passe deve ter entre 12 e 72 caracteres.";
+        "A palavra-passe deve ter entre 8 e 72 caracteres.";
       return;
     }
 
