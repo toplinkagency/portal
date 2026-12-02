@@ -151,6 +151,12 @@ jobs:
       - name: Check TLA V4 JavaScript
         run: node --check events/tla-v4-admin.js
 
+      - name: Validate automatic round generator (V4.1)
+        run: |
+          node --check events/tla-rounds-generator.js
+          node --check events/tla-rounds-ui.js
+          node tests/rounds-generator.test.cjs
+
       - name: Verify V4 source contracts
         run: |
           node <<'NODE'

@@ -753,6 +753,8 @@
   </div>
 </main>
 
+<script src="./tla-rounds-generator.js"></script>
+<script src="./tla-rounds-ui.js" defer></script>
 <script type="module">
 
 import { createClient } from
@@ -2817,10 +2819,10 @@ return new Date(timestamp).toISOString().replace(/\.\d{3}Z$/, "+00:00");
 function addRoundRow(defaultDate = "") {
   const container = $("rounds-list");
 
-  if (container.children.length >= 200) {
+  if (container.children.length >= 20) {
     setMessage(
       "rounds-message",
-      "Máximo de 200 rondas por evento."
+      "Máximo de 20 rondas por evento."
     );
     return;
   }
@@ -2933,9 +2935,9 @@ $("rounds-form").addEventListener(
           .querySelectorAll(".round-row")
       ];
 
-      if (rows.length === 0) {
+      if (rows.length === 0 || rows.length > 20) {
         throw new Error(
-          "Adicione pelo menos uma ronda."
+          "O evento deve conter entre 1 e 20 rondas."
         );
       }
 
