@@ -1692,6 +1692,60 @@ function addParticipantTools(
   applyFilters();
 }
 
+// V4.4 — notificações de aprovações pendentes, por evento autorizado.
+async function refreshPendingSummary() {
+  const panel=$("admin-panel");
+  const notice=$("pending-review-notice");
+  if (panel.hidden || !notice) return;
+  const {data,error}=await supabase.rpc("tla_v44_pending_summary");
+  if (error || !Array.isArray(data)) {
+    // A falta de ligação nunca deve impedir a lista de eventos de carregar.
+    notice.hidden=false;
+    notice.textContent="Não foi possível verificar as aprovações pendentes. Clique em Atualizar eventos.";
+    return;
+  }
+  const total=data.reduce((sum,row)=>sum+Number(row.pending_count||0),0);
+  const reviewEvents=data.filter(row=>Number(row.pending_count)>0);
+  notice.replaceChildren();
+  notice.hidden=total===0;
+  if (total>0) {
+    const title=document.createElement("strong");
+    title.textContent="⏳ "+total+" inscrição(ões) aguardam aprovação";
+    notice.append(title);
+    for(const entry of reviewEvents) {
+      const row=document.createElement("p");
+      row.textContent=entry.event_name+": "+entry.pending_count+" pendente(s)";
+      notice.append(row);
+    }
+    const note=document.createElement("p");
+    note.textContent="Abra o evento e clique em Ver participantes para aprovar ou rejeitar.";
+    notice.append(note);
+  }
+
+  const counts=new Map(data.map(row=>[String(row.event_id),Number(row.pending_count)||0]));
+  for(const card of $("admin-events").querySelectorAll(".event-card[data-event-id]")) {
+    const count=counts.get(card.dataset.eventId)||0;
+    let badge=card.querySelector(".v44-pending-badge");
+    if (count===0) {badge?.remove();continue;}
+    if (!badge) {
+      badge=document.createElement("button");
+      badge.type="button";
+      badge.className="v44-pending-badge";
+      badge.setAttribute("aria-label","Ver inscrições pendentes");
+      const title=card.querySelector(":scope > h3");
+      title?.insertAdjacentElement("afterend",badge);
+      badge.addEventListener("click",()=>{
+        const participantButton=[...card.querySelectorAll("button")]
+          .find(button=>["Ver participantes","Ocultar participantes"].includes(
+            button.textContent.trim()));
+        if(participantButton?.textContent.trim()==="Ver participantes") participantButton.click();
+        if(participantButton) participantButton.scrollIntoView({behavior:"smooth",block:"center"});
+      });
+    }
+    badge.textContent="⏳ "+count+" participante(s) por aprovar";
+  }
+}
+
 async function loadAdminEvents() {
   const list = $("admin-events");
   list.replaceChildren();
@@ -2282,6 +2336,7 @@ refreshRoundPanel = async () => {
                 }
 
                 await loadParticipants();
+                await refreshPendingSummary();
 
                 participantsMessage.textContent =
                   "Decisão guardada com sucesso.";
@@ -2627,6 +2682,7 @@ if (
 
     list.append(card);
   }
+  await refreshPendingSummary();
 }
 
 // ========================================
@@ -3100,6 +3156,15 @@ $("reload-events").addEventListener(
   "click",
   loadAdminEvents
 );
+
+// Atualizar apenas as notificações ao regressar ao painel, sem
+// recarregar ou recolher o formulário de participantes.
+document.addEventListener("visibilitychange",()=>{
+  if (!document.hidden && !$("admin-panel").hidden) refreshPendingSummary();
+});
+setInterval(()=>{
+  if (!document.hidden && !$("admin-panel").hidden) refreshPendingSummary();
+},60000);
 
 async function initialize() {
   try {
