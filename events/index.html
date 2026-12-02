@@ -672,6 +672,7 @@
           <div class="meta-cell">
             <span class="small-label">Organizador / Host</span>
             <div class="meta-value" id="event-host">Top Link Agency</div>
+            <div class="small-label" id="event-host-poppo">ID Poppo não informado</div>
           </div>
         </div>
       </section>
@@ -696,7 +697,7 @@
           <h2>Grupos e disponibilidade</h2>
           <p>
             Os horários são apresentados no fuso do
-            evento e no fuso do seu dispositivo.
+            evento e no fuso da sua região.
           </p>
         </div>
         <div id="rounds" class="rounds"></div>
@@ -731,7 +732,7 @@
     <div style="display: grid; gap: 16px;">
 
       <label style="display: grid; gap: 7px;">
-        <span>Nome na Poppo Live</span>
+        <span>Nome (Poppo Live)</span>
         <input
   id="registration-name"
   name="participant_name"
@@ -767,7 +768,7 @@
       </label>
 
       <label style="display: grid; gap: 7px;">
-        <span>Grupo pretendida</span>
+        <span>Selecione o grupo</span>
         <select
           id="registration-round"
           name="round_id"
@@ -779,7 +780,7 @@
                  font: inherit; width: 100%;"
         >
           <option value="">
-            Selecione uma grupo
+            Selecione um grupo
           </option>
         </select>
       </label>
@@ -1148,7 +1149,7 @@ const CATALOG_API_URL =
       }
 
       if (round.status !== "open") {
-        return ["Grupo fechada", "closed"];
+        return ["Grupo fechado", "closed"];
       }
 
       if (!category.registration_open) {
@@ -1230,7 +1231,7 @@ const CATALOG_API_URL =
         element(
           "span",
           "",
-          "No seu dispositivo: " +
+          "Na sua região: " +
           formatDateTime(
             round.start_time,
             Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -1270,7 +1271,7 @@ function updateRegistrationRounds(event) {
   if (!select || !categorySelect) return;
   const category = categorySelect.value;
   select.replaceChildren();
-  const placeholder = new Option("Selecione uma grupo", "");
+  const placeholder = new Option("Selecione um grupo", "");
   select.add(placeholder);
   const rounds = Array.isArray(event?.rounds) ? event.rounds : [];
   let availableRounds = 0;
@@ -1287,7 +1288,7 @@ function updateRegistrationRounds(event) {
     select.add(option);
     if (canRegister) availableRounds++;
   }
-  placeholder.textContent = availableRounds ? "Selecione uma grupo" : "Sem grupos disponíveis nesta categoria";
+  placeholder.textContent = availableRounds ? "Selecione um grupo" : "Sem grupos disponíveis nesta categoria";
   select.disabled = availableRounds === 0;
   select.value = "";
   $("registration-category-label").textContent = categoryNames[category] || category;
@@ -1340,10 +1341,13 @@ function updateRegistrationCategories(event) {
         formatDateOnly(event.event_date);
 
       $("event-timezone").textContent =
-        event.timezone || "—";
+        event.timezone === "America/Sao_Paulo" ? "Brasília (BRT)" : (event.timezone || "—");
 
       $("event-host").textContent =
         event.host_name || "Top Link Agency";
+      $("event-host-poppo").textContent = event.host_poppo_id
+        ? "ID Poppo: " + event.host_poppo_id
+        : "ID Poppo não informado";
 
       const status = $("event-status");
       status.textContent =
@@ -1664,9 +1668,9 @@ confirmButton.style.cursor = currentEvent?.registration_enabled ? "pointer" : "n
         if (error.includes("Poppo ID")) {
           message = "Este Poppo ID já está inscrito no evento.";
         } else if (error.includes("vagas")) {
-          message = "A vaga já foi ocupada. Escolha outra grupo disponível.";
+          message = "A vaga já foi ocupada. Escolha outro grupo disponível.";
         } else {
-          message = "Esta grupo já não aceita inscrições.";
+          message = "Este grupo já não aceita inscrições.";
         }
 
       } else if (status === 403) {
