@@ -3127,13 +3127,20 @@ $("own-password-form").addEventListener("submit", async event => {
   }
   button.disabled = true;
   try {
-    // Supabase Auth validates the CURRENT password and updates this
-    // logged-in identity, without a service-role key in the browser.
-    const { error } = await supabase.auth.updateUser({
-      password: next,
-      current_password: current
-    });
-    if (error) throw new Error(error.message || "Palavra-passe não alterada.");
+    // The existing Edge Function checks the current password against
+    // Supabase Auth, updates only the authenticated user and audits the action.
+    const { data, error } = await supabase.functions.invoke(
+      "tla-admin-change-password", {
+        body: {
+          current_password: current,
+          new_password: next,
+          confirm_password: confirmation
+        }
+      }
+    );
+    if (error || data?.success !== true) {
+      throw new Error(data?.error || "A palavra-passe não foi alterada. Verifique a atual e a política de segurança.");
+    }
     $("own-password-form").reset();
     await supabase.auth.signOut();
     showLogin("Palavra-passe alterada. Entre novamente com a nova palavra-passe.");
