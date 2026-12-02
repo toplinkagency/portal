@@ -1,8 +1,8 @@
 /* TLA Events V4.2 — compact + accessible desktop/mobile presentation */
 :root{--tla-v42-gap:10px}
 *{scroll-margin-top:12px}
-#content .hero{padding:24px 0 15px}
-#content .hero h1{font-size:clamp(28px,4vw,40px);margin:7px 0}
+main .hero{padding:24px 0 15px}
+main .hero h1{font-size:clamp(28px,4vw,40px);margin:7px 0}
 #content .status-line{margin-top:12px}
 #content .card{padding:15px 18px;border-radius:12px}
 #content .event-meta{margin-top:12px;gap:8px}
@@ -67,7 +67,7 @@
 .tla-v42-management button.tla-danger{border:1px solid #a85870;color:#ffc1ce;background:#3a1c30}
 .tla-v42-management .tla-v42-state{font-weight:700;color:#e6d3fc}
 @media(max-width:720px){
- #content .hero{padding:15px 0 10px}
+ main .hero{padding:15px 0 10px}
  #content .event-meta{grid-template-columns:repeat(2,minmax(0,1fr))}
  #content .stats{gap:6px;margin:10px 0 15px}
  #content .stat{padding:8px 6px}
