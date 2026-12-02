@@ -771,6 +771,7 @@ const supabase = createClient(
   SUPABASE_KEY
 );
 
+window.tlaV4Supabase = supabase;
 const $ = id => document.getElementById(id);
 
 let activeRoundEvent = null;
@@ -1161,6 +1162,7 @@ async function loadAdminAccounts() {
   for (const account of accounts) {
     const card = document.createElement("article");
     card.className = "event-card";
+    card.dataset.eventId = event.event_id;
 
     const name = document.createElement("h3");
     name.textContent = account.display_name || account.username;
@@ -2469,7 +2471,7 @@ if (
 
     if (
       event.archived &&
-      $("admin-role").textContent === "super_admin"
+      $("admin-role").textContent === "Super Administrador"
     ) {
       finalOperations.append(
         createOperationButton(
@@ -2838,19 +2840,19 @@ function addRoundRow(defaultDate = "") {
       <label>
         Vagas TLA
         <input class="round-tla"
-          type="number" min="0" max="100"
+          type="number" min="0" max="8"
           step="1" value="0" required>
       </label>
       <label>
         Vagas Sponsor
         <input class="round-sponsor"
-          type="number" min="0" max="100"
+          type="number" min="0" max="8"
           step="1" value="0" required>
       </label>
       <label>
         Vagas Público
         <input class="round-public"
-          type="number" min="0" max="100"
+          type="number" min="0" max="8"
           step="1" value="8" required>
       </label>
     </div>
@@ -2960,12 +2962,11 @@ $("rounds-form").addEventListener(
           counts.some(n =>
             !Number.isInteger(n) || n < 0
           ) ||
-          total < 1 ||
-          total > 100
+          ![8,10,12,14].includes(total) ||
+          counts.some(n => n > 8)
         ) {
           throw new Error(
-            "Cada ronda deve ter entre " +
-            "1 e 100 vagas no total."
+            "Cada ronda deve ter 8, 10, 12 ou 14 vagas no total, com maximo 8 por categoria."
           );
         }
 
@@ -3066,5 +3067,6 @@ initialize();
 
 </script>
 <script src="./tla-v22.js" defer></script>
+<script type="module" src="./tla-v4-admin.js"></script>
 </body>
 </html>
