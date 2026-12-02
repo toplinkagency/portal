@@ -54,7 +54,12 @@
       script.id = "tla-turnstile-script";
       script.src = SCRIPT_URL;
       script.async = true;
+      const deadline = window.setTimeout(() => {
+        script.remove();
+        reject(new Error("Tempo limite ao carregar o Turnstile."));
+      }, 15000);
       script.onload = () => {
+        window.clearTimeout(deadline);
         if (window.turnstile?.render && window.turnstile?.getResponse) {
           resolve(window.turnstile);
         } else {
@@ -62,6 +67,7 @@
         }
       };
       script.onerror = () => {
+        window.clearTimeout(deadline);
         script.remove();
         reject(new Error("O navegador não conseguiu carregar a verificação de segurança."));
       };
@@ -137,6 +143,13 @@
       if (widgetId === undefined || widgetId === null) {
         throw new Error("Não foi possível iniciar a verificação.");
       }
+      window.setTimeout(() => {
+        if (currentRevision === revision && !panel.hidden && !currentToken) {
+          // A slow interactive challenge may still succeed; offer recovery
+          // without submitting or automatically refreshing it.
+          setStatus("A verificação está demorando. Conclua o desafio ou clique em Tentar novamente.", true);
+        }
+      }, 20000);
     } catch (error) {
       if (currentRevision !== revision) return;
       invalidate();
