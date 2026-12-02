@@ -50,6 +50,6 @@ assert.match(sql,/tla_v45_update_event/);
 assert.match(sql,/REVOKE ALL ON FUNCTION public\.tla_v45_release_group/);
 assert.match(premium,/v45-category-icon/);
 assert.match(premium,/v45-participant/);
-assert.match(premium,/@media\(max-width:600px\)/);
+assert.match(premium,/@media\s*\(max-width:\s*600px\)/);
 assert.doesNotMatch(admin,/window\.alert\("Libertar/);
 console.log("TLA V4.5 consolidated source, permissions and premium UX contracts: PASS");
