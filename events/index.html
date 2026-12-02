@@ -1065,8 +1065,7 @@ const REGISTER_API_URL =
 
 let currentEvent = null;
 
-// A abertura é controlada pelo Supabase por evento, ronda e categoria.
-const REGISTRATIONS_OPEN_ON_SITE = true;
+// A abertura de inscrições é controlada por evento, ronda e categoria no servidor.
 
 
 
@@ -1546,8 +1545,7 @@ async function refreshLiveAvailability() {
     }
 
     // ======================================
-    // TLA EVENTS - CONFIRMACAO V1.0
-    // Apenas interface, sem envio a API
+    // TLA EVENTS - CONFIRMACAO FINAL V4
     // ======================================
 
     const categoryField = document.createElement("label");
@@ -1630,9 +1628,7 @@ confirmButton.style.cursor = currentEvent?.registration_enabled ? "pointer" : "n
       });
     });
 
-    // IMPORTANTE:
-    // O botao confirmation-submit permanece
-    // desativado e nao existe envio a API.
+    // O envio final depende das autorizações verificadas pelo servidor.
 
     // ======================================
     // TLA EVENTS - MENSAGENS DE INSCRICAO
@@ -1854,8 +1850,7 @@ confirmButton.style.cursor = currentEvent?.registration_enabled ? "pointer" : "n
       } finally {
         confirmationBack.disabled = false;
 
-        // Mantemos a confirmacao bloqueada
-        // ate concluirmos os testes finais.
+        // Permitir nova tentativa apenas para eventos ainda abertos.
         finalButton.disabled = !currentEvent?.registration_enabled;
       }
     });
