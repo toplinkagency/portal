@@ -121,6 +121,8 @@
           "Gerar "+plan.length+" ronda(s)?\n\nIsto substitui a lista atual e os ajustes manuais ainda não guardados."
         )) return;
         rows.replaceChildren();
+        // Re-enable manual add synchronously after replacing a fully populated set.
+        add.disabled=false;
         for(const entry of plan) {
           add.click();
           const row=rows.lastElementChild;
