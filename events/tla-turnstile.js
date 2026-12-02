@@ -147,7 +147,7 @@
   }
 
   function getToken() {
-    if (!currentToken || !widgetId || verifying || Date.now() - verifiedAt >= TOKEN_MAX_AGE_MS) {
+    if (!currentToken || widgetId === null || verifying || Date.now() - verifiedAt >= TOKEN_MAX_AGE_MS) {
       invalidate();
       if (!verifying) setStatus("A verificação não está pronta ou expirou. Clique em Tentar novamente.", true);
       return "";
