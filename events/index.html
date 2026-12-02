@@ -790,7 +790,7 @@
       </label>
 
       <div style="color: #a4b1c7; font-size: 14px;">
-        Categoria: <strong style="color: #efc66c;">
+        Categoria: <strong id="registration-category-label" style="color: #efc66c;">
           Público
         </strong>
       </div>
@@ -880,7 +880,7 @@
 
       <p>
         Categoria:
-        <strong>Público</strong>
+        <strong id="confirm-category">Público</strong>
       </p>
 
     </div>
@@ -1018,7 +1018,7 @@ cursor: not-allowed;
 
       <div>
         Categoria:
-        <strong>Público</strong>
+        <strong id="success-category">Público</strong>
       </div>
 
     </div>
@@ -1065,9 +1065,8 @@ const REGISTER_API_URL =
 
 let currentEvent = null;
 
-const REGISTRATIONS_OPEN_ON_SITE =
-  new URLSearchParams(window.location.search)
-    .get("slug") === "tla-teste-admin";
+// A abertura é controlada pelo Supabase por evento, ronda e categoria.
+const REGISTRATIONS_OPEN_ON_SITE = true;
 
 
 
@@ -1142,7 +1141,7 @@ const CATALOG_API_URL =
     }
 
     function availabilityState(event, round, category) {
-      if (event.status !== "open") {
+      if (event.status !== "open" || event.registration_enabled !== true) {
         return ["Encerrado", "closed"];
       }
 
@@ -1262,98 +1261,71 @@ const CATALOG_API_URL =
       container.append(card);
     }
 
+
 function updateRegistrationRounds(event) {
   const select = $("registration-round");
-
-  if (!select) return;
-
+  const categorySelect = $("registration-category");
+  if (!select || !categorySelect) return;
+  const category = categorySelect.value;
   select.replaceChildren();
-
-  const placeholder = new Option(
-    "Selecione uma ronda",
-    ""
-  );
-
+  const placeholder = new Option("Selecione uma ronda", "");
   select.add(placeholder);
-
-  const rounds = Array.isArray(event.rounds)
-    ? event.rounds
-    : [];
-
+  const rounds = Array.isArray(event?.rounds) ? event.rounds : [];
   let availableRounds = 0;
-
   for (const round of rounds) {
-    const publicCategory = (
-      round.categories || []
-    ).find(
-      category => category.category === "public"
-    );
-
-    const available = Number(
-      publicCategory?.available || 0
-    );
-
-    const canRegister =
-      event.status === "open" &&
-      round.status === "open" &&
-      publicCategory?.registration_open === true &&
-      available > 0;
-
-    const label = canRegister
-      ? "Ronda " + round.number +
-        " — " + available + " vaga(s) pública(s)"
-      : "Ronda " + round.number +
-        " — Indisponível";
-
+    const slots = (round.categories || []).find(c => c.category === category);
+    const available = Number(slots?.available) || 0;
+    const canRegister = event.registration_enabled === true &&
+      event.status === "open" && round.status === "open" &&
+      slots?.registration_open === true && available > 0;
+    const label = "Ronda " + round.number +
+      (canRegister ? " — " + available + " vaga(s)" : " — Indisponível");
     const option = new Option(label, round.id);
-
     option.disabled = !canRegister;
     select.add(option);
-
-    if (canRegister) {
-      availableRounds++;
-    }
+    if (canRegister) availableRounds++;
   }
-
-  if (rounds.length === 0) {
-    placeholder.textContent =
-      "Ainda não existem rondas";
-  } else if (availableRounds === 0) {
-    placeholder.textContent =
-      "Sem rondas públicas disponíveis";
-  }
-
-  // Apenas seleção visual.
-  // O botão de inscrição continua bloqueado.
+  placeholder.textContent = availableRounds ? "Selecione uma ronda" : "Sem rondas disponíveis nesta categoria";
   select.disabled = availableRounds === 0;
   select.value = "";
+  $("registration-category-label").textContent = categoryNames[category] || category;
+}
+function updateRegistrationCategories(event) {
+  const select = $("registration-category");
+  if (!select) return;
+  const previous = select.value;
+  select.replaceChildren();
+  for (const category of ["tla", "sponsor", "public"]) {
+    const available = (event.rounds || []).some(round =>
+      round.status === "open" && (round.categories || []).some(c =>
+        c.category === category && c.registration_open === true && Number(c.available) > 0
+      )
+    );
+    const opt = new Option(categoryNames[category] + (available ? "" : " — Indisponível"),category);
+    opt.disabled = !available || event.registration_enabled !== true || event.status !== "open";
+    select.add(opt);
+  }
+  if ([...select.options].some(o => o.value === previous && !o.disabled)) {
+    select.value = previous;
+  } else {
+    select.value = [...select.options].find(o => !o.disabled)?.value || "";
+  }
+  select.disabled = !select.value;
+  updateRegistrationRounds(event);
 }
     function renderEvent(event) {
       currentEvent = event;
       
-  if (REGISTRATIONS_OPEN_ON_SITE) {
-    const notice = document.querySelector("aside.notice");
-
-    if (notice) {
-      notice.querySelector("strong").textContent =
-        "TLA Events — Evento Piloto";
-
-      notice.querySelector("p").textContent =
-        "Este é um evento de teste. " +
-        "Uma inscrição confirmada ocupa uma vaga real " +
-        "e não poderá ser alterada ou cancelada.";
-    }
-
-    const description = document.querySelector(
-      "#registration-panel .section-heading p"
-    );
-
-    if (description) {
-      description.textContent =
-        "Preencha os seus dados, selecione a ronda " +
-        "e confirme a inscrição.";
-    }
+  const notice = document.querySelector("aside.notice");
+  if (notice) {
+    notice.querySelector("strong").textContent = "TLA Events — Inscrições";
+    notice.querySelector("p").textContent =
+      "A inscrição é definitiva e ocupa uma vaga. " +
+      "As candidaturas TLA e Sponsor dependem de aprovação do organizador.";
   }
+  const description = document.querySelector("#registration-panel .section-heading p");
+  if (description) description.textContent =
+    "Indique o seu Nome e ID Poppo, escolha a categoria e a ronda e confirme os dados.";
 
       document.title =
         event.name + " | TLA Events";
@@ -1391,6 +1363,7 @@ function updateRegistrationRounds(event) {
           
 if (
   event.status === "open" &&
+  event.registration_enabled === true &&
   round.status === "open" &&
   category.category === "public" &&
   category.registration_open === true
@@ -1404,7 +1377,7 @@ if (
       $("total-rounds").textContent = rounds.length;
       $("total-slots").textContent = total;
       $("available-slots").textContent = available;
-      updateRegistrationRounds(event);
+      updateRegistrationCategories(event);
 
       const roundsContainer = $("rounds");
       roundsContainer.replaceChildren();
@@ -1577,6 +1550,17 @@ async function refreshLiveAvailability() {
     // Apenas interface, sem envio a API
     // ======================================
 
+    const categoryField = document.createElement("label");
+    categoryField.style.cssText = "display:grid;gap:7px;";
+    categoryField.append(document.createTextNode("Categoria de inscrição"));
+    const categoryInput = document.createElement("select");
+    categoryInput.id = "registration-category";
+    categoryInput.name = "category";
+    categoryInput.required = true;
+    categoryInput.style.cssText = "padding:13px;border-radius:10px;background:#0c1525;color:#f4f6fb;border:1px solid #2a3853;width:100%;font:inherit;";
+    categoryField.append(categoryInput);
+    $("registration-round").closest("label").before(categoryField);
+    categoryInput.addEventListener("change", () => updateRegistrationRounds(currentEvent));
     const registrationForm = $("registration-form");
     const confirmationPanel = $("registration-confirmation");
     const confirmationBack = $("confirmation-back");
@@ -1592,6 +1576,7 @@ async function refreshLiveAvailability() {
       const name = $("registration-name").value.trim();
       const poppo = $("registration-poppo").value.trim();
       const roundSelect = $("registration-round");
+      const category = $("registration-category").value;
 
       const selectedOption =
         roundSelect.selectedOptions[0];
@@ -1600,6 +1585,7 @@ async function refreshLiveAvailability() {
         name.length < 2 ||
         !/^[0-9]{1,30}$/.test(poppo) ||
         !roundSelect.value ||
+        !category ||
         !selectedOption ||
         selectedOption.disabled
       ) {
@@ -1609,8 +1595,8 @@ async function refreshLiveAvailability() {
       // Apresentar os dados sem usar HTML dinamico
       $("confirm-name").textContent = name;
       $("confirm-poppo").textContent = poppo;
-      $("confirm-round").textContent =
-        selectedOption.textContent.trim();
+      $("confirm-round").textContent = selectedOption.textContent.trim();
+      $("confirm-category").textContent = categoryNames[category] || category;
 
       // Mostrar painel de confirmacao
       registrationForm.hidden = true;
@@ -1619,11 +1605,9 @@ async function refreshLiveAvailability() {
 
 const confirmButton = $("confirmation-submit");
 
-confirmButton.disabled = !REGISTRATIONS_OPEN_ON_SITE;
-confirmButton.style.opacity =
-  REGISTRATIONS_OPEN_ON_SITE ? "1" : "0.45";
-confirmButton.style.cursor =
-  REGISTRATIONS_OPEN_ON_SITE ? "pointer" : "not-allowed";
+confirmButton.disabled = !currentEvent?.registration_enabled;
+confirmButton.style.opacity = currentEvent?.registration_enabled ? "1" : "0.45";
+confirmButton.style.cursor = currentEvent?.registration_enabled ? "pointer" : "not-allowed";
 
       confirmationPanel.scrollIntoView({
         behavior: "smooth",
@@ -1724,22 +1708,25 @@ confirmButton.style.cursor =
       const name = $("registration-name").value.trim();
       const poppoId = $("registration-poppo").value.trim();
       const roundId = $("registration-round").value;
+      const category = $("registration-category").value;
 
       const round = (currentEvent.rounds || []).find(
         item => item.id === roundId
       );
 
-      const publicCategory = round?.categories?.find(
-        item => item.category === "public"
+      const chosenCategory = round?.categories?.find(
+        item => item.category === category
       );
 
       if (
         name.length < 2 ||
         !/^[0-9]{1,30}$/.test(poppoId) ||
         currentEvent.status !== "open" ||
+        currentEvent.registration_enabled !== true ||
+        !["tla","sponsor","public"].includes(category) ||
         round?.status !== "open" ||
-        publicCategory?.registration_open !== true ||
-        Number(publicCategory?.available) < 1
+        chosenCategory?.registration_open !== true ||
+        Number(chosenCategory?.available) < 1
       ) {
         showRegistrationFeedback(409, {
           error: "Inscricoes indisponiveis"
@@ -1771,7 +1758,7 @@ confirmButton.style.cursor =
           body: JSON.stringify({
             event_id: currentEvent.id,
             round_id: roundId,
-            category: "public",
+            category,
             name: name,
             poppo_id: poppoId,
             turnstile_token: token
@@ -1783,10 +1770,18 @@ confirmButton.style.cursor =
         if (
           response.status === 201 &&
           data.success === true &&
-          data.status === "confirmed" &&
+          data.status === (category === "public" ? "confirmed" : "pending") &&
           Number.isInteger(data.position) &&
           data.position > 0
         ) {
+          const successHeading = $("registration-success").querySelector("h3");
+          if (successHeading) successHeading.textContent =
+            category === "public" ? "Inscrição confirmada!" : "Inscrição enviada para aprovação!";
+          const successText = $("registration-success").querySelector("h3 + p");
+          if (successText) successText.textContent = category === "public"
+            ? "A sua inscrição foi confirmada com sucesso."
+            : "A vaga ficou reservada provisoriamente, enquanto aguarda a decisão do organizador.";
+          $("success-category").textContent = categoryNames[category] || category;
           $("success-name").textContent = name;
           $("success-poppo").textContent = poppoId;
           $("success-round").textContent =
@@ -1861,7 +1856,7 @@ confirmButton.style.cursor =
 
         // Mantemos a confirmacao bloqueada
         // ate concluirmos os testes finais.
-        finalButton.disabled = !REGISTRATIONS_OPEN_ON_SITE;
+        finalButton.disabled = !currentEvent?.registration_enabled;
       }
     });
 
