@@ -876,4 +876,20 @@ GRANT EXECUTE ON FUNCTION public.tla_v4_list_organizers(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.tla_v4_set_organizer_access(uuid,uuid,boolean) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.tla_v4_list_audit_logs(uuid,integer) TO authenticated;
 
+-- Mark potentially duplicated display names for manual review; never block confirmation solely because of this heuristic.
+CREATE OR REPLACE FUNCTION public.tla_v4_registration_suspicion(
+ p_event_id uuid,p_name text,p_poppo_id text
+) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=''
+AS $f$
+ SELECT EXISTS(
+ SELECT 1 FROM public.registrations r
+ WHERE r.event_id=p_event_id
+   AND r.status IN ('pending','confirmed')
+   AND lower(btrim(r.participant_name))=lower(btrim(p_name))
+   AND btrim(r.poppo_id)<>btrim(p_poppo_id)
+ );
+$f$;
+REVOKE ALL ON FUNCTION public.tla_v4_registration_suspicion(uuid,text,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.tla_v4_registration_suspicion(uuid,text,text) TO service_role;
+
 COMMIT;
