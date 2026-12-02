@@ -3031,6 +3031,68 @@ $("rounds-form").addEventListener(
 );
 
 // ========================================
+// V4.4 — AUTOGESTÃO DO PERFIL ADMINISTRATIVO
+// ========================================
+$("own-name-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const name = $("own-name").value.trim();
+  const button = $("own-name-save");
+  if (name.length < 3 || name.length > 80) {
+    setMessage("own-name-feedback", "O nome deve ter entre 3 e 80 caracteres.");
+    return;
+  }
+  button.disabled = true;
+  try {
+    const { data, error } = await supabase.rpc(
+      "tla_v44_update_own_name", { p_display_name: name }
+    );
+    if (error || data?.success !== true) {
+      throw new Error(error?.message || "A alteração do nome não foi confirmada.");
+    }
+    $("admin-email").textContent = data.display_name;
+    $("own-name").value = data.display_name;
+    setMessage("own-name-feedback", "Nome atualizado com sucesso.", true);
+    if (!$("accounts-panel").hidden) loadAdminAccounts();
+  } catch (error) {
+    setMessage("own-name-feedback", error.message || "Erro ao guardar o nome.");
+  } finally { button.disabled = false; }
+});
+
+$("own-password-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const current = $("own-current-password").value;
+  const next = $("own-new-password").value;
+  const confirmation = $("own-confirm-password").value;
+  const button = $("own-password-save");
+  if (next.length < 8 || next.length > 72 || next !== confirmation || next === current) {
+    setMessage("own-password-feedback",
+      "A palavra-passe deve ter 8 a 72 caracteres, ser diferente da anterior e coincidir com a confirmação.");
+    return;
+  }
+  button.disabled = true;
+  try {
+    // Supabase Auth validates the CURRENT password and updates this
+    // logged-in identity, without a service-role key in the browser.
+    const { error } = await supabase.auth.updateUser({
+      password: next,
+      current_password: current
+    });
+    if (error) throw new Error(error.message || "Palavra-passe não alterada.");
+    $("own-password-form").reset();
+    await supabase.auth.signOut();
+    showLogin("Palavra-passe alterada. Entre novamente com a nova palavra-passe.");
+  } catch (error) {
+    setMessage("own-password-feedback",
+      error.message || "Não foi possível alterar a palavra-passe. Confirme a palavra-passe atual.");
+  } finally {
+    $("own-current-password").value = "";
+    $("own-new-password").value = "";
+    $("own-confirm-password").value = "";
+    button.disabled = false;
+  }
+});
+
+// ========================================
 // ATUALIZACAO E SESSAO
 // ========================================
 
