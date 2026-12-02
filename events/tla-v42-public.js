@@ -25,6 +25,10 @@
       "Li e concordo com o regulamento do evento e entendo que a inscrição é definitiva.");
     const link=el("a","","Ler regulamento");
     link.href="#event-rules";
+    link.addEventListener("click", () => {
+      const currentRules=$("event-rules");
+      if (currentRules) currentRules.open=true;
+    });
     link.style.cssText="text-decoration:underline;color:#efc66c;";
     text.textContent="Li e concordo com o regulamento do evento. Minha inscrição será definitiva. ";
     text.append(link);
