@@ -1,4 +1,4 @@
--- TLA Events V4. Active registration gated per event, disabled by default.
+-- TLA Events V4. All event registrations gated OFF by default.
 BEGIN;
 ALTER TABLE public.events ADD COLUMN IF NOT EXISTS registration_enabled boolean NOT NULL DEFAULT false;
 COMMENT ON COLUMN public.events.registration_enabled IS 'Explicit registration gate; requires manual organizer action.';
@@ -217,139 +217,7 @@ BEGIN
        OR v_name IS NULL
        OR char_length(v_name) NOT BETWEEN 2 AND 100
        OR v_poppo IS NULL
-       OR v_poppo !~ '^[0-9]{1,30}
-    THEN
-        RAISE EXCEPTION
-            'Dados de inscricao invalidos';
-    END IF;
-
-    -- 2. Bloquear o estado do evento
-    -- durante a inscricao
-
-    SELECT status, archived_at, registration_enabled
-    INTO v_event_status,v_archived_at,v_registration_enabled
-    FROM public.events
-    WHERE id = p_event_id
-    FOR SHARE;
-
-    IF v_event_status IS DISTINCT FROM 'open'
-       OR v_archived_at IS NOT NULL OR v_registration_enabled IS DISTINCT FROM TRUE
-    THEN
-        RAISE EXCEPTION
-            'Evento nao disponivel';
-    END IF;
-
-    -- 3. Bloquear a ronda
-
-    SELECT capacity, status
-    INTO v_capacity, v_round_status
-    FROM public.event_rounds
-    WHERE id = p_round_id
-      AND event_id = p_event_id
-    FOR UPDATE;
-
-    IF NOT FOUND
-       OR v_round_status <> 'open'
-    THEN
-        RAISE EXCEPTION
-            'Ronda nao disponivel';
-    END IF;
-
-    -- 4. Verificar abertura da categoria
-
-    SELECT is_open
-    INTO v_is_open
-    FROM public.round_category_access
-    WHERE round_id = p_round_id
-      AND category = v_category;
-
-    IF v_is_open IS DISTINCT FROM TRUE THEN
-        RAISE EXCEPTION
-            'Categoria fechada';
-    END IF;
-
-    -- 5. Verificar inscricao duplicada
-
-    IF EXISTS (
-        SELECT 1
-        FROM public.registrations
-        WHERE event_id = p_event_id
-          AND lower(trim(poppo_id)) = lower(v_poppo)
-          AND status IN ('pending', 'confirmed')
-    ) THEN
-        RAISE EXCEPTION
-            'ID Poppo ja inscrito';
-    END IF;
-
-    -- 6. Encontrar a primeira vaga livre
-
-    SELECT s.id, s.position
-    INTO v_slot_id, v_position
-    FROM public.event_slots AS s
-    WHERE s.round_id = p_round_id
-      AND s.category = v_category
-      AND s.status = 'available'
-      AND s.position <= v_capacity
-      AND NOT EXISTS (
-          SELECT 1
-          FROM public.registrations AS r
-          WHERE r.slot_id = s.id
-            AND r.status IN (
-                'pending', 'confirmed'
-            )
-      )
-    ORDER BY s.position ASC
-    LIMIT 1
-    FOR UPDATE OF s;
-
-    IF v_slot_id IS NULL THEN
-        RAISE EXCEPTION
-            'Sem vagas disponiveis';
-    END IF;
-
-    -- 7. Determinar o estado da inscricao
-
-    IF v_category = 'public' THEN
-        v_status := 'confirmed';
-    ELSE
-        v_status := 'pending';
-    END IF;
-
-    -- 8. Guardar participante
-
-    INSERT INTO public.registrations (
-        event_id,
-        round_id,
-        slot_id,
-        poppo_id,
-        participant_name,
-        category,
-        status,
-        flagged_for_review
-    )
-    VALUES (
-        p_event_id,
-        p_round_id,
-        v_slot_id,
-        v_poppo,
-        v_name,
-        v_category,
-        v_status,
-        COALESCE(p_flagged, FALSE)
-    )
-    RETURNING id INTO v_registration_id;
-
-    -- 9. Devolver confirmacao
-
-    RETURN jsonb_build_object(
-        'registration_id', v_registration_id,
-        'position', v_position,
-        'status', v_status
-    );
-
-END;
-$function$
-
+       OR v_poppo !~ '^[0-9]{1,30}$'
     THEN
         RAISE EXCEPTION
             'Dados de inscricao invalidos';
@@ -765,7 +633,6 @@ END;
 $function$
 ;
 
-
 CREATE OR REPLACE FUNCTION public.tla_v4_set_registration_enabled(p_event_id uuid,p_enabled boolean)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
 AS $f$
@@ -891,5 +758,4 @@ AS $f$
 $f$;
 REVOKE ALL ON FUNCTION public.tla_v4_registration_suspicion(uuid,text,text) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.tla_v4_registration_suspicion(uuid,text,text) TO service_role;
-
 COMMIT;
