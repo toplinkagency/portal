@@ -303,7 +303,12 @@ Deno.serve(async (request) => {
     );
 
     if (!verificationResponse.ok) {
-      throw new Error("TURNSTILE_SERVICE_ERROR");
+      console.warn("TURNSTILE_SERVICE_UNAVAILABLE", verificationResponse.status);
+      return reply(
+        { error: "Verificacao de seguranca temporariamente indisponivel", code: "TURNSTILE_UNAVAILABLE" },
+        503,
+        origin,
+      );
     }
 
     const verification =
@@ -314,10 +319,22 @@ Deno.serve(async (request) => {
       verification.hostname !== ALLOWED_HOSTNAME ||
       verification.action !== "tla_register"
     ) {
+      const cfErrors = Array.isArray(verification["error-codes"])
+        ? verification["error-codes"].filter((value: unknown) => typeof value === "string")
+        : [];
+      const expired = cfErrors.includes("timeout-or-duplicate");
+      // Log diagnostic reasons only, never the challenge response, IP,
+      // email, Poppo ID, or visitor identity.
+      console.warn("TURNSTILE_VERIFICATION_REJECTED", {
+        expired_or_duplicate: expired,
+        cloudflare_errors: cfErrors.slice(0, 5),
+        hostname_match: verification.hostname === ALLOWED_HOSTNAME,
+        action_match: verification.action === "tla_register",
+      });
       return reply(
         {
           error: "Verificacao de seguranca invalida",
-          code: "TURNSTILE_FAILED",
+          code: expired ? "TURNSTILE_EXPIRED" : "TURNSTILE_FAILED",
         },
         403,
         origin,

@@ -218,3 +218,28 @@ jobs:
           assert.doesNotMatch(frontend,/>Ronda</);
           console.log("TLA V4.2 consent, gate, and management contracts: PASS");
           NODE
+
+      - name: Verify V4.3 Turnstile resilience and token lifecycle
+        run: |
+          node --check events/tla-turnstile.js
+          node tests/turnstile.test.cjs
+          node <<'NODE'
+          const fs=require("node:fs");
+          const assert=require("node:assert/strict");
+          const index=fs.readFileSync("events/index.html","utf8");
+          const api=fs.readFileSync("supabase/functions/super-task/index.ts","utf8");
+          const verify=fs.readFileSync("events/tla-turnstile.js","utf8");
+          assert.match(index,/TLA_TURNSTILE\.prepare\(\)/);
+          assert.match(index,/TLA_TURNSTILE\.getToken\(\)/);
+          assert.match(index,/id="tla-security-widget"/);
+          assert.doesNotMatch(index,/class="cf-turnstile"/);
+          assert.match(index,/tla-turnstile\.js/);
+          assert.match(verify,/expired-callback/);
+          assert.match(verify,/timeout-callback/);
+          assert.match(verify,/error-callback/);
+          assert.match(api,/TURNSTILE_EXPIRED/);
+          assert.match(api,/TURNSTILE_UNAVAILABLE/);
+          assert.match(api,/verification\.hostname !== ALLOWED_HOSTNAME/);
+          assert.match(api,/verification\.action !== "tla_register"/);
+          console.log("Turnstile V4.3 source contract: PASS");
+          NODE

@@ -91,3 +91,29 @@ main .hero h1{font-size:clamp(28px,4vw,40px);margin:7px 0}
  #content .round-time{display:grid}
  .tla-v42-management .tla-v42-button-grid{grid-template-columns:1fr}
 }
+
+/* V4.3: visible, accessible Cloudflare verification at final confirmation */
+#tla-security-confirmation{
+  border:1px solid #625083;
+  border-radius:12px;
+  padding:12px 14px;
+  margin:12px 0;
+  background:#17162d;
+  display:grid;
+  gap:9px;
+}
+#tla-security-confirmation > strong{color:#efc66c;font-size:14px}
+#tla-security-widget{width:100%;min-height:62px;overflow:hidden}
+#tla-security-status{
+  font-size:13px;
+  color:#b9d1da;
+  line-height:1.55;
+  margin:0;
+}
+#tla-security-status[data-state="failed"]{color:#ffb5bb}
+#tla-security-retry{justify-self:start;min-height:34px;padding:8px 12px}
+#tla-security-retry[hidden]{display:none!important}
+@media(max-width:500px){
+  #tla-security-confirmation{padding:10px}
+  #tla-security-widget{overflow-x:auto}
+}
