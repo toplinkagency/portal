@@ -12,6 +12,7 @@
   };
   let acceptedForEvent = null;
   let lastRules = "";
+  let groupsExpanded = false;
   function installConsent() {
     const form = $("registration-form");
     if (!form || $("registration-rules-consent")) return;
@@ -22,6 +23,11 @@
     box.required = true;
     const text = el("span","",
       "Li e concordo com o regulamento do evento e entendo que a inscrição é definitiva.");
+    const link=el("a","","Ler regulamento");
+    link.href="#event-rules";
+    link.style.cssText="text-decoration:underline;color:#efc66c;";
+    text.textContent="Li, li as regras e concordo com o regulamento do evento. Minha inscrição será definitiva. ";
+    text.append(link);
     label.append(box,text);
     const parent = $("registration-submit")?.parentElement;
     const submit = $("registration-submit");
@@ -33,6 +39,10 @@
     });
   }
   function rules(details, text) {
+    // When the event snapshot refreshes, the rules are rebuilt without
+    // duplicating the detached, prominently positioned rule panel.
+    const previous=$("event-rules");
+    if (previous) previous.remove();
     lastRules = typeof text === "string" ? text : "";
     const box = el("details","tla-rule-details");
     box.id = "event-rules";
@@ -84,6 +94,31 @@
     if (submit) submit.disabled=!allowed;
     const checkbox = $("registration-rules-consent");
     if (checkbox) checkbox.required=allowed;
+    // Registration and regulations are above the potentially long group list.
+    const stats=document.querySelector("#content .stats");
+    const ruleBox=$("event-rules");
+    if (stats) {
+      stats.after(notice);
+      if (ruleBox) notice.after(ruleBox);
+      (ruleBox||notice).after(panel);
+    }
+    const groupList=$("rounds");
+    if (groupList) {
+      const cards=[...groupList.querySelectorAll(":scope > article")];
+      if (cards.length>3) {
+        cards.forEach((card,i)=>{card.hidden=!groupsExpanded && i>=3;});
+        const expand=el("button","tla-groups-expand",groupsExpanded ?
+          "Mostrar menos grupos" : "Ver todos os "+cards.length+" grupos");
+        expand.type="button";
+        expand.style.cssText="width:100%;padding:10px 16px;border:1px solid #554170;border-radius:10px;background:#1a1531;color:#f0c767;font-weight:700;";
+        expand.addEventListener("click",()=>{
+          groupsExpanded=!groupsExpanded;
+          cards.forEach((card,i)=>{card.hidden=!groupsExpanded && i>=3;});
+          expand.textContent=groupsExpanded?"Mostrar menos grupos":"Ver todos os "+cards.length+" grupos";
+        });
+        groupList.append(expand);
+      }
+    }
     const groupStatus = document.querySelectorAll(".round-head .badge");
     for (const badge of groupStatus) {
       if (!event.registration_enabled && badge.textContent?.trim().toLowerCase()==="aberta") {
