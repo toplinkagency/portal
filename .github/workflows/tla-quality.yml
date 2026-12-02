@@ -195,6 +195,11 @@ jobs:
           assert.match(frontend,/TLA_V42_PUBLIC\.consentValid/);
           assert.match(frontend,/rules_accepted: true/);
           assert.match(admin,/tla-v42-admin\.js/);
+          const accountList=admin.slice(admin.indexOf("async function loadAdminAccounts()"),admin.indexOf('$("reload-accounts").addEventListener('));
+          assert.match(accountList,/card\.dataset\.accountId = account\.user_id/);
+          assert.doesNotMatch(accountList,/event\.event_id/);
+          assert.match(accountList,/tla_v42_set_admin_status/);
+          assert.match(migration,/tla_v42_set_admin_status/);
           assert.match(admin,/tla-v42-compact\.css/);
           assert.match(api,/rules_accepted === true/);
           assert.match(api,/tla_v42_register_with_consent/);
