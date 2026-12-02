@@ -643,14 +643,6 @@
         <div class="grid">
 
           <div class="field">
-            <label for="ev-slug">
-              Identificador URL
-            </label>
-            <input id="ev-slug"
-                   placeholder="Gerado automaticamente">
-          </div>
-
-          <div class="field">
             <label for="ev-date">
               Data do evento *
             </label>
@@ -706,6 +698,25 @@
               Sponsors
             </label>
             <textarea id="ev-sponsors"></textarea>
+          </div>
+
+          <div class="field">
+            <label for="ev-fee-select">Taxa de inscrição · Público</label>
+            <select id="ev-fee-select" required>
+              <option value="">Selecione a taxa</option>
+              <option value="10">10k</option>
+              <option value="15">15k</option>
+              <option value="20">20k</option>
+              <option value="25">25k</option>
+              <option value="30">30k</option>
+              <option value="custom">Outro valor</option>
+            </select>
+            <label id="ev-fee-custom-wrap" for="ev-fee-custom" hidden>
+              Outro valor (em milhares de moedas, k)
+              <input id="ev-fee-custom" type="number" min="1" max="10000" step="1"
+                     inputmode="numeric" placeholder="Ex.: 12 para 12k">
+            </label>
+            <p class="muted">Valor apenas informativo para inscrições Público. O portal não cobra nem verifica pagamentos.</p>
           </div>
 
           <div class="field">
@@ -826,6 +837,13 @@ let activeRoundEvent = null;
 
 function optionalValue(id) {
   return $(id).value.trim() || null;
+}
+
+function shortDateBR(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value||""))) return value||"—";
+  const [year,month,day]=value.split("-");
+  const months=["Jan.","Fev.","Mar.","Abr.","Mai.","Jun.","Jul.","Ago.","Set.","Out.","Nov.","Dez."];
+  return Number(day)+" "+months[Number(month)-1]+" "+year.slice(-2);
 }
 
 function slugify(value) {
@@ -1792,7 +1810,7 @@ async function loadAdminEvents() {
         ? "Arquivado"
         : (labels[event.event_status] ||
            event.event_status)}` +
-      ` | Data: ${event.event_date || "—"}`;
+      ` | Data: ${shortDateBR(event.event_date)}`;
 
     const stats = document.createElement("p");
     stats.textContent =
@@ -1802,6 +1820,7 @@ async function loadAdminEvents() {
     const identifier = document.createElement("p");
     identifier.textContent =
       `Identificador: ${event.event_slug}`;
+    identifier.hidden = true; // Visible only under Super Admin event details.
 
     card.append(title, details, stats, identifier);
 
@@ -2709,6 +2728,14 @@ $("cancel-event").addEventListener(
   }
 );
 
+$("ev-fee-select").addEventListener("change",()=>{
+  const custom=$("ev-fee-select").value==="custom";
+  $("ev-fee-custom-wrap").hidden=!custom;
+  $("ev-fee-custom").required=custom;
+  if (!custom) $("ev-fee-custom").value="";
+});
+
+
 $("event-form").addEventListener(
   "submit",
   async event => {
@@ -2720,8 +2747,15 @@ $("event-form").addEventListener(
 
     try {
       const name = $("ev-name").value.trim();
-      const slug =
-        $("ev-slug").value.trim() || slugify(name);
+      const randomSuffix = [...crypto.getRandomValues(new Uint8Array(3))]
+        .map(n => n.toString(16).padStart(2,"0")).join("");
+      const slug = (slugify(name).slice(0,90).replace(/-+$/,"") || "evento") + "-" + randomSuffix;
+      const feeK = $("ev-fee-select").value === "custom"
+        ? Number($("ev-fee-custom").value)
+        : Number($("ev-fee-select").value);
+      if (!Number.isInteger(feeK) || feeK < 1 || feeK > 10000) {
+        throw new Error("Selecione uma taxa de inscrição válida.");
+      }
 
       if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
         throw new Error(
@@ -2741,11 +2775,12 @@ $("event-form").addEventListener(
         p_prize_description: optionalValue("ev-prize"),
         p_sponsors: optionalValue("ev-sponsors"),
         p_rules: optionalValue("ev-rules"),
-        p_whatsapp_url: optionalValue("ev-whatsapp")
+        p_whatsapp_url: optionalValue("ev-whatsapp"),
+        p_registration_fee_coins: feeK * 1000
       };
 
       const { data, error } = await supabase.rpc(
-        "tla_create_event",
+        "tla_v45_create_event",
         params
       );
 
