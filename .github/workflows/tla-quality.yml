@@ -263,7 +263,9 @@ jobs:
           assert.match(admin,/tla_v44_update_own_name/);
           assert.match(admin,/id="own-name"/);
           assert.match(admin,/current_password: current/);
-          assert.match(admin,/auth\.updateUser/);
+          assert.match(admin,/tla-admin-change-password/);
+          assert.match(first,/activeAdmin/);
+          assert.match(first,/tla_internal_complete_first_login/);
           assert.match(sql,/CREATE OR REPLACE FUNCTION public\.tla_v44_update_own_name/);
           assert.match(sql,/CREATE OR REPLACE FUNCTION public\.tla_v44_pending_summary/);
           assert.match(sql,/host_poppo_id/);
