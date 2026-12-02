@@ -702,7 +702,7 @@
 
           <div class="field">
             <label for="ev-fee-select">Taxa de inscrição · Público</label>
-            <select id="ev-fee-select" required>
+            <select id="ev-fee-select">
               <option value="">Selecione a taxa</option>
               <option value="10">10k</option>
               <option value="15">15k</option>
@@ -2699,6 +2699,8 @@ $("event-form").addEventListener(
         ? Number($("ev-fee-custom").value)
         : Number($("ev-fee-select").value);
       if (!Number.isInteger(feeK) || feeK < 1 || feeK > 10000) {
+        $("ev-fee-select").closest("details").open = true;
+        $("ev-fee-select").focus();
         throw new Error("Selecione uma taxa de inscrição válida.");
       }
 
