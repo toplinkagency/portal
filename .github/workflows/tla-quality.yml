@@ -243,3 +243,44 @@ jobs:
           assert.match(api,/verification\.action !== "tla_register"/);
           console.log("Turnstile V4.3 source contract: PASS");
           NODE
+
+      - name: Validate V4.4 admin self-service, approvals, and public layout
+        run: |
+          node <<'NODE'
+          const fs=require("node:fs");
+          const assert=require("node:assert/strict");
+          const admin=fs.readFileSync("events/admin.html","utf8");
+          const page=fs.readFileSync("events/index.html","utf8");
+          const publicJS=fs.readFileSync("events/tla-v42-public.js","utf8");
+          const sql=fs.readFileSync("supabase/v4/003_events_v44.sql","utf8");
+          const reset=fs.readFileSync("events/reset-password.html","utf8");
+          const create=fs.readFileSync("supabase/functions/tla-admin-create-account/index.ts","utf8");
+          const first=fs.readFileSync("supabase/functions/tla-admin-change-password/index.ts","utf8");
+          assert.match(admin,/id="pending-review-notice"/);
+          assert.match(admin,/tla_v44_pending_summary/);
+          assert.match(admin,/await refreshPendingSummary\(\)/);
+          assert.match(admin,/v44-pending-badge/);
+          assert.match(admin,/tla_v44_update_own_name/);
+          assert.match(admin,/id="own-name"/);
+          assert.match(admin,/current_password: current/);
+          assert.match(admin,/auth\.updateUser/);
+          assert.match(sql,/CREATE OR REPLACE FUNCTION public\.tla_v44_update_own_name/);
+          assert.match(sql,/CREATE OR REPLACE FUNCTION public\.tla_v44_pending_summary/);
+          assert.match(sql,/host_poppo_id/);
+          assert.match(page,/id="event-host-poppo"/);
+          assert.match(page,/Brasília \(BRT\)/);
+          assert.match(page,/Nome \(Poppo Live\)/);
+          assert.match(page,/Selecione o grupo/);
+          assert.match(page,/Na sua região:/);
+          assert.match(publicJS,/notice\.after\(groupsSection\)/);
+          assert.match(publicJS,/groupsSection\|\|notice/);
+          for(const [name,source] of [
+            ["admin",admin],["recovery",reset],["create",create],["first",first]
+          ]) {
+            assert.doesNotMatch(source,/length\s*<\s*12|minlength="12"|pelo menos 12 caracteres/);
+            console.log(name+": 8 character password limit checked");
+          }
+          assert.match(create,/password\.length < 8/);
+          assert.match(first,/newPassword\.length < 8/);
+          console.log("TLA V4.4 source contract: PASS");
+          NODE
