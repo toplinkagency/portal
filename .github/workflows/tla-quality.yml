@@ -174,7 +174,39 @@ jobs:
           assert.match(sql, /idx_unique_active_poppo|tla_register_internal/);
           assert.match(sql, /REVOKE ALL ON FUNCTION public\.tla_v4_registration_suspicion/);
           assert.match(api, /tla_v4_registration_suspicion/);
-          assert.match(api, /tla_register_internal/);
+          assert.match(api, /tla_v42_register_with_consent/);
           assert.doesNotMatch(api, /PILOT_ONLY|TLA_PILOT_EVENT_ID|TLA_REGISTRATION_ENABLED/);
           console.log("TLA V4 source contracts: PASS");
+          NODE
+
+      - name: Validate V4.2 source and consent contract
+        run: |
+          node --check events/tla-v42-admin.js
+          node --check events/tla-v42-public.js
+          node <<'NODE'
+          const fs=require("node:fs");
+          const assert=require("node:assert/strict");
+          const frontend=fs.readFileSync("events/index.html","utf8");
+          const admin=fs.readFileSync("events/admin.html","utf8");
+          const api=fs.readFileSync("supabase/functions/super-task/index.ts","utf8");
+          const migration=fs.readFileSync("supabase/v4/002_events_v42_management.sql","utf8");
+          const publicScript=fs.readFileSync("events/tla-v42-public.js","utf8");
+          const adminScript=fs.readFileSync("events/tla-v42-admin.js","utf8");
+          assert.match(frontend,/TLA_V42_PUBLIC\.consentValid/);
+          assert.match(frontend,/rules_accepted: true/);
+          assert.match(admin,/tla-v42-admin\.js/);
+          assert.match(admin,/tla-v42-compact\.css/);
+          assert.match(api,/rules_accepted === true/);
+          assert.match(api,/tla_v42_register_with_consent/);
+          assert.match(migration,/rules_accepted_at timestamptz/);
+          assert.match(migration,/tla_v42_delete_draft_event/);
+          assert.match(migration,/tla_v42_bulk_category/);
+          assert.match(migration,/tla_v42_bulk_group_status/);
+          assert.match(migration,/REVOKE ALL ON FUNCTION public\.tla_v42_register_with_consent/);
+          assert.match(publicScript,/panel.hidden = !allowed/);
+          assert.match(publicScript,/Evento lotado/);
+          assert.match(adminScript,/tla_v42_bulk_category/);
+          assert.match(adminScript,/tla_v42_delete_draft_event/);
+          assert.doesNotMatch(frontend,/>Ronda</);
+          console.log("TLA V4.2 consent, gate, and management contracts: PASS");
           NODE
