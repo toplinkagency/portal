@@ -64,24 +64,12 @@
         info.textContent = e.message;
         return;
       }
-      info.textContent = "Inscrições do evento: " +
-        (config.registration_enabled ? "ATIVADAS" : "DESATIVADAS") +
-        " · Rondas e categorias têm controlos independentes.";
+      info.textContent = "Inscrições gerais: " +
+        (config.registration_enabled ? "ATIVAS" : "DESATIVADAS") +
+        ". Utilize a Gestão rápida para abrir ou fechar grupos e categorias.";
 
-      if (!config.archived && ["draft","open","paused"].includes(config.status)) {
-        const enable = !config.registration_enabled;
-        const gate = button(enable ? "Ativar inscrições do evento" : "Desativar inscrições do evento", async () => {
-          if (!confirm((enable ? "Ativar" : "Desativar") +
-            " inscrições? É necessário abrir também o evento, a ronda e a categoria.")) return;
-          gate.disabled = true;
-          try {
-            await rpc("tla_v4_set_registration_enabled", {
-              p_event_id: eventId, p_enabled: enable
-            });
-            await render();
-          } catch (e) { info.textContent = e.message; gate.disabled = false; }
-        });
-        area.append(gate);
+      if (document.getElementById("admin-role")?.textContent === "Super Administrador") {
+        area.append(el("p","Identificador URL: "+config.slug,"v45-super-slug"));
       }
 
       if (!config.archived && config.status !== "completed") {
@@ -106,6 +94,33 @@
           if (key === "p_name") f.input.required = true;
           form.append(f.wrap);
         }
+        // Taxa meramente informativa, aplicável apenas à categoria Público.
+        const feeWrap = el("label");
+        feeWrap.style.cssText="display:grid;gap:7px;margin:6px 0;";
+        feeWrap.append(el("span","Taxa de inscrição · Público"));
+        const feeSelect=document.createElement("select");
+        feeSelect.className="v45-fee-select";
+        const fees=[["","Não definida"],["10000","10k"],["15000","15k"],
+          ["20000","20k"],["25000","25k"],["30000","30k"],["custom","Outro"]];
+        for(const [value,label] of fees)feeSelect.add(new Option(label,value));
+        const currentFee=config.registration_fee_coins;
+        feeSelect.value=currentFee==null?"":fees.some(x=>x[0]===String(currentFee))
+          ?String(currentFee):"custom";
+        const customWrap=el("label");
+        customWrap.style.cssText="display:grid;gap:7px;";
+        customWrap.append(el("span","Valor personalizado (k)"));
+        const customFee=document.createElement("input");
+        customFee.type="number";customFee.min="1";customFee.max="10000";customFee.step="1";
+        if(currentFee!=null)customFee.value=String(Number(currentFee)/1000);
+        customWrap.append(customFee);
+        customWrap.hidden=feeSelect.value!=="custom";
+        feeSelect.addEventListener("change",()=>{
+          customWrap.hidden=feeSelect.value!=="custom";
+          customFee.required=feeSelect.value==="custom";
+        });
+        feeWrap.append(feeSelect,customWrap);
+        form.append(feeWrap);
+
         const submit = el("button", "Guardar informações");
         submit.type = "submit";
         form.append(submit);
@@ -114,8 +129,18 @@
           submit.disabled = true;
           const values = { p_event_id: eventId };
           for (const [key, inp] of Object.entries(inputs)) values[key] = inp.value.trim() || null;
+          let feeCoins=null;
+          if(feeSelect.value==="custom"){
+            const k=Number(customFee.value);
+            if(!Number.isInteger(k)||k<1||k>10000){
+              info.textContent="A taxa personalizada deve ser entre 1k e 10000k.";
+              submit.disabled=false;return;
+            }
+            feeCoins=k*1000;
+          }else if(feeSelect.value!=="")feeCoins=Number(feeSelect.value);
+          values.p_registration_fee_coins=feeCoins;
           try {
-            await rpc("tla_v4_update_event", values);
+            await rpc("tla_v45_update_event", values);
             info.textContent = "Informações atualizadas. Atualiza a lista para ver o novo nome.";
             await render();
           } catch (e) { info.textContent = e.message; submit.disabled = false; }
