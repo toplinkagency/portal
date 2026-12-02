@@ -565,12 +565,6 @@
 <link rel="stylesheet" href="./tla-v22.css">
 
 
-<!-- Cloudflare Turnstile - TLA Events -->
-<script
-  src="https://challenges.cloudflare.com/turnstile/v0/api.js"
-  async
-  defer
-></script>
 <link rel="stylesheet" href="./tla-v2-1.css">
         <link rel="stylesheet" href="./tla-v42-compact.css">
 </head>
@@ -801,13 +795,9 @@
           Verificação de segurança
         </p>
 
-        <div
-          class="cf-turnstile"
-          data-sitekey="0x4AAAAAAFryZbTtLGzNVwh4"
-          data-action="tla_register"
-          data-theme="dark"
-          data-size="flexible"
-        ></div>
+        <p class="muted" style="font-size:13px;">
+          A verificação aparece na confirmação final para evitar que expire durante o preenchimento.
+        </p>
       </div>
 
       <p style="color: #a4b1c7; font-size: 13px;">
@@ -896,6 +886,16 @@
       de grupo.
     </p>
     
+<!-- Verificação explícita na confirmação final, visível e recuperável. -->
+<div id="tla-security-confirmation" class="tla-security-confirmation">
+  <strong>Verificação de segurança</strong>
+  <div id="tla-security-widget" class="tla-security-widget" aria-label="Cloudflare Turnstile"></div>
+  <p id="tla-security-status" role="status" aria-live="polite"></p>
+  <button id="tla-security-retry" type="button" class="secondary" hidden>
+    Tentar verificação novamente
+  </button>
+</div>
+
 <!-- Mensagens da API de inscricoes -->
 <p
   id="registration-feedback"
@@ -1051,6 +1051,7 @@ cursor: not-allowed;
   </footer>
 
   <script src="./tla-v42-public.js"></script>
+  <script src="./tla-turnstile.js" defer></script>
   <script>
     "use strict";
 
@@ -1608,6 +1609,8 @@ async function refreshLiveAvailability() {
       registrationForm.hidden = true;
       confirmationPanel.hidden = false;
       confirmationPanel.style.display = "block";
+      $("registration-feedback").hidden = true;
+      window.TLA_TURNSTILE.prepare();
 
 const confirmButton = $("confirmation-submit");
 
@@ -1629,6 +1632,7 @@ confirmButton.style.cursor = currentEvent?.registration_enabled ? "pointer" : "n
       confirmationPanel.style.display = "none";
 
       registrationForm.hidden = false;
+      window.TLA_TURNSTILE.onBack();
 
       registrationForm.scrollIntoView({
         behavior: "smooth",
@@ -1666,10 +1670,15 @@ confirmButton.style.cursor = currentEvent?.registration_enabled ? "pointer" : "n
         }
 
       } else if (status === 403) {
-        message = "A verificação de segurança falhou.";
+        message = data.code === "TURNSTILE_EXPIRED"
+          ? "A verificação expirou ou já foi utilizada. Aguarde a nova verificação e confirme novamente."
+          : "Não foi possível validar a verificação de segurança. Uma nova tentativa será preparada.";
 
       } else if (status === 400 && String(data.error||"").toLowerCase().includes("regulamento")) {
         message = "Você precisa aceitar o regulamento do evento.";
+
+      } else if (status === 503 && data.code === "TURNSTILE_UNAVAILABLE") {
+        message = "O serviço de segurança está temporariamente indisponível. Tente novamente.";
 
       } else if (status === 429) {
         message = "Demasiadas tentativas. Aguarde alguns minutos.";
@@ -1745,7 +1754,7 @@ confirmButton.style.cursor = currentEvent?.registration_enabled ? "pointer" : "n
         return;
       }
 
-      const token = window.turnstile?.getResponse?.();
+      const token = window.TLA_TURNSTILE.getToken();
 
       if (!token) {
         showRegistrationFeedback(403, {
@@ -1760,6 +1769,7 @@ confirmButton.style.cursor = currentEvent?.registration_enabled ? "pointer" : "n
       finalButton.disabled = true;
       confirmationBack.disabled = true;
 
+      let registrationSucceeded = false;
       try {
         const response = await fetch(REGISTER_API_URL, {
           method: "POST",
@@ -1786,6 +1796,8 @@ confirmButton.style.cursor = currentEvent?.registration_enabled ? "pointer" : "n
           Number.isInteger(data.position) &&
           data.position > 0
         ) {
+          registrationSucceeded = true;
+          window.TLA_TURNSTILE.onResult(true);
           const successHeading = $("registration-success").querySelector("h3");
           if (successHeading) successHeading.textContent =
             category === "public" ? "Inscrição confirmada!" : "Inscrição enviada para aprovação!";
@@ -1865,9 +1877,11 @@ confirmButton.style.cursor = currentEvent?.registration_enabled ? "pointer" : "n
 
       } finally {
         confirmationBack.disabled = false;
-
-        // Permitir nova tentativa apenas para eventos ainda abertos.
-        finalButton.disabled = !currentEvent?.registration_enabled;
+        if (!registrationSucceeded) {
+          window.TLA_TURNSTILE.onResult(false);
+        } else {
+          finalButton.disabled = true;
+        }
       }
     });
 
