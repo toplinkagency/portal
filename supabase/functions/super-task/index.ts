@@ -231,6 +231,7 @@ Deno.serve(async (request) => {
       category,
       name,
       poppo_id,
+      rules_accepted,
       turnstile_token,
     } = body;
 
@@ -250,6 +251,7 @@ Deno.serve(async (request) => {
       !/[\x00-\x1F\x7F]/.test(name) &&
       typeof poppo_id === "string" &&
       /^[0-9]{1,30}$/.test(poppo_id.trim()) &&
+      rules_accepted === true &&
       typeof turnstile_token === "string" &&
       turnstile_token.length > 0 &&
       turnstile_token.length <= 2048;
@@ -407,7 +409,7 @@ Deno.serve(async (request) => {
       return reply({ error: "Servico temporariamente indisponivel" }, 503, origin);
     }
     const { data, error } = await admin.rpc(
-      "tla_register_internal",
+      "tla_v42_register_with_consent",
       {
         p_event_id: normalizedEventId,
         p_round_id: round_id.toLowerCase(),
@@ -415,6 +417,7 @@ Deno.serve(async (request) => {
         p_name: name.trim(),
         p_poppo_id: normalizedPoppo,
         p_flagged: suspicious === true,
+        p_rules_accepted: rules_accepted,
       },
     );
 
