@@ -69,7 +69,7 @@ Deno.serve(async (req) => {
     return reply({ error: "Sessao invalida" }, 401);
   }
 
-  // Permitir apenas primeira ativação pendente.
+  // Primeiro acesso obrigatório OU troca voluntária por conta ativa.
   const { data: profile, error: profileError } =
     await admin.from("admin_users")
       .select(
@@ -78,17 +78,17 @@ Deno.serve(async (req) => {
       .eq("user_id", user.id)
       .maybeSingle();
 
-  if (
-    profileError ||
-    !profile ||
-    profile.role !== "organizer" ||
-    profile.is_active !== false ||
-    profile.account_status !== "pending_password" ||
-    profile.must_change_password !== true
-  ) {
-    return reply({
-      error: "Conta nao elegivel para primeiro acesso",
-    }, 403);
+  const firstLogin = profile?.role === "organizer" &&
+    profile.is_active === false &&
+    profile.account_status === "pending_password" &&
+    profile.must_change_password === true;
+  const activeAdmin = ["organizer","super_admin"].includes(profile?.role ?? "") &&
+    profile?.is_active === true &&
+    profile.account_status === "active" &&
+    profile.must_change_password === false;
+
+  if (profileError || !profile || (!firstLogin && !activeAdmin)) {
+    return reply({ error: "Conta sem permissão para alterar password" }, 403);
   }
 
   let body: Record<string, unknown>;
@@ -158,6 +158,21 @@ Deno.serve(async (req) => {
     return reply({ error: "Credenciais invalidas" }, 401);
   }
 
+  // Ações ficam associadas à identidade e nunca expõem passwords.
+  if (activeAdmin) {
+    const { error: requestAuditError } = await admin.from("audit_logs").insert({
+      actor_user_id: user.id,
+      action: "admin_self_password_change_requested",
+      entity_type: "admin_user",
+      entity_id: user.id,
+      details: { role: profile.role },
+    });
+    if (requestAuditError) {
+      console.error("SELF_PASSWORD_AUDIT_FAILED", requestAuditError.code);
+      return reply({ error: "Auditoria indisponivel" }, 503);
+    }
+  }
+
   // Atualizar a password no motor de autenticação.
   const { error: updateError } =
     await admin.auth.admin.updateUserById(
@@ -171,7 +186,19 @@ Deno.serve(async (req) => {
     }, 500);
   }
 
-  // Ativar o perfil e registar auditoria
+  if (activeAdmin) {
+    const { error: completionError } = await admin.from("audit_logs").insert({
+      actor_user_id: user.id,
+      action: "admin_self_password_changed",
+      entity_type: "admin_user",
+      entity_id: user.id,
+      details: { role: profile.role },
+    });
+    if (completionError) console.error("SELF_PASSWORD_AUDIT_COMPLETION_FAILED", completionError.code);
+    return reply({ success: true, must_change_password: false, account_status: "active" });
+  }
+
+  // Primeiro acesso: ativar o perfil e registar auditoria
   // numa transação SQL.
   const { data: result, error: activationError } =
     await admin.rpc(
