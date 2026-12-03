@@ -469,4 +469,22 @@ BEGIN
 END;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.tla_v47_waitlist_settings(p_event_id uuid)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
+AS $f$
+DECLARE v_enabled boolean;v_status text;v_archived timestamptz;v_count bigint;
+BEGIN
+ IF auth.uid() IS NULL OR NOT public.tla_can_manage_event(p_event_id)
+ THEN RAISE EXCEPTION 'Sem permissão' USING ERRCODE='42501';END IF;
+ SELECT waitlist_enabled,status,archived_at INTO v_enabled,v_status,v_archived
+ FROM public.events WHERE id=p_event_id;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Evento não encontrado';END IF;
+ SELECT count(*) INTO v_count FROM public.event_waitlist w
+ WHERE w.event_id=p_event_id AND w.status='waiting';
+ RETURN jsonb_build_object('enabled',v_enabled,'event_status',v_status,
+  'archived',v_archived IS NOT NULL,'waiting_count',v_count);
+END $f$;
+REVOKE ALL ON FUNCTION public.tla_v47_waitlist_settings(uuid) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.tla_v47_waitlist_settings(uuid) TO authenticated;
+
 COMMIT;
