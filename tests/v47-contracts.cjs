@@ -71,7 +71,7 @@ assert.match(sql,/FOR UPDATE/);
 assert.match(sql,/p_confirm_external IS DISTINCT FROM true/);
 assert.match(sql,/tla_v47_update_payment/);
 assert.match(sql,/payment_status='pending'/);
-assert.match(sql,/registration\.status/);
+assert.match(sql,/r\.status IN/);
 assert.match(sql,/Evento com histórico da lista de espera/);
 assert.match(sql,/REVOKE ALL ON FUNCTION public\.tla_v47_waitlist_join/);
 assert.match(sql,/tla_v47_waitlist_settings/);
