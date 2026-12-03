@@ -29,6 +29,13 @@
     state.setAttribute("role","status");
     const entries = el("div",undefined,"v47-waitlist-entries");
     details.append(title,state,entries);
+    // Show pending count on the collapsed event card too.
+    window.tlaV4Supabase?.rpc("tla_v47_waitlist_settings",{p_event_id:eventId})
+      .then(({data,error})=>{
+        if(!error&&data)title.textContent=
+          "Lista de espera ("+Number(data.waiting_count||0)+") · "+
+          (data.enabled?"ATIVA":"DESATIVADA");
+      }).catch(()=>{});
 
     let busy = false;
     async function refresh() {
