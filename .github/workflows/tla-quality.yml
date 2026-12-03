@@ -301,3 +301,11 @@ jobs:
           node --check events/tla-v47-admin.js
           node --check events/tla-v42-admin.js
           node tests/v47-contracts.cjs
+
+      - name: Validate V4.7.1 mobile layout, legacy payments and WhatsApp/CSV exports
+        run: |
+          node --check events/tla-v471-export.js
+          node --check events/tla-v47-admin.js
+          node --check events/tla-v47-waitlist.js
+          node --check events/tla-v42-public.js
+          node tests/v471-contracts.cjs
