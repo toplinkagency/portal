@@ -1129,13 +1129,10 @@ const CATALOG_API_URL =
 
     function formatGroupTime(stamp,timeZone) {
       try {
-        const parts = new Intl.DateTimeFormat("en-US",{
-          timeZone:timeZone||"America/Sao_Paulo",day:"2-digit",month:"2-digit",
-          year:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"
-        }).formatToParts(new Date(stamp));
-        const get = type => parts.find(part=>part.type===type)?.value;
-        return Number(get("day"))+" "+MONTHS_SHORT[Number(get("month"))-1]+
-          " "+get("year")+" · "+get("hour")+":"+get("minute")+" BRT";
+        return new Intl.DateTimeFormat("pt-BR",{
+          timeZone:timeZone||"America/Sao_Paulo",
+          hour:"2-digit",minute:"2-digit",hourCycle:"h23"
+        }).format(new Date(stamp))+" BRT";
       } catch { return "Horário indisponível"; }
     }
 
@@ -1281,19 +1278,17 @@ const CATALOG_API_URL =
 
 
 function feeNoticeText(event) {
-  const coins=event?.registration_fee_coins;
-  if (coins == null || !Number.isInteger(Number(coins)) || Number(coins)<1000) {
-    return "Taxa de inscrição Público: valor ainda não informado pelo organizador. Verifique as condições antes de participar.";
-  }
-  const inK=Number(coins)/1000;
-  return "Taxa de inscrição Público: "+inK+"k moedas Poppo. "+
-    "O pagamento é combinado com o organizador; este portal NÃO processa nem confirma pagamentos.";
+  const coins=Number(event?.registration_fee_coins);
+  if (!Number.isInteger(coins) || coins < 1000) return "";
+  return "Taxa de inscrição "+(coins/1000)+
+    "k! O pagamento é combinado com o organizador!";
 }
 
 function updatePublicFeeNotice() {
   const category=$("registration-category")?.value;
   const roundId=$("registration-round")?.value;
-  const visible=Boolean(currentEvent && category==="public" && roundId);
+  const visible=Boolean(currentEvent && category==="public" && roundId &&
+    feeNoticeText(currentEvent));
   const inline=$("public-fee-notice");
   if (inline) {
     inline.hidden=!visible;
@@ -1319,12 +1314,13 @@ function updateRegistrationRounds(event) {
   for (const round of rounds) {
     const slots = (round.categories || []).find(c => c.category === category);
     const available = Number(slots?.available) || 0;
+    const total = Number(slots?.total) || 0;
     const canRegister = event.registration_enabled === true &&
       event.status === "open" && round.status === "open" &&
       slots?.registration_open === true && available > 0;
     const label = "Grupo " + round.number + " · " +
-      formatGroupTime(round.start_time,event.timezone) +
-      (canRegister ? " · " + available + " vaga(s)" : " · Indisponível");
+      formatGroupTime(round.start_time,event.timezone) + " · " +
+      (canRegister ? available + "/" + total + " vaga(s)" : "Indisponível");
     const option = new Option(label, round.id);
     option.disabled = !canRegister;
     select.add(option);
