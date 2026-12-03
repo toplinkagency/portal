@@ -71,7 +71,7 @@ BEGIN
 
     RETURN v_result;
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.tla_v47_update_payment(p_registration_id uuid, p_status text)
  RETURNS jsonb
@@ -101,6 +101,6 @@ BEGIN
     'fee_basis',CASE WHEN v_fee IS NULL THEN 'current_event_setting_historical_fee_not_recorded' ELSE 'registration_snapshot' END));
  END IF;
  RETURN jsonb_build_object('success',true,'payment_status',p_status);
-END $function$
+END $function$;
 
 COMMIT;
