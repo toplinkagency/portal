@@ -112,6 +112,11 @@
     const groupLabel=el("label","Grupo e horário de preferência (opcional)");
     const group=el("select");group.id="v47-waitlist-group";
     groupLabel.append(group);
+    const externalLabel=el("label",undefined,"v47-waitlist-consent");
+    const external=el("input");external.id="v47-waitlist-external";
+    external.type="checkbox";external.required=true;
+    externalLabel.append(external,el("span",
+      "Confirmo que NÃO faço parte da TLA nem sou Sponsor deste evento."));
     const accepted=el("label",undefined,"v47-waitlist-consent");
     const checked=el("input");checked.id="v47-waitlist-consent";
     checked.type="checkbox";checked.required=true;
@@ -129,7 +134,7 @@
     security.append(widgetContainer,status,retry);
     const submit=el("button","Confirmar entrada na lista de espera");
     submit.id="v47-waitlist-submit";submit.type="submit";submit.disabled=true;
-    form.append(nameLabel,idLabel,groupLabel,accepted,security,submit);
+    form.append(nameLabel,idLabel,groupLabel,externalLabel,accepted,security,submit);
     details.append(summary,warning,explanation,form);
     const receipt=el("div",undefined,"v47-waitlist-receipt");
     receipt.id="v47-waitlist-receipt";receipt.hidden=true;
@@ -148,7 +153,7 @@
         registration_type:"waitlist",event_id:eventData.id,category:"public",
         name:name.value.trim(),poppo_id:poppo.value.trim(),
         preferred_round_id:group.value||null,rules_accepted:checked.checked,
-        turnstile_token:token
+        external_confirmed:external.checked,turnstile_token:token
       };
       submit.disabled=true;
       message("A confirmar a posição na lista de espera...");
