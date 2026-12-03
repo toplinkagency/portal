@@ -45,7 +45,7 @@
     card.dataset.v4Mounted = "1";
     const details = el("details");
     details.style.cssText = "margin:18px 0;border:1px solid #30405b;border-radius:12px;padding:14px;";
-    details.append(el("summary", "V4 · Configuração, permissões e auditoria"));
+    details.append(el("summary", "Configuração · Auditoria avançada"));
     const area = el("div");
     area.style.cssText = "display:grid;gap:14px;padding-top:14px;";
     details.append(area);
@@ -66,7 +66,7 @@
       }
       info.textContent = "Inscrições gerais: " +
         (config.registration_enabled ? "ATIVAS" : "DESATIVADAS") +
-        ". Utilize a Gestão rápida para abrir ou fechar grupos e categorias.";
+        ". Consulte as Definições avançadas para abrir ou fechar grupos e categorias.";
 
       if (document.getElementById("admin-role")?.textContent === "Super Administrador") {
         area.append(el("p","Identificador URL: "+config.slug,"v45-super-slug"));
