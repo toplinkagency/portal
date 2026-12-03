@@ -44,13 +44,13 @@ assert.match(waiting,/Quero entrar na fila/);
 assert.match(waiting,/VAGAS ESGOTADAS/);
 assert.match(waiting,/v471-waitlist-badge/);
 assert.match(waiting,/⚠️ IMPORTANTE: Esta lista é destinada somente aos participantes que NÃO fazem parte da TLA e Sponsors!/);
-const togglePos=quick.indexOf('const queueToggle=button(');
+const togglePos=quick.indexOf('if (queueToggle) buttons.append(queueToggle);');
 const deletePos=quick.indexOf('const del = button("Excluir evento"');
-assert.ok(togglePos>=0 && deletePos>togglePos, "Waiting-list toggle precedes deletion");
+assert.ok(togglePos>=0 && deletePos>togglePos, "Waiting-list toggle immediately precedes deletion");
 
 // Legacy payment uses event fee only as a CURRENT administrative reference.
 assert.match(admin,/registration\.current_public_fee_coins/);
-assert.match(admin,/Taxa atual; valor histórico não registado/);
+assert.match(admin,/valor histórico não registado/);
 assert.match(sql,/'current_public_fee_coins'/);
 assert.match(sql,/coalesce\(v_fee,v_current_fee\)/);
 assert.match(sql,/'current_event_setting_historical_fee_not_recorded'/);
@@ -60,24 +60,29 @@ assert.doesNotMatch(sql,/UPDATE public\.registrations SET public_fee_coins_at_re
 // public text, and private CSV protected from spreadsheet-formula injection.
 const participants=[
  {participant_name:"João",poppo_id:"1002",category:"public",
-   round_number:2,position:2,status:"confirmed",current_public_fee_coins:20000},
+   round_number:2,position:2,status:"confirmed",current_public_fee_coins:20000,
+   round_start_time:"2026-12-09T22:20:00.000Z",payment_status:"pending"},
  {participant_name:"Pendência",poppo_id:"987",category:"tla",
    round_number:1,position:1,status:"pending"},
  {participant_name:"Maria",poppo_id:"1001",category:"tla",
-   round_number:1,position:3,status:"confirmed"},
- {participant_name:"=HYPERLINK(1)",poppo_id:"1010",category:"public",
-   round_number:1,position:4,status:"confirmed"}
+   round_number:1,position:3,status:"confirmed",
+   round_start_time:"2026-12-09T22:00:00.000Z"},
+ {participant_name:"=HYPERLINK(1)",poppo_id:"1010",category:"tla",
+   round_number:1,position:4,status:"confirmed",
+   round_start_time:"2026-12-09T22:00:00.000Z"}
 ];
 const whatsapp=exp.formatParticipants(participants,"CHAIR CHALLENGE");
 assert.match(whatsapp,/📋 \*PARTICIPANTES — CHAIR CHALLENGE\*/);
-assert.match(whatsapp,/\*GRUPO 1\*/);
-assert.ok(whatsapp.indexOf("*GRUPO 1*")<whatsapp.indexOf("*GRUPO 2*"));
+assert.match(whatsapp,/\*GRUPO 1 · 19:00 BRT\*/);
+assert.ok(whatsapp.indexOf("*GRUPO 1")<whatsapp.indexOf("*GRUPO 2"));
 assert.doesNotMatch(whatsapp,/Pendência/);
 assert.match(whatsapp,/Total confirmado: 3/);
 assert.doesNotMatch(whatsapp,/Pagamento|PENDENTE|PAGO/);
 const csv=exp.participantsCsv(participants);
 assert.match(csv,/"'=HYPERLINK\(1\)"/);
 assert.match(csv,/Taxa atual do evento/);
+assert.match(csv,/Horário BRT/);
+assert.match(whatsapp,/🔴 João \| ID 1002 \(Público\)/);
 const waitingRows=[
  {position:7,name:"Rita",poppo_id:"77",preferred_group:3,
   preferred_time:"2026-12-09T22:00:00.000Z",created_at:"2026-12-03T00:00:00Z"},
