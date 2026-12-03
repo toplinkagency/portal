@@ -81,7 +81,9 @@
       body="O organizador ainda não ativou as inscrições deste evento.";
     } else if (!hasAvailable) {
       heading="Evento lotado";
-      body="Todas as vagas foram ocupadas. Não há lista de espera ativa.";
+      body=event.waitlist_enabled===true
+        ? "As vagas estão esgotadas. Utilize o formulário de espera disponível abaixo."
+        : "Todas as vagas foram ocupadas. Não há inscrições extras disponíveis.";
     } else if (!anyOpen) {
       heading="Aguardando abertura dos grupos";
       body="Existem vagas, mas os grupos e categorias ainda não foram liberados.";
@@ -102,12 +104,14 @@
     // Preview the first three groups to keep the form within easy reach.
     const stats=document.querySelector("#content .stats");
     const groupsSection=$("rounds")?.closest("section");
+    const prizeSection=$("event-prizes");
     const ruleBox=$("event-rules");
     if (stats) {
       stats.after(notice);
-      if (groupsSection) notice.after(groupsSection);
-      if (ruleBox) (groupsSection||notice).after(ruleBox);
-      (ruleBox||groupsSection||notice).after(panel);
+      if (prizeSection) notice.after(prizeSection);
+      if (groupsSection) (prizeSection||notice).after(groupsSection);
+      if (ruleBox) (groupsSection||prizeSection||notice).after(ruleBox);
+      (ruleBox||groupsSection||prizeSection||notice).after(panel);
     }
     const groupList=$("rounds");
     if (groupList) {
