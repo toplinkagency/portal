@@ -284,6 +284,7 @@
 
       <link rel="stylesheet" href="./tla-v42-compact.css">
   <link rel="stylesheet" href="./tla-v45-premium.css">
+  <link rel="stylesheet" href="./tla-v47.css">
 </head>
 
 
@@ -303,7 +304,18 @@
     </span>
   </div>
 
-  <a href="./">Portal público</a>
+  <nav class="v47-topnav" aria-label="Navegação administrativa">
+    <details id="admin-profile-menu" class="v47-profile" hidden>
+      <summary id="admin-profile-trigger">Definições de conta</summary>
+      <div class="v47-profile-dropdown">
+        <p>Conta: <strong id="admin-email"></strong></p>
+        <p>Permissão: <strong id="admin-role"></strong></p>
+        <div id="v47-account-tools"></div>
+        <button id="logout-button" class="secondary" type="button">Terminar sessão</button>
+      </div>
+    </details>
+    <a href="./">Portal público</a>
+  </nav>
 </header>
 
 <main>
@@ -413,33 +425,10 @@
 
   <div id="admin-panel" hidden>
 
-    <section class="panel">
-      <h1>Painel Administrativo TLA Events</h1>
-      <p class="success">
-        Acesso administrativo autorizado.
-      </p>
-      <p>
-        Conta: <strong id="admin-email"></strong>
-      </p>
-      <p>
-        Permissão: <strong id="admin-role"></strong>
-      </p>
-      <button id="logout-button"
-              class="secondary" type="button">
-        Terminar sessão
-      </button>
-      
-<div class="tla-neo-crop tla-neo-crop--admin"
-     aria-hidden="true">
-  <img src="./tla-neo-grid.png" alt="">
-</div>
-
-    </section>
-
 <!-- DEFINIÇÕES PRÓPRIAS — Super Admin e Administrador -->
 <section class="panel" id="own-account-panel">
   <details id="own-account-details">
-    <summary>Minha conta · Alterar nome e palavra-passe</summary>
+    <summary>Alterar nome ou palavra-passe</summary>
     <p class="muted">O nome apresentado pode ser alterado. O username de login mantém-se igual.</p>
     <form id="own-name-form">
       <div class="field">
@@ -476,10 +465,11 @@
 
 <!-- GESTAO DE ADMINISTRADORES V3 -->
 
-<section id="accounts-panel"
-         class="panel" hidden>
+<details id="accounts-panel" class="panel v47-top-section" hidden>
+  <summary>Gestão de Administradores</summary>
+  <div class="v47-section-inner">
 
-  <h2>Gestão de Administradores</h2>
+  
 
   <p>
     Área exclusiva do Super Administrador.
@@ -591,12 +581,13 @@
        role="status" class="message"></p>
   </section>
 
-</section>
+</div></details>
 
     <!-- LISTA DE EVENTOS -->
 
-    <section class="panel">
-      <h2>Gestão de eventos</h2>
+    <details id="events-section" class="panel v47-top-section">
+      <summary>Gestão de eventos</summary>
+      <div class="v47-section-inner">
 
       <div class="actions">
         <button id="new-event-button"
@@ -617,7 +608,7 @@
       </p>
 
       <div id="admin-events"></div>
-    </section>
+    </div></details>
 
     <!-- CRIAR EVENTO -->
 
@@ -864,6 +855,8 @@ function setMessage(id, message, ok = false) {
 
 
 function showLogin(message = "") {
+  $("admin-profile-menu").open = false;
+  $("admin-profile-menu").hidden = true;
   clearResetCredentials();
   $("admin-panel").hidden = true;
   $("first-password-panel").hidden = true;
@@ -874,6 +867,12 @@ function showLogin(message = "") {
 
 
 function showAdmin(user, admin) {
+  $("admin-profile-menu").hidden = false;
+  $("admin-profile-menu").open = false;
+  $("admin-profile-trigger").textContent = "⚙ Definições de conta";
+  $("v47-account-tools").append($("own-account-panel"));
+  $("own-account-details").open = false;
+  $("events-section").open = false;
   $("admin-email").textContent =
     admin.display_name || "Conta administrativa";
   $("own-name").value = admin.display_name || "";
@@ -889,6 +888,7 @@ function showAdmin(user, admin) {
     admin.role === "super_admin";
 
   $("accounts-panel").hidden = !isSuperAdmin;
+  $("accounts-panel").open = false;
 
   $("login-panel").hidden = true;
   $("admin-panel").hidden = false;
@@ -1398,6 +1398,42 @@ async function loadAdminAccounts() {
         card.append(note);
       }
       card.append(actions);
+      const deleteAccount=document.createElement("button");
+      deleteAccount.type="button";
+      deleteAccount.className="v47-delete-account";
+      deleteAccount.textContent="Eliminar conta permanentemente";
+      deleteAccount.addEventListener("click", async()=>{
+        const typed=prompt("ELIMINAÇÃO PERMANENTE de "+(account.display_name||account.username)+
+          "\n\nDigite exatamente o username para confirmar:\n"+account.username);
+        if(typed===null)return;
+        if(typed!==account.username){status.textContent="Username incorreto. Operação cancelada.";return;}
+        const reason=prompt("Qual o motivo da eliminação? (5 a 500 caracteres)");
+        if(reason===null)return;
+        if(reason.trim().length<5||reason.trim().length>500){
+          status.textContent="Motivo inválido (5 a 500 caracteres).";return;
+        }
+        if(!confirm("AVISO: a conta de "+account.username+
+          " será eliminada PERMANENTEMENTE do Supabase Auth.\n\n"+
+          "O histórico dos eventos permanece. Não é possível desfazer.\n\nConfirmar?"))return;
+        deleteAccount.disabled=true;
+        status.textContent="A eliminar conta administrativa...";
+        try {
+          const {data:result,error:deleteError}=await supabase.functions.invoke(
+            "tla-admin-manage-accounts",{body:{
+              action:"delete_account",target_user_id:account.user_id,
+              confirmation_username:typed,reason:reason.trim()
+            }}
+          );
+          if(deleteError || result?.success!==true)throw new Error(
+            result?.error||deleteError?.message||"Eliminação não confirmada.");
+          await loadAdminAccounts();
+          $("accounts-message").textContent="Conta eliminada permanentemente.";
+        }catch(error){
+          status.textContent=error.message||"Erro ao eliminar conta.";
+          deleteAccount.disabled=false;
+        }
+      });
+      actions.append(deleteAccount);
     }
     // Each account starts collapsed; the summary remains visible at all times.
     const folded = document.createElement("details");
@@ -2272,6 +2308,45 @@ refreshRoundPanel = async () => {
         categoryBadge.className="v45-participant-category v45-cat-"+registration.category;
         categoryBadge.textContent=categoryLabels[registration.category]||registration.category;
         item.append(name, categoryBadge, details, status);
+
+        if(registration.category==="public" &&
+           registration.public_fee_coins_at_registration!=null &&
+           ["pending","confirmed"].includes(registration.status)){
+          const payment=document.createElement("label");
+          payment.className="v47-payment";
+          const caption=document.createElement("span");
+          caption.textContent="Pagamento · "+(registration.public_fee_coins_at_registration/1000)+"k";
+          const chooser=document.createElement("select");
+          chooser.setAttribute("aria-label","Estado de pagamento de "+registration.participant_name);
+          for(const [value,title] of [["pending","🔴 PENDENTE"],["paid","🟢 PAGO"]]){
+            const option=new Option(title,value);
+            chooser.add(option);
+          }
+          chooser.value=registration.payment_status==="paid"?"paid":"pending";
+          const feedback=document.createElement("span");
+          feedback.setAttribute("role","status");
+          chooser.addEventListener("change",async()=>{
+            const selected=chooser.value;
+            chooser.disabled=true;
+            feedback.textContent="A guardar...";
+            try{
+              const {data:result,error:saveError}=await supabase.rpc(
+                "tla_v47_update_payment",{
+                  p_registration_id:registration.registration_id,
+                  p_status:selected
+                });
+              if(saveError||result?.success!==true)throw new Error(
+                saveError?.message||"Estado de pagamento não guardado");
+              feedback.textContent="Guardado";
+              registration.payment_status=selected;
+            }catch(error){
+              chooser.value=registration.payment_status==="paid"?"paid":"pending";
+              feedback.textContent=error.message||"Falha ao guardar";
+            }finally{chooser.disabled=false;}
+          });
+          payment.append(caption,chooser,feedback);
+          item.append(payment);
+        }
 
         if (registration.flagged) {
           const warning = document.createElement("p");
@@ -3183,5 +3258,6 @@ initialize();
 <script src="./tla-v22.js" defer></script>
 <script type="module" src="./tla-v4-admin.js"></script>
 <script src="./tla-v42-admin.js" defer></script>
+<script src="./tla-v47-admin.js" defer></script>
 </body>
 </html>

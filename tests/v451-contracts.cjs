@@ -19,7 +19,8 @@ assert.equal(formatGroupTime("2026-12-11T22:00:00.000Z","America/Sao_Paulo"),
   "19:00 BRT","dropdown contains group time, not the event date");
 assert.match(page,/formatGroupTime\(round\.start_time,event\.timezone\)/);
 assert.match(page,/const total = Number\(slots\?\.total\) \|\| 0;/);
-assert.match(page,/available \+ "\/" \+ total \+ " vaga\(s\) livres"/);
+assert.match(page,/available \+ " vaga\(s\) livres"/);
+assert.match(page,/LOTADO/);
 
 const feeNoticeText=new Function(extract("feeNoticeText","updatePublicFeeNotice")+
   "\nreturn feeNoticeText;")();

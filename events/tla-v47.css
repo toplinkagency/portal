@@ -1,0 +1,126 @@
+/* TLA Events V4.7 — compact admin and waiting list design */
+.v47-topnav{display:flex;align-items:center;justify-content:flex-end;gap:12px;min-width:0}
+.v47-topnav>a{white-space:nowrap}
+.v47-profile{position:relative;min-width:0}
+.v47-profile[hidden]{display:none!important}
+.v47-profile>summary{
+  display:flex;align-items:center;justify-content:center;
+  gap:6px;min-height:36px;padding:8px 13px;
+  border:1px solid #8450b1;border-radius:10px;
+  color:#f8dfac;background:#261a43;cursor:pointer;
+  font-size:13px;font-weight:750;list-style:none
+}
+.v47-profile>summary::-webkit-details-marker{display:none}
+.v47-profile>summary:hover{background:#332154}
+.v47-profile-dropdown{
+  position:absolute;right:0;top:calc(100% + 8px);z-index:200;
+  width:min(430px,calc(100vw - 24px));
+  max-height:80vh;overflow-y:auto;overflow-x:hidden;
+  padding:15px;background:#1a1230;border:1px solid #8154ab;
+  border-radius:14px;box-shadow:0 12px 35px rgba(0,0,0,.4)
+}
+.v47-profile-dropdown>p{margin:5px 0;font-size:13px;color:#ded0ec}
+.v47-profile-dropdown #own-account-panel{
+  padding:5px;margin:9px 0;border:0;background:transparent;
+}
+.v47-profile-dropdown #own-account-panel details{padding:9px 5px}
+.v47-profile-dropdown #own-account-panel summary{font-size:13px}
+.v47-profile-dropdown #own-account-panel form{display:grid;gap:7px}
+.v47-profile-dropdown #own-account-panel input{padding:10px;border-radius:8px;width:100%}
+.v47-profile-dropdown #logout-button{width:100%;margin-top:8px}
+#admin-panel .v47-top-section{margin:10px 0;padding:13px 15px!important;border-radius:12px}
+#admin-panel .v47-top-section>summary{cursor:pointer;list-style:none;font-size:18px;font-weight:850;color:#f2c56f}
+#admin-panel .v47-top-section>summary::-webkit-details-marker{display:none}
+#admin-panel .v47-top-section>summary::before{content:"▸";margin-right:9px;font-size:15px}
+#admin-panel .v47-top-section[open]>summary::before{content:"▾"}
+#admin-panel .v47-top-section>.v47-section-inner{margin-top:12px}
+#admin-panel .v47-top-section[hidden]{display:none!important}
+#admin-panel .v47-delete-account,#admin-panel .v47-waitlist-remove{
+  border:1px solid #a34a62!important;background:#3a1c30!important;
+  color:#ffd0d9!important;border-radius:8px!important;
+  font-size:12px!important;padding:8px 11px!important;
+  margin-top:7px;
+}
+#admin-panel .v47-payment{
+ grid-column:1/-1;
+ display:flex!important;align-items:center;flex-wrap:wrap;gap:8px 12px;
+ padding:7px 10px;border:1px solid #59467a;
+ border-radius:9px;background:#211832;font-size:12px;
+}
+#admin-panel .v47-payment>span:first-child{color:#f5d485;font-weight:700}
+#admin-panel .v47-payment select{
+ min-width:155px;max-width:230px;padding:7px 10px;
+ background:#251a3b;border:1px solid #8254ac;
+ color:#f9ecff;border-radius:8px;
+}
+#admin-panel .v47-payment>span[role=status]{color:#8ee9bc}
+#admin-panel .v47-waitlist-admin{
+ padding:10px 12px;margin:12px 0;
+ border:1px solid #6c4598;border-radius:11px;background:#1c1530
+}
+#admin-panel .v47-waitlist-admin>summary{cursor:pointer;color:#f3cd81;font-weight:800;font-size:13px}
+#admin-panel .v47-waitlist-count{font-size:12px;margin:8px 0;color:#cbbae0}
+#admin-panel .v47-waitlist-entries{display:grid;gap:7px}
+#admin-panel .v47-waitlist-entry{
+ padding:10px 13px;border:1px solid #594276;
+ border-radius:9px;background:#221736;
+}
+#admin-panel .v47-waitlist-entry strong{font-size:13px}
+#admin-panel .v47-waitlist-entry p{margin:5px 0;font-size:12px;color:#d4c2e6}
+
+#content .v47-waitlist-section{
+ margin:12px 0 16px;padding:15px 19px;
+ border:1px solid #9156c1;border-radius:13px;
+ background:linear-gradient(125deg,#2c1b42,#18102c);
+ box-shadow:inset 0 1px rgba(255,255,255,.04)
+}
+#content .v47-waitlist-section[hidden]{display:none!important}
+#content .v47-waitlist-section h2{color:#f3ca74;font-size:22px;margin:0 0 7px}
+#content .v47-waitlist-overview{color:#e8cee9;font-size:14px;margin:5px 0 13px}
+#content #v47-waitlist-details{border:1px solid #8050b4;padding:11px 13px;border-radius:10px}
+#content #v47-waitlist-details>summary{color:#f8dfac;font-weight:800;cursor:pointer}
+#content .v47-waitlist-warning{
+ padding:12px 13px;
+ border:1px solid #bb8b51;background:#3d2c25;
+ color:#ffe4ad;border-radius:9px;font-size:13px;font-weight:750;line-height:1.55
+}
+#content .v47-waitlist-info{font-size:12px;color:#c7afd8}
+#content #v47-waitlist-form{display:grid;gap:10px;margin-top:12px}
+#content #v47-waitlist-form>label:not(.v47-waitlist-consent){
+ display:grid;gap:5px;font-size:13px;color:#f0defc;font-weight:700
+}
+#content #v47-waitlist-form input:not([type=checkbox]),
+#content #v47-waitlist-form select{
+ width:100%;min-height:43px;padding:10px;
+ border:1px solid #74519f;border-radius:9px;
+ background:#201637;color:#fff;font-size:14px
+}
+#content .v47-waitlist-consent{display:flex;align-items:start;gap:10px;font-size:12px}
+#content .v47-waitlist-consent input{width:19px;height:19px;margin-top:1px;accent-color:#e8bb64}
+#content .v47-waitlist-consent a{color:#f1d09a}
+#content .v47-waitlist-security{display:grid;gap:8px;margin:7px 0;padding:10px;border:1px solid #65428b;border-radius:9px}
+#content #v47-waitlist-widget{width:100%;min-height:63px;overflow-x:auto}
+#content #v47-waitlist-message{font-size:12px;color:#bbddcb;margin:2px 0}
+#content #v47-waitlist-message[data-kind=error]{color:#ffb5c3}
+#content #v47-waitlist-retry{justify-self:start;font-size:12px;padding:7px 10px}
+#content #v47-waitlist-submit{
+ min-height:46px;border-radius:10px;font-size:14px;font-weight:850;
+ border:1px solid #ffe3a2;background:linear-gradient(115deg,#ffe19a,#e5af4d);
+ color:#211628;cursor:pointer
+}
+#content #v47-waitlist-submit:disabled{opacity:.55;cursor:not-allowed}
+#content .v47-waitlist-receipt{
+ border:1px solid #3baf81;background:#15332e;
+ border-radius:11px;padding:16px;margin-top:10px;color:#a6f2d2
+}
+#content .v47-waitlist-receipt[hidden]{display:none!important}
+#content .v47-waitlist-receipt strong{font-size:18px}
+#content .v47-waitlist-receipt p{margin:8px 0}
+@media(max-width:680px){
+ header{gap:9px}
+ .v47-topnav{gap:8px}
+ .v47-profile>summary{font-size:11px;padding:8px 10px}
+ #content .v47-waitlist-section{padding:12px}
+ #admin-panel .v47-payment{display:grid!important;grid-template-columns:1fr}
+ #admin-panel .v47-payment select{max-width:100%}
+}
