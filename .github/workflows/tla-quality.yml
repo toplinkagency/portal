@@ -22,9 +22,9 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: "22"
 
@@ -293,3 +293,4 @@ jobs:
           node --check events/tla-v42-admin.js
           node --check events/tla-v42-public.js
           node tests/v45-contracts.cjs
+          node tests/v451-contracts.cjs
