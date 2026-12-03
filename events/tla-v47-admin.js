@@ -28,7 +28,35 @@
     const state = el("p","Aguardando consulta...","v47-waitlist-count");
     state.setAttribute("role","status");
     const entries = el("div",undefined,"v47-waitlist-entries");
-    details.append(title,state,entries);
+    const toolbar = el("div",undefined,"v471-waitlist-tools");
+    const csvButton=el("button","Exportar CSV","v471-export-csv");
+    const whatsappButton=el("button","Copiar para WhatsApp","v471-whatsapp");
+    csvButton.type=whatsappButton.type="button";
+    csvButton.disabled=whatsappButton.disabled=true;
+    const exportStatus=el("p","","v471-export-status");
+    exportStatus.setAttribute("role","status");
+    let rowsCache=[];
+    const titleText=card.querySelector(":scope > h3")?.textContent?.trim()||"Evento TLA";
+    csvButton.addEventListener("click",()=>{
+      if(!rowsCache.length)return;
+      try{
+        const exporter=window.TLA_V471_EXPORT;
+        exporter.downloadCsv(exporter.waitlistCsv(rowsCache),"tla-espera-"+titleText);
+        exportStatus.textContent="CSV exportado.";
+      }catch(error){exportStatus.textContent=error?.message||"Erro ao exportar CSV.";}
+    });
+    whatsappButton.addEventListener("click",async()=>{
+      if(!rowsCache.length)return;
+      whatsappButton.disabled=true;
+      try{
+        const exporter=window.TLA_V471_EXPORT;
+        await exporter.copyText(exporter.formatWaitlist(rowsCache,titleText));
+        exportStatus.textContent="Fila copiada. Cole o texto no WhatsApp.";
+      }catch(error){exportStatus.textContent=error?.message||"Erro ao copiar.";}
+      finally{whatsappButton.disabled=false;}
+    });
+    toolbar.append(csvButton,whatsappButton);
+    details.append(title,state,toolbar,exportStatus,entries);
     // Show pending count on the collapsed event card too.
     window.tlaV4Supabase?.rpc("tla_v47_waitlist_settings",{p_event_id:eventId})
       .then(({data,error})=>{
@@ -53,7 +81,9 @@
           "tla_v47_list_waitlist",{p_event_id:eventId}
         );
         if(error || !Array.isArray(data))throw error||new Error("Resposta inválida");
-        title.textContent="Lista de espera · "+data.length+" participante(s)";
+        rowsCache=data;
+        csvButton.disabled=whatsappButton.disabled=data.length===0;
+        title.textContent="Espera · "+data.length+" inscrito(s)";
         state.textContent="Estado: "+(settings.enabled?"ATIVA":"DESATIVADA")+
           " · "+data.length+" pessoa(s) em espera · ordem de chegada";
         entries.replaceChildren();
