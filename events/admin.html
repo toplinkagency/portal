@@ -704,7 +704,7 @@
           <div class="field">
             <label for="ev-fee-select">Taxa de inscrição · Público</label>
             <select id="ev-fee-select">
-              <option value="">Selecione a taxa</option>
+              <option value="">Desativada (sem taxa)</option>
               <option value="10">10k</option>
               <option value="15">15k</option>
               <option value="20">20k</option>
@@ -2695,13 +2695,17 @@ $("event-form").addEventListener(
       const randomSuffix = [...crypto.getRandomValues(new Uint8Array(3))]
         .map(n => n.toString(16).padStart(2,"0")).join("");
       const slug = (slugify(name).slice(0,90).replace(/-+$/,"") || "evento") + "-" + randomSuffix;
-      const feeK = $("ev-fee-select").value === "custom"
-        ? Number($("ev-fee-custom").value)
-        : Number($("ev-fee-select").value);
-      if (!Number.isInteger(feeK) || feeK < 1 || feeK > 10000) {
+      const selectedFee = $("ev-fee-select").value;
+      const feeK = selectedFee === ""
+        ? null
+        : selectedFee === "custom"
+          ? Number($("ev-fee-custom").value)
+          : Number(selectedFee);
+      if (feeK !== null &&
+          (!Number.isInteger(feeK) || feeK < 1 || feeK > 10000)) {
         $("ev-fee-select").closest("details").open = true;
         $("ev-fee-select").focus();
-        throw new Error("Selecione uma taxa de inscrição válida.");
+        throw new Error("Selecione uma taxa válida ou desative a cobrança.");
       }
 
       if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
@@ -2723,7 +2727,7 @@ $("event-form").addEventListener(
         p_sponsors: optionalValue("ev-sponsors"),
         p_rules: optionalValue("ev-rules"),
         p_whatsapp_url: optionalValue("ev-whatsapp"),
-        p_registration_fee_coins: feeK * 1000
+        p_registration_fee_coins: feeK === null ? null : feeK * 1000
       };
 
       const { data, error } = await supabase.rpc(
