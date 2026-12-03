@@ -20,6 +20,7 @@
   };
   function hasPublicFee(row){
     return row?.category==="public" &&
+      ["pending","confirmed"].includes(row.status) &&
       (row.public_fee_coins_at_registration!=null ||
        row.current_public_fee_coins!=null);
   }
@@ -84,7 +85,7 @@
       const snapshot=r.public_fee_coins_at_registration;
       const current=r.current_public_fee_coins;
       const value=snapshot!=null?snapshot:current;
-      const hasFee=r.category==="public"&&value!=null;
+      const hasFee=hasPublicFee(r);
       return [markedName(r),r.poppo_id,category(r.category),
         r.status,r.round_number,
         r.round_start_time?formatTime(r.round_start_time):"Horário não disponível",
