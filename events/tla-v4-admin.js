@@ -100,7 +100,7 @@
         feeWrap.append(el("span","Taxa de inscrição · Público"));
         const feeSelect=document.createElement("select");
         feeSelect.className="v45-fee-select";
-        const fees=[["","Não definida"],["10000","10k"],["15000","15k"],
+        const fees=[["","Desativada (sem taxa)"],["10000","10k"],["15000","15k"],
           ["20000","20k"],["25000","25k"],["30000","30k"],["custom","Outro"]];
         for(const [value,label] of fees)feeSelect.add(new Option(label,value));
         const currentFee=config.registration_fee_coins;
