@@ -27,7 +27,7 @@ assert.equal(feeNoticeText({registration_fee_coins:null}),"",
   "fee-free events must not show warnings");
 assert.equal(feeNoticeText({}),"");
 assert.equal(feeNoticeText({registration_fee_coins:20000}),
-  "Taxa de inscrição Público: 20k moedas Poppo. O pagamento é combinado com o organizador; este portal NÃO processa nem confirma pagamentos.");
+  "Taxa de inscrição 20k! O pagamento é combinado com o organizador!");
 assert.match(page,/category==="public" && roundId && message/,
   "the fee appears only for public users after a selected group");
 assert.match(page,/inline\.hidden=!visible/);
