@@ -39,7 +39,7 @@ COMMENT ON TABLE public.event_waitlist IS 'Lista de espera pública sem vagas li
 
 CREATE OR REPLACE FUNCTION public.tla_v47_waitlist_join(
  p_event_id uuid,p_name text,p_poppo_id text,p_preferred_round_id uuid,
- p_rules_accepted boolean,p_flagged boolean DEFAULT false
+ p_rules_accepted boolean,p_confirm_external boolean,p_flagged boolean DEFAULT false
 ) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
 AS $f$
@@ -47,7 +47,7 @@ DECLARE v_status text;v_archived timestamptz;v_enabled boolean;
  v_position bigint;v_id uuid;v_name text:=btrim(p_name);v_poppo text:=btrim(p_poppo_id);
  v_rules text;v_count bigint;
 BEGIN
- IF p_rules_accepted IS DISTINCT FROM true
+ IF p_rules_accepted IS DISTINCT FROM true OR p_confirm_external IS DISTINCT FROM true
   OR v_name IS NULL OR length(v_name) NOT BETWEEN 2 AND 100 OR v_name ~ '[[:cntrl:]]'
   OR v_poppo IS NULL OR v_poppo !~ '^[0-9]{1,30}$'
  THEN RAISE EXCEPTION 'Dados de lista de espera invalidos';END IF;
@@ -197,8 +197,8 @@ UPDATE public.registrations SET payment_status='pending'
 WHERE category='public' AND public_fee_coins_at_registration IS NOT NULL
 AND payment_status IS NULL AND status IN ('pending','confirmed');
 
-REVOKE ALL ON FUNCTION public.tla_v47_waitlist_join(uuid,text,text,uuid,boolean,boolean) FROM PUBLIC,anon,authenticated;
-GRANT EXECUTE ON FUNCTION public.tla_v47_waitlist_join(uuid,text,text,uuid,boolean,boolean) TO service_role;
+REVOKE ALL ON FUNCTION public.tla_v47_waitlist_join(uuid,text,text,uuid,boolean,boolean,boolean) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.tla_v47_waitlist_join(uuid,text,text,uuid,boolean,boolean,boolean) TO service_role;
 REVOKE ALL ON FUNCTION public.tla_v47_set_waitlist_enabled(uuid,boolean) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.tla_v47_set_waitlist_enabled(uuid,boolean) TO authenticated;
 REVOKE ALL ON FUNCTION public.tla_v47_list_waitlist(uuid) FROM PUBLIC,anon;
@@ -487,4 +487,52 @@ END $f$;
 REVOKE ALL ON FUNCTION public.tla_v47_waitlist_settings(uuid) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.tla_v47_waitlist_settings(uuid) TO authenticated;
 
+-- Never delete queue history by cascading the event. Audit is preserved.
+CREATE OR REPLACE FUNCTION public.tla_v42_delete_draft_event(p_event_id uuid, p_confirm_slug text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+ v_actor uuid := auth.uid();
+ v_slug text;
+ v_name text;
+ v_status text;
+ v_archived timestamptz;
+BEGIN
+ IF v_actor IS NULL OR NOT EXISTS(
+   SELECT 1 FROM public.admin_users a
+   WHERE a.user_id=v_actor AND a.is_active=true
+     AND a.role='super_admin' AND a.account_status='active'
+ ) THEN RAISE EXCEPTION 'Apenas o Super Administrador pode excluir eventos'
+   USING ERRCODE='42501'; END IF;
+
+ SELECT e.slug,e.name,e.status,e.archived_at
+ INTO v_slug,v_name,v_status,v_archived
+ FROM public.events e
+ WHERE e.id=p_event_id FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Evento não encontrado'; END IF;
+ IF v_status='completed' OR v_archived IS NOT NULL THEN
+   RAISE EXCEPTION 'Evento concluído/arquivado: a exclusão definitiva está bloqueada';
+ END IF;
+ IF p_confirm_slug IS DISTINCT FROM v_slug THEN
+   RAISE EXCEPTION 'Confirmação inválida: digite exatamente o identificador do evento';
+ END IF;
+ IF EXISTS(SELECT 1 FROM public.event_waitlist WHERE event_id=p_event_id) THEN
+   RAISE EXCEPTION 'Evento com histórico da lista de espera: arquive em vez de excluir';
+ END IF;
+ IF EXISTS(SELECT 1 FROM public.registrations WHERE event_id=p_event_id) THEN
+   RAISE EXCEPTION 'Evento com histórico de inscrições: exclua apenas através de arquivamento';
+ END IF;
+ -- Foreign keys on groups/slots/access/permissions cascade. Audit records
+ -- are kept via ON DELETE SET NULL and this log records who deleted.
+ DELETE FROM public.events WHERE id=p_event_id;
+ INSERT INTO public.audit_logs(event_id,actor_user_id,action,entity_type,entity_id,details)
+ VALUES(NULL,v_actor,'draft_event_deleted','event',p_event_id,
+   jsonb_build_object('name',v_name,'slug',v_slug,'previous_status',v_status));
+ RETURN jsonb_build_object('success',true,'deleted_event_id',p_event_id);
+END
+$function$
+;
 COMMIT;
