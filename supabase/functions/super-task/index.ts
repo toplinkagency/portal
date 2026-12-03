@@ -235,6 +235,7 @@ Deno.serve(async (request) => {
       turnstile_token,
       registration_type,
       preferred_round_id,
+      external_confirmed,
     } = body;
     const isWaitlist = registration_type === "waitlist";
 
@@ -249,7 +250,7 @@ Deno.serve(async (request) => {
            (typeof preferred_round_id === "string" && uuidPattern.test(preferred_round_id)))
         : (typeof round_id === "string" && uuidPattern.test(round_id))) &&
       typeof category === "string" &&
-      (isWaitlist ? category === "public" : ["tla", "sponsor", "public"].includes(category)) &&
+      (isWaitlist ? (category === "public" && external_confirmed === true) : ["tla", "sponsor", "public"].includes(category)) &&
       typeof name === "string" &&
       name.trim().length >= 2 &&
       name.trim().length <= 100 &&
@@ -441,6 +442,7 @@ Deno.serve(async (request) => {
             p_poppo_id: normalizedPoppo,
             p_preferred_round_id: preferred_round_id?.toLowerCase() ?? null,
             p_rules_accepted: rules_accepted,
+            p_confirm_external: external_confirmed,
             p_flagged: suspicious === true,
           }
         : {
