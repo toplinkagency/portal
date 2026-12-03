@@ -89,6 +89,7 @@
     anchor.className="v47-waitlist-section";
     const title=el("h2","Lista de espera");
     const state=el("p","","v47-waitlist-overview");
+    state.id="v47-waitlist-overview";
     const details=el("details");details.id="v47-waitlist-details";
     const summary=el("summary","Entrar na lista de espera");
     const warning=el("p",
@@ -202,9 +203,6 @@
     const message=anyPublic
       ?"Lista de espera disponível · "+count+" pessoa(s) em espera"
       :"Vagas esgotadas · Lista de espera disponível · "+count+" pessoa(s) em espera";
-    if(receiptEvent!==event.id||$("v47-waitlist-receipt").hidden){
-      $("v47-waitlist-overview").textContent=message;
-    }
     $("v47-waitlist-overview").textContent=message;
     const group=$("v47-waitlist-group");
     const previous=group.value;
