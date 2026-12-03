@@ -18,6 +18,16 @@
     if(/^\s*[=+\-@\t\r]/.test(s))s="'"+s;
     return '"'+s.replace(/"/g,'""')+'"';
   };
+  function hasPublicFee(row){
+    return row?.category==="public" &&
+      (row.public_fee_coins_at_registration!=null ||
+       row.current_public_fee_coins!=null);
+  }
+  function markedName(row){
+    const name=clean(row.participant_name);
+    if(!hasPublicFee(row))return name;
+    return (row.payment_status==="paid"?"🟢 ":"🔴 ")+name;
+  }
   function formatParticipants(rows,eventName){
     const confirmed=(Array.isArray(rows)?rows:[])
       .filter(r=>r.status==="confirmed")
@@ -28,9 +38,15 @@
     let current=null;
     for(const entry of confirmed){
       const group=Number(entry.round_number)||0;
-      if(group!==current){current=group;lines.push("","*GRUPO "+group+"*");}
+      if(group!==current){
+        current=group;
+        const time=entry.round_start_time
+          ? " · "+formatTime(entry.round_start_time)
+          : " · Horário não disponível";
+        lines.push("","*GRUPO "+group+time+"*");
+      }
       const place=String(Number(entry.position)||0).padStart(2,"0");
-      lines.push(place+". "+clean(entry.participant_name)+" | ID "+
+      lines.push(place+". "+markedName(entry)+" | ID "+
         clean(entry.poppo_id)+" ("+category(entry.category)+")");
     }
     lines.push("","*Total confirmado: "+confirmed.length+"*");
@@ -63,14 +79,16 @@
   }
   function participantsCsv(rows){
     const header=["Nome","Poppo ID","Categoria","Estado","Grupo",
-      "Posição","Pagamento","Taxa referência (k)","Base da taxa"];
+      "Horário BRT","Posição","Pagamento","Taxa referência (k)","Base da taxa"];
     const body=(Array.isArray(rows)?rows:[]).map(r=>{
       const snapshot=r.public_fee_coins_at_registration;
       const current=r.current_public_fee_coins;
       const value=snapshot!=null?snapshot:current;
       const hasFee=r.category==="public"&&value!=null;
-      return [r.participant_name,r.poppo_id,category(r.category),
-        r.status,r.round_number,r.position,
+      return [markedName(r),r.poppo_id,category(r.category),
+        r.status,r.round_number,
+        r.round_start_time?formatTime(r.round_start_time):"Horário não disponível",
+        r.position,
         hasFee?(r.payment_status==="paid"?"PAGO":"PENDENTE"):"",
         hasFee?Number(value)/1000:"",
         !hasFee?"":snapshot!=null?"Taxa na inscrição":"Taxa atual do evento (histórico não registado)"];
@@ -112,5 +130,6 @@
     if(!success)throw new Error("Não foi possível copiar. Utilize um navegador com acesso à área de transferência.");
   }
   return Object.freeze({formatParticipants,formatWaitlist,
-    participantsCsv,waitlistCsv,downloadCsv,copyText,clean,safeFile});
+    participantsCsv,waitlistCsv,downloadCsv,copyText,clean,safeFile,
+    formatTime,hasPublicFee,markedName});
 });
