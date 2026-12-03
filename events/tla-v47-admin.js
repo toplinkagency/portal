@@ -87,6 +87,7 @@
               state.textContent=removeError?.message||"Remoção não confirmada.";
               remove.disabled=false;
             }else {
+              busy=false;
               await refresh();
             }
           });
