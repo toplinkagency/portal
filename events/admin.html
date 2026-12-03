@@ -3263,6 +3263,16 @@ $("own-password-form").addEventListener("submit", async event => {
   }
 });
 
+// Fechar o menu de perfil ao clicar fora dele ou premir Esc,
+// sem interferir com formulários e confirmações nativas.
+document.addEventListener("pointerdown", event => {
+  const menu=$("admin-profile-menu");
+  if(menu?.open && !menu.contains(event.target)) menu.open=false;
+});
+document.addEventListener("keydown", event => {
+  if(event.key==="Escape") $("admin-profile-menu").open=false;
+});
+
 // ========================================
 // ATUALIZACAO E SESSAO
 // ========================================
