@@ -285,6 +285,8 @@
       <link rel="stylesheet" href="./tla-v42-compact.css">
   <link rel="stylesheet" href="./tla-v45-premium.css">
   <link rel="stylesheet" href="./tla-v47.css">
+  <link rel="stylesheet" href="./tla-v471.css">
+  <script src="./tla-v471-export.js" defer></script>
 </head>
 
 
@@ -1550,7 +1552,8 @@ function addParticipantTools(
   area,
   registrations,
   eventSlug,
-  reload
+  reload,
+  eventTitle
 ) {
   const cards = [
     ...area.querySelectorAll("article.round-row")
@@ -1606,6 +1609,11 @@ function addParticipantTools(
   const exportButton = document.createElement("button");
   exportButton.type = "button";
   exportButton.textContent = "Exportar CSV";
+  const whatsappButton = document.createElement("button");
+  whatsappButton.type = "button";
+  whatsappButton.className = "secondary v471-whatsapp";
+  whatsappButton.textContent = "Copiar para WhatsApp";
+  whatsappButton.title = "Copia apenas os participantes confirmados, respeitando os filtros.";
 
   const counter = document.createElement("p");
   counter.className = "participant-count";
@@ -1616,7 +1624,8 @@ function addParticipantTools(
     category,
     status,
     refresh,
-    exportButton
+    exportButton,
+    whatsappButton
   );
 
   const firstCard = cards[0] || null;
@@ -1674,6 +1683,7 @@ function addParticipantTools(
       `${registrations.length} participante(s).`;
 
     exportButton.disabled = visibleRows.length === 0;
+    whatsappButton.disabled = !visibleRows.some(r => r.status === "confirmed");
   }
 
   search.addEventListener("input", applyFilters);
@@ -1706,6 +1716,22 @@ function addParticipantTools(
     return '"' + text.replace(/"/g, '""') + '"';
   }
 
+  whatsappButton.addEventListener("click", async () => {
+    const formatter = window.TLA_V471_EXPORT;
+    const message = formatter?.formatParticipants(visibleRows, eventTitle || eventSlug) || "";
+    if (!message) {
+      counter.textContent = "Não há participantes confirmados nos filtros atuais.";
+      return;
+    }
+    whatsappButton.disabled = true;
+    try {
+      await formatter.copyText(message);
+      counter.textContent = "Lista de confirmados copiada. Cole-a no WhatsApp.";
+    } catch (error) {
+      counter.textContent = error?.message || "Não foi possível copiar.";
+    } finally { whatsappButton.disabled = false; }
+  });
+
   exportButton.addEventListener("click", () => {
     if (visibleRows.length === 0) return;
 
@@ -1716,7 +1742,10 @@ function addParticipantTools(
         "Categoria",
         "Estado",
         "Grupo",
-        "Posicao"
+        "Posicao",
+        "Pagamento",
+        "Taxa de referência (k)",
+        "Origem da taxa"
       ],
       ...visibleRows.map(row => [
         row.participant_name,
@@ -1724,7 +1753,19 @@ function addParticipantTools(
         row.category,
         row.status,
         row.round_number,
-        row.position
+        row.position,
+        row.category==="public" &&
+          (row.public_fee_coins_at_registration!=null ||
+           row.current_public_fee_coins!=null)
+            ? (row.payment_status==="paid" ? "PAGO" : "PENDENTE") : "",
+        row.category==="public" ? (
+          (row.public_fee_coins_at_registration ?? row.current_public_fee_coins ?? 0)/1000 || ""
+        ) : "",
+        row.public_fee_coins_at_registration!=null
+          ? "Valor na inscrição"
+          : row.current_public_fee_coins!=null && row.category==="public"
+            ? "Taxa atual do evento · histórico não registado"
+            : ""
       ])
     ];
 
@@ -2309,13 +2350,15 @@ refreshRoundPanel = async () => {
         categoryBadge.textContent=categoryLabels[registration.category]||registration.category;
         item.append(name, categoryBadge, details, status);
 
+        const displayedFee = registration.public_fee_coins_at_registration ??
+          registration.current_public_fee_coins;
         if(registration.category==="public" &&
-           registration.public_fee_coins_at_registration!=null &&
+           displayedFee!=null &&
            ["pending","confirmed"].includes(registration.status)){
           const payment=document.createElement("label");
           payment.className="v47-payment";
           const caption=document.createElement("span");
-          caption.textContent="Pagamento · "+(registration.public_fee_coins_at_registration/1000)+"k";
+          caption.textContent="Pagamento · "+(Number(displayedFee)/1000)+"k";
           const chooser=document.createElement("select");
           chooser.setAttribute("aria-label","Estado de pagamento de "+registration.participant_name);
           for(const [value,title] of [["pending","🔴 PENDENTE"],["paid","🟢 PAGO"]]){
@@ -2325,6 +2368,10 @@ refreshRoundPanel = async () => {
           chooser.value=registration.payment_status==="paid"?"paid":"pending";
           const feedback=document.createElement("span");
           feedback.setAttribute("role","status");
+          if(registration.public_fee_coins_at_registration==null) {
+            feedback.className="v471-legacy-fee";
+            feedback.textContent="Taxa atual; valor histórico não registado";
+          }
           chooser.addEventListener("change",async()=>{
             const selected=chooser.value;
             chooser.disabled=true;
@@ -2471,7 +2518,8 @@ refreshRoundPanel = async () => {
         participantsArea,
         registrations,
         event.event_slug,
-        loadParticipants
+        loadParticipants,
+        event.event_name || event.name || event.event_slug
       );
     }
 
