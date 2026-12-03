@@ -233,7 +233,10 @@ Deno.serve(async (request) => {
       poppo_id,
       rules_accepted,
       turnstile_token,
+      registration_type,
+      preferred_round_id,
     } = body;
+    const isWaitlist = registration_type === "waitlist";
 
     const uuidPattern =
       /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -241,10 +244,12 @@ Deno.serve(async (request) => {
     const valid =
       typeof event_id === "string" &&
       uuidPattern.test(event_id) &&
-      typeof round_id === "string" &&
-      uuidPattern.test(round_id) &&
+      (isWaitlist
+        ? (preferred_round_id == null ||
+           (typeof preferred_round_id === "string" && uuidPattern.test(preferred_round_id)))
+        : (typeof round_id === "string" && uuidPattern.test(round_id))) &&
       typeof category === "string" &&
-     ["tla", "sponsor", "public"].includes(category) &&
+      (isWaitlist ? category === "public" : ["tla", "sponsor", "public"].includes(category)) &&
       typeof name === "string" &&
       name.trim().length >= 2 &&
       name.trim().length <= 100 &&
@@ -425,17 +430,28 @@ Deno.serve(async (request) => {
       console.error("SUSPICION_CHECK_FAILED", suspicionError.code);
       return reply({ error: "Servico temporariamente indisponivel" }, 503, origin);
     }
+    // Same Turnstile and rate limiting on both public paths.
+    // Waitlist joins never allocate a slot.
     const { data, error } = await admin.rpc(
-      "tla_v42_register_with_consent",
-      {
-        p_event_id: normalizedEventId,
-        p_round_id: round_id.toLowerCase(),
-        p_category: category,
-        p_name: name.trim(),
-        p_poppo_id: normalizedPoppo,
-        p_flagged: suspicious === true,
-        p_rules_accepted: rules_accepted,
-      },
+      isWaitlist ? "tla_v47_waitlist_join" : "tla_v42_register_with_consent",
+      isWaitlist
+        ? {
+            p_event_id: normalizedEventId,
+            p_name: name.trim(),
+            p_poppo_id: normalizedPoppo,
+            p_preferred_round_id: preferred_round_id?.toLowerCase() ?? null,
+            p_rules_accepted: rules_accepted,
+            p_flagged: suspicious === true,
+          }
+        : {
+            p_event_id: normalizedEventId,
+            p_round_id: round_id.toLowerCase(),
+            p_category: category,
+            p_name: name.trim(),
+            p_poppo_id: normalizedPoppo,
+            p_flagged: suspicious === true,
+            p_rules_accepted: rules_accepted,
+          },
     );
 
     if (error) {
@@ -450,6 +466,12 @@ Deno.serve(async (request) => {
         );
       }
 
+      if (isWaitlist && (
+        error.message.includes("Lista de espera indisponivel") ||
+        error.message.includes("Grupo de preferencia invalido")
+      )) {
+        return reply({ error: "Lista de espera indisponivel ou grupo invalido" },409,origin);
+      }
       if (
         error.message.includes("Sem vagas disponiveis")
       ) {
@@ -485,12 +507,20 @@ Deno.serve(async (request) => {
     }
 
     return reply(
-      {
-        success: true,
-        registration_id: data.registration_id,
-        position: data.position,
-        status: data.status,
-      },
+      isWaitlist
+        ? {
+            success: true, registration_type: "waitlist",
+            waitlist_id: data.waitlist_id,
+            position: data.position,
+            waiting_count: data.waiting_count,
+            status: "waiting",
+          }
+        : {
+            success: true,
+            registration_id: data.registration_id,
+            position: data.position,
+            status: data.status,
+          },
       201,
       origin,
     );
