@@ -44,10 +44,9 @@
     const status = (meta.match(/Estado:\s*([^|]+)/)?.[1] || "").trim();
     const archived = status==="Arquivado";
     const display = el("div",undefined,"tla-v42-management");
-    const header = el("h4","Gestão rápida · Todos os grupos");
     const state = el("p", "Consultando controles do evento...", "tla-v42-state");
     state.setAttribute("role","status");
-    display.append(header,state);
+    display.append(state);
     const buttons = el("div",undefined,"tla-v42-button-grid");
     display.append(buttons);
     const categories = [
@@ -69,6 +68,28 @@
           }[currentSettings.status] || currentSettings.status)+
           " · Inscrições gerais: "+(currentSettings.registration_enabled?"ATIVAS":"DESATIVADAS");
 
+        const queue=await query("tla_v47_waitlist_settings",{p_event_id:eventId});
+        const isQueueOpen=queue?.enabled===true;
+        state.textContent+=" · Lista de espera: "+
+          (isQueueOpen?"ATIVA ("+queue.waiting_count+")":"DESATIVADA");
+        if(!currentSettings.archived &&
+          (currentSettings.status==="open" || isQueueOpen)){
+          const queueToggle=button(isQueueOpen?"Desativar lista de espera":"Ativar lista de espera",
+            async()=>{
+              if(!confirm("Tem a certeza que quer "+
+                (isQueueOpen?"desativar":"ativar")+" a lista de espera de "+title+
+                "?\n\nA lista pode ser aberta mesmo com vagas disponíveis."))return;
+              queueToggle.disabled=true;
+              try {
+                await rpc("tla_v47_set_waitlist_enabled",{
+                  p_event_id:eventId,p_enabled:!isQueueOpen
+                });
+                await refresh();
+              }catch(error){state.textContent=error.message;queueToggle.disabled=false;}
+            },isQueueOpen);
+          queueToggle.classList.add(isQueueOpen?"v45-red":"v45-gold");
+          buttons.append(queueToggle);
+        }
         const current = await query("tla_v45_management_summary",{p_event_id:eventId});
         const isEnabled = current.registration_enabled===true;
         if(!currentSettings.archived && ["draft","open","paused"].includes(currentSettings.status)){
@@ -168,7 +189,7 @@
       } catch(error) {state.textContent=error.message;}
     }
     const expandable=el("details");
-    const summary=el("summary","Ações em massa, inscrições e exclusão");
+    const summary=el("summary","Definições avançadas · Todos os grupos");
     expandable.append(summary,display);
     // Keep quick tools close to the title; full event controls remain under "Gerir evento".
     const anchor=card.querySelector(":scope > button");
