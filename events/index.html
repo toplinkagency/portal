@@ -719,6 +719,8 @@
   </p>
 </aside>
 
+<section id="v47-waitlist-section" hidden aria-label="Lista de espera"></section>
+
 <section
   id="registration-panel"
   class="card"
@@ -1061,6 +1063,7 @@ cursor: not-allowed;
   </footer>
 
   <script src="./tla-v42-public.js"></script>
+  <script src="./tla-v47-waitlist.js"></script>
   <script src="./tla-turnstile.js" defer></script>
   <script>
     "use strict";
@@ -1326,8 +1329,9 @@ function updateRegistrationRounds(event) {
     const total = Number(slots?.total) || 0;
     const label = "Grupo " + round.number + " · " +
       formatGroupTime(round.start_time,event.timezone) + " · " +
-      available + "/" + total + " vaga(s) livres" +
-      (canRegister ? "" : " · Indisponível");
+      (canRegister
+        ? available + " vaga(s) livres"
+        : (available < 1 ? "LOTADO" : "INSCRIÇÕES FECHADAS"));
     const option = new Option(label, round.id);
     option.disabled = !canRegister;
     select.add(option);
@@ -1484,6 +1488,7 @@ if (
       }
 
       window.TLA_V42_PUBLIC.update(event);
+      window.TLA_V47_WAITLIST.update(event);
       $("content").hidden = false;
     }
 
@@ -2010,15 +2015,24 @@ async function loadCatalog() {
 
       const availability = document.createElement("p");
       availability.className = "catalog-availability";
-      availability.textContent =
-        "Vagas públicas livres: " +
-        Number(event.public_available || 0);
+      const free = Number(event.public_available || 0);
+      const isWaiting = event.waitlist_enabled === true && event.status === "open";
+      availability.textContent = free > 0
+        ? "Vagas públicas livres: " + free +
+          (isWaiting ? " · Lista de espera disponível" : "")
+        : isWaiting
+          ? "Vagas esgotadas · Lista de espera disponível ("+
+            Number(event.waitlist_count||0)+" em espera)"
+          : "Vagas públicas esgotadas";
 
       const link = document.createElement("a");
       link.className = "catalog-action";
       link.href =
         "./?slug=" + encodeURIComponent(event.slug);
-      link.textContent = "Ver evento e grupos";
+      link.textContent = Number(event.public_available||0)<1 &&
+        event.waitlist_enabled === true
+          ? "Entrar na lista de espera"
+          : "Ver evento e grupos";
 
       card.append(
         state,
