@@ -1127,15 +1127,14 @@ const CATALOG_API_URL =
       return Number(match[3])+" "+MONTHS_SHORT[Number(match[2])-1]+" "+match[1].slice(-2);
     }
 
+    // O catálogo já apresenta a data do evento. No seletor, apenas a hora BRT.
     function formatGroupTime(stamp,timeZone) {
       try {
-        const parts = new Intl.DateTimeFormat("en-US",{
-          timeZone:timeZone||"America/Sao_Paulo",day:"2-digit",month:"2-digit",
-          year:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"
-        }).formatToParts(new Date(stamp));
-        const get = type => parts.find(part=>part.type===type)?.value;
-        return Number(get("day"))+" "+MONTHS_SHORT[Number(get("month"))-1]+
-          " "+get("year")+" · "+get("hour")+":"+get("minute")+" BRT";
+        const time = new Intl.DateTimeFormat("pt-BR",{
+          timeZone:timeZone||"America/Sao_Paulo",
+          hour:"2-digit",minute:"2-digit",hourCycle:"h23"
+        }).format(new Date(stamp));
+        return time+" BRT";
       } catch { return "Horário indisponível"; }
     }
 
@@ -1282,8 +1281,9 @@ const CATALOG_API_URL =
 
 function feeNoticeText(event) {
   const coins=event?.registration_fee_coins;
+  // NULL = sem taxa. O aviso não deve aparecer em eventos gratuitos.
   if (coins == null || !Number.isInteger(Number(coins)) || Number(coins)<1000) {
-    return "Taxa de inscrição Público: valor ainda não informado pelo organizador. Verifique as condições antes de participar.";
+    return "";
   }
   const inK=Number(coins)/1000;
   return "Taxa de inscrição Público: "+inK+"k moedas Poppo. "+
@@ -1293,16 +1293,17 @@ function feeNoticeText(event) {
 function updatePublicFeeNotice() {
   const category=$("registration-category")?.value;
   const roundId=$("registration-round")?.value;
-  const visible=Boolean(currentEvent && category==="public" && roundId);
+  const message=feeNoticeText(currentEvent);
+  const visible=Boolean(currentEvent && category==="public" && roundId && message);
   const inline=$("public-fee-notice");
   if (inline) {
     inline.hidden=!visible;
-    if (visible) inline.textContent=feeNoticeText(currentEvent);
+    inline.textContent=visible?message:"";
   }
   const final=$("confirm-fee-notice");
   if (final) {
     final.hidden=!visible;
-    if (visible) final.textContent=feeNoticeText(currentEvent);
+    final.textContent=visible?message:"";
   }
 }
 
@@ -1322,9 +1323,11 @@ function updateRegistrationRounds(event) {
     const canRegister = event.registration_enabled === true &&
       event.status === "open" && round.status === "open" &&
       slots?.registration_open === true && available > 0;
+    const total = Number(slots?.total) || 0;
     const label = "Grupo " + round.number + " · " +
-      formatGroupTime(round.start_time,event.timezone) +
-      (canRegister ? " · " + available + " vaga(s)" : " · Indisponível");
+      formatGroupTime(round.start_time,event.timezone) + " · " +
+      available + "/" + total + " vaga(s) livres" +
+      (canRegister ? "" : " · Indisponível");
     const option = new Option(label, round.id);
     option.disabled = !canRegister;
     select.add(option);
