@@ -294,3 +294,7 @@ jobs:
           node --check events/tla-v42-admin.js
           node --check events/tla-v42-public.js
           node tests/v45-contracts.cjs
+
+      - name: Validate V4.6 optional fee, concise group selector, and modern GitHub Actions
+        run: |
+          node tests/v46-fee-ui.test.cjs
