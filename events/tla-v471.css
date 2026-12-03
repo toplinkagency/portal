@@ -1,0 +1,337 @@
+/* TLA Events V4.7.1 — responsive header and short, readable panels.
+ * Intentionally loaded AFTER the legacy theme/V4.7 styles.
+ */
+body > header{
+  position:relative;
+  z-index:2000;
+  isolation:isolate;
+  overflow:visible;
+}
+body > header .tla-brand{min-width:0;flex:0 1 auto;max-width:100%}
+body > header .tla-wordmark{white-space:nowrap;min-width:0}
+body > header .v47-topnav{
+  flex:0 0 auto;
+  display:flex;
+  align-items:center;
+  gap:14px;
+  min-width:0;
+}
+body > header .v47-profile{
+  position:relative;
+  padding:0!important;
+  margin:0!important;
+  border:0!important;
+  background:transparent!important;
+}
+body > header .v47-profile>summary{
+  display:inline-flex!important;
+  align-items:center;
+  justify-content:center;
+  box-sizing:border-box;
+  width:auto;
+  min-height:38px;
+  max-width:100%;
+  margin:0;
+  padding:9px 13px;
+  line-height:1.3;
+  white-space:nowrap;
+  font-size:12px;
+  overflow:visible;
+  text-overflow:clip;
+}
+body > header .v47-profile-dropdown{
+  box-sizing:border-box;
+  position:absolute!important;
+  top:calc(100% + 10px)!important;
+  right:0!important;
+  left:auto!important;
+  width:min(370px,calc(100vw - 28px))!important;
+  min-width:0!important;
+  max-height:72vh;
+  overflow-x:hidden;
+  overflow-y:auto;
+  z-index:2100;
+  padding:14px!important;
+  color:#f8edff!important;
+  background:#160e2b!important;
+  background-image:linear-gradient(160deg,#201237,#130e27)!important;
+  opacity:1!important;
+  border:1px solid #925ec7!important;
+  border-radius:12px;
+  box-shadow:0 16px 38px rgba(0,0,0,.7)!important;
+  contain:layout style;
+}
+body > header .v47-profile-dropdown p{
+  margin:6px 0!important;
+  font-size:12px!important;
+  line-height:1.55!important;
+  overflow-wrap:anywhere;
+}
+body > header .v47-profile-dropdown #own-account-panel{
+  position:static;
+  margin:8px 0!important;
+  padding:0!important;
+  width:100%;
+  max-width:100%;
+  min-height:0!important;
+  overflow:visible!important;
+  background:transparent!important;
+  box-shadow:none!important;
+}
+body > header .v47-profile-dropdown #own-account-details{
+  padding:9px 10px!important;
+  margin:8px 0!important;
+  border:1px solid #725094;
+  border-radius:9px;
+  background:#1b1234;
+}
+body > header .v47-profile-dropdown #own-account-details>summary{
+  display:list-item;
+  padding:2px!important;
+  font-size:12px!important;
+  line-height:1.5;
+}
+body > header .v47-profile-dropdown #own-account-panel form{
+  min-width:0;
+  max-width:100%;
+}
+body > header .v47-profile-dropdown #own-account-panel input{
+  width:100%;
+  min-width:0;
+}
+body > header .v47-profile-dropdown #logout-button{
+  box-sizing:border-box;
+  width:100%;
+  min-height:36px;
+  padding:8px 10px;
+}
+#admin-panel > details.v47-top-section,
+#admin-panel > details.v47-top-section:first-child,
+#admin-panel > details.v47-top-section:not([open]){
+  display:block;
+  box-sizing:border-box;
+  min-height:0!important;
+  height:auto!important;
+  max-height:none!important;
+  padding:10px 15px!important;
+  padding-right:15px!important;
+  margin:9px 0 11px!important;
+  overflow:visible!important;
+  border-radius:12px;
+  box-shadow:none;
+}
+#admin-panel > details.v47-top-section[hidden]{display:none!important}
+#admin-panel > details.v47-top-section:not([open])>.v47-section-inner{
+  display:none!important;
+}
+#admin-panel > details.v47-top-section>summary{
+  margin:0!important;
+  padding:4px 0!important;
+  line-height:1.5;
+  font-size:16px!important;
+}
+#admin-panel > details.v47-top-section[open]>.v47-section-inner{
+  margin-top:12px;
+}
+#admin-panel .v471-waitlist-tools{
+  display:flex;flex-wrap:wrap;gap:8px;
+  margin:10px 0 5px;
+}
+#admin-panel .v471-waitlist-tools button,
+#admin-panel .participant-toolbar .v471-whatsapp{
+  min-height:34px;
+  padding:8px 12px;
+  font-size:12px;
+  border:1px solid #8e64b3;
+  background:#34214f;
+  color:#f8e6ff;
+}
+#admin-panel .v471-export-status{
+  font-size:12px;
+  margin:4px 0 9px;
+  color:#9fecc7;
+}
+#admin-panel .v471-legacy-fee{
+  font-size:11px;
+  color:#eac67e!important;
+}
+#admin-panel .v47-payment{
+  padding:8px 10px;
+  background:#231833;
+}
+#content #event-prizes[hidden]{display:none!important}
+#content .v471-prizes{
+  margin:12px 0 14px;
+  display:grid;
+  gap:8px;
+}
+#content .v471-prizes .detail-card,
+#content .v471-prizes>section,
+#content .v471-prizes>.card{
+  border:1px solid #a4774d;
+  background:linear-gradient(130deg,#31243a,#1b152d);
+  border-radius:12px;
+}
+#content .v471-prizes .detail-title{
+  color:#f7d488;
+  font-weight:850;
+}
+#content .v47-waitlist-section{
+  position:relative;
+  margin:16px 0 18px;
+  padding:18px!important;
+  background:linear-gradient(125deg,#2c2340 0%,#1d1735 50%,#142a29 100%)!important;
+  border:2px solid #e6b961!important;
+  border-radius:14px!important;
+  box-shadow:0 0 0 1px rgba(238,193,101,.18),
+   inset 4px 0 0 #e8c572,
+   0 10px 28px rgba(0,0,0,.2)!important;
+}
+#content .v47-waitlist-section>h2{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:8px 12px;
+  margin:0 0 7px!important;
+  color:#ffdf91!important;
+  font-size:21px!important;
+  font-weight:900;
+}
+#content .v471-waitlist-badge{
+  display:inline-flex;
+  align-items:center;
+  border-radius:999px;
+  padding:4px 9px;
+  font-size:10px;
+  font-weight:850;
+  letter-spacing:.06em;
+  color:#a3f8d3;
+  background:#153d2f;
+  border:1px solid #2a946c;
+}
+#content .v47-waitlist-overview{
+  display:block;
+  width:100%;
+  margin:8px 0 12px!important;
+  padding:11px 13px;
+  color:#fff0c8!important;
+  background:rgba(9,12,25,.58);
+  border:1px solid #906a55;
+  border-radius:9px;
+  line-height:1.4;
+  font-weight:800;
+  font-size:14px!important;
+}
+#content #v47-waitlist-details{
+  margin-top:10px;
+  border:1px solid #b98e57!important;
+  background:rgba(19,15,37,.9);
+  border-radius:10px;
+}
+#content #v47-waitlist-details>summary{
+  display:block;
+  list-style:none;
+  padding:12px 14px!important;
+  color:#24152f!important;
+  font-weight:900!important;
+  font-size:14px!important;
+  background:linear-gradient(110deg,#ffe6a1,#dfac50)!important;
+  border:1px solid #ffdf97;
+  border-radius:9px;
+  text-align:center;
+}
+#content #v47-waitlist-details>summary::-webkit-details-marker{display:none}
+#content #v47-waitlist-details>summary::before{content:"＋ ";font-size:18px}
+#content #v47-waitlist-details[open]>summary::before{content:"− "}
+#content .v47-waitlist-warning{
+  margin:12px 0;
+  border-color:#d6aa69;
+  background:#392724;
+  color:#ffe1b8;
+  font-size:13px;
+}
+#content .v47-waitlist-receipt{
+  margin-top:10px;
+}
+@media(max-width:760px){
+  body > header{
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr)!important;
+    align-items:start!important;
+    justify-content:stretch!important;
+    padding:12px 15px!important;
+    gap:11px!important;
+    min-height:0!important;
+    height:auto!important;
+  }
+  body > header .tla-brand{
+    width:100%;
+    max-width:100%;
+    min-width:0;
+    justify-content:flex-start;
+    overflow:hidden;
+  }
+  body > header .tla-logo-window{
+    flex:0 0 153px;
+    max-width:153px;
+  }
+  body > header .tla-wordmark{
+    flex:0 1 auto;
+    font-size:11px;
+    line-height:1.25;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  body > header .v47-topnav{
+    display:flex;
+    flex-wrap:nowrap;
+    justify-content:space-between;
+    align-items:center;
+    width:100%;
+    min-width:0;
+    margin:0;
+    gap:10px;
+  }
+  body > header .v47-topnav>a{
+    flex:0 0 auto;
+    font-size:12px!important;
+  }
+  body > header .v47-profile{
+    flex:0 1 auto;
+    min-width:0;
+  }
+  body > header .v47-profile>summary{
+    font-size:12px!important;
+    white-space:nowrap;
+    padding:9px 11px!important;
+  }
+  body > header .v47-profile-dropdown{
+    left:0!important;
+    right:auto!important;
+    top:calc(100% + 8px)!important;
+    width:min(355px,calc(100vw - 30px))!important;
+    max-height:65vh!important;
+    max-height:65dvh!important;
+  }
+  body > main{
+    margin-top:18px!important;
+    padding:0 12px 45px!important;
+  }
+  #admin-panel > details.v47-top-section{
+    padding:10px 12px!important;
+    padding-right:12px!important;
+  }
+  #admin-panel > details.v47-top-section>summary{font-size:15px!important}
+  #content .v47-waitlist-section{padding:13px!important}
+  #content .v47-waitlist-section>h2{font-size:19px!important}
+  #content .v47-waitlist-overview{font-size:13px!important}
+}
+@media(max-width:375px){
+  body > header{padding:10px 12px!important}
+  body > header .tla-logo-window{flex-basis:133px;max-width:133px}
+  body > header .tla-wordmark{font-size:10px}
+  body > header .v47-profile>summary{font-size:11px!important;padding:8px 10px!important}
+  body > header .v47-topnav>a{font-size:11px!important}
+  body > header .v47-profile-dropdown{width:calc(100vw - 24px)!important}
+}

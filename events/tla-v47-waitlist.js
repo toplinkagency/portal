@@ -87,16 +87,17 @@
     if(!anchor||anchor.dataset.ready)return;
     anchor.dataset.ready="1";
     anchor.className="v47-waitlist-section";
-    const title=el("h2","Lista de espera");
+    const title=el("h2","⏳ Lista de espera");
+    title.append(el("span","ABERTA","v471-waitlist-badge"));
     const state=el("p","","v47-waitlist-overview");
     state.id="v47-waitlist-overview";
     const details=el("details");details.id="v47-waitlist-details";
-    const summary=el("summary","Entrar na lista de espera");
+    const summary=el("summary","Quero entrar na fila");
     const warning=el("p",
       "⚠️ IMPORTANTE: Esta lista é destinada somente aos participantes que NÃO fazem parte da TLA e Sponsors!",
       "v47-waitlist-warning");
     const explanation=el("p",
-      "Entrar na fila não garante vaga no evento. A preferência de grupo é apenas informativa.",
+      "A entrada não garante vaga no evento. O grupo escolhido é apenas uma preferência.",
       "v47-waitlist-info");
     const form=el("form");form.id="v47-waitlist-form";
     const nameLabel=el("label","Nome (Poppo Live)");
@@ -132,7 +133,7 @@
     retry.id="v47-waitlist-retry";retry.type="button";retry.className="secondary";
     retry.addEventListener("click",initCaptcha);
     security.append(widgetContainer,status,retry);
-    const submit=el("button","Confirmar entrada na lista de espera");
+    const submit=el("button","Confirmar entrada");
     submit.id="v47-waitlist-submit";submit.type="submit";submit.disabled=true;
     form.append(nameLabel,idLabel,groupLabel,externalLabel,accepted,security,submit);
     details.append(summary,warning,explanation,form);
@@ -175,13 +176,13 @@
         receiptEvent=eventData.id;
         receipt.hidden=false;
         receipt.replaceChildren();
-        receipt.append(el("strong","✅ Entrada na lista de espera confirmada!"));
+        receipt.append(el("strong","✅ Entrada confirmada!"));
         receipt.append(el("p","Sua posição: #"+data.position));
         receipt.append(el("p","Participantes atualmente em espera: "+data.waiting_count));
-        receipt.append(el("p","Guarde esta confirmação. A lista não garante vaga no evento."));
+        receipt.append(el("p","Guarde esta confirmação. A entrada não garante vaga no evento."));
         details.open=false;
         details.hidden=true;
-        state.textContent="Lista de espera ativa · "+data.waiting_count+" pessoa(s) em espera";
+        state.textContent=data.waiting_count+" pessoa(s) na fila";
         receipt.scrollIntoView({behavior:"smooth",block:"center"});
       }catch(error){
         message(error.message||"Erro ao entrar na lista de espera.","error");
@@ -206,8 +207,8 @@
       )
     );
     const message=anyPublic
-      ?"Lista de espera disponível · "+count+" pessoa(s) em espera"
-      :"Vagas esgotadas · Lista de espera disponível · "+count+" pessoa(s) em espera";
+      ?"🟡 Entrada antecipada aberta · "+count+" pessoa(s) na fila"
+      :"🔴 VAGAS ESGOTADAS · "+count+" pessoa(s) na fila";
     $("v47-waitlist-overview").textContent=message;
     const group=$("v47-waitlist-group");
     const previous=group.value;
