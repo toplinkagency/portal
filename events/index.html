@@ -698,6 +698,7 @@
         </div>
       </section>
 
+      <section id="event-prizes" class="details v471-prizes" aria-label="Prêmios do evento" hidden></section>
       <section>
         <div class="section-heading">
           <h2>Grupos e disponibilidade</h2>
@@ -1449,10 +1450,13 @@ if (
         }
       }
 
+      const prizes = $("event-prizes");
+      prizes.replaceChildren();
+      prizes.hidden = !(typeof event.prizes === "string" && event.prizes.trim());
+      if (!prizes.hidden) addDetail(prizes, "Prêmios", event.prizes);
+
       const details = $("event-details");
       details.replaceChildren();
-
-      addDetail(details, "Prêmios", event.prizes);
       addDetail(details, "Patrocinadores", event.sponsors);
       window.TLA_V42_PUBLIC.rules(details, event.rules);
 
