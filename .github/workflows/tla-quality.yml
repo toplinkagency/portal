@@ -274,8 +274,8 @@ jobs:
           assert.match(page,/Nome \(Poppo Live\)/);
           assert.match(page,/Selecione o grupo/);
           assert.match(page,/Na sua região:/);
-          assert.match(publicJS,/notice\.after\(groupsSection\)/);
-          assert.match(publicJS,/groupsSection\|\|notice/);
+          assert.match(publicJS,/notice\.after\(prizeSection\)/);
+          assert.match(publicJS,/\(prizeSection\|\|notice\)\.after\(groupsSection\)/);
           for(const [name,source] of [
             ["admin",admin],["recovery",reset],["create",create],["first",first]
           ]) {
