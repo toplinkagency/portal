@@ -72,9 +72,10 @@
         const isQueueOpen=queue?.enabled===true;
         state.textContent+=" · Lista de espera: "+
           (isQueueOpen?"ATIVA ("+queue.waiting_count+")":"DESATIVADA");
+        let queueToggle=null;
         if(!currentSettings.archived &&
           (currentSettings.status==="open" || isQueueOpen)){
-          const queueToggle=button(isQueueOpen?"Desativar lista de espera":"Ativar lista de espera",
+          queueToggle=button(isQueueOpen?"Desativar lista de espera":"Ativar lista de espera",
             async()=>{
               if(!confirm("Tem a certeza que quer "+
                 (isQueueOpen?"desativar":"ativar")+" a lista de espera de "+title+
@@ -88,7 +89,6 @@
               }catch(error){state.textContent=error.message;queueToggle.disabled=false;}
             },isQueueOpen);
           queueToggle.classList.add(isQueueOpen?"v45-red":"v45-gold");
-          buttons.append(queueToggle);
         }
         const current = await query("tla_v45_management_summary",{p_event_id:eventId});
         const isEnabled = current.registration_enabled===true;
@@ -152,6 +152,10 @@
           hint.className="v45-manage-summary";
           display.append(hint);
         }
+
+        // Keep queue toggle immediately adjacent to the destructive action,
+        // not at the start of the bulk actions row.
+        if (queueToggle) buttons.append(queueToggle);
 
         if (!currentSettings.archived && currentSettings.status!=="completed" && isSuperAdmin) {
           const del = button("Excluir evento",async () => {

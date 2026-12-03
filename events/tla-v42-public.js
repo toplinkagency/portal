@@ -91,7 +91,11 @@
     const strong=notice.querySelector("strong"), paragraph=notice.querySelector("p");
     if (strong) strong.textContent=heading;
     if (paragraph) paragraph.textContent=body;
-    notice.hidden = allowed;
+    // The enabled waiting queue is the correct public call to action when
+    // normal registrations are closed. Do not simultaneously tell visitors
+    // that the whole event is unavailable.
+    const queueAvailable = event.status==="open" && event.waitlist_enabled===true;
+    notice.hidden = allowed || queueAvailable;
     const receiptVisible = receipt && !receipt.hidden;
     panel.hidden = !allowed && !receiptVisible;
     if (!allowed) form.hidden=true;

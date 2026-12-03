@@ -1601,6 +1601,20 @@ function addParticipantTools(
     status.add(new Option(label, value));
   }
 
+  const groupFilter = document.createElement("select");
+  groupFilter.setAttribute("aria-label","Filtrar por grupo e horário");
+  groupFilter.add(new Option("Todos os grupos / horários","all"));
+  const groups = new Map();
+  for(const entry of registrations){
+    const number=Number(entry.round_number);
+    if(Number.isFinite(number) && !groups.has(number))
+      groups.set(number,entry.round_start_time||null);
+  }
+  for(const [number,time] of [...groups.entries()].sort((a,b)=>a[0]-b[0])){
+    const stamp=time ? window.TLA_V471_EXPORT.formatTime(time) : "Horário não disponível";
+    groupFilter.add(new Option("Grupo "+number+" · "+stamp,String(number)));
+  }
+
   const refresh = document.createElement("button");
   refresh.type = "button";
   refresh.className = "secondary";
@@ -1623,6 +1637,7 @@ function addParticipantTools(
     search,
     category,
     status,
+    groupFilter,
     refresh,
     exportButton,
     whatsappButton
@@ -1665,11 +1680,15 @@ function addParticipantTools(
       const matchesStatus =
         status.value === "all" ||
         row.status === status.value;
+      const matchesGroup =
+        groupFilter.value === "all" ||
+        String(row.round_number) === groupFilter.value;
 
       const visible =
         matchesSearch &&
         matchesCategory &&
-        matchesStatus;
+        matchesStatus &&
+        matchesGroup;
 
       card.hidden = !visible;
 
@@ -1689,6 +1708,7 @@ function addParticipantTools(
   search.addEventListener("input", applyFilters);
   category.addEventListener("change", applyFilters);
   status.addEventListener("change", applyFilters);
+  groupFilter.addEventListener("change", applyFilters);
 
   refresh.addEventListener("click", async () => {
     refresh.disabled = true;
@@ -1703,95 +1723,34 @@ function addParticipantTools(
     }
   });
 
-  // Protecao contra formulas em ficheiros CSV
-
-  function csvCell(value) {
-    let text = String(value ?? "")
-      .replace(/[\r\n]+/g, " ");
-
-    if (/^\s*[=+\-@]/.test(text)) {
-      text = "'" + text;
-    }
-
-    return '"' + text.replace(/"/g, '""') + '"';
-  }
-
   whatsappButton.addEventListener("click", async () => {
-    const formatter = window.TLA_V471_EXPORT;
-    const message = formatter?.formatParticipants(visibleRows, eventTitle || eventSlug) || "";
-    if (!message) {
-      counter.textContent = "Não há participantes confirmados nos filtros atuais.";
+    const formatter=window.TLA_V471_EXPORT;
+    const message=formatter?.formatParticipants(visibleRows,eventTitle||eventSlug)||"";
+    if(!message){
+      counter.textContent="Não há participantes confirmados nos filtros atuais.";
       return;
     }
-    whatsappButton.disabled = true;
-    try {
+    whatsappButton.disabled=true;
+    try{
       await formatter.copyText(message);
-      counter.textContent = "Lista de confirmados copiada. Cole-a no WhatsApp.";
-    } catch (error) {
-      counter.textContent = error?.message || "Não foi possível copiar.";
-    } finally { whatsappButton.disabled = false; }
+      counter.textContent="Lista de confirmados copiada. Cole-a no WhatsApp.";
+    }catch(error){
+      counter.textContent=error?.message||"Não foi possível copiar.";
+    }finally{whatsappButton.disabled=false;}
   });
 
-  exportButton.addEventListener("click", () => {
-    if (visibleRows.length === 0) return;
-
-    const rows = [
-      [
-        "Nome",
-        "Poppo ID",
-        "Categoria",
-        "Estado",
-        "Grupo",
-        "Posicao",
-        "Pagamento",
-        "Taxa de referência (k)",
-        "Origem da taxa"
-      ],
-      ...visibleRows.map(row => [
-        row.participant_name,
-        row.poppo_id,
-        row.category,
-        row.status,
-        row.round_number,
-        row.position,
-        row.category==="public" &&
-          (row.public_fee_coins_at_registration!=null ||
-           row.current_public_fee_coins!=null)
-            ? (row.payment_status==="paid" ? "PAGO" : "PENDENTE") : "",
-        row.category==="public" ? (
-          (row.public_fee_coins_at_registration ?? row.current_public_fee_coins ?? 0)/1000 || ""
-        ) : "",
-        row.public_fee_coins_at_registration!=null
-          ? "Valor na inscrição"
-          : row.current_public_fee_coins!=null && row.category==="public"
-            ? "Taxa atual do evento · histórico não registado"
-            : ""
-      ])
-    ];
-
-    const csv = "\uFEFF" +
-      rows
-        .map(row => row.map(csvCell).join(";"))
-        .join("\r\n");
-
-    const blob = new Blob([csv], {
-      type: "text/csv;charset=utf-8"
-    });
-
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-
-    link.href = url;
-    link.download =
-      `tla-participantes-${eventSlug}.csv`;
-
-    document.body.append(link);
-    link.click();
-    link.remove();
-
-    setTimeout(() => {
-      URL.revokeObjectURL(url);
-    }, 2000);
+  exportButton.addEventListener("click",()=>{
+    if(!visibleRows.length)return;
+    try{
+      const formatter=window.TLA_V471_EXPORT;
+      formatter.downloadCsv(
+        formatter.participantsCsv(visibleRows),
+        "tla-participantes-"+eventSlug
+      );
+      counter.textContent="CSV exportado com grupo, horário BRT e pagamentos.";
+    }catch(error){
+      counter.textContent=error?.message||"Não foi possível exportar CSV.";
+    }
   });
 
   applyFilters();
@@ -2338,6 +2297,9 @@ refreshRoundPanel = async () => {
         details.textContent =
           `Poppo ID: ${registration.poppo_id}` +
           ` | Grupo ${registration.round_number}` +
+          (registration.round_start_time
+            ? ` · ${window.TLA_V471_EXPORT.formatTime(registration.round_start_time)}`
+            : " · Horário não disponível") +
           ` | Posição ${registration.position}`;
 
         const status = document.createElement("p");
@@ -2350,28 +2312,30 @@ refreshRoundPanel = async () => {
         categoryBadge.textContent=categoryLabels[registration.category]||registration.category;
         item.append(name, categoryBadge, details, status);
 
-        const displayedFee = registration.public_fee_coins_at_registration ??
+        // Use the existing status cell: never add another row for payment.
+        const displayedFee=registration.public_fee_coins_at_registration ??
           registration.current_public_fee_coins;
         if(registration.category==="public" &&
            displayedFee!=null &&
            ["pending","confirmed"].includes(registration.status)){
-          const payment=document.createElement("label");
-          payment.className="v47-payment";
-          const caption=document.createElement("span");
-          caption.textContent="Pagamento · "+(Number(displayedFee)/1000)+"k";
+          const payment=document.createElement("div");
+          payment.className="v472-payment-control";
+          payment.title=registration.public_fee_coins_at_registration==null
+            ? "Taxa atual do evento: "+(Number(displayedFee)/1000)+
+              "k · valor histórico não registado · inscrição "+
+              (statusLabels[registration.status]||registration.status)
+            : "Inscrição "+(statusLabels[registration.status]||registration.status);
           const chooser=document.createElement("select");
-          chooser.setAttribute("aria-label","Estado de pagamento de "+registration.participant_name);
-          for(const [value,title] of [["pending","🔴 PENDENTE"],["paid","🟢 PAGO"]]){
-            const option=new Option(title,value);
-            chooser.add(option);
-          }
+          chooser.setAttribute("aria-label",
+            "Pagamento de "+registration.participant_name);
+          for(const [value,title] of [
+            ["pending","🔴 PENDENTE"],["paid","🟢 PAGO"]
+          ])chooser.add(new Option(title,value));
           chooser.value=registration.payment_status==="paid"?"paid":"pending";
+          chooser.dataset.payment=chooser.value;
           const feedback=document.createElement("span");
+          feedback.className="v472-payment-feedback";
           feedback.setAttribute("role","status");
-          if(registration.public_fee_coins_at_registration==null) {
-            feedback.className="v471-legacy-fee";
-            feedback.textContent="Taxa atual; valor histórico não registado";
-          }
           chooser.addEventListener("change",async()=>{
             const selected=chooser.value;
             chooser.disabled=true;
@@ -2384,15 +2348,18 @@ refreshRoundPanel = async () => {
                 });
               if(saveError||result?.success!==true)throw new Error(
                 saveError?.message||"Estado de pagamento não guardado");
-              feedback.textContent="Guardado";
               registration.payment_status=selected;
+              chooser.dataset.payment=selected;
+              feedback.textContent="Guardado";
             }catch(error){
               chooser.value=registration.payment_status==="paid"?"paid":"pending";
-              feedback.textContent=error.message||"Falha ao guardar";
+              chooser.dataset.payment=chooser.value;
+              feedback.textContent=error?.message||"Falha ao guardar";
+              participantsMessage.textContent=feedback.textContent;
             }finally{chooser.disabled=false;}
           });
-          payment.append(caption,chooser,feedback);
-          item.append(payment);
+          payment.append(chooser,feedback);
+          status.replaceWith(payment);
         }
 
         if (registration.flagged) {
