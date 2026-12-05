@@ -33,6 +33,9 @@ jobs:
           node --check events/tla-v42-public.js
           node --check events/tla-v471-participant-actions.js
           node --check events/tla-v471-export.js
+          node --check events/tla-v22.js
+          node --check events/tla-v49-admin.js
+          node --check events/tla-v49-neo.js
       - name: Legacy V4.7 source and export contracts
         run: |
           node tests/v47-contracts.cjs
@@ -42,3 +45,4 @@ jobs:
         run: |
           node --test tests/tla-v48.test.cjs
           node --test tests/tla-v481.test.cjs
+          node --test tests/tla-v49.test.cjs
