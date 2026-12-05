@@ -145,9 +145,19 @@
   function makeEventBanner(card,eventId,anchor){
     const details=el("details",undefined,"v49-panel v49-admin-media");
     details.dataset.v49Banner="1";
-    const heading=el("summary","Upload banner evento");
+    const heading=el("summary",undefined,"v492-banner-summary");
+    heading.append(el("span","Upload banner evento"));
+    const bannerBadge=el("span","A verificar...","v492-banner-state");
+    bannerBadge.dataset.status="loading";
+    bannerBadge.setAttribute("role","status");
+    heading.append(bannerBadge);
+    const setBadge=(present)=>{
+      bannerBadge.dataset.status=present?"published":"optional";
+      bannerBadge.textContent=present?"Publicado":"Por publicar · Opcional";
+    };
     const body=el("div",undefined,"v49-media-form");
-    const label=el("p","Mostrado apenas nos cartões da página principal Events. PNG, JPG ou WebP quadrado, 600–4096 px, máximo 5 MB.","muted");
+    const label=el("p","Opcional: pode publicar o banner mais tarde. Aparece apenas nos cartões da página principal Events. "+
+      "PNG, JPG ou WebP quadrado, 600–4096 px, máximo 5 MB.","muted");
     const preview=el("img",undefined,"v49-media-preview");
     preview.alt="Pré-visualização do banner quadrado do evento";
     preview.hidden=true;
@@ -179,6 +189,7 @@
       try{
         const result=await rpc("tla_v49_get_event_media",{p_event_id:eventId});
         remotePath=String(result?.banner_path||"")||null;
+        setBadge(Boolean(remotePath));
         upload.textContent=remotePath?"Substituir banner":"Publicar banner";
         if(!uploadInput.files?.length)showPreview(remotePath?
           publicUrl("tla-event-banners",remotePath):null);
@@ -186,7 +197,11 @@
         uploadInput.disabled=Boolean(result.archived);
         feedback.textContent=result.archived?"Evento arquivado: banner apenas para consulta.":
           remotePath?"Banner publicado na página principal.":"Ainda não existe banner para este evento.";
-      }catch(error){feedback.textContent=error?.message||"Erro ao consultar banner.";}
+      }catch(error){
+        bannerBadge.dataset.status="error";
+        bannerBadge.textContent="Estado indisponível";
+        feedback.textContent=error?.message||"Erro ao consultar banner.";
+      }
     }
     async function validateImage(file){
       if(!file||!["image/png","image/jpeg","image/webp"].includes(file.type))
@@ -232,6 +247,7 @@
           // browser copy: another admin may have replaced this banner meanwhile.
           const old=result.previous_path;
           remotePath=result.banner_path;
+          setBadge(true);
           upload.textContent="Substituir banner";
           uploadInput.value="";
           cleanup();
@@ -261,6 +277,7 @@
         const changed=await rpc("tla_v49_set_event_banner",{p_event_id:eventId,p_path:null});
         const old=changed.previous_path;
         remotePath=null;
+        setBadge(false);
         upload.textContent="Publicar banner";
         cleanup();
         uploadInput.value="";
