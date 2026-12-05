@@ -24,10 +24,10 @@ test("V4.9.2: reusable design > mascot settings reports live published inventory
   assert.match(source,/el\("summary","Atualizar design"\)/);
   assert.match(source,/el\("summary",undefined,"v492-mascot-header"\)/);
   assert.match(source,/el\("span","Mascote"\)/);
-  assert.match(source,/\.list\("",\{limit:100\}\)/);
-  assert.match(source,/new Set\(expectedPoses\.values\(\)\)/);
-  assert.match(source,/state\.textContent=complete\?"12\/12 publicadas"/);
-  assert.match(source,/action\.textContent=complete\?"Atualizar poses NEO"/);
+  assert.match(source,/\.list\("",\{limit:100,offset,sortBy:/);
+  assert.match(source,/function normalizePoseName\(original\)/);
+  assert.match(source,/state\.textContent=count\+" pose"/);
+  assert.match(source,/action\.textContent=count\?"Adicionar \/ atualizar poses"/);
   assert.match(source,/await refreshPoses\(\)/);
 });
 
