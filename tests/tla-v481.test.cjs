@@ -39,7 +39,7 @@ test("cancelled and rejected participants are removed from roster and counts",()
 test("remove / replace controls are compact and require no administrative reason",()=>{
   const script=read("events/tla-v471-participant-actions.js");
   const admin=read("events/admin.html");
-  assert.match(script,/actions\.append\(remove,replace\)/);
+  assert.match(script,/actions\.append\(remove,replace,transfer\)/);
   assert.match(script,/dialog\.showModal\(\)/);
   assert.match(script,/tla_v481_admin_remove_registration/);
   assert.match(script,/tla_v481_admin_replace_registration/);
