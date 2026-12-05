@@ -55,7 +55,7 @@
  width:clamp(92px,10.4vw,112px);
  aspect-ratio:1;
  border-radius:50%;
- background:conic-gradient(var(--v49-accent) 0 var(--v49-occupied),var(--v49-track) var(--v49-occupied) 100%);
+ background:conic-gradient(var(--v49-accent) 0 var(--v49-free),var(--v49-track) var(--v49-free) 100%);
  box-shadow:0 0 0 1px rgba(255,255,255,.055),0 0 14px color-mix(in srgb,var(--v49-accent) 17%,transparent);
  flex:0 0 auto;
 }
@@ -258,4 +258,151 @@
 @media(prefers-reduced-motion:reduce){
  .catalog-card .catalog-action{transition:none}
  .catalog-card .catalog-action:hover{transform:none}
+}
+
+
+/* V4.9.1: one bar PER GROUP, with capacity-proportional category segments.
+   Saturated color = occupied, muted hue = free; blocked remains separately noted. */
+#admin-panel .event-card > .v49-overview-panel{
+  border-color:#7661a0;
+  background:linear-gradient(145deg,#241a38,#18172d);
+}
+#admin-panel .event-card > .v49-overview-panel > summary.v491-overview-summary{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:10px;
+  padding:8px 0;
+  color:#faf8ff;
+  font-size:15px;
+  list-style:none;
+  cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+}
+#admin-panel .event-card > .v49-overview-panel > summary.v491-overview-summary::after{
+  content:none;
+}
+#admin-panel .v491-overview-summary-title{
+  font-weight:800;
+  font-size:15px;
+}
+#admin-panel .v491-overview-summary-toggle{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  padding:8px 12px;
+  min-height:36px;
+  border:1px solid #9473c1;
+  border-radius:9px;
+  color:#f5edff;
+  background:#47305f;
+  font-size:12px;
+  font-weight:750;
+  line-height:1.15;
+  box-shadow:inset 0 1px rgba(255,255,255,.07);
+}
+#admin-panel .v49-overview-panel[open] .v491-overview-summary-toggle{
+  background:#573678;
+  border-color:#ad86ec;
+}
+#admin-panel .v49-overview-group{
+  display:grid;
+  gap:9px;
+  padding:13px 15px;
+  border:1px solid #514565;
+  border-radius:12px;
+}
+#admin-panel .v491-occupancy-row{
+  display:grid;
+  grid-template-columns:minmax(62px,110px) minmax(0,1fr) minmax(55px,74px);
+  align-items:center;
+  gap:10px;
+}
+#admin-panel .v491-occupancy-row .v49-overview-group-title{
+  margin:0;
+  font-size:13px;
+  font-weight:800;
+  line-height:1.3;
+}
+#admin-panel .v491-total-count{
+  justify-self:end;
+  font-size:12px;
+  font-weight:800;
+  font-variant-numeric:tabular-nums;
+  color:#e7e5f6;
+  white-space:nowrap;
+}
+#admin-panel .v491-capacity-bar{
+  display:flex;
+  gap:4px;
+  align-items:stretch;
+  width:100%;
+  height:19px;
+  min-width:0;
+}
+#admin-panel .v491-capacity-segment{
+  --v491-color:#85849b;
+  --v491-occupied:0%;
+  display:block;
+  flex:1 1 0;
+  min-width:0;
+  border-radius:4px;
+  border:1px solid rgba(255,255,255,.075);
+  background:linear-gradient(
+    90deg,
+    var(--v491-color) 0%,
+    var(--v491-color) var(--v491-occupied),
+    color-mix(in srgb,var(--v491-color) 21%,#37364a) var(--v491-occupied),
+    color-mix(in srgb,var(--v491-color) 21%,#37364a) 100%
+  );
+  box-shadow:inset 0 1px rgba(255,255,255,.045);
+}
+#admin-panel .v491-capacity-segment.v491-no-capacity{
+  --v491-color:#6e6d84;
+  flex:1 1 0;
+}
+#admin-panel .v491-capacity-caption{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:6px 16px;
+  padding-left:120px;
+  color:#bdbace;
+  font-size:11px;
+  line-height:1.35;
+}
+#admin-panel .v491-category-caption{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  white-space:nowrap;
+}
+#admin-panel .v491-category-caption .v49-dot{
+  width:8px;height:8px;
+  flex:0 0 8px;
+}
+#admin-panel .v49-overview-list{
+  gap:9px;
+}
+@media(max-width:600px){
+  #admin-panel .v49-overview-group{padding:10px 9px}
+  #admin-panel .v491-occupancy-row{
+    grid-template-columns:61px minmax(0,1fr) 46px;
+    gap:6px;
+  }
+  #admin-panel .v491-occupancy-row .v49-overview-group-title{font-size:11px}
+  #admin-panel .v491-capacity-bar{gap:2px;height:15px}
+  #admin-panel .v491-total-count{font-size:10px}
+  #admin-panel .v491-capacity-caption{
+    padding-left:0;
+    font-size:10px;
+    gap:5px 10px;
+  }
+  #admin-panel .v491-overview-summary-toggle{
+    font-size:11px;
+    min-height:36px;
+    padding:7px 10px;
+  }
 }
