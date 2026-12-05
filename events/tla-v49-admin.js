@@ -78,15 +78,7 @@
         refreshButton.addEventListener("click",refresh);
         head.append(refreshButton);
         area.append(head);
-        const legend=el("div",undefined,"v49-legend");
-        for(const item of Object.values(categoryInfo)){
-          const part=el("span");
-          const dot=el("i",undefined,"v49-dot");
-          dot.style.setProperty("--shade",item.color);
-          part.append(dot,document.createTextNode(item.name));
-          legend.append(part);
-        }
-        area.append(legend);
+        // Category labels are shown beneath each single group bar.
         const groups=el("div",undefined,"v49-overview-list");
         for(const round of result.rounds||[]){
           const wrap=el("article",undefined,"v49-overview-group");
@@ -236,7 +228,9 @@
         if(error)throw new Error(error.message);
         try{
           const result=await rpc("tla_v49_set_event_banner",{p_event_id:eventId,p_path:path});
-          const old=remotePath;
+          // Use the row-locked previous path returned by the DB, not a stale
+          // browser copy: another admin may have replaced this banner meanwhile.
+          const old=result.previous_path;
           remotePath=result.banner_path;
           upload.textContent="Substituir banner";
           uploadInput.value="";
@@ -264,16 +258,18 @@
       remove.disabled=true;
       feedback.textContent="A remover banner...";
       try{
-        const old=remotePath;
-        await rpc("tla_v49_set_event_banner",{p_event_id:eventId,p_path:null});
+        const changed=await rpc("tla_v49_set_event_banner",{p_event_id:eventId,p_path:null});
+        const old=changed.previous_path;
         remotePath=null;
         upload.textContent="Publicar banner";
         cleanup();
         uploadInput.value="";
         showPreview(null);
         feedback.textContent="Banner removido do catálogo.";
-        const result=await api().storage.from("tla-event-banners").remove([old]);
-        if(result.error)feedback.textContent+=" O ficheiro anterior necessita de limpeza.";
+        if(old){
+          const result=await api().storage.from("tla-event-banners").remove([old]);
+          if(result.error)feedback.textContent+=" O ficheiro anterior necessita de limpeza: "+result.error.message;
+        }
       }catch(error){
         feedback.textContent=error?.message||"Erro ao remover o banner.";
         remove.disabled=false;
