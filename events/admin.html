@@ -2593,7 +2593,8 @@ refreshRoundPanel = async () => {
               participantsMessage.textContent = text;
               participantsMessage.classList.toggle("success", success);
               if(success) refreshPendingSummary();
-            }
+            },
+            event.event_id
           );
         }
         participantsArea.append(item);
