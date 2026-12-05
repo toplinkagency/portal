@@ -43,7 +43,7 @@ assert.match(css,/border:2px solid #e6b961!important/);
 assert.match(waiting,/Quero entrar na fila/);
 assert.match(waiting,/VAGAS ESGOTADAS/);
 assert.match(waiting,/v471-waitlist-badge/);
-assert.match(waiting,/⚠️ IMPORTANTE: Esta lista é destinada somente aos participantes que NÃO fazem parte da TLA e Sponsors!/);
+assert.match(waiting,/A lista de espera respeita a ordem de inscrição/);
 const togglePos=quick.indexOf('if (queueToggle) buttons.append(queueToggle);');
 const deletePos=quick.indexOf('const del = button("Excluir evento"');
 assert.ok(togglePos>=0 && deletePos>togglePos, "Waiting-list toggle immediately precedes deletion");
