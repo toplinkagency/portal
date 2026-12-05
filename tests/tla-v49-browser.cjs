@@ -216,9 +216,16 @@ async function testAdmin(browser){
  });
  page.on("dialog",dialog=>dialog.accept());
  await importer.getByText("Validar e publicar poses NEO",{exact:true}).click();
- await page.waitForFunction(()=>document.querySelector(
-   ".v49-neo-upload-panel [role=status]")?.textContent?.includes("12 poses originais publicadas"),
-   null,{timeout:15000});
+ try {
+  await page.waitForFunction(()=>document.querySelector(
+    ".v49-neo-upload-panel [role=status]")?.textContent?.includes("12 poses originais publicadas"),
+    null,{timeout:15000});
+ } catch (error) {
+  console.error("ZIP import diagnostic:",await importer.locator('[role=status]').allTextContents());
+  console.error("ZIP import button:",await importer.getByText("Validar e publicar poses NEO",{exact:true}).isDisabled());
+  console.error("Uploaded files:",await page.evaluate(()=>window.__neoUploads));
+  throw error;
+ }
  const uploads=await page.evaluate(()=>window.__neoUploads);
  assert.equal(uploads.length,12);
  assert.equal(new Set(uploads.map(x=>x.name)).size,12);
