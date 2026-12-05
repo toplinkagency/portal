@@ -131,18 +131,24 @@ async function testPublic(browser){
  assert.equal(await page.locator(".catalog-card").count(),3);
  assert.equal(await page.locator(".v49-catalog-banner").count(),2);
  await page.locator("#v493-showcase:not([hidden])").waitFor();
- assert.equal(await page.locator(".v493-showcase-counter").textContent(),"1 / 2");
+ assert.equal(await page.locator(".v493-showcase-counter").count(),0);
+ assert.equal(await page.locator(".v493-showcase-prev").count(),0);
+ assert.equal(await page.locator(".v493-showcase-next").count(),0);
+ assert.equal(await page.locator(".v493-showcase-play").count(),0);
  assert.match(await page.locator(".v493-showcase-link").getAttribute("href"),/slug=tla-v49-demo/);
  assert.equal(await page.locator(".catalog-card").first().locator(".badge").textContent(),"Inscrições abertas");
  assert.equal(await page.locator(".catalog-card").nth(1).locator(".badge").textContent(),"Inscrições por abrir");
  assert.equal(await page.locator(".catalog-card").nth(2).locator(".v493-catalog-placeholder").count(),1);
  assert.equal(await page.locator(".catalog-card").first().locator(".catalog-date").textContent().then(s=>s.includes("Data:")),false);
- await page.locator(".v493-showcase-next").click();
- assert.equal(await page.locator(".v493-showcase-counter").textContent(),"2 / 2");
- assert.match(await page.locator(".v493-showcase-link").getAttribute("href"),/slug=tla-v49-second/);
+ await page.waitForFunction(()=>
+   document.querySelector(".v493-showcase-link")?.getAttribute("href")?.includes("slug=tla-v49-second"),
+   null,{timeout:8500});
+ assert.equal(await page.locator(".v493-showcase-image").count(),1);
  thirdBanner=true;
  await page.evaluate(()=>window.TLA_V493_SHOWCASE.refresh());
- assert.match(await page.locator(".v493-showcase-counter").textContent(),/\/ 3$/);
+ await page.waitForFunction(()=>
+   window.TLA_V493_SHOWCASE&&document.querySelectorAll(".catalog-card").length===3);
+ assert.equal(await page.locator(".v493-showcase-controls").count(),0);
  await page.locator(".tla-v49-mascot").first().waitFor();
  assert.equal(await page.locator(".tla-v49-mascot").first().getAttribute("data-v49-pose"),"neo-extra.png");
  assert.equal(await page.locator(".hero.v493-hero").evaluate(n=>getComputedStyle(n).display),"grid");
@@ -159,8 +165,14 @@ async function testPublic(browser){
  await page.locator(".v45-group").first().waitFor({timeout:15000});
  assert.equal(await page.locator(".v45-group").count(),3);
  await page.locator("#event-prizes .detail-content").waitFor({state:"visible"});
- assert.equal(await page.locator(".event-title").evaluate(n=>getComputedStyle(n).textAlign),"center");
- assert.equal(await page.locator("#event-prizes .detail-content").evaluate(n=>getComputedStyle(n).textAlign),"center");
+ assert.equal(await page.locator(".event-title").evaluate(n=>getComputedStyle(n).textAlign),"left");
+ assert.equal(await page.locator("#event-prizes .detail-content").evaluate(n=>getComputedStyle(n).textAlign),"left");
+ assert.equal(await page.locator(".hero").evaluate(n=>getComputedStyle(n).display),"none");
+ assert.equal(await page.locator("#v494-event-nav").evaluate(n=>getComputedStyle(n).display),"flex");
+ assert.equal(await page.locator(".v494-stats .stat").count(),3);
+ assert.equal(await page.locator(".v494-availability-legend").count(),3);
+ assert.equal(await page.locator(".v45-group .category-caption").count(),0);
+ assert.equal(await page.locator("#v494-event-registration-status").textContent(),"Inscrições abertas");
  assert.equal(await page.locator(".v49-ring").count(),9);
  const group1Rings=page.locator(".v45-group").first().locator(".v49-ring");
  assert.equal(await group1Rings.nth(0).evaluate(n=>n.style.getPropertyValue("--v49-free")),"0%");
@@ -174,7 +186,21 @@ async function testPublic(browser){
  assert.ok(await page.locator(".v49-unconfigured-state").count()>=3);
  assert.match(await page.locator(".v49-ring").first()
    .evaluate(n=>getComputedStyle(n).backgroundImage),/conic-gradient/);
- await checkWidths(page,"groups",".v45-group",[1440,768,390,320]);
+ for(const width of [320,360,375,390,412,430,768,1024,1440,1920]){
+   await page.setViewportSize({width,height:900});
+   const data=await page.locator(".v45-group").first().evaluate(n=>{
+     const items=[...n.querySelectorAll(".v45-category")];
+     const rectangles=items.map(x=>x.getBoundingClientRect());
+     return {
+       columns:getComputedStyle(n.querySelector(".categories")).gridTemplateColumns.split(" ").filter(Boolean).length,
+       right:Math.max(...rectangles.map(r=>r.right)),
+       viewport:document.documentElement.clientWidth
+     };
+   });
+   assert.equal(data.columns,3,"Group categories should remain side-by-side at "+width+"px");
+   assert.ok(data.right<=data.viewport+2,"Clipped group category at "+width+"px");
+ }
+ await checkWidths(page,"groups",".v45-group",[320,360,375,390,412,430,768,1024,1440,1920]);
  await page.close();
 }
 async function testAdmin(browser){
