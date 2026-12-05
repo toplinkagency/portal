@@ -117,6 +117,14 @@ async function testPublic(browser){
  await page.locator(".v45-group").first().waitFor({timeout:15000});
  assert.equal(await page.locator(".v45-group").count(),3);
  assert.equal(await page.locator(".v49-ring").count(),9);
+ const group1Rings=page.locator(".v45-group").first().locator(".v49-ring");
+ assert.equal(await group1Rings.nth(0).evaluate(n=>n.style.getPropertyValue("--v49-free")),"0%");
+ assert.equal(await group1Rings.nth(1).evaluate(n=>n.style.getPropertyValue("--v49-free")),"0%");
+ assert.equal(await group1Rings.nth(2).evaluate(n=>n.style.getPropertyValue("--v49-free")),"100%",
+   "Fully available public category must have a fully colored ring");
+ assert.equal(await page.locator(".v45-group").nth(2)
+   .locator(".v49-ring").nth(1).evaluate(n=>n.style.getPropertyValue("--v49-free")),"0%",
+   "Sponsor 0/1 must have an empty ring");
  assert.equal(await page.locator(".v49-catalog-banner").count(),0);
  assert.ok(await page.locator(".v49-unconfigured-state").count()>=3);
  assert.match(await page.locator(".v49-ring").first()
@@ -198,8 +206,14 @@ async function testAdmin(browser){
  assert.ok(order.every(x=>x>=0)&&order.every((x,i)=>i===0||x>order[i-1]),
    "Incorrect event control ordering: "+order);
  await page.locator(".v49-overview-panel > summary").click();
- await page.locator(".v49-overview-category").first().waitFor({timeout:10000});
- assert.equal(await page.locator(".v49-overview-category").count(),3);
+ await page.locator(".v491-capacity-bar").first().waitFor({timeout:10000});
+ assert.equal(await page.locator(".v491-capacity-bar").count(),1,
+   "Exactly one occupancy bar is rendered per group");
+ assert.equal(await page.locator(".v491-capacity-segment").count(),2,
+   "Bar must contain only categories with configured capacity");
+ assert.equal(await page.locator(".v491-category-caption").count(),2);
+ assert.equal(await page.locator(".v49-overview-category").count(),0);
+ assert.equal(await page.locator(".v491-overview-summary-toggle").textContent(),"Recolher detalhes ▴");
  await checkWidths(page,"admin",".v49-overview-panel",[1440,390,320]);
  const pngBase64=await page.evaluate(()=>{
   const canvas=document.createElement("canvas");
