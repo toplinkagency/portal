@@ -276,6 +276,27 @@
 
 
   
+
+/* V4.7.1: compact admin assignment and replacement controls. */
+.v471-participant-actions {display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px;margin-top:12px}
+.v471-replace-panel {flex:1 1 270px;min-width:0;border:1px solid #405675;border-radius:10px;padding:8px 12px}
+.v471-replace-panel summary {cursor:pointer;font-weight:650;color:#efc66c}
+.v471-replace-form {display:grid;gap:10px;margin-top:12px}
+.v471-replace-form label {display:grid;gap:5px}
+.v471-replace-form input {width:100%;min-width:0}
+.v471-replace-form .message {margin:0}
+.v471-assign-controls {display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}
+.v471-assign-controls select {flex:1 1 220px;min-width:0;max-width:100%}
+.v471-assign-controls button {flex:0 0 auto}
+.v471-participant-actions button:focus-visible,
+.v471-assign-controls button:focus-visible,
+.v471-assign-controls select:focus-visible,
+.v471-replace-panel summary:focus-visible {outline:3px solid #efc66c;outline-offset:3px}
+@media (max-width:600px) {
+  .v471-assign-controls {align-items:stretch}
+  .v471-assign-controls select,.v471-assign-controls button {width:100%;flex:1 1 100%}
+}
+
 </style>
 
 <link rel="stylesheet" href="./tla-theme.css">
@@ -1524,6 +1545,12 @@ $("create-admin-form").addEventListener(
         "da palavra-passe temporária.";
 
       message.classList.add("success");
+      window.setTimeout(() => {
+        if (message.textContent.startsWith("Administrador criado.")) {
+          message.textContent = "";
+          message.classList.remove("success");
+        }
+      }, 5500);
 
       await loadAdminAccounts();
 
@@ -1538,6 +1565,20 @@ $("create-admin-form").addEventListener(
     }
   }
 );
+
+// Reset stale confirmation when the administrator starts another account action.
+$("create-admin-form").addEventListener("input", () => {
+  const message = $("create-admin-message");
+  message.textContent = "";
+  message.classList.remove("success");
+});
+$("accounts-panel").addEventListener("toggle", event => {
+  if (!event.currentTarget.open) {
+    const message = $("create-admin-message");
+    message.textContent = "";
+    message.classList.remove("success");
+  }
+});
 
 // ========================================
 // LISTAGEM DE EVENTOS
@@ -2477,7 +2518,16 @@ refreshRoundPanel = async () => {
           item.append(actions);
         }
 
-      
+        if (!event.archived && ["pending","confirmed"].includes(registration.status)) {
+          window.TLA_V471_PARTICIPANTS?.mount(
+            item, registration, supabase, loadParticipants,
+            (text, success=false) => {
+              participantsMessage.textContent = text;
+              participantsMessage.classList.toggle("success", success);
+              if(success) refreshPendingSummary();
+            }
+          );
+        }
         participantsArea.append(item);
       }
 
@@ -2490,6 +2540,16 @@ refreshRoundPanel = async () => {
       );
     }
 
+
+    card.addEventListener("tla-v471-participants-updated", () => {
+      if (!participantsArea.hidden) {
+        loadParticipants().catch(error => {
+          participantsMessage.textContent = error?.message ||
+            "Erro ao atualizar participantes.";
+        });
+      }
+      refreshPendingSummary();
+    });
 
     participantsButton.addEventListener(
       "click",
@@ -3283,6 +3343,7 @@ initialize();
 <script src="./tla-v22.js" defer></script>
 <script type="module" src="./tla-v4-admin.js"></script>
 <script src="./tla-v42-admin.js" defer></script>
+<script src="./tla-v471-participant-actions.js" defer></script>
 <script src="./tla-v47-admin.js" defer></script>
 </body>
 </html>

@@ -78,7 +78,7 @@ function temporaryPassword() {
   ];
   const all = groups.join("");
   const result = groups.map((group) => group[randomIndex(group.length)]);
-  while (result.length < 24) result.push(all[randomIndex(all.length)]);
+  while (result.length < 8) result.push(all[randomIndex(all.length)]);
   for (let i = result.length - 1; i > 0; i--) {
     const j = randomIndex(i + 1);
     [result[i], result[j]] = [result[j], result[i]];

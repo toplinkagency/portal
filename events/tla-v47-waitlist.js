@@ -1,5 +1,5 @@
 /* TLA Events V4.7 — public waiting list with existing Turnstile protection.
- * Waiting list is ONLY for external users (not TLA/Sponsors).
+ * Participants declare TLA, Sponsor or Public; declaration is not verified membership.
  * An entry is not a confirmed event registration and reserves no event slot.
  */
 (() => {
@@ -94,7 +94,7 @@
     const details=el("details");details.id="v47-waitlist-details";
     const summary=el("summary","Quero entrar na fila");
     const warning=el("p",
-      "⚠️ IMPORTANTE: Esta lista é destinada somente aos participantes que NÃO fazem parte da TLA e Sponsors!",
+      "⚠️ IMPORTANTE: A lista de espera respeita a ordem de inscrição, mas participantes TLA e patrocinadores (Sponsors) têm prioridade na atribuição das vagas!",
       "v47-waitlist-warning");
     const explanation=el("p",
       "A entrada não garante vaga no evento. O grupo escolhido é apenas uma preferência.",
@@ -113,16 +113,27 @@
     const groupLabel=el("label","Grupo e horário de preferência (opcional)");
     const group=el("select");group.id="v47-waitlist-group";
     groupLabel.append(group);
-    const externalLabel=el("label",undefined,"v47-waitlist-consent");
-    const external=el("input");external.id="v47-waitlist-external";
-    external.type="checkbox";external.required=true;
-    externalLabel.append(external,el("span",
-      "Confirmo que NÃO faço parte da TLA nem sou Sponsor deste evento."));
+    const categoryLabel=el("label","Categoria (declarada)");
+    const category=el("select");category.id="v47-waitlist-category";
+    category.required=true;
+    for(const [value,title] of [
+      ["tla","TLA"],["sponsor","Sponsor (Patrocinador)"],["public","Público"]
+    ])category.add(new Option(title,value));
+    category.value="public";
+    categoryLabel.append(category);
     const accepted=el("label",undefined,"v47-waitlist-consent");
     const checked=el("input");checked.id="v47-waitlist-consent";
     checked.type="checkbox";checked.required=true;
     const terms=el("span","Li e concordo com o regulamento e entendo que a lista de espera não garante uma vaga.");
     const link=el("a"," Ler regulamento");link.href="#event-rules";
+    link.addEventListener("click",event=>{
+      const rules=$("event-rules");
+      if(!rules)return;
+      event.preventDefault();
+      rules.open=true;
+      rules.scrollIntoView({behavior:"smooth",block:"start"});
+      rules.querySelector("summary")?.focus({preventScroll:true});
+    });
     terms.append(link);accepted.append(checked,terms);
     const security=el("div",undefined,"v47-waitlist-security");
     security.append(el("strong","Verificação de segurança"));
@@ -135,7 +146,7 @@
     security.append(widgetContainer,status,retry);
     const submit=el("button","Confirmar entrada");
     submit.id="v47-waitlist-submit";submit.type="submit";submit.disabled=true;
-    form.append(nameLabel,idLabel,groupLabel,externalLabel,accepted,security,submit);
+    form.append(nameLabel,idLabel,categoryLabel,groupLabel,accepted,security,submit);
     details.append(summary,warning,explanation,form);
     const receipt=el("div",undefined,"v47-waitlist-receipt");
     receipt.id="v47-waitlist-receipt";receipt.hidden=true;
@@ -151,10 +162,10 @@
         invalidate();message("A verificação expirou. Tente novamente.","error");return;
       }
       const body={
-        registration_type:"waitlist",event_id:eventData.id,category:"public",
+        registration_type:"waitlist",event_id:eventData.id,category:category.value,
         name:name.value.trim(),poppo_id:poppo.value.trim(),
         preferred_round_id:group.value||null,rules_accepted:checked.checked,
-        external_confirmed:external.checked,turnstile_token:token
+        turnstile_token:token
       };
       submit.disabled=true;
       message("A confirmar a posição na lista de espera...");

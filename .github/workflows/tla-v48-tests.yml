@@ -1,0 +1,37 @@
+name: TLA Events V4.8 Security & Regression
+
+on:
+  push:
+    branches:
+      - main
+      - feature/tla-events-v471-security-audit
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tla-v48-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  security-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Syntax check (browser scripts)
+        run: |
+          node --check events/tla-v47-admin.js
+          node --check events/tla-v47-waitlist.js
+          node --check events/tla-v42-public.js
+          node --check events/tla-v471-participant-actions.js
+          node --check events/tla-v471-export.js
+      - name: Automated security and regression tests
+        run: node --test tests/tla-v48.test.cjs
