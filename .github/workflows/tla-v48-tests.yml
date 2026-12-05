@@ -33,5 +33,10 @@ jobs:
           node --check events/tla-v42-public.js
           node --check events/tla-v471-participant-actions.js
           node --check events/tla-v471-export.js
+      - name: Legacy V4.7 source and export contracts
+        run: |
+          node tests/v47-contracts.cjs
+          node tests/v471-contracts.cjs
+          node tests/v472-contracts.cjs
       - name: Automated security and regression tests
         run: node --test tests/tla-v48.test.cjs
