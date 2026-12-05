@@ -169,6 +169,7 @@ async function testAdmin(browser){
  await page.setContent(html,{waitUntil:"domcontentloaded"});
  await page.evaluate(()=>{
   window.__neoUploads=[];
+  window.__bannerPath=null;
   window.tlaV4Supabase={
    rpc:async(name)=>{
     if(name==="tla_v49_event_occupancy")return {data:{
@@ -180,7 +181,8 @@ async function testAdmin(browser){
         {category:"public",total:8,occupied:3,free:5,blocked:0}
        ]}]
     },error:null};
-    if(name==="tla_v49_get_event_media")return {data:{banner_path:null,archived:false},error:null};
+    if(name==="tla_v49_get_event_media")return {
+      data:{banner_path:window.__bannerPath,archived:false},error:null};
     if(name==="tla_v4_get_event_settings")return {data:{
       archived:false,status:"open",registration_enabled:true},error:null};
     if(name==="tla_v47_waitlist_settings")return {data:{enabled:false,waiting_count:0},error:null};
@@ -227,6 +229,15 @@ async function testAdmin(browser){
  assert.equal(await page.locator(".v49-overview-category").count(),0);
  assert.equal(await page.locator(".v491-overview-summary-toggle").textContent(),"Recolher detalhes ▴");
  await checkWidths(page,"admin",".v49-overview-panel",[1440,390,320]);
+ const bannerPanel=page.locator(".v49-admin-media");
+ await bannerPanel.locator("summary").click();
+ await page.waitForFunction(()=>document.querySelector(".v492-banner-state")?.dataset.status==="optional");
+ assert.match(await bannerPanel.locator(".v492-banner-state").textContent(),/Opcional/);
+ await page.evaluate(path=>{window.__bannerPath=path;},BANNER);
+ await bannerPanel.locator("summary").click();
+ await bannerPanel.locator("summary").click();
+ await page.waitForFunction(()=>document.querySelector(".v492-banner-state")?.dataset.status==="published");
+ assert.equal(await bannerPanel.locator(".v492-banner-state").textContent(),"Publicado");
  const pngBase64=await page.evaluate(()=>{
   const canvas=document.createElement("canvas");
   canvas.width=64;canvas.height=64;
@@ -238,6 +249,7 @@ async function testAdmin(browser){
  const importer=page.locator(".v49-neo-upload-panel");
  await importer.locator("summary").first().click();
  await importer.locator(".v492-mascot-panel > summary").click();
+ await page.waitForFunction(()=>document.querySelector(".v492-neo-state")?.dataset.status==="pending");
  assert.equal(await importer.locator(".v492-neo-state").getAttribute("data-status"),"pending");
  await importer.locator('input[accept=".zip,application/zip"]').setInputFiles({
   name:"POSES PNG.zip",mimeType:"application/zip",buffer:zip
