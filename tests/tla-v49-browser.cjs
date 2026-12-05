@@ -9,9 +9,12 @@ const OUT=path.resolve(__dirname,"../test-results");
 fs.mkdirSync(OUT,{recursive:true});
 const EVENT_ID="01234567-89ab-4cde-8fed-0123456789ab";
 const BANNER=EVENT_ID+"/12345678-9abc-4def-8abc-1234567890ab.png";
+const BANNER2=EVENT_ID+"/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee.png";
+const BANNER3=EVENT_ID+"/bbbbbbbb-cccc-4ddd-8eee-ffffffffffff.png";
 const poseNames=["NEO ROCKET.png","NEO HEART.png","NEO DEITADO.png",
 "NEO IPHONE.png","NEO POPCORN.png","NEO BYE.png","NEO YHAA.png",
-"NEO GRID.png","NEO HI 2.png","NEO FLOATING.png","NEO FLOATING 2.png","NEO HI.png"];
+"NEO GRID.png","NEO HI 2.png","NEO FLOATING.png","NEO FLOATING 2.png","NEO HI.png",
+"NEO EXTRA.png"];
 const round=(number,start,values)=>({
  id:"aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",number,start_time:start,status:"open",
  categories:["tla","sponsor","public"].map((category,i)=>({
@@ -83,6 +86,8 @@ async function checkWidths(page,label,selector,widths){
 }
 async function testPublic(browser){
  const page=await browser.newPage({viewport:{width:1440,height:900}});
+ let thirdBanner=false;
+ await page.addInitScript(()=>sessionStorage.setItem("tla-neo-v493-catalog","neo-extra.png"));
  await page.route("**/*",route=>{
   const url=new URL(route.request().url());
   if(url.hostname==="127.0.0.1")return route.continue();
@@ -92,15 +97,28 @@ async function testPublic(browser){
     body:JSON.stringify({events:[
      {name:"TLA · Com banner",slug:"tla-v49-demo",description:"Square publicado",
        event_date:"2026-12-09",status:"open",public_available:20,
-       rounds_count:3,banner_path:BANNER,waitlist_enabled:false},
-     {name:"TLA · Sem banner",slug:"tla-v49-second",description:"Sem imagem",
-       event_date:"2026-12-10",status:"open",public_available:8,
-       rounds_count:1,banner_path:null,waitlist_enabled:false}
+       rounds_count:3,banner_path:BANNER,waitlist_enabled:false,registration_enabled:true},
+     {name:"TLA · Inscrições fechadas",slug:"tla-v49-second",description:"Sem inscrição",
+       event_date:"2026-12-10",status:"open",public_available:0,
+       rounds_count:1,banner_path:BANNER2,waitlist_enabled:false,registration_enabled:false},
+     {name:"TLA · Sem banner",slug:"tla-v49-third",description:"Ainda sem cartaz",
+       event_date:"2026-12-11",status:"open",public_available:8,
+       rounds_count:1,banner_path:thirdBanner?BANNER3:null,waitlist_enabled:false,registration_enabled:true}
     ]})});
   }
   if(url.pathname.endsWith("/functions/v1/tla-public-event")){
    return route.fulfill({status:200,contentType:"application/json",
     headers:{"access-control-allow-origin":"*"},body:JSON.stringify(event)});
+  }
+  if(url.pathname.endsWith("/rest/v1/rpc/tla_v493_list_poses")){
+   return route.fulfill({status:200,contentType:"application/json",
+    headers:{"access-control-allow-origin":"*"},
+    body:JSON.stringify(["neo-hi.png","neo-extra.png"])});
+  }
+  if(url.pathname.includes("/storage/v1/object/public/tla-neo-poses/")){
+   return route.fulfill({status:200,contentType:"image/svg+xml",
+    headers:{"access-control-allow-origin":"*"},
+    body:'<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128"><circle cx="64" cy="64" r="52" fill="#aa80ef"/></svg>'});
   }
   if(url.pathname.includes("/storage/v1/object/public/tla-event-banners/")){
    return route.fulfill({status:200,contentType:"image/svg+xml",
@@ -110,8 +128,24 @@ async function testPublic(browser){
  });
  await page.goto(BASE+"/",{waitUntil:"domcontentloaded"});
  await page.locator(".catalog-card").first().waitFor({timeout:15000});
- assert.equal(await page.locator(".catalog-card").count(),2);
- assert.equal(await page.locator(".v49-catalog-banner").count(),1);
+ assert.equal(await page.locator(".catalog-card").count(),3);
+ assert.equal(await page.locator(".v49-catalog-banner").count(),2);
+ await page.locator("#v493-showcase:not([hidden])").waitFor();
+ assert.equal(await page.locator(".v493-showcase-counter").textContent(),"1 / 2");
+ assert.match(await page.locator(".v493-showcase-link").getAttribute("href"),/slug=tla-v49-demo/);
+ assert.equal(await page.locator(".catalog-card").first().locator(".badge").textContent(),"Inscrições abertas");
+ assert.equal(await page.locator(".catalog-card").nth(1).locator(".badge").textContent(),"Inscrições por abrir");
+ assert.equal(await page.locator(".catalog-card").nth(2).locator(".v493-catalog-placeholder").count(),1);
+ assert.equal(await page.locator(".catalog-card").first().locator(".catalog-date").textContent().then(s=>s.includes("Data:")),false);
+ await page.locator(".v493-showcase-next").click();
+ assert.equal(await page.locator(".v493-showcase-counter").textContent(),"2 / 2");
+ assert.match(await page.locator(".v493-showcase-link").getAttribute("href"),/slug=tla-v49-second/);
+ thirdBanner=true;
+ await page.evaluate(()=>window.TLA_V493_SHOWCASE.refresh());
+ assert.match(await page.locator(".v493-showcase-counter").textContent(),/\/ 3$/);
+ await page.locator(".tla-v49-mascot").first().waitFor();
+ assert.equal(await page.locator(".tla-v49-mascot").first().getAttribute("data-v49-pose"),"neo-extra.png");
+ assert.equal(await page.locator(".hero.v493-hero").evaluate(n=>getComputedStyle(n).display),"grid");
  await page.setViewportSize({width:390,height:900});
  const mobileGrid=await page.locator(".catalog-grid")
    .evaluate(n=>getComputedStyle(n).gridTemplateColumns.split(" ").filter(Boolean).length);
@@ -193,12 +227,15 @@ async function testAdmin(browser){
     return {data:{success:true},error:null};
    },
    storage:{from:()=>({
-    list:async()=>({data:window.__neoUploads.map(f=>({name:f.name})),error:null}),
+    list:async()=>({data:window.__neoUploads.map(f=>({id:f.name,name:f.name})),error:null}),
     upload:async(name,blob,options)=>{
      window.__neoUploads.push({name,size:blob.size,type:options.contentType});
      return {data:{path:name},error:null};
     },
-    remove:async()=>({data:[],error:null})
+    remove:async(names)=>{
+     window.__neoUploads=window.__neoUploads.filter(f=>!names.includes(f.name));
+     return {data:[],error:null};
+    }
    })}
   };
  });
@@ -255,25 +292,29 @@ async function testAdmin(browser){
   name:"POSES PNG.zip",mimeType:"application/zip",buffer:zip
  });
  page.on("dialog",dialog=>dialog.accept());
- await importer.getByText("Validar e publicar poses NEO",{exact:true}).click();
+ await importer.getByText("Publicar poses NEO",{exact:true}).click();
  try {
   await page.waitForFunction(()=>[...document.querySelectorAll(
     ".v49-neo-upload-panel [role=status]")].some(n=>
-      n.textContent?.includes("12 poses originais publicadas")),
+      n.textContent?.includes("13 poses publicadas")),
     null,{timeout:15000});
  } catch (error) {
   console.error("ZIP import diagnostic:",await importer.locator('[role=status]').allTextContents());
-  console.error("ZIP import button:",await importer.getByText("Validar e publicar poses NEO",{exact:true}).isDisabled());
+  console.error("ZIP import button:",await importer.getByText("Adicionar / atualizar poses",{exact:true}).isDisabled());
   console.error("Uploaded files:",await page.evaluate(()=>window.__neoUploads));
   throw error;
  }
  const uploads=await page.evaluate(()=>window.__neoUploads);
- assert.equal(uploads.length,12);
- assert.equal(new Set(uploads.map(x=>x.name)).size,12);
+ assert.equal(uploads.length,13);
+ assert.equal(new Set(uploads.map(x=>x.name)).size,13);
+ assert.ok(uploads.some(x=>x.name==="neo-extra.png"));
  assert.ok(uploads.every(x=>x.size>0&&x.type==="image/png"));
  assert.equal(await importer.locator(".v492-neo-state").getAttribute("data-status"),"published");
- assert.equal(await importer.locator(".v492-neo-state").textContent(),"12/12 publicadas");
- console.log("Admin ZIP importer: 12 original PNG files verified, uploaded and marked published (mock) PASS");
+ assert.equal(await importer.locator(".v492-neo-state").textContent(),"13 poses publicadas");
+ await importer.getByText("Apagar todas as poses",{exact:true}).click();
+ await page.waitForFunction(()=>document.querySelector(".v492-neo-state")?.textContent?.includes("0 poses publicadas"));
+ assert.equal(await page.evaluate(()=>window.__neoUploads.length),0);
+ console.log("Admin ZIP importer: 13 original PNGs uploaded, counted and removed (mock) PASS");
  await page.close();
 }
 (async()=>{

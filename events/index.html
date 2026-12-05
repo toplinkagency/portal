@@ -599,28 +599,34 @@
 
   <main class="container">
 
-    <section class="hero">
-      <div class="eyebrow">Top Link Agency apresenta</div>
-      <h1>Eventos que conectam talentos.</h1>
-      <p>
-        Consulte os eventos, horários e disponibilidade
-        das vagas TLA, Sponsor e Público.
-      </p>
-
-      <div class="status-line">
-        <span id="event-status" class="badge neutral">
-          A carregar...
-        </span>
-        <button id="refresh" class="refresh" type="button">
-          Atualizar vagas
-        </button>
+    <section class="hero v493-hero">
+      <div class="v493-hero-copy">
+        <h1>O PALCO É SEU! ALÉM DAS LIVES</h1>
+        <p>Escolha o seu evento, confira os horários e garanta sua vaga!</p>
+        <div class="status-line">
+          <span id="event-status" class="badge neutral">A carregar...</span>
+          <button id="refresh" class="refresh" type="button">Atualizar vagas</button>
+        </div>
       </div>
-      
-<div class="tla-neo-crop tla-neo-crop--hero"
-     aria-hidden="true">
-  <img src="./tla-neo-grid.png" alt="">
-</div>
-
+      <section id="v493-showcase" class="v493-showcase"
+        aria-label="Banners dos próximos eventos" aria-roledescription="carrossel" hidden>
+        <a class="v493-showcase-link" href="./">
+          <img class="v493-showcase-image" alt="" decoding="async">
+          <span class="v493-showcase-title"></span>
+        </a>
+        <div class="v493-showcase-controls">
+          <button type="button" class="secondary v493-showcase-prev"
+            aria-label="Banner anterior">‹</button>
+          <span class="v493-showcase-counter" aria-live="off"></span>
+          <button type="button" class="secondary v493-showcase-play"
+            aria-pressed="false">Pausar</button>
+          <button type="button" class="secondary v493-showcase-next"
+            aria-label="Banner seguinte">›</button>
+        </div>
+      </section>
+      <div class="tla-neo-crop tla-neo-crop--hero" aria-hidden="true">
+        <img src="./tla-neo-grid.png" alt="">
+      </div>
     </section>
 
 <section
@@ -628,16 +634,10 @@
   class="catalog-section"
   hidden
 >
-  <div class="v45-catalog-toolbar">
+  <div class="section-heading v493-catalog-heading">
+    <h2>Próximos eventos TLA</h2>
     <button id="catalog-refresh" class="refresh v45-catalog-refresh"
       type="button">↻ Atualizar eventos</button>
-  </div>
-  <div class="section-heading">
-    <h2>Próximos eventos TLA</h2>
-    <p>
-      Descubra os próximos eventos e consulte
-      as grupos e vagas disponíveis.
-    </p>
   </div>
 
   <div
@@ -1057,6 +1057,7 @@ cursor: not-allowed;
   <script src="./tla-v47-waitlist.js"></script>
   <script src="./tla-turnstile.js" defer></script>
   <script src="./tla-v49-neo.js" defer></script>
+  <script src="./tla-v493-showcase.js" defer></script>
   <script>
     "use strict";
 
@@ -1987,6 +1988,8 @@ async function loadCatalog() {
       : [];
 
     if (events.length === 0) {
+      window.TLA_V493_CATALOG=[];
+      document.dispatchEvent(new CustomEvent("tla:v493-catalog",{detail:{events:[]}}));
       const empty = document.createElement("div");
       empty.className = "catalog-empty";
       empty.textContent =
@@ -1995,19 +1998,20 @@ async function loadCatalog() {
       return;
     }
 
+    window.TLA_V493_CATALOG=events;
+    document.dispatchEvent(new CustomEvent("tla:v493-catalog",{detail:{events}}));
     for (const event of events) {
       const card = document.createElement("article");
       card.className = "catalog-card";
 
       const state = document.createElement("span");
-      state.className =
-        "badge " + (
-          event.status === "open" ? "open" : "closed"
-        );
-      state.textContent =
-        event.status === "open"
-          ? "Evento aberto"
-          : "Evento pausado";
+      const canRegister=event.status==="open" && event.registration_enabled===true;
+      state.className="badge "+(canRegister?"open":"closed");
+      state.textContent=canRegister
+        ?"Inscrições abertas"
+        :event.status==="paused"?"Evento pausado"
+        :event.waitlist_enabled===true?"Lista de espera aberta"
+        :"Inscrições por abrir";
 
       const title = document.createElement("h3");
       title.textContent = event.name;
@@ -2015,13 +2019,21 @@ async function loadCatalog() {
 
       const date = document.createElement("p");
       date.className = "catalog-date";
-      date.textContent =
-        "Data: " + formatDateOnly(event.event_date);
+      const calendar=document.createElement("span");
+      calendar.className="v493-calendar-icon";
+      calendar.textContent="🗓️";
+      calendar.setAttribute("aria-hidden","true");
+      date.append(calendar,document.createTextNode(formatDateOnly(event.event_date)));
 
       const description = document.createElement("p");
       description.className = "catalog-description";
-      description.textContent =
-        event.description || "Evento oficial TLA.";
+      const paragraphs=String(event.description||"").trim().split(/\r?\n/)
+        .map(part=>part.trim()).filter(Boolean);
+      // Preview only: an introductory competition name ending with ':' adds no value.
+      if(paragraphs.length>1 && paragraphs[0].length<100 && /[:：]$/.test(paragraphs[0])){
+        paragraphs.shift();
+      }
+      description.textContent=paragraphs.join(" ")||"Consulte os detalhes do evento.";
 
       const rounds = document.createElement("p");
       rounds.textContent =
@@ -2050,9 +2062,15 @@ async function loadCatalog() {
           ? "Entrar na lista de espera"
           : "Ver evento e grupos";
 
-      // Only catalog cards display a square event banner; detail pages never do.
+      // Uniform media slot: no-banner fallback keeps every date and heading aligned.
+      // Square banners appear only in the catalog, never the event detail view.
+      const media=document.createElement("div");
+      media.className="v493-catalog-media";
+      const placeholder=document.createElement("div");
+      placeholder.className="v493-catalog-placeholder";
+      placeholder.textContent="TOP LINK · TLA EVENTS";
       const mediaPath=String(event.banner_path||"");
-      if(/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(png|jpe?g|webp)$/.test(mediaPath)){
+      if(/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(png|jpe?g|webp)$/i.test(mediaPath)){
         const banner=document.createElement("img");
         banner.className="v49-catalog-banner";
         banner.src="https://zuhozwndujsnnxkrcopk.supabase.co"+
@@ -2062,13 +2080,17 @@ async function loadCatalog() {
         banner.decoding="async";
         banner.addEventListener("error",()=>{
           banner.remove();
+          media.append(placeholder);
           card.classList.remove("v49-has-banner");
         },{once:true});
         card.classList.add("v49-has-banner");
-        card.append(banner);
+        media.append(banner);
+      }else{
+        media.append(placeholder);
       }
 
       card.append(
+        media,
         state,
         title,
         date,

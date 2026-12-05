@@ -10,7 +10,7 @@ const read=name=>fs.readFileSync(path.join(root,name),"utf8");
 test("V4.9: all new scripts and both inline pages are valid JS",()=>{
   for(const name of [
     "events/tla-v22.js","events/tla-v42-admin.js",
-    "events/tla-v49-admin.js","events/tla-v49-neo.js"
+    "events/tla-v49-admin.js","events/tla-v49-neo.js","events/tla-v493-showcase.js"
   ])assert.doesNotThrow(()=>new vm.Script(read(name),{filename:name}));
   for(const name of ["events/index.html","events/admin.html"]){
     const scripts=[...read(name).matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)]
@@ -98,7 +98,7 @@ test("V4.9: mascot ZIP importing validates bytes, CRC, size and image format",()
   assert.match(src,/DecompressionStream\("deflate-raw"\)/);
   assert.match(src,/crc32\(decoded\)!==checksum/);
   assert.match(src,/async function validatePNG\(blob,name\)/);
-  assert.match(src,/if\(entries\.size!==expectedPoses\.size\)/);
+  assert.match(src,/if\(entries\.size===0\)/);
   assert.match(src,/upsert:true/);
   assert.match(src,/from\("tla-neo-poses"\)/);
   assert.match(src,/v49-neo-upload-panel/);
