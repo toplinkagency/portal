@@ -162,7 +162,7 @@
 #admin-panel .v481-event-toolbar .public-event-link{
  display:inline-flex;align-items:center;justify-content:center;
  padding:10px 16px;
- font:700 13px/1.35 inherit;
+ font-size:13px;font-weight:700;line-height:1.35;
  font-family:inherit;
  border-radius:10px;
 }
