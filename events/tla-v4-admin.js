@@ -154,7 +154,7 @@
           const dateField=form.dataset.v481DateField
             ? document.getElementById(form.dataset.v481DateField):null;
           const chosenDate=dateField?.value;
-          if(dateField && (!chosenDate || !/^\\d{4}-\\d{2}-\\d{2}$/.test(chosenDate))){
+          if(dateField && (!chosenDate || !/^\d{4}-\d{2}-\d{2}$/.test(chosenDate))){
             info.textContent="Indique uma data válida.";submit.disabled=false;return;
           }
           if(dateField && chosenDate!==config.event_date &&
