@@ -3083,7 +3083,7 @@ return new Date(timestamp).toISOString().replace(/\.\d{3}Z$/, "+00:00");
 // CONFIGURAR RONDAS
 // ========================================
 
-function addRoundRow(defaultDate = "") {
+function addRoundRow(defaultDate = "", template = null) {
   const container = $("rounds-list");
 
   if (container.children.length >= 20) {
@@ -3143,6 +3143,12 @@ function addRoundRow(defaultDate = "") {
       row.remove();
     });
 
+  if (template) {
+    for(const category of ["tla","sponsor","public"]){
+      const input=row.querySelector(".round-"+category);
+      if(input)input.value=String(template[category]||0);
+    }
+  }
   container.append(row);
 }
 
@@ -3167,7 +3173,10 @@ function openRoundEditor(event) {
 $("add-round").addEventListener(
   "click",
   () => {
-    addRoundRow(activeRoundEvent?.date || "");
+    const first=$("rounds-list").querySelector(".round-row");
+    const pattern=first ? Object.fromEntries(["tla","sponsor","public"].map(category=>
+      [category,Number(first.querySelector(".round-"+category)?.value||0)])) : null;
+    addRoundRow(activeRoundEvent?.date || "",pattern);
   }
 );
 
@@ -3231,11 +3240,11 @@ $("rounds-form").addEventListener(
           counts.some(n =>
             !Number.isInteger(n) || n < 0
           ) ||
-          ![8,10,12,14].includes(total) ||
+          total < 1 || total > 8 ||
           counts.some(n => n > 8)
         ) {
           throw new Error(
-            "Cada grupo deve ter 8, 10, 12 ou 14 vagas no total, com maximo 8 por categoria."
+            "Cada grupo deve ter de 1 a 8 vagas no total (TLA + Sponsor + Público)."
           );
         }
 
@@ -3250,6 +3259,11 @@ $("rounds-form").addEventListener(
           public: publicSlots
         };
       });
+
+      const fixedTotal=rounds[0].tla+rounds[0].sponsor+rounds[0].public;
+      if(rounds.some(round=>round.tla+round.sponsor+round.public!==fixedTotal)){
+        throw new Error("Todos os grupos devem ter o mesmo total de vagas ("+fixedTotal+").");
+      }
 
       for (let i = 1; i < rounds.length; i++) {
         if (
