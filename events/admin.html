@@ -1524,6 +1524,12 @@ $("create-admin-form").addEventListener(
         "da palavra-passe temporária.";
 
       message.classList.add("success");
+      window.setTimeout(() => {
+        if (message.textContent.startsWith("Administrador criado.")) {
+          message.textContent = "";
+          message.classList.remove("success");
+        }
+      }, 5500);
 
       await loadAdminAccounts();
 
@@ -1538,6 +1544,20 @@ $("create-admin-form").addEventListener(
     }
   }
 );
+
+// Reset stale confirmation when the administrator starts another account action.
+$("create-admin-form").addEventListener("input", () => {
+  const message = $("create-admin-message");
+  message.textContent = "";
+  message.classList.remove("success");
+});
+$("accounts-panel").addEventListener("toggle", event => {
+  if (!event.currentTarget.open) {
+    const message = $("create-admin-message");
+    message.textContent = "";
+    message.classList.remove("success");
+  }
+});
 
 // ========================================
 // LISTAGEM DE EVENTOS
@@ -2477,7 +2497,16 @@ refreshRoundPanel = async () => {
           item.append(actions);
         }
 
-      
+        if (!event.archived && ["pending","confirmed"].includes(registration.status)) {
+          window.TLA_V471_PARTICIPANTS?.mount(
+            item, registration, supabase, loadParticipants,
+            (text, success=false) => {
+              participantsMessage.textContent = text;
+              participantsMessage.classList.toggle("success", success);
+              if(success) refreshPendingSummary();
+            }
+          );
+        }
         participantsArea.append(item);
       }
 
@@ -2490,6 +2519,16 @@ refreshRoundPanel = async () => {
       );
     }
 
+
+    card.addEventListener("tla-v471-participants-updated", () => {
+      if (!participantsArea.hidden) {
+        loadParticipants().catch(error => {
+          participantsMessage.textContent = error?.message ||
+            "Erro ao atualizar participantes.";
+        });
+      }
+      refreshPendingSummary();
+    });
 
     participantsButton.addEventListener(
       "click",
@@ -3283,6 +3322,7 @@ initialize();
 <script src="./tla-v22.js" defer></script>
 <script type="module" src="./tla-v4-admin.js"></script>
 <script src="./tla-v42-admin.js" defer></script>
+<script src="./tla-v471-participant-actions.js" defer></script>
 <script src="./tla-v47-admin.js" defer></script>
 </body>
 </html>
