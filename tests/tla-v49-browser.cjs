@@ -23,7 +23,7 @@ const event={
  description:"Evento de validação visual",status:"open",registration_enabled:true,
  waitlist_enabled:false,event_date:"2026-12-09",timezone:"America/Sao_Paulo",
  host_name:"TLA",host_poppo_id:"70007",registration_fee_coins:null,
- rules:"Respeitar as regras do evento",rounds:[
+ rules:"Respeitar as regras do evento",prizes:"1.º lugar: 2 milhões de moedas",rounds:[
   round(1,"2026-12-09T22:00:00Z",[[0,3],[0,0],[5,5]]),
   round(2,"2026-12-09T22:20:00Z",[[0,0],[0,0],[8,8]]),
   round(3,"2026-12-09T22:40:00Z",[[0,0],[0,1],[7,7]])
@@ -112,10 +112,21 @@ async function testPublic(browser){
  await page.locator(".catalog-card").first().waitFor({timeout:15000});
  assert.equal(await page.locator(".catalog-card").count(),2);
  assert.equal(await page.locator(".v49-catalog-banner").count(),1);
+ await page.setViewportSize({width:390,height:900});
+ const mobileGrid=await page.locator(".catalog-grid")
+   .evaluate(n=>getComputedStyle(n).gridTemplateColumns.split(" ").filter(Boolean).length);
+ assert.equal(mobileGrid,2,"390px mobile must show two events per row");
+ await page.setViewportSize({width:320,height:900});
+ const narrowGrid=await page.locator(".catalog-grid")
+   .evaluate(n=>getComputedStyle(n).gridTemplateColumns.split(" ").filter(Boolean).length);
+ assert.equal(narrowGrid,1,"320px should use a single readable card");
  await checkWidths(page,"catalog",".catalog-card",[1440,390,320]);
  await page.goto(BASE+"/?slug=tla-v49-demo",{waitUntil:"domcontentloaded"});
  await page.locator(".v45-group").first().waitFor({timeout:15000});
  assert.equal(await page.locator(".v45-group").count(),3);
+ await page.locator("#event-prizes .detail-content").waitFor({state:"visible"});
+ assert.equal(await page.locator(".event-title").evaluate(n=>getComputedStyle(n).textAlign),"center");
+ assert.equal(await page.locator("#event-prizes .detail-content").evaluate(n=>getComputedStyle(n).textAlign),"center");
  assert.equal(await page.locator(".v49-ring").count(),9);
  const group1Rings=page.locator(".v45-group").first().locator(".v49-ring");
  assert.equal(await group1Rings.nth(0).evaluate(n=>n.style.getPropertyValue("--v49-free")),"0%");
@@ -158,6 +169,7 @@ async function testAdmin(browser){
  await page.setContent(html,{waitUntil:"domcontentloaded"});
  await page.evaluate(()=>{
   window.__neoUploads=[];
+  window.__bannerPath=null;
   window.tlaV4Supabase={
    rpc:async(name)=>{
     if(name==="tla_v49_event_occupancy")return {data:{
@@ -169,7 +181,8 @@ async function testAdmin(browser){
         {category:"public",total:8,occupied:3,free:5,blocked:0}
        ]}]
     },error:null};
-    if(name==="tla_v49_get_event_media")return {data:{banner_path:null,archived:false},error:null};
+    if(name==="tla_v49_get_event_media")return {
+      data:{banner_path:window.__bannerPath,archived:false},error:null};
     if(name==="tla_v4_get_event_settings")return {data:{
       archived:false,status:"open",registration_enabled:true},error:null};
     if(name==="tla_v47_waitlist_settings")return {data:{enabled:false,waiting_count:0},error:null};
@@ -180,6 +193,7 @@ async function testAdmin(browser){
     return {data:{success:true},error:null};
    },
    storage:{from:()=>({
+    list:async()=>({data:window.__neoUploads.map(f=>({name:f.name})),error:null}),
     upload:async(name,blob,options)=>{
      window.__neoUploads.push({name,size:blob.size,type:options.contentType});
      return {data:{path:name},error:null};
@@ -215,6 +229,15 @@ async function testAdmin(browser){
  assert.equal(await page.locator(".v49-overview-category").count(),0);
  assert.equal(await page.locator(".v491-overview-summary-toggle").textContent(),"Recolher detalhes ▴");
  await checkWidths(page,"admin",".v49-overview-panel",[1440,390,320]);
+ const bannerPanel=page.locator(".v49-admin-media");
+ await bannerPanel.locator("summary").click();
+ await page.waitForFunction(()=>document.querySelector(".v492-banner-state")?.dataset.status==="optional");
+ assert.match(await bannerPanel.locator(".v492-banner-state").textContent(),/Opcional/);
+ await page.evaluate(path=>{window.__bannerPath=path;},BANNER);
+ await bannerPanel.locator("summary").click();
+ await bannerPanel.locator("summary").click();
+ await page.waitForFunction(()=>document.querySelector(".v492-banner-state")?.dataset.status==="published");
+ assert.equal(await bannerPanel.locator(".v492-banner-state").textContent(),"Publicado");
  const pngBase64=await page.evaluate(()=>{
   const canvas=document.createElement("canvas");
   canvas.width=64;canvas.height=64;
@@ -224,15 +247,19 @@ async function testAdmin(browser){
  });
  const zip=makeZip(Buffer.from(pngBase64,"base64"));
  const importer=page.locator(".v49-neo-upload-panel");
- await importer.locator("summary").click();
+ await importer.locator("summary").first().click();
+ await importer.locator(".v492-mascot-panel > summary").click();
+ await page.waitForFunction(()=>document.querySelector(".v492-neo-state")?.dataset.status==="pending");
+ assert.equal(await importer.locator(".v492-neo-state").getAttribute("data-status"),"pending");
  await importer.locator('input[accept=".zip,application/zip"]').setInputFiles({
   name:"POSES PNG.zip",mimeType:"application/zip",buffer:zip
  });
  page.on("dialog",dialog=>dialog.accept());
  await importer.getByText("Validar e publicar poses NEO",{exact:true}).click();
  try {
-  await page.waitForFunction(()=>document.querySelector(
-    ".v49-neo-upload-panel [role=status]")?.textContent?.includes("12 poses originais publicadas"),
+  await page.waitForFunction(()=>[...document.querySelectorAll(
+    ".v49-neo-upload-panel [role=status]")].some(n=>
+      n.textContent?.includes("12 poses originais publicadas")),
     null,{timeout:15000});
  } catch (error) {
   console.error("ZIP import diagnostic:",await importer.locator('[role=status]').allTextContents());
@@ -244,7 +271,9 @@ async function testAdmin(browser){
  assert.equal(uploads.length,12);
  assert.equal(new Set(uploads.map(x=>x.name)).size,12);
  assert.ok(uploads.every(x=>x.size>0&&x.type==="image/png"));
- console.log("Admin ZIP importer: 12 original PNG files verified and uploaded (mock) PASS");
+ assert.equal(await importer.locator(".v492-neo-state").getAttribute("data-status"),"published");
+ assert.equal(await importer.locator(".v492-neo-state").textContent(),"12/12 publicadas");
+ console.log("Admin ZIP importer: 12 original PNG files verified, uploaded and marked published (mock) PASS");
  await page.close();
 }
 (async()=>{

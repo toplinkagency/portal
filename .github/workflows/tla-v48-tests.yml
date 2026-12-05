@@ -46,3 +46,4 @@ jobs:
           node --test tests/tla-v48.test.cjs
           node --test tests/tla-v481.test.cjs
           node --test tests/tla-v49.test.cjs
+          node --test tests/tla-v492.test.cjs

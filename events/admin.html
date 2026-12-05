@@ -1922,6 +1922,8 @@ async function loadAdminEvents() {
     card.className = "event-card";
     // Required by the V4/V4.2 event-management extensions.
     card.dataset.eventId = event.event_id;
+    // Every event starts minimized, including a hard reload (Ctrl+F5).
+    card.dataset.v481Collapsed="true";
     let refreshRoundPanel = null;
 
     const title = document.createElement("h3");
@@ -1952,8 +1954,8 @@ async function loadAdminEvents() {
     const expand=document.createElement("button");
     expand.type="button";
     expand.className="secondary v481-event-toggle";
-    expand.textContent="Recolher evento";
-    expand.setAttribute("aria-expanded","true");
+    expand.textContent="Gerir evento";
+    expand.setAttribute("aria-expanded","false");
     expand.addEventListener("click",()=>{
       const next=card.dataset.v481Collapsed!=="true";
       card.dataset.v481Collapsed=next?"true":"false";
@@ -1971,7 +1973,6 @@ async function loadAdminEvents() {
       toolbar.append(publicLink);
     }
     card.insertBefore(toolbar,details);
-    card.dataset.v481Collapsed="false";
 
     if (
       event.event_status === "draft" &&
