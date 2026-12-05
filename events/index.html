@@ -571,6 +571,7 @@
   <link rel="stylesheet" href="./tla-v47.css">
   <link rel="stylesheet" href="./tla-v471.css">
   <link rel="stylesheet" href="./tla-v49.css">
+  <link rel="stylesheet" href="./tla-v494-responsive.css">
 </head>
 <body>
  
@@ -605,7 +606,7 @@
         <p>Escolha o seu evento, confira os horários e garanta sua vaga!</p>
         <div class="status-line">
           <span id="event-status" class="badge neutral">A carregar...</span>
-          <button id="refresh" class="refresh" type="button">Atualizar vagas</button>
+          <span class="v494-promo-only"></span>
         </div>
       </div>
       <section id="v493-showcase" class="v493-showcase"
@@ -646,14 +647,10 @@
   ></div>
 </section>
 
-<a
-  id="back-catalog"
-  href="./"
-  class="catalog-back"
-  hidden
->
-  ← Ver todos os eventos
-</a>
+<nav id="v494-event-nav" class="v494-event-nav" aria-label="Navegação do evento" hidden>
+  <a id="back-catalog" href="./" class="catalog-back">← Todos os eventos</a>
+  <button id="refresh" class="refresh" type="button">↻ Atualizar vagas</button>
+</nav>
 
     <div id="loading" class="loading" role="status">
       A carregar informações do evento...
@@ -664,28 +661,28 @@
     <div id="content" hidden>
 
       <section class="card">
-        <span class="eyebrow">Evento oficial</span>
+        <span id="v494-event-registration-status" class="badge neutral" role="status">A verificar inscrições</span>
         <h2 class="event-title" id="event-name"></h2>
         <p class="event-description" id="event-description"></p>
 
         <div class="event-meta">
-          <div class="meta-cell">
-            <span class="small-label">Data do evento</span>
+          <div class="meta-cell v494-meta-date">
+            <span class="small-label">🗓 Data do evento</span>
             <div class="meta-value" id="event-date">—</div>
           </div>
-          <div class="meta-cell">
-            <span class="small-label">Fuso horário oficial</span>
+          <div class="meta-cell v494-meta-timezone">
+            <span class="small-label">◷ Fuso horário oficial</span>
             <div class="meta-value" id="event-timezone">—</div>
           </div>
-          <div class="meta-cell">
-            <span class="small-label">Organizador / Host</span>
+          <div class="meta-cell v494-meta-host">
+            <span class="small-label">♙ Organizador / Host</span>
             <div class="meta-value" id="event-host">Top Link Agency</div>
             <div class="small-label" id="event-host-poppo">ID Poppo não informado</div>
           </div>
         </div>
       </section>
 
-      <section class="stats" aria-label="Resumo das vagas">
+      <section class="stats v494-stats" aria-label="Resumo das vagas">
         <div class="stat">
           <span class="stat-number" id="total-rounds">0</span>
           <span class="stat-label">Grupos</span>
@@ -696,7 +693,7 @@
         </div>
         <div class="stat">
           <span class="stat-number" id="available-slots">0</span>
-          <span class="stat-label">Vagas públicas disponíveis</span>
+          <span class="stat-label">Vagas públicas livres</span>
         </div>
       </section>
 
@@ -1149,6 +1146,21 @@ const CATALOG_API_URL =
       }
     }
 
+    function formatDateOnlyInZone(value,zone){
+      try{
+        return new Intl.DateTimeFormat("pt-BR",{
+          timeZone:zone,day:"2-digit",month:"2-digit",year:"numeric"
+        }).format(new Date(value));
+      }catch{return "Data indisponível";}
+    }
+    function formatTimeInZone(value,zone){
+      try{
+        return new Intl.DateTimeFormat("pt-BR",{
+          timeZone:zone,hour:"2-digit",minute:"2-digit",hourCycle:"h23"
+        }).format(new Date(value));
+      }catch{return "Horário indisponível";}
+    }
+
     function availabilityState(event, round, category) {
       if (event.status !== "open" || event.registration_enabled !== true) {
         return ["Encerrado", "closed"];
@@ -1166,7 +1178,7 @@ const CATALOG_API_URL =
         return ["Esgotado", "closed"];
       }
 
-      return ["Vagas disponíveis", "open"];
+      return ["Disponível", "open"];
     }
 
     function makeCategory(event, round, category) {
@@ -1208,12 +1220,7 @@ const CATALOG_API_URL =
         free+" de "+total+" vagas livres; "+booked+" ocupada(s)");
       ring.append(count);
 
-      const subtitle = element(
-        "div",
-        "category-caption",
-        "Vagas livres / total"
-      );
-
+      // The group contains one shared legend below the three category rings.
       const badge = element(
         "span",
         "badge " + status,
@@ -1225,7 +1232,7 @@ const CATALOG_API_URL =
       icon.setAttribute("aria-hidden","true");
       name.prepend(icon);
       if(total===0)badge.classList.add("v49-unconfigured-state");
-      card.append(name, ring, subtitle, badge);
+      card.append(name, ring, badge);
       return card;
     }
 
@@ -1250,23 +1257,17 @@ const CATALOG_API_URL =
       head.append(title, state);
 
       const times = element("div", "round-time");
-
+      const officialZone=event.timezone||"America/Sao_Paulo";
+      const regionZone=Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const officialDate=formatDateOnlyInZone(round.start_time,officialZone);
+      const regionDate=formatDateOnlyInZone(round.start_time,regionZone);
       times.append(
-        element(
-          "span",
-          "",
-          "Horário do evento: " +
-          formatDateTime(round.start_time, event.timezone)
-        ),
-        element(
-          "span",
-          "",
-          "Na sua região: " +
-          formatDateTime(
-            round.start_time,
-            Intl.DateTimeFormat().resolvedOptions().timeZone
-          )
-        )
+        element("span","v494-round-date","🗓 "+officialDate),
+        element("span","v494-round-time-official",
+          "BRT · "+formatTimeInZone(round.start_time,officialZone)),
+        element("span","v494-round-time-local",
+          "Na sua região · "+formatTimeInZone(round.start_time,regionZone)+
+          (regionDate!==officialDate?" · "+regionDate:""))
       );
 
       const categories = element("div", "categories");
@@ -1277,7 +1278,10 @@ const CATALOG_API_URL =
         );
       }
 
-      card.append(head, times, categories);
+      const availablePanel=element("div","v494-category-panel");
+      const legend=element("p","v494-availability-legend","Vagas livres / total");
+      availablePanel.append(categories,legend);
+      card.append(head,times,availablePanel);
 
       return card;
     }
@@ -1394,6 +1398,18 @@ function updateRegistrationCategories(event) {
         event.name + " | TLA Events";
 
       $("event-name").textContent = event.name || "Evento";
+      const possible=(event.rounds||[]).some(round=>
+        round.status==="open" && (round.categories||[]).some(cat=>
+          cat.registration_open===true && Number(cat.available)>0));
+      const active=event.status==="open" &&
+        event.registration_enabled===true && possible;
+      const registrationStatus=$("v494-event-registration-status");
+      registrationStatus.textContent=active?"Inscrições abertas":
+        event.status==="paused"?"Evento pausado":
+        event.waitlist_enabled===true&&event.status==="open"?"Lista de espera aberta":
+        event.status==="closed"||event.status==="completed"?"Inscrições encerradas":
+        "Inscrições por abrir";
+      registrationStatus.className="badge "+(active?"open":"closed");
       $("event-description").textContent =
         event.description || "Evento oficial Top Link Agency";
 
@@ -2138,14 +2154,14 @@ $("catalog-refresh").addEventListener("click", async()=>{
 
 if (slug) {
   $("catalog").hidden = true;
-  $("back-catalog").hidden = false;
-
+  $("v494-event-nav").hidden = false;
+  document.body.classList.add("v494-event-view");
   loadEvent();
 
 } else {
   $("content").hidden = true;
   $("catalog").hidden = false;
-
+  document.body.classList.remove("v494-event-view");
   const statusLine = document.querySelector(
     ".status-line"
   );
