@@ -1,0 +1,49 @@
+name: TLA Events V4.9 Browser Layout QA
+
+on:
+  push:
+    branches:
+      - main
+      - feature/tla-events-v49-premium-ui-media
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tla-v49-browser-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser-layout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install pinned Playwright
+        run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.65.2
+      - name: Install Chromium runtime
+        run: npx playwright install --with-deps chromium
+      - name: Start isolated static site
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory events > /tmp/tla-v49-http.log 2>&1 &
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            if curl -fsS http://127.0.0.1:8765/ >/dev/null; then break; fi
+            sleep 1
+          done
+      - name: Chromium desktop and mobile layouts, ZIP import
+        run: node tests/tla-v49-browser.cjs
+      - name: Preserve visual QA screenshots
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tla-v49-browser-screenshots
+          path: test-results/v49-*.png
+          retention-days: 7
+          if-no-files-found: ignore
