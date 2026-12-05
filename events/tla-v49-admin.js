@@ -25,7 +25,7 @@
     ["NEO FLOATING.png","neo-floating.png"],
     ["NEO FLOATING 2.png","neo-floating-2.png"],
     ["NEO HI.png","neo-hi.png"]
-  ]);
+  ].map(([source,target])=>[source.toUpperCase(),target]));
   const el=(tag,text,cls)=>{
     const node=document.createElement(tag);
     if(text!==undefined&&text!==null)node.textContent=String(text);
