@@ -1,0 +1,236 @@
+"use strict";
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const path=require("node:path");
+const zlib=require("node:zlib");
+const {chromium}=require("playwright");
+const BASE="http://127.0.0.1:8765";
+const OUT=path.resolve(__dirname,"../test-results");
+fs.mkdirSync(OUT,{recursive:true});
+const EVENT_ID="01234567-89ab-4cde-8fed-0123456789ab";
+const BANNER=EVENT_ID+"/12345678-9abc-4def-8abc-1234567890ab.png";
+const poseNames=["NEO ROCKET.png","NEO HEART.png","NEO DEITADO.png",
+"NEO IPHONE.png","NEO POPCORN.png","NEO BYE.png","NEO YHAA.png",
+"NEO GRID.png","NEO HI 2.png","NEO FLOATING.png","NEO FLOATING 2.png","NEO HI.png"];
+const round=(number,start,values)=>({
+ id:"aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",number,start_time:start,status:"open",
+ categories:["tla","sponsor","public"].map((category,i)=>({
+ category,available:values[i][0],total:values[i][1],registration_open:true
+ }))
+});
+const event={
+ id:EVENT_ID,slug:"tla-v49-demo",name:"TLA · Eventos V4.9",
+ description:"Evento de validação visual",status:"open",registration_enabled:true,
+ waitlist_enabled:false,event_date:"2026-12-09",timezone:"America/Sao_Paulo",
+ host_name:"TLA",host_poppo_id:"70007",registration_fee_coins:null,
+ rules:"Respeitar as regras do evento",rounds:[
+  round(1,"2026-12-09T22:00:00Z",[[0,3],[0,0],[5,5]]),
+  round(2,"2026-12-09T22:20:00Z",[[0,0],[0,0],[8,8]]),
+  round(3,"2026-12-09T22:40:00Z",[[0,0],[0,1],[7,7]])
+ ]
+};
+function crc32(bytes){
+ let c=0xffffffff;
+ for(const byte of bytes){
+  c^=byte;
+  for(let i=0;i<8;i++)c=(c&1)?(c>>>1)^0xedb88320:c>>>1;
+ }
+ return (c^0xffffffff)>>>0;
+}
+function makeZip(bytes){
+ const local=[],central=[];let offset=0;
+ for(const name of poseNames){
+  const filename=Buffer.from("POSES PNG/"+name);
+  const zipped=zlib.deflateRawSync(bytes);
+  const crc=crc32(bytes);
+  const h=Buffer.alloc(30);
+  h.writeUInt32LE(0x04034b50,0);h.writeUInt16LE(20,4);
+  h.writeUInt16LE(8,8);h.writeUInt32LE(crc,14);
+  h.writeUInt32LE(zipped.length,18);h.writeUInt32LE(bytes.length,22);
+  h.writeUInt16LE(filename.length,26);
+  const part=Buffer.concat([h,filename,zipped]);local.push(part);
+  const c=Buffer.alloc(46);
+  c.writeUInt32LE(0x02014b50,0);
+  c.writeUInt16LE(20,4);c.writeUInt16LE(20,6);c.writeUInt16LE(8,10);
+  c.writeUInt32LE(crc,16);c.writeUInt32LE(zipped.length,20);
+  c.writeUInt32LE(bytes.length,24);c.writeUInt16LE(filename.length,28);
+  c.writeUInt32LE(offset,42);central.push(Buffer.concat([c,filename]));
+  offset+=part.length;
+ }
+ const directory=Buffer.concat(central);
+ const eof=Buffer.alloc(22);
+ eof.writeUInt32LE(0x06054b50,0);
+ eof.writeUInt16LE(poseNames.length,8);
+ eof.writeUInt16LE(poseNames.length,10);
+ eof.writeUInt32LE(directory.length,12);eof.writeUInt32LE(offset,16);
+ return Buffer.concat([...local,directory,eof]);
+}
+async function checkWidths(page,label,selector,widths){
+ for(const width of widths){
+  await page.setViewportSize({width,height:900});
+  await page.locator(selector).first().waitFor({state:"visible"});
+  const info=await page.evaluate(()=>({
+   viewport:innerWidth,doc:document.documentElement.scrollWidth
+  }));
+  assert.ok(info.doc<=info.viewport+3,
+    label+" horizontal overflow "+width+"px: "+JSON.stringify(info));
+  await page.screenshot({
+   path:path.join(OUT,"v49-"+label+"-"+width+".png"),
+   fullPage:true,animations:"disabled"
+  });
+  console.log(label+" "+width+"px PASS");
+ }
+}
+async function testPublic(browser){
+ const page=await browser.newPage({viewport:{width:1440,height:900}});
+ await page.route("**/*",route=>{
+  const url=new URL(route.request().url());
+  if(url.hostname==="127.0.0.1")return route.continue();
+  if(url.pathname.endsWith("/functions/v1/t-la-public-catalog")){
+   return route.fulfill({status:200,contentType:"application/json",
+    headers:{"access-control-allow-origin":"*"},
+    body:JSON.stringify({events:[
+     {name:"TLA · Com banner",slug:"tla-v49-demo",description:"Square publicado",
+       event_date:"2026-12-09",status:"open",public_available:20,
+       rounds_count:3,banner_path:BANNER,waitlist_enabled:false},
+     {name:"TLA · Sem banner",slug:"tla-v49-second",description:"Sem imagem",
+       event_date:"2026-12-10",status:"open",public_available:8,
+       rounds_count:1,banner_path:null,waitlist_enabled:false}
+    ]})});
+  }
+  if(url.pathname.endsWith("/functions/v1/tla-public-event")){
+   return route.fulfill({status:200,contentType:"application/json",
+    headers:{"access-control-allow-origin":"*"},body:JSON.stringify(event)});
+  }
+  if(url.pathname.includes("/storage/v1/object/public/tla-event-banners/")){
+   return route.fulfill({status:200,contentType:"image/svg+xml",
+    body:'<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600"><rect width="600" height="600" fill="#35214d"/></svg>'});
+  }
+  return route.abort("blockedbyclient");
+ });
+ await page.goto(BASE+"/",{waitUntil:"domcontentloaded"});
+ await page.locator(".catalog-card").first().waitFor({timeout:15000});
+ assert.equal(await page.locator(".catalog-card").count(),2);
+ assert.equal(await page.locator(".v49-catalog-banner").count(),1);
+ await checkWidths(page,"catalog",".catalog-card",[1440,390,320]);
+ await page.goto(BASE+"/?slug=tla-v49-demo",{waitUntil:"domcontentloaded"});
+ await page.locator(".v45-group").first().waitFor({timeout:15000});
+ assert.equal(await page.locator(".v45-group").count(),3);
+ assert.equal(await page.locator(".v49-ring").count(),9);
+ assert.equal(await page.locator(".v49-catalog-banner").count(),0);
+ assert.ok(await page.locator(".v49-unconfigured-state").count()>=3);
+ assert.match(await page.locator(".v49-ring").first()
+   .evaluate(n=>getComputedStyle(n).backgroundImage),/conic-gradient/);
+ await checkWidths(page,"groups",".v45-group",[1440,768,390,320]);
+ await page.close();
+}
+async function testAdmin(browser){
+ const page=await browser.newPage({viewport:{width:1440,height:900}});
+ const html=[
+  '<!doctype html><html lang="pt"><head>',
+  '<meta name="viewport" content="width=device-width,initial-scale=1">',
+  '<link rel="stylesheet" href="'+BASE+'/tla-theme.css">',
+  '<link rel="stylesheet" href="'+BASE+'/tla-v45-premium.css">',
+  '<link rel="stylesheet" href="'+BASE+'/tla-v49.css">',
+  '<style>body{background:#121027;color:#f6f3ff;font-family:Arial,sans-serif;margin:0;padding:16px}',
+  '#admin-panel{max-width:1100px;margin:0 auto}',
+  '.event-card{padding:18px;border:1px solid #55436c;border-radius:16px}</style>',
+  '</head><body class="admin-page"><main id="admin-panel">',
+  '<strong id="admin-role">Super Administrador</strong>',
+  '<section id="events-section"></section>',
+  '<div id="admin-events"><article class="event-card" data-event-id="'+EVENT_ID+'">',
+  '<h3>09.12 CHAIR CHALLENGE</h3>',
+  '<div class="v481-event-toolbar">',
+  '<button class="secondary v481-event-toggle">Recolher evento</button>',
+  '<a class="public-event-link" href="#">Ver página pública</a></div>',
+  '<p>Estado: Aberto | Data: 09 Dez. 26</p>',
+  '<p>Identificador: tla-v49-demo</p>',
+  '</article></div></main></body></html>'
+ ].join("");
+ await page.setContent(html,{waitUntil:"domcontentloaded"});
+ await page.evaluate(()=>{
+  window.__neoUploads=[];
+  window.tlaV4Supabase={
+   rpc:async(name)=>{
+    if(name==="tla_v49_event_occupancy")return {data:{
+      total:24,occupied:20,free:4,blocked:0,percentage:83.3,
+      rounds:[{round_number:1,total:11,occupied:6,blocked:0,
+       categories:[
+        {category:"tla",total:3,occupied:3,free:0,blocked:0},
+        {category:"sponsor",total:0,occupied:0,free:0,blocked:0},
+        {category:"public",total:8,occupied:3,free:5,blocked:0}
+       ]}]
+    },error:null};
+    if(name==="tla_v49_get_event_media")return {data:{banner_path:null,archived:false},error:null};
+    if(name==="tla_v4_get_event_settings")return {data:{
+      archived:false,status:"open",registration_enabled:true},error:null};
+    if(name==="tla_v47_waitlist_settings")return {data:{enabled:false,waiting_count:0},error:null};
+    if(name==="tla_v45_management_summary")return {data:{
+     groups_total:1,groups_open:1,registration_enabled:true,
+     categories:{tla:{open:1,total:1},sponsor:{open:1,total:1},public:{open:1,total:1}}
+    },error:null};
+    return {data:{success:true},error:null};
+   },
+   storage:{from:()=>({
+    upload:async(name,blob,options)=>{
+     window.__neoUploads.push({name,size:blob.size,type:options.contentType});
+     return {data:{path:name},error:null};
+    },
+    remove:async()=>({data:[],error:null})
+   })}
+  };
+ });
+ await page.addScriptTag({url:BASE+"/tla-v22.js"});
+ await page.addScriptTag({url:BASE+"/tla-v42-admin.js"});
+ await page.addScriptTag({url:BASE+"/tla-v49-admin.js"});
+ await page.locator(".v49-overview-panel").first().waitFor({timeout:10000});
+ assert.equal(await page.locator(".tla-card-toggle").count(),0);
+ assert.equal(await page.locator(".v481-event-toggle").count(),1);
+ assert.equal(await page.locator(".v49-advanced-groups").count(),1);
+ assert.equal(await page.locator(".v49-admin-media").count(),1);
+ const order=await page.evaluate(()=>{
+  const card=document.querySelector(".event-card");
+  const children=[...card.children];
+  return [".v481-event-toolbar",".v49-advanced-groups",
+   ".v49-overview-panel",".v49-admin-media"]
+   .map(q=>children.indexOf(card.querySelector(":scope > "+q)));
+ });
+ assert.ok(order.every(x=>x>=0)&&order.every((x,i)=>i===0||x>order[i-1]),
+   "Incorrect event control ordering: "+order);
+ await page.locator(".v49-overview-panel > summary").click();
+ await page.locator(".v49-overview-category").first().waitFor({timeout:10000});
+ assert.equal(await page.locator(".v49-overview-category").count(),3);
+ await checkWidths(page,"admin",".v49-overview-panel",[1440,390,320]);
+ const pngBase64=await page.evaluate(()=>{
+  const canvas=document.createElement("canvas");
+  canvas.width=64;canvas.height=64;
+  const ctx=canvas.getContext("2d");
+  ctx.fillStyle="#a77cfa";ctx.fillRect(0,0,64,64);
+  return canvas.toDataURL("image/png").split(",")[1];
+ });
+ const zip=makeZip(Buffer.from(pngBase64,"base64"));
+ const importer=page.locator(".v49-neo-upload-panel");
+ await importer.locator("summary").click();
+ await importer.locator('input[accept=".zip,application/zip"]').setInputFiles({
+  name:"POSES PNG.zip",mimeType:"application/zip",buffer:zip
+ });
+ page.on("dialog",dialog=>dialog.accept());
+ await importer.getByText("Validar e publicar poses NEO",{exact:true}).click();
+ await page.waitForFunction(()=>document.querySelector(
+   ".v49-neo-upload-panel [role=status]")?.textContent?.includes("12 poses originais publicadas"),
+   null,{timeout:15000});
+ const uploads=await page.evaluate(()=>window.__neoUploads);
+ assert.equal(uploads.length,12);
+ assert.equal(new Set(uploads.map(x=>x.name)).size,12);
+ assert.ok(uploads.every(x=>x.size>0&&x.type==="image/png"));
+ console.log("Admin ZIP importer: 12 original PNG files verified and uploaded (mock) PASS");
+ await page.close();
+}
+(async()=>{
+ const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  await testPublic(browser);
+  await testAdmin(browser);
+  console.log("TLA V4.9 Chromium responsive layout and ZIP tests PASS");
+ }finally{await browser.close();}
+})().catch(error=>{console.error(error);process.exitCode=1;});
