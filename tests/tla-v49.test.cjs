@@ -1,0 +1,142 @@
+"use strict";
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const path=require("node:path");
+const vm=require("node:vm");
+const root=path.resolve(__dirname,"..");
+const read=name=>fs.readFileSync(path.join(root,name),"utf8");
+
+test("V4.9: all new scripts and both inline pages are valid JS",()=>{
+  for(const name of [
+    "events/tla-v22.js","events/tla-v42-admin.js",
+    "events/tla-v49-admin.js","events/tla-v49-neo.js"
+  ])assert.doesNotThrow(()=>new vm.Script(read(name),{filename:name}));
+  for(const name of ["events/index.html","events/admin.html"]){
+    const scripts=[...read(name).matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)]
+      .map(m=>m[1]).filter(x=>x.trim());
+    assert.ok(scripts.length>0);
+    for(const src of scripts){
+      const withoutModuleImport=src.replace(
+        /^\s*import\s+\{\s*createClient\s*\}\s+from\s*[\s\S]*?;\s*/,"");
+      assert.doesNotThrow(()=>new vm.Script(withoutModuleImport,{filename:name}));
+    }
+  }
+});
+
+test("V4.9: only one collapse control per event and advanced settings below toolbar",()=>{
+  const legacy=read("events/tla-v22.js");
+  const advanced=read("events/tla-v42-admin.js");
+  const admin=read("events/admin.html");
+  assert.match(legacy,/card\.querySelector\(":scope > \.v481-event-toolbar"\)/);
+  assert.match(legacy,/card\.querySelectorAll\(":scope > \.tla-card-toggle"\)\.forEach\(x=>x\.remove\(\)\)/);
+  assert.match(legacy,/card\.classList\.remove\("tla-card-collapsed"\)/);
+  assert.match(advanced,/const toolbar=card\.querySelector\(":scope > \.v481-event-toolbar"\)/);
+  assert.match(advanced,/anchor\.insertAdjacentElement\("afterend",expandable\)/);
+  assert.match(advanced,/expandable\.classList\.add\("v49-advanced-groups"\)/);
+  assert.match(admin,/toolbar\.append\(expand\)/);
+  assert.match(admin,/toolbar\.append\(publicLink\)/);
+  assert.match(admin,/expand\.textContent="Recolher evento"/);
+  assert.match(admin,/expand\.textContent=next\?"Gerir evento":"Recolher evento"/);
+});
+
+test("V4.9: circular availability keeps category, free/total and text status",()=>{
+  const page=read("events/index.html");
+  const css=read("events/tla-v49.css");
+  assert.match(page,/const ring=element\("div","v49-ring"\)/);
+  assert.match(page,/ring\.append\(count\)/);
+  assert.match(page,/card\.append\(name, ring, subtitle, badge\)/);
+  assert.match(page,/Vagas livres \/ total/);
+  assert.match(page,/label = "Sem vagas"/);
+  assert.match(css,/conic-gradient\(var\(--v49-accent\)/);
+  assert.match(css,/--v49-purple:#ab83fb/);
+  assert.match(css,/--v49-blue:#7299ff/);
+  assert.match(css,/--v49-teal:#40cdb4/);
+  assert.match(css,/\.v49-ring \.category-count/);
+  assert.match(css,/\.v49-unconfigured-state/);
+});
+
+test("V4.9: catalog square banner is isolated from the event detail view",()=>{
+  const page=read("events/index.html");
+  const sql=read("supabase/migrations/20261205180000_tla_events_v49_media_occupancy.sql");
+  const bannerCode=page.slice(page.indexOf("async function loadCatalog()"));
+  assert.match(bannerCode,/event\.banner_path/);
+  assert.match(bannerCode,/v49-catalog-banner/);
+  assert.match(read("events/tla-v49.css"),/aspect-ratio:1\/1/);
+  assert.match(page,/href="\.\/tla-v49\.css"/);
+  assert.match(sql,/'banner_path', x\.banner_path/);
+  assert.match(sql,/ALTER TABLE public\.events ADD COLUMN IF NOT EXISTS event_banner_path/);
+  assert.doesNotMatch(page.slice(page.indexOf("function renderEvent"),page.indexOf("async function loadEvent")) ,/v49-catalog-banner/);
+});
+
+test("V4.9: approved NEO originals rotate by visit with a safe fallback",()=>{
+  const assets=read("events/tla-v49-admin.js");
+  const neo=read("events/tla-v49-neo.js");
+  for(const pose of [
+    "NEO ROCKET.png","NEO HEART.png","NEO DEITADO.png",
+    "NEO IPHONE.png","NEO POPCORN.png","NEO BYE.png",
+    "NEO YHAA.png","NEO GRID.png","NEO HI 2.png",
+    "NEO FLOATING.png","NEO FLOATING 2.png","NEO HI.png"
+  ])assert.ok(assets.includes(pose));
+  assert.match(neo,/sessionStorage\.getItem/);
+  assert.match(neo,/sessionStorage\.setItem/);
+  assert.match(neo,/crypto\.getRandomValues/);
+  assert.match(neo,/tla-neo-poses/);
+  assert.match(neo,/const fallback=img\.getAttribute\("src"\)/);
+  assert.match(neo,/wrapper\.classList\.remove\("tla-v49-mascot"\)/);
+  assert.doesNotMatch(neo,/canvas\.|toDataURL|toBlob|filter\s*:/);
+});
+
+test("V4.9: mascot ZIP importing validates bytes, CRC, size and image format",()=>{
+  const src=read("events/tla-v49-admin.js");
+  assert.match(src,/function crc32\(bytes\)/);
+  assert.match(src,/async function unpackZip\(file\)/);
+  assert.match(src,/DecompressionStream\("deflate-raw"\)/);
+  assert.match(src,/crc32\(decoded\)!==checksum/);
+  assert.match(src,/async function validatePNG\(blob,name\)/);
+  assert.match(src,/if\(entries\.size!==expectedPoses\.size\)/);
+  assert.match(src,/upsert:true/);
+  assert.match(src,/from\("tla-neo-poses"\)/);
+  assert.match(src,/v49-neo-upload-panel/);
+});
+
+test("V4.9: event banners are validated square and stored with an audited RPC",()=>{
+  const src=read("events/tla-v49-admin.js");
+  const sql=read("supabase/migrations/20261205180000_tla_events_v49_media_occupancy.sql");
+  assert.match(src,/bitmap\.width!==bitmap\.height/);
+  assert.match(src,/file\.size>5242880/);
+  assert.match(src,/tla_v49_set_event_banner/);
+  assert.match(src,/tla_v49_get_event_media/);
+  assert.match(src,/\.upload\(path,file/);
+  assert.match(sql,/tla_v49_banner_insert/);
+  assert.match(sql,/tla_v49_banner_delete/);
+  assert.match(sql,/storage\.objects/);
+  assert.match(sql,/event_square_banner_updated/);
+  assert.match(sql,/tla_can_manage_event/);
+});
+
+test("V4.9: overview separates occupied, blocked, free and loads only expanded",()=>{
+  const admin=read("events/tla-v49-admin.js");
+  const sql=read("supabase/migrations/20261205180000_tla_events_v49_media_occupancy.sql");
+  assert.match(admin,/Overview lotação/);
+  assert.match(admin,/tla_v49_event_occupancy/);
+  assert.match(admin,/overview\.addEventListener\("toggle",\(\)=>\{if\(overview\.open\)refresh\(\);\}\)/);
+  assert.match(admin,/anchor\.after\(overview\)/);
+  assert.match(admin,/overview\.after\(media\)/);
+  assert.match(admin,/v49-tiles/);
+  assert.match(sql,/v_total-v_occupied-v_blocked/);
+  assert.match(sql,/status IN \('pending','confirmed'\)/);
+  assert.match(sql,/WHERE s\.round_id=r\.id AND s\.position<=r\.capacity/);
+});
+
+test("V4.9: desktop/mobile styles avoid overflow and expose focus states",()=>{
+  const css=read("events/tla-v49.css");
+  assert.match(css,/@media\(max-width:850px\)/);
+  assert.match(css,/@media\(max-width:600px\)/);
+  assert.match(css,/@media\(max-width:365px\)/);
+  assert.match(css, /minmax\(0,1fr\)/);
+  assert.match(css,/focus-visible/);
+  assert.match(css,/prefers-reduced-motion/);
+  assert.match(css,/\.v49-media-preview/);
+  assert.match(css,/\.v49-neo-upload-panel/);
+});
