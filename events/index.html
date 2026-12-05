@@ -1195,13 +1195,16 @@ const CATALOG_API_URL =
       );
 
       const ring=element("div","v49-ring");
-      const booked=Math.max(0,Math.min(total,total-available));
-      ring.style.setProperty("--v49-occupied",
-        (total>0?Math.round(100*booked/total):0)+"%");
+      // The public ring is an AVAILABILITY gauge: full means all slots free.
+      // This is intentionally opposite to the admin occupancy bar.
+      const free=Math.max(0,Math.min(total,available));
+      const booked=total-free;
+      ring.style.setProperty("--v49-free",
+        (total>0?Math.round(100*free/total):0)+"%");
       ring.setAttribute("role","img");
       ring.setAttribute("aria-label",
         (categoryNames[category.category]||category.category)+": "+
-        available+" de "+total+" vagas livres; "+booked+" ocupada(s)");
+        free+" de "+total+" vagas livres; "+booked+" ocupada(s)");
       ring.append(count);
 
       const subtitle = element(
