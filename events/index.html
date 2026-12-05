@@ -731,10 +731,6 @@
 >
   <div class="section-heading">
     <h2>Inscrição no evento</h2>
-    <p>
-      Preencha os seus dados para reservar uma
-      vaga pública quando as inscrições abrirem.
-    </p>
   </div>
 
   <form id="registration-form">
@@ -804,16 +800,7 @@
       <p id="public-fee-notice" class="v45-fee-notice" hidden
          role="status" aria-live="polite"></p>
 
-      <div>
-        <p style="margin-bottom: 12px;">
-          Verificação de segurança
-        </p>
-
-        <p class="muted" style="font-size:13px;">
-          A verificação aparece na confirmação final para evitar que expire durante o preenchimento.
-        </p>
-      </div>
-
+ 
       <p style="color: #a4b1c7; font-size: 13px;">
         Após a confirmação definitiva da inscrição,
         não será possível alterar ou cancelar
@@ -1379,10 +1366,7 @@ function updateRegistrationCategories(event) {
       "A inscrição é definitiva e ocupa uma vaga. " +
       "As candidaturas TLA e Sponsor dependem de aprovação do organizador.";
   }
-  const description = document.querySelector("#registration-panel .section-heading p");
-  if (description) description.textContent =
-    "Indique o seu Nome e ID Poppo, escolha a categoria e a grupo e confirme os dados.";
-
+  // Security verification is displayed only in the final confirmation step.
       document.title =
         event.name + " | TLA Events";
 
