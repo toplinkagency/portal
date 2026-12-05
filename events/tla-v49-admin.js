@@ -326,6 +326,9 @@
       }
     });
     details.addEventListener("toggle",()=>{if(details.open)current();});
+    // Resolve the header badge at mount, even while the details stay collapsed.
+    // Upload is optional; a missing banner is a valid state, not an error.
+    void current();
     return details;
   }
   // Native ZIP parser: original PNG bytes are preserved, not re-encoded.
