@@ -93,7 +93,12 @@ test("V4.8: participant roster and CSV formula cells remain safe", () => {
     payment_status:"pending",public_fee_coins_at_registration:20000
   }];
   const csv=exporter.participantsCsv(rows);
-  assert.match(csv,/\x27=HYPERLINK\(\)/);
+  assert.match(csv,/🔴 =HYPERLINK\(\)/);
+  // No-fee names have no payment prefix; CSV must neutralize a leading formula.
+  const unmarkedCsv=exporter.participantsCsv([
+    {...rows[0], category:"tla", public_fee_coins_at_registration:null}
+  ]);
+  assert.match(unmarkedCsv,/\x27=HYPERLINK\(\)/);
   const whatsapp=exporter.formatParticipants(rows,"Evento");
   assert.match(whatsapp,/🔴/);
   assert.match(whatsapp,/GRUPO 1 · \d{2}:\d{2} BRT/);
