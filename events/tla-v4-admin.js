@@ -77,6 +77,17 @@
         edit.append(el("summary", "Editar dados do evento"));
         const form = el("form");
         form.style.cssText = "display:grid;gap:12px;margin:12px 0;";
+        const isSuperAdmin=document.getElementById("admin-role")?.textContent?.trim()==="Super Administrador";
+        if(isSuperAdmin){
+          const date=field("Data do evento",config.event_date,false);
+          date.input.type="date";
+          date.input.required=true;
+          date.input.id="v481-event-date-"+eventId;
+          form.append(date.wrap);
+          form.dataset.v481DateField=date.input.id;
+          const note=el("p","Se alterar a data, os horários dos grupos serão deslocados para o novo dia, mantendo a hora de Brasília. Participantes ativos poderão ser afetados.","muted");
+          form.append(note);
+        }
         const fields = [
           ["Nome do evento", "p_name", config.name, false],
           ["Descrição", "p_description", config.description, true],
@@ -140,10 +151,28 @@
             feeCoins=k*1000;
           }else if(feeSelect.value!=="")feeCoins=Number(feeSelect.value);
           values.p_registration_fee_coins=feeCoins;
+          const dateField=form.dataset.v481DateField
+            ? document.getElementById(form.dataset.v481DateField):null;
+          const chosenDate=dateField?.value;
+          if(dateField && (!chosenDate || !/^\d{4}-\d{2}-\d{2}$/.test(chosenDate))){
+            info.textContent="Indique uma data válida.";submit.disabled=false;return;
+          }
+          if(dateField && chosenDate!==config.event_date &&
+             !confirm("Alterar a data do evento de "+config.event_date+" para "+
+               chosenDate+"?\\nOs horários de TODOS os grupos serão deslocados, "+
+               "incluindo grupos com inscrições. Confirme que irá informar os participantes.")){
+            submit.disabled=false;return;
+          }
           try {
-            await rpc("tla_v45_update_event", values);
-            info.textContent = "Informações atualizadas. Atualiza a lista para ver o novo nome.";
+            if(dateField){
+              values.p_event_date=chosenDate;
+              await rpc("tla_v481_update_event_details", values);
+            }else{
+              await rpc("tla_v45_update_event", values);
+            }
             await render();
+            const updated=area.querySelector('[role="status"]');
+            if(updated)updated.textContent="Informações atualizadas com sucesso.";
           } catch (e) { info.textContent = e.message; submit.disabled = false; }
         });
         edit.append(form);

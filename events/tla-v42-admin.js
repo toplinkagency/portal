@@ -153,6 +153,29 @@
           display.append(hint);
         }
 
+        // Event pausing and closing belong in advanced group settings.
+        if(!currentSettings.archived &&
+           ["open","paused"].includes(currentSettings.status)){
+          const transitions=currentSettings.status==="open"
+            ? [["paused","Pausar evento"],["closed","Fechar evento"]]
+            : [["closed","Fechar evento"]];
+          for(const [nextStatus,label] of transitions){
+            const action=button(label,async()=>{
+              if(!confirm(label+"?\n\nEvento: "+title))return;
+              action.disabled=true;
+              try{
+                await rpc("tla_change_event_status",{
+                  p_event_id:eventId,p_new_status:nextStatus
+                });
+                $("reload-events")?.click();
+              }catch(error){state.textContent=error?.message||"Erro ao alterar evento.";
+                action.disabled=false;}
+            },true);
+            if(nextStatus==="closed")action.classList.add("v45-red");
+            buttons.append(action);
+          }
+        }
+
         // Keep queue toggle immediately adjacent to the destructive action,
         // not at the start of the bulk actions row.
         if (queueToggle) buttons.append(queueToggle);

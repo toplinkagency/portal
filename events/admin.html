@@ -297,6 +297,54 @@
   .v471-assign-controls select,.v471-assign-controls button {width:100%;flex:1 1 100%}
 }
 
+
+/* V4.8.1: compact event actions, numeric notifications and accessible dialog */
+.v481-event-toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.event-card > .v481-event-toolbar .public-event-link{margin:0;min-height:42px}
+.event-card[data-v481-collapsed="true"] > :not(h3):not(.v481-event-toolbar){display:none!important}
+.event-card > button.v481-participants-button,.v47-waitlist-admin > summary.v481-waitlist-button{position:relative;display:inline-flex;align-items:center;gap:10px}
+.v481-participants-button.v481-has-pending::after,
+.v47-waitlist-admin > summary.v481-waitlist-button[data-count]:not([data-count="0"])::after{
+  content:attr(data-pending);display:inline-flex;align-items:center;justify-content:center;
+  min-width:19px;height:19px;padding:0 5px;border-radius:20px;
+  background:#d49e37;color:#15110a;font-size:12px;font-weight:800;line-height:1;
+}
+.v47-waitlist-admin > summary.v481-waitlist-button[data-count]:not([data-count="0"])::after{content:attr(data-count);background:#d54e54;color:#fff}
+.v47-waitlist-admin > summary.v481-waitlist-button{
+  cursor:pointer;list-style:none;border:1px solid #405675;border-radius:9px;
+  background:#182b44;color:#f4f6fb;padding:11px 16px;
+  font-size:14px;font-weight:700;font-family:inherit;line-height:1.3;
+  min-height:43px;max-width:100%;
+}
+#admin-panel .event-card .v47-waitlist-admin{
+  background:transparent;border:0;padding:0;
+  margin:8px 10px 8px 0;vertical-align:middle;
+}
+#admin-panel .event-card .v47-waitlist-admin:not([open]){display:inline-block}
+#admin-panel .event-card .v47-waitlist-admin[open]{display:block;width:100%}
+#admin-panel .event-card .v47-waitlist-admin > summary.v481-waitlist-button{
+  background:#182b44;color:#f4f6fb;border:1px solid #405675;
+  padding:11px 16px;font-size:14px;font-weight:700;border-radius:9px;
+}
+.v47-waitlist-admin > summary.v481-waitlist-button::-webkit-details-marker{display:none}
+.v481-participants-button:focus-visible,
+.v47-waitlist-admin > summary.v481-waitlist-button:focus-visible,
+.v481-event-toggle:focus-visible{outline:3px solid #efc66c;outline-offset:3px}
+.v471-participant-actions{display:flex!important;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
+.v471-participant-actions > button{width:auto!important;flex:0 1 auto;padding:8px 11px;font-size:13px;min-height:38px;margin:0!important}
+.v481-replace-dialog{border:1px solid #405675;border-radius:14px;background:#111d30;color:#f4f6fb;
+  width:min(440px,calc(100vw - 24px));max-height:88vh;overflow:auto;padding:20px;box-shadow:0 20px 70px #000b}
+.v481-replace-dialog::backdrop{background:#020915b8}
+.v481-replace-form{display:grid;gap:12px}
+.v481-replace-form h3{margin:0;font-size:19px}
+.v481-field{display:grid;gap:5px;font-weight:650;font-size:14px}
+.v481-field input,.v481-field select{width:100%;margin:0;min-width:0}
+.v481-dialog-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.v481-dialog-actions button{margin:0;flex:0 1 auto}
+@media(max-width:600px){.v481-event-toolbar>*{flex:1 1 auto}
+  .v471-participant-actions > button{flex:1 1 130px}
+  .v481-dialog-actions button{flex:1 1 120px}}
+
 </style>
 
 <link rel="stylesheet" href="./tla-theme.css">
@@ -1635,9 +1683,7 @@ function addParticipantTools(
   for (const [value, label] of [
     ["all", "Todos os estados"],
     ["pending", "Pendentes"],
-    ["confirmed", "Confirmadas"],
-    ["rejected", "Rejeitadas"],
-    ["cancelled", "Canceladas"]
+    ["confirmed", "Confirmadas"]
   ]) {
     status.add(new Option(label, value));
   }
@@ -1830,24 +1876,13 @@ async function refreshPendingSummary() {
   const counts=new Map(data.map(row=>[String(row.event_id),Number(row.pending_count)||0]));
   for(const card of $("admin-events").querySelectorAll(".event-card[data-event-id]")) {
     const count=counts.get(card.dataset.eventId)||0;
-    let badge=card.querySelector(".v44-pending-badge");
-    if (count===0) {badge?.remove();continue;}
-    if (!badge) {
-      badge=document.createElement("button");
-      badge.type="button";
-      badge.className="v44-pending-badge";
-      badge.setAttribute("aria-label","Ver inscrições pendentes");
-      const title=card.querySelector(":scope > h3");
-      title?.insertAdjacentElement("afterend",badge);
-      badge.addEventListener("click",()=>{
-        const participantButton=[...card.querySelectorAll("button")]
-          .find(button=>["Ver participantes","Ocultar participantes"].includes(
-            button.textContent.trim()));
-        if(participantButton?.textContent.trim()==="Ver participantes") participantButton.click();
-        if(participantButton) participantButton.scrollIntoView({behavior:"smooth",block:"center"});
-      });
-    }
-    badge.textContent="⏳ "+count+" participante(s) por aprovar";
+    card.querySelector(".v44-pending-badge")?.remove();
+    const button=card.querySelector(".v481-participants-button");
+    if(!button)continue;
+    button.dataset.pending=String(count);
+    button.classList.toggle("v481-has-pending",count>0);
+    button.setAttribute("aria-label",button.textContent.trim()+
+      (count>0?" · "+count+" por aprovar":" · sem aprovações pendentes"));
   }
 }
 
@@ -1910,6 +1945,32 @@ async function loadAdminEvents() {
     identifier.hidden = true; // Visible only under Super Admin event details.
 
     card.append(title, details, stats, identifier);
+    // Keep the public page beside the expand/collapse control in BOTH states.
+    const toolbar=document.createElement("div");
+    toolbar.className="v481-event-toolbar";
+    const expand=document.createElement("button");
+    expand.type="button";
+    expand.className="secondary v481-event-toggle";
+    expand.textContent="Recolher evento";
+    expand.setAttribute("aria-expanded","true");
+    expand.addEventListener("click",()=>{
+      const next=card.dataset.v481Collapsed!=="true";
+      card.dataset.v481Collapsed=next?"true":"false";
+      expand.textContent=next?"Gerir evento":"Recolher evento";
+      expand.setAttribute("aria-expanded",next?"false":"true");
+    });
+    toolbar.append(expand);
+    if(!event.archived){
+      const publicLink=document.createElement("a");
+      publicLink.className="public-event-link";
+      publicLink.href="./?slug="+encodeURIComponent(event.event_slug);
+      publicLink.target="_blank";
+      publicLink.rel="noopener noreferrer";
+      publicLink.textContent="Ver página pública";
+      toolbar.append(publicLink);
+    }
+    card.insertBefore(toolbar,details);
+    card.dataset.v481Collapsed="false";
 
     if (
       event.event_status === "draft" &&
@@ -1966,7 +2027,8 @@ async function loadAdminEvents() {
 
       for (const [nextState, label] of
         (transitions[event.event_status] || [])) {
-
+        // Pausar / fechar são ações avançadas, geridas em tla-v42-admin.js.
+        if (nextState === "paused" || nextState === "closed") continue;
         const button = document.createElement("button");
         button.type = "button";
         button.textContent = label;
@@ -2031,13 +2093,14 @@ async function loadAdminEvents() {
         document.createElement("button");
 
       manageButton.type = "button";
-      manageButton.className = "secondary";
+      manageButton.className = "secondary v481-manage-groups";
       manageButton.textContent = "Gerir grupos";
 
       const roundArea =
         document.createElement("div");
 
       roundArea.hidden = true;
+      roundArea.className = "v481-group-panel";
       roundArea.style.marginTop = "18px";
 
       async function renderRoundDetails() {
@@ -2258,7 +2321,8 @@ refreshRoundPanel = async () => {
       document.createElement("button");
 
     participantsButton.type = "button";
-    participantsButton.className = "secondary";
+    participantsButton.className = "secondary v481-participants-button";
+    participantsButton.dataset.pending="0";
     participantsButton.textContent = "Ver participantes";
 
     const participantsArea =
@@ -2287,7 +2351,9 @@ refreshRoundPanel = async () => {
       }
 
       const registrations =
-        Array.isArray(data) ? data : [];
+        Array.isArray(data)
+          ? data.filter(r => ["pending","confirmed"].includes(r.status))
+          : [];
 
       participantsArea.replaceChildren();
 
@@ -2582,30 +2648,15 @@ refreshRoundPanel = async () => {
       participantsMessage,
       participantsArea
     );
+    // Move the existing group control; do not create a duplicate.
+    const groupsButton=card.querySelector(".v481-manage-groups");
+    const groupsPanel=card.querySelector(".v481-group-panel");
+    if(groupsButton && groupsPanel){
+      participantsButton.after(groupsButton);
+      groupsButton.after(groupsPanel);
+    }
 
-// ========================================
-// LINK PUBLICO DO EVENTO
-// ========================================
-
-if (
-  !event.archived &&
-  event.event_status === "open"
-) {
-  const publicLink = document.createElement("a");
-
-  publicLink.className = "public-event-link";
-
-  publicLink.href =
-    "./?slug=" + encodeURIComponent(event.event_slug);
-
-  publicLink.target = "_blank";
-  publicLink.rel = "noopener noreferrer";
-
-  publicLink.textContent = "Ver página pública";
-
-  card.append(publicLink);
-}
-
+// The page link is created in the always-visible card toolbar above.
     // ========================================
     // TLA ADMIN - ARQUIVO E VAGAS RESERVADAS
     // ========================================
@@ -2738,6 +2789,36 @@ if (
         info.textContent="Vagas TLA/Sponsor disponíveis para liberar: "+availableTotal+
           ". Apenas posições livres serão convertidas; inscrições ativas ficam protegidas.";
         listOfGroups.append(info);
+
+        // A single atomic operation covers all groups and retains occupied slots.
+        const releaseAll=document.createElement("button");
+        releaseAll.type="button";
+        releaseAll.className="v45-gold v481-release-all";
+        releaseAll.textContent="Liberar todas as "+availableTotal+" vaga(s) para Público";
+        releaseAll.disabled=availableTotal===0;
+        releaseAll.addEventListener("click",async()=>{
+          if(!confirm("Converter TODAS as "+availableTotal+
+            " vagas TLA/Sponsor livres de todos os grupos para Público?\n\n"+
+            "Inscrições pendentes e confirmadas não são alteradas. "+
+            "Esta operação não poderá ser desfeita automaticamente."))return;
+          releaseAll.disabled=true;
+          operationMessage.textContent="A liberar vagas em todos os grupos...";
+          try{
+            const {data:result,error}=await supabase.rpc(
+              "tla_v481_release_all_groups",{p_event_id:event.event_id});
+            if(error||result?.success!==true)throw new Error(
+              error?.message||"Libertação em massa não confirmada.");
+            operationMessage.textContent=result.released+
+              " vaga(s) liberada(s) para Público em todos os grupos.";
+            operationMessage.classList.add("success");
+            await renderReleaseGroups();
+            if(typeof refreshRoundPanel==="function")await refreshRoundPanel();
+          }catch(error){
+            operationMessage.textContent=error?.message||"Falha ao liberar vagas.";
+            releaseAll.disabled=false;
+          }
+        });
+        listOfGroups.append(releaseAll);
 
         for(const group of data) {
           const count=Number(group.tla_free||0)+Number(group.sponsor_free||0);

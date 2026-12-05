@@ -39,4 +39,6 @@ jobs:
           node tests/v471-contracts.cjs
           node tests/v472-contracts.cjs
       - name: Automated security and regression tests
-        run: node --test tests/tla-v48.test.cjs
+        run: |
+          node --test tests/tla-v48.test.cjs
+          node --test tests/tla-v481.test.cjs

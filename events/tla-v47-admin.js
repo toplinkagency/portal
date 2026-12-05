@@ -24,7 +24,9 @@
     if (!eventId) return;
     card.dataset.v47Waitlist = "1";
     const details = el("details",undefined,"v47-waitlist-admin");
-    const title = el("summary","Lista de espera · Ver participantes");
+    const title = el("summary","Lista de espera","v481-waitlist-button");
+    title.dataset.count="0";
+    title.setAttribute("aria-label","Lista de espera · sem pessoas em espera");
     const state = el("p","Aguardando consulta...","v47-waitlist-count");
     state.setAttribute("role","status");
     const entries = el("div",undefined,"v47-waitlist-entries");
@@ -60,9 +62,11 @@
     // Show pending count on the collapsed event card too.
     window.tlaV4Supabase?.rpc("tla_v47_waitlist_settings",{p_event_id:eventId})
       .then(({data,error})=>{
-        if(!error&&data)title.textContent=
-          "Lista de espera ("+Number(data.waiting_count||0)+") · "+
-          (data.enabled?"ATIVA":"DESATIVADA");
+        if(!error&&data){
+          const count=Number(data.waiting_count||0);
+          title.dataset.count=String(count);
+          title.setAttribute("aria-label","Lista de espera · "+count+" pessoa(s)");
+        }
       }).catch(()=>{});
 
     let busy = false;
@@ -88,7 +92,8 @@
           throw slotsError||new Error("Não foi possível consultar vagas.");
         rowsCache=data;
         csvButton.disabled=whatsappButton.disabled=data.length===0;
-        title.textContent="Espera · "+data.length+" inscrito(s)";
+        title.dataset.count=String(data.length);
+        title.setAttribute("aria-label","Lista de espera · "+data.length+" pessoa(s)");
         state.textContent="Estado: "+(settings.enabled?"ATIVA":"DESATIVADA")+
           " · "+data.length+" pessoa(s) em espera · prioridade TLA/Sponsor, depois Público";
         entries.replaceChildren();
@@ -165,6 +170,7 @@
               if(promotionError||result?.success!==true)throw promotionError||
                 new Error("A atribuição não foi confirmada.");
               card.dispatchEvent(new CustomEvent("tla-v471-participants-updated"));
+              busy=false;
               await refresh();
             }catch(error){
               state.textContent=error?.message||"Falha ao atribuir a vaga.";
@@ -209,8 +215,7 @@
     details.addEventListener("toggle",()=>{
       if(details.open)refresh();
     });
-    const participantsButton=[...card.querySelectorAll("button")]
-      .find(button=>button.textContent?.trim()==="Ver participantes");
+    const participantsButton=card.querySelector(".v481-participants-button");
     if(participantsButton)participantsButton.insertAdjacentElement("beforebegin",details);
     else card.append(details);
   }
