@@ -64,5 +64,8 @@ assert.throws(() => rounds.generateSchedule({
   tla: 4, sponsor: 2, publicSlots: 2
 }), /dois dias seguintes/);
 assert.equal(rounds.validateAllocation({ tla: 4, sponsor: 2, publicSlots: 2 }).total, 8);
-assert.equal(rounds.validateAllocation({ tla: 6, sponsor: 4, publicSlots: 4 }).total, 14);
+assert.equal(rounds.validateAllocation({ tla: 0, sponsor: 0, publicSlots: 1 }).total, 1);
+assert.equal(rounds.validateAllocation({ tla: 4, sponsor: 0, publicSlots: 0 }).total, 4);
+assert.throws(()=>rounds.validateAllocation({tla:6,sponsor:4,publicSlots:4}),/entre 1 e 8/);
+assert.throws(()=>rounds.validateAllocation({tla:0,sponsor:0,publicSlots:0}),/entre 1 e 8/);
 console.log("TLA round generator: all tests passed");

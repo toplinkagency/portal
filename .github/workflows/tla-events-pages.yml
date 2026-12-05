@@ -1,0 +1,62 @@
+name: TLA Events — Build and Deploy Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "events/**"
+      - "tools/build-events.cjs"
+      - ".github/workflows/tla-events-pages.yml"
+      - "tests/**"
+  pull_request:
+    branches: [main]
+    paths:
+      - "events/**"
+      - "tools/build-events.cjs"
+      - ".github/workflows/tla-events-pages.yml"
+      - "tests/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "tla-events-pages"
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Validate round capacity and frontend contracts
+        run: |
+          node tests/rounds-generator.test.cjs
+          node --test tests/tla-v49.test.cjs tests/tla-v492.test.cjs tests/tla-v493.test.cjs tests/tla-v494.test.cjs
+      - name: Build content-addressed assets and version manifest
+        run: node tools/build-events.cjs
+      - name: Validate compiled HTML / resource hashes / rollback identifiers
+        run: node --test tests/tla-v494-build.test.cjs
+      - name: Upload Pages artifact
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: .site
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -21,12 +21,13 @@
     wrapper.append(input);
     return {wrapper, input};
   };
-  function mount(item, registration, supabase, reload, notify) {
+  function mount(item, registration, supabase, reload, notify, eventId) {
     if (!["pending","confirmed"].includes(registration.status)) return;
     const actions = el("div", undefined, "v471-participant-actions");
     const remove = el("button", "Remover participante", "secondary v481-compact-action");
     const replace = el("button", "Substituir participante", "secondary v481-compact-action");
-    remove.type = replace.type = "button";
+    const transfer = el("button", "Transferir participante", "secondary v481-compact-action v494-transfer-trigger");
+    remove.type = replace.type = transfer.type = "button";
     const dialog = el("dialog", undefined, "v481-replace-dialog");
     dialog.setAttribute("aria-labelledby","v481-replace-"+registration.registration_id);
     const form = el("form", undefined, "v481-replace-form");
@@ -108,6 +109,92 @@
       }catch(error){feedback.textContent=error?.message||"Falha ao substituir participante.";}
       finally{submit.disabled=false;cancel.disabled=false;}
     });
+
+    const transferDialog=el("dialog",undefined,"v481-replace-dialog v494-transfer-dialog");
+    const transferForm=el("form",undefined,"v481-replace-form");
+    transferForm.method="dialog";
+    const transferHeading=el("h3","Transferir participante");
+    transferHeading.id="v494-transfer-"+registration.registration_id;
+    transferDialog.setAttribute("aria-labelledby",transferHeading.id);
+    const transferIntro=el("p","Participante: "+registration.participant_name+
+      " · ID "+registration.poppo_id+
+      " · Grupo atual "+registration.round_number+
+      " · Categoria "+registration.category+". O pagamento e o estado de inscrição serão preservados.","muted");
+    const destinationLabel=el("label",undefined,"v481-field");
+    destinationLabel.append(el("span","Novo grupo e horário (mesma categoria)"));
+    const destination=document.createElement("select");
+    destination.required=true;
+    destination.setAttribute("aria-label","Grupo de destino");
+    destinationLabel.append(destination);
+    const transferMessage=el("p","", "message");
+    transferMessage.setAttribute("role","status");
+    const transferButtons=el("div",undefined,"v481-dialog-actions");
+    const cancelTransfer=el("button","Cancelar","secondary");
+    cancelTransfer.type="button";
+    cancelTransfer.addEventListener("click",()=>transferDialog.close());
+    const submitTransfer=el("button","Confirmar transferência");
+    submitTransfer.type="submit";
+    transferButtons.append(cancelTransfer,submitTransfer);
+    transferForm.append(transferHeading,transferIntro,destinationLabel,transferMessage,transferButtons);
+    transferDialog.append(transferForm);
+    transfer.addEventListener("click",async()=>{
+      transfer.disabled=true;
+      destination.replaceChildren();
+      transferMessage.textContent="A consultar vagas da mesma categoria...";
+      const id=eventId || registration.event_id;
+      try{
+        if(!id)throw new Error("Evento não identificado.");
+        const {data,error}=await supabase.rpc("tla_admin_get_rounds",{p_event_id:id});
+        if(error)throw new Error(error.message);
+        const candidates=(Array.isArray(data)?data:[]).filter(round=>
+          round.id!==registration.round_id &&
+          Number(round.number)!==Number(registration.round_number)
+        ).map(round=>{
+          const slot=(round.categories||[]).find(cat=>cat.category===registration.category);
+          return {round,available:Number(slot?.available)||0};
+        }).filter(option=>option.available>0);
+        for(const candidate of candidates){
+          const time=candidate.round.start_time?
+            new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",
+              day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",
+              hourCycle:"h23"}).format(new Date(candidate.round.start_time))+" BRT"
+            :"Horário não definido";
+          destination.add(new Option("Grupo "+candidate.round.number+" · "+time+
+            " · "+candidate.available+" vaga(s)",candidate.round.id));
+        }
+        transferMessage.textContent=candidates.length
+          ?"Escolha o grupo de destino. A vaga atual será libertada automaticamente."
+          :"Não existem vagas livres da categoria "+registration.category+" noutros grupos.";
+        submitTransfer.disabled=!candidates.length;
+        transferDialog.showModal();
+        if(candidates.length)destination.focus();
+      }catch(error){notify(error?.message||"Falha ao carregar os grupos.");}
+      finally{transfer.disabled=false;}
+    });
+    transferForm.addEventListener("submit",async event=>{
+      event.preventDefault();
+      if(!destination.value||!transferForm.reportValidity())return;
+      const label=destination.selectedOptions[0]?.textContent||"o grupo selecionado";
+      if(!confirm("Transferir "+registration.participant_name+" para "+label+
+        "?\nA categoria e o pagamento serão mantidos."))return;
+      submitTransfer.disabled=true;
+      cancelTransfer.disabled=true;
+      transferMessage.textContent="A transferir participante...";
+      try{
+        const {data,error}=await supabase.rpc("tla_v494_admin_transfer_registration",{
+          p_registration_id:registration.registration_id,
+          p_destination_round_id:destination.value
+        });
+        if(error||data?.success!==true)throw new Error(error?.message||"Transferência não confirmada.");
+        transferDialog.close();
+        await reload();
+        notify("Transferido do Grupo "+data.from_group+" para o Grupo "+data.to_group+
+          ". Vaga anterior libertada; categoria e pagamento preservados.",true);
+      }catch(error){
+        transferMessage.textContent=error?.message||"Falha ao transferir participante.";
+      }finally{submitTransfer.disabled=false;cancelTransfer.disabled=false;}
+    });
+
     remove.addEventListener("click",async()=>{
       const paid=registration.payment_status==="paid"
         ?"\nPagamento PAGO fica no histórico; não há reembolso automático.":"";
@@ -128,8 +215,8 @@
       }catch(error){notify(error?.message||"Não foi possível remover o participante.");}
       finally{remove.disabled=false;replace.disabled=false;}
     });
-    actions.append(remove,replace);
-    item.append(actions,dialog);
+    actions.append(remove,replace,transfer);
+    item.append(actions,dialog,transferDialog);
   }
   window.TLA_V471_PARTICIPANTS=Object.freeze({mount});
 })();

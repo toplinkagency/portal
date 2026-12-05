@@ -1,0 +1,82 @@
+"use strict";
+/* TLA Events static publish build. Content-addressed resources, no framework.
+ * Usage: node tools/build-events.cjs
+ * Inputs: events/**, events/app-version.json, root-level media.
+ * Outputs: .site/events/{index.html,admin.html,reset-password.html,assets...}
+ * Never publish the repository's Supabase migrations, tests or private files.
+ */
+const fs=require("node:fs");
+const path=require("node:path");
+const crypto=require("node:crypto");
+const root=path.resolve(__dirname,"..");
+const source=path.join(root,"events");
+const target=path.resolve(root,process.env.TLA_DIST_DIR||".site");
+const eventsTarget=path.join(target,"events");
+const meta=JSON.parse(fs.readFileSync(path.join(source,"app-version.json"),"utf8"));
+if(!/^\d+\.\d+\.\d+$/.test(meta.appVersion))throw Error("Invalid central appVersion");
+const sha=(process.env.GITHUB_SHA||process.env.TLA_TEST_SHA||"local-build").trim();
+const run=(process.env.GITHUB_RUN_ID||"local").trim();
+const attempt=(process.env.GITHUB_RUN_ATTEMPT||"1").trim();
+const buildId=[sha.slice(0,12),run,attempt].join("-");
+const builtAt=new Date().toISOString();
+if(!/^[a-zA-Z0-9._-]+$/.test(buildId))throw Error("Unsafe build identifier");
+const manifest=Object.freeze({
+ appVersion:meta.appVersion,buildId,gitSha:sha,builtAt
+});
+fs.rmSync(target,{force:true,recursive:true});
+fs.mkdirSync(eventsTarget,{recursive:true});
+fs.writeFileSync(path.join(target,".nojekyll"),"");
+const assetExtensions=new Set([".js",".css",".png",".jpg",".jpeg",".webp",".svg"]);
+const files=fs.readdirSync(source,{withFileTypes:true}).filter(x=>x.isFile())
+ .map(x=>x.name);
+const sources=new Map(files.map(name=>[name,fs.readFileSync(path.join(source,name))]));
+const emitted=new Map();
+const inProgress=new Set();
+function hash(buf){return crypto.createHash("sha256").update(buf).digest("hex").slice(0,14)}
+function rewrite(txt){
+ return txt.replace(/\.\/([a-zA-Z0-9._-]+\.(?:js|css|png|jpe?g|webp|svg))/gi,
+  (match,name)=>sources.has(name)&&assetExtensions.has(path.extname(name).toLowerCase())
+    ? "./"+emit(name) : match
+ );
+}
+function emit(name){
+ if(emitted.has(name))return emitted.get(name);
+ if(inProgress.has(name))throw Error("Asset reference cycle: "+name);
+ if(!sources.has(name))throw Error("Unknown asset: "+name);
+ inProgress.add(name);
+ const ext=path.extname(name).toLowerCase();
+ let contents=sources.get(name);
+ if(ext===".css"||ext===".js"){
+   contents=Buffer.from(rewrite(contents.toString("utf8")),"utf8");
+ }
+ const output=name.slice(0,-ext.length)+"."+hash(contents)+ext;
+ fs.writeFileSync(path.join(eventsTarget,output),contents);
+ emitted.set(name,output);
+ inProgress.delete(name);
+ return output;
+}
+for(const name of files){
+ const ext=path.extname(name).toLowerCase();
+ if(assetExtensions.has(ext))emit(name);
+}
+for(const name of files.filter(x=>x.endsWith(".html"))){
+ let html=sources.get(name).toString("utf8");
+ html=rewrite(html)
+   .replace(/__TLA_BUILD_ID__/g,buildId)
+   .replace(/__TLA_APP_VERSION__/g,meta.appVersion);
+ if(!html.includes('name="tla-build-id"'))
+  throw Error("Missing build-id meta on "+name);
+ fs.writeFileSync(path.join(eventsTarget,name),html);
+}
+fs.writeFileSync(path.join(eventsTarget,"version.json"),
+ JSON.stringify(manifest,null,2)+"\n");
+for(const filename of fs.readdirSync(root)){
+ const full=path.join(root,filename);
+ if(!fs.statSync(full).isFile())continue;
+ if(/\.(png|jpe?g|webp|svg)$/i.test(filename)){
+   fs.copyFileSync(full,path.join(target,filename));
+ }
+}
+fs.writeFileSync(path.join(target,"build-report.json"),
+ JSON.stringify({manifest,hashedAssets:Object.fromEntries(emitted)},null,2)+"\n");
+console.log(JSON.stringify({version:manifest,assets:emitted.size,pages:["index.html","admin.html","reset-password.html"]},null,2));

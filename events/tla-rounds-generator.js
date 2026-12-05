@@ -6,7 +6,8 @@
   "use strict";
 
   const MAX_ROUNDS = 20;
-  const ALLOWED_TOTALS = [8, 10, 12, 14];
+  const MIN_CAPACITY = 1;
+  const MAX_CAPACITY = 8;
 
   function integerBetween(value, min, max, label) {
     const number = Number(value);
@@ -52,10 +53,9 @@
     const publicSlots = integerBetween(values.publicSlots, 0, 8, "Vagas Público");
     const total = tla + sponsor + publicSlots;
 
-    if (!ALLOWED_TOTALS.includes(total)) {
+    if (total < MIN_CAPACITY || total > MAX_CAPACITY) {
       throw new Error(
-        "A soma das vagas por ronda deve ser 8, 10, 12 ou 14 " +
-        "(máximo 8 vagas por categoria)."
+        "A soma das vagas por grupo deve estar entre 1 e 8, definida pelo administrador."
       );
     }
     return { tla, sponsor, publicSlots, total };
@@ -99,7 +99,7 @@
   }
 
   const api = Object.freeze({
-    MAX_ROUNDS,
+    MAX_ROUNDS, MIN_CAPACITY, MAX_CAPACITY,
     addMinutes,
     validateAllocation,
     generateSchedule

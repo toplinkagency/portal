@@ -49,7 +49,8 @@ test("V4.9: circular availability keeps category, free/total and text status",()
   assert.match(page,/const free=Math\.max\(0,Math\.min\(total,available\)\)/);
   assert.match(page,/ring\.style\.setProperty\("--v49-free"/);
   assert.match(css,/conic-gradient\(var\(--v49-accent\) 0 var\(--v49-free\)/);
-  assert.match(page,/card\.append\(name, ring, subtitle, badge\)/);
+  assert.match(page,/card\.append\(name, ring, badge\)/);
+  assert.match(page,/availablePanel\.append\(categories,legend\)/);
   assert.match(page,/Vagas livres \/ total/);
   assert.match(page,/label = "Sem vagas"/);
   assert.match(css,/conic-gradient\(var\(--v49-accent\)/);
@@ -108,7 +109,7 @@ test("V4.9: event banners are validated square and stored with an audited RPC",(
   const src=read("events/tla-v49-admin.js");
   const sql=read("supabase/migrations/20261205180000_tla_events_v49_media_occupancy.sql");
   assert.match(src,/bitmap\.width!==bitmap\.height/);
-  assert.match(src,/file\.size>5242880/);
+  assert.match(src,/file\.size>15728640/);
   assert.match(src,/tla_v49_set_event_banner/);
   assert.match(src,/tla_v49_get_event_media/);
   assert.match(src,/\.upload\(path,file/);
