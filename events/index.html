@@ -570,6 +570,7 @@
   <link rel="stylesheet" href="./tla-v45-premium.css">
   <link rel="stylesheet" href="./tla-v47.css">
   <link rel="stylesheet" href="./tla-v471.css">
+  <link rel="stylesheet" href="./tla-v49.css">
 </head>
 <body>
  
@@ -1055,6 +1056,7 @@ cursor: not-allowed;
   <script src="./tla-v42-public.js"></script>
   <script src="./tla-v47-waitlist.js"></script>
   <script src="./tla-turnstile.js" defer></script>
+  <script src="./tla-v49-neo.js" defer></script>
   <script>
     "use strict";
 
@@ -1170,8 +1172,14 @@ const CATALOG_API_URL =
       const card = element("div", "category v45-category v45-cat-"+category.category);
       const total = Number(category.total) || 0;
       const available = Number(category.available) || 0;
-      const [label, status] =
+      let [label, status] =
         availabilityState(event, round, category);
+      // 0/0 is an unconfigured category, not a fully-booked category.
+      if (total === 0) {
+        label = "Sem vagas";
+        status = "neutral";
+        card.classList.add("v49-unconfigured");
+      }
 
       const name = element(
         "div",
@@ -1185,6 +1193,16 @@ const CATALOG_API_URL =
         document.createTextNode(String(available)),
         element("span", "", " / " + total)
       );
+
+      const ring=element("div","v49-ring");
+      const booked=Math.max(0,Math.min(total,total-available));
+      ring.style.setProperty("--v49-occupied",
+        (total>0?Math.round(100*booked/total):0)+"%");
+      ring.setAttribute("role","img");
+      ring.setAttribute("aria-label",
+        (categoryNames[category.category]||category.category)+": "+
+        available+" de "+total+" vagas livres; "+booked+" ocupada(s)");
+      ring.append(count);
 
       const subtitle = element(
         "div",
@@ -1202,7 +1220,8 @@ const CATALOG_API_URL =
         category.category==="tla"?"♛":category.category==="sponsor"?"◇":"♧");
       icon.setAttribute("aria-hidden","true");
       name.prepend(icon);
-      card.append(name, count, subtitle, badge);
+      if(total===0)badge.classList.add("v49-unconfigured-state");
+      card.append(name, ring, subtitle, badge);
       return card;
     }
 
@@ -2023,6 +2042,24 @@ async function loadCatalog() {
         event.waitlist_enabled === true
           ? "Entrar na lista de espera"
           : "Ver evento e grupos";
+
+      // Only catalog cards display a square event banner; detail pages never do.
+      const mediaPath=String(event.banner_path||"");
+      if(/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(png|jpe?g|webp)$/.test(mediaPath)){
+        const banner=document.createElement("img");
+        banner.className="v49-catalog-banner";
+        banner.src="https://zuhozwndujsnnxkrcopk.supabase.co"+
+          "/storage/v1/object/public/tla-event-banners/"+mediaPath;
+        banner.alt="Cartaz oficial de "+(event.name||"evento TLA");
+        banner.loading="lazy";
+        banner.decoding="async";
+        banner.addEventListener("error",()=>{
+          banner.remove();
+          card.classList.remove("v49-has-banner");
+        },{once:true});
+        card.classList.add("v49-has-banner");
+        card.append(banner);
+      }
 
       card.append(
         state,
