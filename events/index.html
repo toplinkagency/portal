@@ -2011,6 +2011,7 @@ async function loadCatalog() {
 
       const title = document.createElement("h3");
       title.textContent = event.name;
+      title.title = event.name || "Evento TLA";
 
       const date = document.createElement("p");
       date.className = "catalog-date";
@@ -2018,6 +2019,7 @@ async function loadCatalog() {
         "Data: " + formatDateOnly(event.event_date);
 
       const description = document.createElement("p");
+      description.className = "catalog-description";
       description.textContent =
         event.description || "Evento oficial TLA.";
 
@@ -2039,6 +2041,8 @@ async function loadCatalog() {
 
       const link = document.createElement("a");
       link.className = "catalog-action";
+      link.setAttribute("aria-label","Abrir "+(event.name||"evento TLA")+
+        " · "+(Number(event.public_available||0))+" vagas públicas livres");
       link.href =
         "./?slug=" + encodeURIComponent(event.slug);
       link.textContent = Number(event.public_available||0)<1 &&
