@@ -69,7 +69,21 @@
     const generate=el("button","Gerar rondas");generate.type="button";
     slots.append(tla.wrap,sponsor.wrap,publicSlots.wrap,generate);
     fieldset.append(slots);
-    const note=el("p","Depois de gerar, podes ajustar individualmente horários e vagas. Gerar novamente substitui a lista atual após confirmação.");
+    const capacity=el("p","Total por grupo: 8 vagas (de 1 a 8). Igual em todas as rondas.");
+    capacity.className="muted";
+    capacity.setAttribute("role","status");
+    slots.after(capacity);
+    function refreshCapacity(){
+      const total=Number(tla.input.value||0)+Number(sponsor.input.value||0)+Number(publicSlots.input.value||0);
+      capacity.textContent="Total por grupo: "+total+" vaga"+(total===1?"":"s")+
+        " · mínimo 1, máximo 8 · igual em todos os grupos";
+      capacity.style.color=total>=1&&total<=8?"#afdcc8":"#ffb0b8";
+    }
+    for(const input of [tla.input,sponsor.input,publicSlots.input]){
+      input.addEventListener("input",refreshCapacity);
+    }
+    refreshCapacity();
+    const note=el("p","Após gerar, pode ajustar horários e a distribuição entre TLA, Sponsor e Público, mantendo o mesmo total de vagas em todos os grupos.");
     note.className="muted";note.style.marginTop="12px";
     fieldset.append(note);
     const feedback=el("p");feedback.setAttribute("role","status");feedback.setAttribute("aria-live","polite");fieldset.append(feedback);
@@ -99,6 +113,7 @@
       custom.input.value="40";
       tla.input.value="4";sponsor.input.value="2";publicSlots.input.value="2";
       feedback.textContent="";
+      refreshCapacity();
     }
     let shown=!panel.hidden;
     new MutationObserver(()=>{
