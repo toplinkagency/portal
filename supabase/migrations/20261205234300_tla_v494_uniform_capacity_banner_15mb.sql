@@ -288,8 +288,7 @@ BEGIN
     );
 
 END;
-$function$
-
+$function$;
 
 -- Banner images now accept at most 15 MiB in both client and Storage bucket.
 UPDATE storage.buckets SET file_size_limit=15728640
