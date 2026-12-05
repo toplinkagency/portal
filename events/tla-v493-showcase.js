@@ -14,6 +14,7 @@
  const STORAGE="https://zuhozwndujsnnxkrcopk.supabase.co/storage/v1/object/public/tla-event-banners/";
  const VALID=/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.(png|jpe?g|webp)$/i;
  const reduced=window.matchMedia("(prefers-reduced-motion: reduce)");
+ const hoverCapable=window.matchMedia("(hover: hover)");
  const isDetail=new URLSearchParams(location.search).has("slug");
  const INTERVAL_MS=5000;
  let items=[];
@@ -96,7 +97,8 @@
  // One autoplay timer, independent of the catalog refresh cycle.
  window.setInterval(()=>{
    if(items.length<2||loading||document.hidden||reduced.matches||
-      gallery.matches(":hover")||gallery.contains(document.activeElement))return;
+      (hoverCapable.matches&&gallery.matches(":hover"))||
+      gallery.contains(document.activeElement))return;
    show(index+1);
  },INTERVAL_MS);
  async function refresh(){
