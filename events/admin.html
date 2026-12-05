@@ -2779,6 +2779,36 @@ refreshRoundPanel = async () => {
           ". Apenas posições livres serão convertidas; inscrições ativas ficam protegidas.";
         listOfGroups.append(info);
 
+        // A single atomic operation covers all groups and retains occupied slots.
+        const releaseAll=document.createElement("button");
+        releaseAll.type="button";
+        releaseAll.className="v45-gold v481-release-all";
+        releaseAll.textContent="Liberar todas as "+availableTotal+" vaga(s) para Público";
+        releaseAll.disabled=availableTotal===0;
+        releaseAll.addEventListener("click",async()=>{
+          if(!confirm("Converter TODAS as "+availableTotal+
+            " vagas TLA/Sponsor livres de todos os grupos para Público?\n\n"+
+            "Inscrições pendentes e confirmadas não são alteradas. "+
+            "Esta operação não poderá ser desfeita automaticamente."))return;
+          releaseAll.disabled=true;
+          operationMessage.textContent="A liberar vagas em todos os grupos...";
+          try{
+            const {data:result,error}=await supabase.rpc(
+              "tla_v481_release_all_groups",{p_event_id:event.event_id});
+            if(error||result?.success!==true)throw new Error(
+              error?.message||"Libertação em massa não confirmada.");
+            operationMessage.textContent=result.released+
+              " vaga(s) liberada(s) para Público em todos os grupos.";
+            operationMessage.classList.add("success");
+            await renderReleaseGroups();
+            if(typeof refreshRoundPanel==="function")await refreshRoundPanel();
+          }catch(error){
+            operationMessage.textContent=error?.message||"Falha ao liberar vagas.";
+            releaseAll.disabled=false;
+          }
+        });
+        listOfGroups.append(releaseAll);
+
         for(const group of data) {
           const count=Number(group.tla_free||0)+Number(group.sponsor_free||0);
           const line=document.createElement("div");
