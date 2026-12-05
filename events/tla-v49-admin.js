@@ -31,7 +31,7 @@
   const allowedNeoName=/^neo-[a-z0-9][a-z0-9-]{0,80}\.png$/;
   function normalizePoseName(original){
     const base=String(original||"").replace(/\\/g,"/").split("/").pop();
-    if(!base||!\.png$/i.test(base))return null;
+    if(!base||!/\.png$/i.test(base))return null;
     const known=expectedPoses.get(base.toUpperCase());
     if(known)return known;
     const slug=base.slice(0,-4).normalize("NFKD")
