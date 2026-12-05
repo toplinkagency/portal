@@ -12,6 +12,8 @@
     sponsor:{name:"Sponsor",color:"#7299ff"},
     public:{name:"Público",color:"#40cdb4"}
   });
+  // Kept only to preserve familiar filenames from the first approved ZIP.
+  // New uploads are not limited to this historic list.
   const expectedPoses=new Map([
     ["NEO ROCKET.png","neo-rocket.png"],
     ["NEO HEART.png","neo-heart.png"],
@@ -26,6 +28,37 @@
     ["NEO FLOATING 2.png","neo-floating-2.png"],
     ["NEO HI.png","neo-hi.png"]
   ].map(([source,target])=>[source.toUpperCase(),target]));
+  const allowedNeoName=/^neo-[a-z0-9][a-z0-9-]{0,80}\.png$/;
+  function normalizePoseName(original){
+    const base=String(original||"").replace(/\\/g,"/").split("/").pop();
+    if(!base||!\.png$/i.test(base))return null;
+    const known=expectedPoses.get(base.toUpperCase());
+    if(known)return known;
+    const slug=base.slice(0,-4).normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g,"")
+      .toLowerCase().replace(/[^a-z0-9]+/g,"-")
+      .replace(/^-+|-+$/g,"").replace(/^neo-?/,"");
+    const filename="neo-"+slug+".png";
+    if(!slug||!allowedNeoName.test(filename))
+      throw new Error("Nome PNG não permitido: "+base);
+    return filename;
+  }
+  async function listNeoFiles(){
+    const client=api();
+    if(!client)throw new Error("Inicie sessão.");
+    const names=[];
+    for(let offset=0;;offset+=100){
+      const {data,error}=await client.storage.from("tla-neo-poses")
+        .list("",{limit:100,offset,sortBy:{column:"name",order:"asc"}});
+      if(error)throw new Error(error.message);
+      const rows=Array.isArray(data)?data:[];
+      for(const row of rows){
+        if(row.id!==null&&allowedNeoName.test(row.name||""))names.push(row.name);
+      }
+      if(rows.length<100)break;
+    }
+    return names;
+  }
   const el=(tag,text,cls)=>{
     const node=document.createElement(tag);
     if(text!==undefined&&text!==null)node.textContent=String(text);
@@ -312,7 +345,7 @@
     return (crc^0xffffffff)>>>0;
   }
   async function unpackZip(file){
-    if(file.size>48000000)throw new Error("O ZIP excede 48 MB.");
+    if(file.size>96000000)throw new Error("O ZIP excede 96 MB; selecione os PNGs diretamente.");
     const buffer=await file.arrayBuffer();
     const data=new DataView(buffer);
     const bytes=new Uint8Array(buffer);
@@ -323,7 +356,7 @@
     if(end<0)throw new Error("O ficheiro não é um ZIP válido.");
     const entries=data.getUint16(end+10,true);
     const directory=data.getUint32(end+16,true);
-    if(entries>150||directory>=buffer.byteLength)throw new Error("Estrutura ZIP inválida.");
+    if(entries>512||directory>=buffer.byteLength)throw new Error("ZIP demasiado grande ou estrutura inválida.");
     const result=new Map();
     const decoder=new TextDecoder("utf-8");
     let offset=directory;
@@ -343,7 +376,7 @@
         throw new Error("Cabeçalho ZIP truncado.");
       const original=decoder.decode(bytes.subarray(offset+46,offset+46+nameLength));
       offset+=46+nameLength+extraLength+commentLength;
-      const canonical=expectedPoses.get(original.split("/").pop()?.toUpperCase());
+      const canonical=normalizePoseName(original);
       if(!canonical)continue;
       if(result.has(canonical))throw new Error("Poses duplicadas no ZIP.");
       if((flags&1)!==0||![0,8].includes(method)||
@@ -390,8 +423,10 @@
     if(root.querySelector(".v49-neo-upload-panel"))return;
 
     // A reusable design/settings area rather than a one-time installer.
-    const panel=el("details",undefined,"v49-neo-upload-panel v492-design-panel");
+    // Same top-level panel as Gestão de Administradores / Gestão de eventos.
+    const panel=el("details",undefined,"panel v47-top-section v49-neo-upload-panel v492-design-panel");
     panel.append(el("summary","Atualizar design"));
+    const inner=el("div",undefined,"v47-section-inner");
     const mascot=el("details",undefined,"v492-mascot-panel");
     const mascotHeader=el("summary",undefined,"v492-mascot-header");
     mascotHeader.append(el("span","Mascote"));
@@ -402,8 +437,8 @@
     mascotHeader.append(state);
     mascot.append(mascotHeader);
 
-    const intro=el("p","As poses NEO originais são utilizadas no catálogo, nas páginas dos eventos e em áreas do portal. "+
-      "A posição da mascote varia por página e por visita. Pode atualizar as 12 poses sem alterar o layout nem recriar as imagens.",
+    const intro=el("p","As poses NEO originais aparecem no portal e alternam entre visitas. "+
+      "Pode acrescentar, substituir ou apagar poses. Cada PNG mantém o desenho e a transparência originais.",
       "v49-neo-file-info");
     const statusLine=status("");
     const refresh=button("Verificar poses publicadas","secondary");
@@ -414,19 +449,16 @@
       state.dataset.status="loading";
       state.textContent="A verificar...";
       try{
-        const {data,error}=await client.storage.from("tla-neo-poses").list("",{limit:100});
-        if(error)throw new Error(error.message);
-        const permitted=new Set(expectedPoses.values());
-        const found=new Set((data||[]).map(item=>item.name).filter(name=>permitted.has(name)));
-        const complete=found.size===permitted.size;
-        state.dataset.status=complete?"published":"pending";
-        state.textContent=complete?"12/12 publicadas":found.size+"/12 publicadas";
-        statusLine.textContent=complete
-          ?"Mascote disponível no site. Pode substituir as poses quando quiser; não precisa repetir o upload."
-          :found.size===0
-            ?"Ainda não existem poses publicadas. O portal mantém a mascote de reserva."
-            :"Faltam "+(permitted.size-found.size)+" poses para completar a rotação do portal.";
-        action.textContent=complete?"Atualizar poses NEO":"Validar e publicar poses NEO";
+        const names=await listNeoFiles();
+        const count=names.length;
+        state.dataset.status=count?"published":"pending";
+        state.textContent=count+" pose"+(count===1?" publicada":"s publicadas");
+        statusLine.textContent=count
+          ?"Coleção ativa no portal. Pode carregar novos PNGs ou atualizar os existentes."
+          :"Sem poses no armazenamento. O site mantém a imagem de reserva até publicar PNGs.";
+        action.textContent=count?"Adicionar / atualizar poses":"Publicar poses NEO";
+        deleteAll.disabled=count===0;
+        deleteAll.dataset.count=String(count);
       }catch(error){
         state.dataset.status="error";
         state.textContent="Estado indisponível";
@@ -444,16 +476,48 @@
     pngLabel.append(files);
     zip.addEventListener("change",()=>{if(zip.files?.length)files.value="";});
     files.addEventListener("change",()=>{if(files.files?.length)zip.value="";});
-    const action=button("Validar e publicar poses NEO");
+    const action=button("Publicar poses NEO");
+    const deleteAll=button("Apagar todas as poses","secondary v493-neo-delete-all");
+    deleteAll.disabled=true;
+    const actions=el("div",undefined,"v493-neo-actions");
+    actions.append(action,deleteAll);
     const progress=status("");
-    const names=el("p",Array.from(expectedPoses.keys()).join(" · "),"v49-neo-file-info");
-    mascot.append(intro,statusLine,refresh,zipLabel,pngLabel,action,progress,names);
-    panel.append(mascot);
+    mascot.append(intro,statusLine,refresh,zipLabel,pngLabel,actions,progress);
+    inner.append(mascot);
+    panel.append(inner);
     const anchor=$("events-section");
     if(anchor)anchor.insertAdjacentElement("afterend",panel);
     else root.prepend(panel);
     mascot.addEventListener("toggle",()=>{if(mascot.open)refreshPoses();});
     panel.addEventListener("toggle",()=>{if(panel.open)refreshPoses();});
+    deleteAll.addEventListener("click",async()=>{
+      if(deleteAll.disabled)return;
+      const all=await listNeoFiles().catch(error=>{
+        progress.textContent=error?.message||"Não foi possível consultar os ficheiros.";
+        return null;
+      });
+      if(!all||!all.length){await refreshPoses();return;}
+      if(!confirm("Apagar DEFINITIVAMENTE "+all.length+" poses NEO do portal? "+
+        "A mascote de reserva será apresentada até carregar novos PNGs."))return;
+      action.disabled=true;
+      deleteAll.disabled=true;
+      try{
+        let removed=0;
+        for(let i=0;i<all.length;i+=100){
+          const batch=all.slice(i,i+100);
+          const {error}=await api().storage.from("tla-neo-poses").remove(batch);
+          if(error)throw new Error(error.message);
+          removed+=batch.length;
+          progress.textContent=removed+" / "+all.length+" poses apagadas...";
+        }
+        progress.textContent="Coleção apagada. Pode publicar quaisquer novos PNGs NEO.";
+      }catch(error){
+        progress.textContent="Falha ao apagar todas as poses: "+(error?.message||"Erro.");
+      }finally{
+        action.disabled=false;
+        await refreshPoses();
+      }
+    });
     action.addEventListener("click",async()=>{
       const client=api();
       if(!client){progress.textContent="Inicie sessão para carregar poses.";return;}
@@ -469,19 +533,17 @@
         }else{
           entries=new Map();
           for(const file of files.files){
-            const canonical=expectedPoses.get(file.name.toUpperCase());
+            const canonical=normalizePoseName(file.name);
             if(canonical){
               if(entries.has(canonical))throw new Error("Nome de pose duplicado.");
               entries.set(canonical,file);
             }
           }
         }
-        if(entries.size!==expectedPoses.size)
-          throw new Error("Foram encontradas "+entries.size+" de "+expectedPoses.size+
-            " poses aprovadas. Importe todas para permitir a rotação sem falhas.");
+        if(entries.size===0)throw new Error("Não foram encontrados PNGs válidos.");
         for(const [name,blob] of entries)await validatePNG(blob,name);
-        if(!confirm("Publicar "+entries.size+" poses PNG originais no portal TLA? "+
-          "Se já existirem poses com o mesmo nome, serão substituídas."))return;
+        if(!confirm("Publicar "+entries.size+" PNGs NEO originais no portal TLA? "+
+          "Os nomes repetidos substituem as versões anteriores."))return;
         let done=0;
         for(const [name,blob] of entries){
           progress.textContent="A publicar pose "+(done+1)+"/"+entries.size+": "+name;
@@ -492,8 +554,8 @@
           done++;
         }
         zip.value="";files.value="";
-        progress.textContent="12 poses originais publicadas com sucesso. "+
-          "Na próxima visita, a mascote alterna conforme a página.";
+        progress.textContent=done+" pose"+(done===1?" publicada":"s publicadas")+
+          ". O portal passa a incluí-las nas próximas visitas.";
         await refreshPoses();
       }catch(error){progress.textContent=error?.message||"Falha ao publicar poses.";}
       finally{action.disabled=false;}
