@@ -273,7 +273,7 @@ jobs:
           assert.match(page,/Brasília \(BRT\)/);
           assert.match(page,/Nome \(Poppo Live\)/);
           assert.match(page,/Selecione o grupo/);
-          assert.match(page,/Na sua região:/);
+          assert.match(page,/Na sua região[ :·]/);
           assert.match(publicJS,/notice\.after\(prizeSection\)/);
           assert.match(publicJS,/\(prizeSection\|\|notice\)\.after\(groupsSection\)/);
           for(const [name,source] of [
