@@ -190,7 +190,7 @@
     };
     const body=el("div",undefined,"v49-media-form");
     const label=el("p","Opcional: pode publicar o banner mais tarde. Aparece apenas nos cartões da página principal Events. "+
-      "PNG, JPG ou WebP quadrado, 600–4096 px, máximo 5 MB.","muted");
+      "PNG, JPG ou WebP quadrado, 600–4096 px, máximo 15 MB.","muted");
     const preview=el("img",undefined,"v49-media-preview");
     preview.alt="Pré-visualização do banner quadrado do evento";
     preview.hidden=true;
@@ -239,8 +239,8 @@
     async function validateImage(file){
       if(!file||!["image/png","image/jpeg","image/webp"].includes(file.type))
         throw new Error("Escolha um PNG, JPG ou WebP válido.");
-      if(file.size===0||file.size>5242880)
-        throw new Error("O ficheiro deve ter até 5 MB.");
+      if(file.size===0||file.size>15728640)
+        throw new Error("O banner deve ter até 15 MB.");
       let bitmap;
       try{
         bitmap=await createImageBitmap(file);
