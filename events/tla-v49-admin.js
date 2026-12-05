@@ -371,11 +371,52 @@
     const accountRole=$("admin-role");
     if(!root||!accountRole||accountRole.textContent.trim()!=="Super Administrador")return;
     if(root.querySelector(".v49-neo-upload-panel"))return;
-    const panel=el("details",undefined,"v49-neo-upload-panel");
-    panel.append(el("summary","Mascote NEO · Poses originais"));
-    const intro=el("p","Importe o ZIP «POSES PNG» ou selecione os 12 PNGs originais. "+
-      "Mantemos os ficheiros sem recortes ou filtros. Cada página escolhe uma das poses aprovadas por visita.",
+
+    // A reusable design/settings area rather than a one-time installer.
+    const panel=el("details",undefined,"v49-neo-upload-panel v492-design-panel");
+    panel.append(el("summary","Atualizar design"));
+    const mascot=el("details",undefined,"v492-mascot-panel");
+    const mascotHeader=el("summary",undefined,"v492-mascot-header");
+    mascotHeader.append(el("span","Mascote"));
+    const state=el("span","A consultar...","v492-neo-state");
+    state.dataset.status="loading";
+    state.setAttribute("role","status");
+    state.setAttribute("aria-live","polite");
+    mascotHeader.append(state);
+    mascot.append(mascotHeader);
+
+    const intro=el("p","As poses NEO originais são utilizadas no catálogo, nas páginas dos eventos e em áreas do portal. "+
+      "A posição da mascote varia por página e por visita. Pode atualizar as 12 poses sem alterar o layout nem recriar as imagens.",
       "v49-neo-file-info");
+    const statusLine=status("");
+    const refresh=button("Verificar poses publicadas","secondary");
+    refresh.classList.add("v492-neo-refresh");
+    async function refreshPoses(){
+      const client=api();
+      if(!client)return;
+      state.dataset.status="loading";
+      state.textContent="A verificar...";
+      try{
+        const {data,error}=await client.storage.from("tla-neo-poses").list("",{limit:100});
+        if(error)throw new Error(error.message);
+        const permitted=new Set(expectedPoses.values());
+        const found=new Set((data||[]).map(item=>item.name).filter(name=>permitted.has(name)));
+        const complete=found.size===permitted.size;
+        state.dataset.status=complete?"published":"pending";
+        state.textContent=complete?"12/12 publicadas":found.size+"/12 publicadas";
+        statusLine.textContent=complete
+          ?"Mascote disponível no site. Pode substituir as poses quando quiser; não precisa repetir o upload."
+          :found.size===0
+            ?"Ainda não existem poses publicadas. O portal mantém a mascote de reserva."
+            :"Faltam "+(permitted.size-found.size)+" poses para completar a rotação do portal.";
+        action.textContent=complete?"Atualizar poses NEO":"Validar e publicar poses NEO";
+      }catch(error){
+        state.dataset.status="error";
+        state.textContent="Estado indisponível";
+        statusLine.textContent=error?.message||"Falha ao consultar as poses.";
+      }
+    }
+    refresh.addEventListener("click",refreshPoses);
     const zipLabel=el("label","ZIP de poses");
     const zip=document.createElement("input");zip.type="file";zip.accept=".zip,application/zip";
     zip.setAttribute("aria-label","Selecionar ZIP de poses");
@@ -388,11 +429,14 @@
     files.addEventListener("change",()=>{if(files.files?.length)zip.value="";});
     const action=button("Validar e publicar poses NEO");
     const progress=status("");
-    const list=el("p",Array.from(expectedPoses.keys()).join(" · "),"v49-neo-file-info");
-    panel.append(intro,zipLabel,pngLabel,action,progress,list);
+    const names=el("p",Array.from(expectedPoses.keys()).join(" · "),"v49-neo-file-info");
+    mascot.append(intro,statusLine,refresh,zipLabel,pngLabel,action,progress,names);
+    panel.append(mascot);
     const anchor=$("events-section");
     if(anchor)anchor.insertAdjacentElement("afterend",panel);
     else root.prepend(panel);
+    mascot.addEventListener("toggle",()=>{if(mascot.open)refreshPoses();});
+    panel.addEventListener("toggle",()=>{if(panel.open)refreshPoses();});
     action.addEventListener("click",async()=>{
       const client=api();
       if(!client){progress.textContent="Inicie sessão para carregar poses.";return;}
@@ -433,6 +477,7 @@
         zip.value="";files.value="";
         progress.textContent="12 poses originais publicadas com sucesso. "+
           "Na próxima visita, a mascote alterna conforme a página.";
+        await refreshPoses();
       }catch(error){progress.textContent=error?.message||"Falha ao publicar poses.";}
       finally{action.disabled=false;}
     });
