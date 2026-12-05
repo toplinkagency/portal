@@ -218,10 +218,12 @@
     const expandable=el("details");
     const summary=el("summary","Definições avançadas · Todos os grupos");
     expandable.append(summary,display);
-    // Keep quick tools close to the title; full event controls remain under "Gerir evento".
-    const anchor=card.querySelector(":scope > button");
+    // Advanced group controls follow the single top toolbar and public-page link.
+    const toolbar=card.querySelector(":scope > .v481-event-toolbar");
+    const anchor=toolbar||card.querySelector(":scope > button");
     if (anchor) anchor.insertAdjacentElement("afterend",expandable);
     else card.append(expandable);
+    expandable.classList.add("v49-advanced-groups");
     expandable.addEventListener("toggle",()=>{
       if(expandable.open) refresh();
     });
