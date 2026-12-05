@@ -211,16 +211,37 @@
     area.hidden=!enabled;
     if(!enabled)return;
     const count=Number(event.waitlist_count)||0;
-    const anyPublic=(event.rounds||[]).some(round=>
-      round.status==="open" && (round.categories||[]).some(category=>
-        category.category==="public" && category.registration_open===true &&
-        Number(category.available)>0
+    // The waitlist must expose ONLY categories that have configured slots
+    // in this event, even when the groups are currently closed or full.
+    const allCategories=["tla","sponsor","public"];
+    const availableCategories=allCategories.filter(id=>
+      (event.rounds||[]).some(round=>
+        (round.categories||[]).some(category=>
+          category.category===id && Number(category.total)>0))
+    );
+    const category=$("v47-waitlist-category");
+    const previousCategory=category.value;
+    category.replaceChildren();
+    for(const id of availableCategories){
+      const label={tla:"TLA",sponsor:"Sponsor (Patrocinador)",public:"Público"}[id];
+      category.add(new Option(label,id));
+    }
+    category.disabled=availableCategories.length===0;
+    if(availableCategories.includes(previousCategory))category.value=previousCategory;
+    else if(availableCategories.length)category.value=availableCategories[0];
+    const anyAvailable=(event.rounds||[]).some(round=>
+      round.status==="open" && (round.categories||[]).some(item=>
+        availableCategories.includes(item.category) && item.registration_open===true &&
+        Number(item.available)>0
       )
     );
-    const message=anyPublic
+    const message=anyAvailable
       ?"🟡 Entrada antecipada aberta · "+count+" pessoa(s) na fila"
       :"🔴 VAGAS ESGOTADAS · "+count+" pessoa(s) na fila";
-    $("v47-waitlist-overview").textContent=message;
+    $("v47-waitlist-overview").textContent=availableCategories.length
+      ?message
+      :"Nenhuma categoria com vagas configuradas neste evento.";
+    $("v47-waitlist-details").hidden=availableCategories.length===0;
     const group=$("v47-waitlist-group");
     const previous=group.value;
     group.replaceChildren();
