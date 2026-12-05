@@ -36,7 +36,8 @@ test("V4.9: only one collapse control per event and advanced settings below tool
   assert.match(advanced,/expandable\.classList\.add\("v49-advanced-groups"\)/);
   assert.match(admin,/toolbar\.append\(expand\)/);
   assert.match(admin,/toolbar\.append\(publicLink\)/);
-  assert.match(admin,/expand\.textContent="Recolher evento"/);
+  assert.match(admin,/expand\.textContent="Gerir evento"/);
+  assert.match(admin,/card\.dataset\.v481Collapsed="true"/);
   assert.match(admin,/expand\.textContent=next\?"Gerir evento":"Recolher evento"/);
 });
 
