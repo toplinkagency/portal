@@ -78,14 +78,19 @@
         );
         if(settingsError)throw settingsError;
         const {data,error}=await supabase.rpc(
-          "tla_v47_list_waitlist",{p_event_id:eventId}
+          "tla_v471_list_waitlist",{p_event_id:eventId}
         );
         if(error || !Array.isArray(data))throw error||new Error("Resposta inválida");
+        const {data:destinations,error:slotsError}=await supabase.rpc(
+          "tla_v471_admin_available_slots",{p_event_id:eventId}
+        );
+        if(slotsError || !Array.isArray(destinations))
+          throw slotsError||new Error("Não foi possível consultar vagas.");
         rowsCache=data;
         csvButton.disabled=whatsappButton.disabled=data.length===0;
         title.textContent="Espera · "+data.length+" inscrito(s)";
         state.textContent="Estado: "+(settings.enabled?"ATIVA":"DESATIVADA")+
-          " · "+data.length+" pessoa(s) em espera · ordem de chegada";
+          " · "+data.length+" pessoa(s) em espera · prioridade TLA/Sponsor, depois Público";
         entries.replaceChildren();
         if(data.length===0) {
           entries.append(el("p","Ainda não há inscritos na lista de espera."));
@@ -93,7 +98,11 @@
         }
         for(const participant of data) {
           const line=el("article",undefined,"v47-waitlist-entry");
-          line.append(el("strong","#"+participant.position+" · "+participant.name));
+          line.append(el("strong","#"+participant.queue_rank+" · "+participant.name));
+          const label={tla:"TLA",sponsor:"Sponsor",public:"Público"};
+          line.append(el("p","Categoria declarada: "+
+            (label[participant.declared_category]||"Público")+
+            " · Ordem original #"+participant.position));
           const group=participant.preferred_group
             ? "Grupo "+participant.preferred_group+" · "+timeBR(participant.preferred_time)
             : "Sem preferência de grupo";
@@ -103,6 +112,68 @@
             timeZone:"America/Sao_Paulo",dateStyle:"short",timeStyle:"short"
           }).format(new Date(participant.created_at))));
           if(participant.flagged)line.append(el("p","⚠️ Inscrição sinalizada para revisão"));
+          const slotOptions=destinations.filter(slot=>Number(slot.available)>0);
+          const assign=el("button","Atribuir vaga","v471-assign-button");
+          assign.type="button";
+          const destination=el("select");
+          destination.setAttribute("aria-label","Vaga de destino de "+participant.name);
+          const categoryNames={tla:"TLA",sponsor:"Sponsor",public:"Público"};
+          for(const slot of slotOptions){
+            destination.add(new Option(
+              "Grupo "+slot.round_number+" · "+timeBR(slot.start_time)+
+              " · "+(categoryNames[slot.category]||slot.category)+
+              " ("+slot.available+" vaga(s))",
+              JSON.stringify([slot.round_id,slot.category])
+            ));
+          }
+          if(!slotOptions.length) {
+            destination.add(new Option("Sem vagas disponíveis",""));
+            destination.disabled=true;
+            assign.disabled=true;
+          }
+          assign.addEventListener("click",async()=>{
+            if(!destination.value)return;
+            let selected;
+            try{selected=JSON.parse(destination.value);}catch{return;}
+            const reason=prompt(
+              "Motivo para atribuir vaga a "+participant.name+
+              " (mínimo 5 caracteres). A seleção fora da prioridade será auditada:"
+            );
+            if(reason===null)return;
+            const explanation=reason.trim();
+            if(explanation.length<5||explanation.length>500){
+              state.textContent="Motivo obrigatório (5 a 500 caracteres).";return;
+            }
+            const slot=slotOptions.find(s=>s.round_id===selected[0]&&s.category===selected[1]);
+            if(!slot)return;
+            if(!confirm(
+              "Confirmar atribuição?\n"+participant.name+" · ID "+participant.poppo_id+
+              "\nCategoria declarada: "+categoryNames[participant.declared_category]+
+              "\nDestino: Grupo "+slot.round_number+" · "+timeBR(slot.start_time)+
+              " · "+categoryNames[slot.category]+
+              "\nA posição original e a decisão serão auditadas."
+            ))return;
+            assign.disabled=true;
+            state.textContent="A atribuir vaga...";
+            try{
+              const {data:result,error:promotionError}=await supabase.rpc(
+                "tla_v471_admin_promote_waitlist",{
+                  p_waitlist_id:participant.id,p_round_id:slot.round_id,
+                  p_category:slot.category,p_reason:explanation
+                }
+              );
+              if(promotionError||result?.success!==true)throw promotionError||
+                new Error("A atribuição não foi confirmada.");
+              card.dispatchEvent(new CustomEvent("tla-v471-participants-updated"));
+              await refresh();
+            }catch(error){
+              state.textContent=error?.message||"Falha ao atribuir a vaga.";
+              assign.disabled=false;
+            }
+          });
+          const assignControls=el("div",undefined,"v471-assign-controls");
+          assignControls.append(destination,assign);
+          line.append(assignControls);
           const remove=el("button","Remover da lista","v47-waitlist-remove");
           remove.type="button";
           remove.addEventListener("click",async()=>{
