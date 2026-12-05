@@ -98,8 +98,8 @@ test("V4.9.3: banner slideshow is accessible, clickable and periodically refresh
  assert.match(showcase,/document\.addEventListener\("visibilitychange"/);
  assert.match(showcase,/document\.hidden\|\|reduced\.matches/);
  assert.match(showcase,/prefers-reduced-motion: reduce/);
- assert.match(showcase,/lastInteraction/);
- assert.match(showcase,/JSON\.stringify\(nextItems\)/);
+ assert.match(showcase,/const INTERVAL_MS=5000/);
+ assert.match(showcase,/JSON\.stringify\(entries\)/);
  assert.match(page,/tla:v493-catalog/);
  assert.match(page,/tla-v493-showcase\.js/);
 });
