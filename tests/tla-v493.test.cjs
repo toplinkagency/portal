@@ -89,13 +89,14 @@ test("V4.9.3: banner slideshow is accessible, clickable and periodically refresh
  const showcase=read("events/tla-v493-showcase.js");
  assert.match(page,/id="v493-showcase"/);
  assert.match(page,/class="v493-showcase-link"/);
- assert.match(page,/v493-showcase-prev/);
- assert.match(page,/v493-showcase-next/);
- assert.match(page,/v493-showcase-play/);
+ assert.doesNotMatch(page,/class="v493-showcase-prev"/);
+ assert.doesNotMatch(page,/class="v493-showcase-next"/);
+ assert.doesNotMatch(page,/class="v493-showcase-play"/);
+ assert.match(showcase,/const INTERVAL_MS=5000/);
  assert.match(showcase,/encodeURIComponent\(item\.slug\)/);
  assert.match(showcase,/window\.setInterval\(refresh,120000\)/);
  assert.match(showcase,/document\.addEventListener\("visibilitychange"/);
- assert.match(showcase,/document\.hidden\|\|paused\|\|!wide\.matches/);
+ assert.match(showcase,/document\.hidden\|\|reduced\.matches/);
  assert.match(showcase,/prefers-reduced-motion: reduce/);
  assert.match(showcase,/lastInteraction/);
  assert.match(showcase,/JSON\.stringify\(nextItems\)/);
