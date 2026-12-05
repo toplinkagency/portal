@@ -37,6 +37,13 @@
 
   function decorateCards() {
     list.querySelectorAll(".event-card").forEach(card => {
+      // V4.9: one single event toggle; remove V2.2's legacy duplicate.
+      if (card.querySelector(":scope > .v481-event-toolbar")) {
+        card.querySelectorAll(":scope > .tla-card-toggle").forEach(x=>x.remove());
+        card.classList.remove("tla-card-collapsed");
+        card.dataset.tlaV22 = "ready";
+        return;
+      }
       if (card.dataset.tlaV22 === "ready") return;
 
       const heading = card.querySelector(":scope > h3");
