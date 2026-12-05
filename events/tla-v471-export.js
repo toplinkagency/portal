@@ -55,17 +55,18 @@
   }
   function formatWaitlist(rows,eventName){
     const people=(Array.isArray(rows)?rows:[]).slice()
-      .sort((a,b)=>Number(a.position)-Number(b.position));
+      .sort((a,b)=>Number(a.queue_rank??a.position)-Number(b.queue_rank??b.position));
     if(!people.length)return "";
     const lines=["⏳ *ESPERA — "+clean(eventName)+"*"];
     for(const person of people){
-      const place=String(Number(person.position)||0).padStart(2,"0");
+      const place=String(Number(person.queue_rank??person.position)||0).padStart(2,"0");
       const preference=person.preferred_group
         ?" | Preferência: Grupo "+clean(person.preferred_group)+
           (person.preferred_time?" ("+formatTime(person.preferred_time)+")":"")
         :"";
       lines.push(place+". "+clean(person.name)+" | ID "+
-        clean(person.poppo_id)+preference);
+        clean(person.poppo_id)+" ("+category(person.declared_category||"public")+")"+
+        " [entrada #"+person.position+"]"+preference);
     }
     lines.push("","*Total em espera: "+people.length+"*");
     return lines.join("\n");
@@ -97,11 +98,12 @@
     return [header,...body].map(row=>row.map(csvCell).join(";")).join("\r\n");
   }
   function waitlistCsv(rows){
-    const header=["Posição","Nome","Poppo ID","Grupo preferido",
-      "Horário BRT","Inscrito em","Sinalizado"];
+    const header=["Posição atual","Posição original","Nome","Poppo ID","Categoria declarada",
+      "Grupo preferido","Horário BRT","Inscrito em","Sinalizado"];
     const body=(Array.isArray(rows)?rows:[]).slice()
-      .sort((a,b)=>Number(a.position)-Number(b.position))
-      .map(r=>[r.position,r.name,r.poppo_id,r.preferred_group||"",
+      .sort((a,b)=>Number(a.queue_rank??a.position)-Number(b.queue_rank??b.position))
+      .map(r=>[r.queue_rank??r.position,r.position,r.name,r.poppo_id,
+        category(r.declared_category||"public"),r.preferred_group||"",
         r.preferred_time?formatTime(r.preferred_time):"",
         r.created_at||"",r.flagged?"Sim":"Não"]);
     return [header,...body].map(row=>row.map(csvCell).join(";")).join("\r\n");
