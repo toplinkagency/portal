@@ -51,7 +51,11 @@
   function makeOverview(card,eventId,anchor){
     const overview=el("details",undefined,"v49-panel v49-overview-panel");
     overview.dataset.v49Overview="1";
-    const title=el("summary","Overview lotação");
+    const title=el("summary",undefined,"v491-overview-summary");
+    const summaryLabel=el("span","Overview lotação","v491-overview-summary-title");
+    const summaryToggle=el("span","Mostrar detalhes ▾","v491-overview-summary-toggle");
+    summaryToggle.setAttribute("aria-hidden","true");
+    title.append(summaryLabel,summaryToggle);
     const area=el("div",undefined,"v49-overview-content");
     const note=status("Expanda para consultar a ocupação atual.");
     area.append(note);
@@ -74,51 +78,49 @@
         refreshButton.addEventListener("click",refresh);
         head.append(refreshButton);
         area.append(head);
-        const legend=el("div",undefined,"v49-legend");
-        for(const item of Object.values(categoryInfo)){
-          const part=el("span");
-          const dot=el("i",undefined,"v49-dot");
-          dot.style.setProperty("--shade",item.color);
-          part.append(dot,document.createTextNode(item.name));
-          legend.append(part);
-        }
-        area.append(legend);
+        // Category labels are shown beneath each single group bar.
         const groups=el("div",undefined,"v49-overview-list");
         for(const round of result.rounds||[]){
           const wrap=el("article",undefined,"v49-overview-group");
           const roundTotal=Number(round.total||0);
           const occupied=Number(round.occupied||0);
-          wrap.append(el("p","Grupo "+round.round_number+" · "+occupied+"/"+roundTotal+
-            " ocupadas","v49-overview-group-title"));
+          const line=el("div",undefined,"v491-occupancy-row");
+          line.append(el("strong","Grupo "+round.round_number,"v49-overview-group-title"));
+          // Exactly one capacity bar per group, proportional to the slots
+          // reserved for each category. Strong color = occupied seats.
+          const bar=el("div",undefined,"v491-capacity-bar");
+          bar.setAttribute("role","img");
+          const captions=el("div",undefined,"v491-capacity-caption");
+          const descriptions=[];
           for(const category of round.categories||[]){
             const info=categoryInfo[category.category];
             if(!info)continue;
-            const occupied=Number(category.occupied||0);
             const total=Number(category.total||0);
+            if(total<=0)continue;
+            const occupiedCount=Math.max(0,Math.min(total,Number(category.occupied||0)));
             const free=Number(category.free||0);
             const blocked=Number(category.blocked||0);
-            const row=el("div",undefined,"v49-overview-category");
-            row.append(el("span",info.name));
-            const metric=el("strong",occupied+" / "+total);
-            metric.title=free+" livre(s)"+(blocked?" · "+blocked+" bloqueada(s)":"");
-            row.append(metric);
-            const tiles=el("div",undefined,"v49-tiles");
-            const fill=total>0?Math.max(0,Math.min(10,occupied/total*10)):0;
-            for(let i=0;i<10;i++){
-              const tile=el("span");
-              const fraction=Math.max(0,Math.min(1,fill-i));
-              if(fraction>0){
-                tile.style.background=fraction>=1?info.color:
-                  "linear-gradient(90deg,"+info.color+" "+(fraction*100)+"%,#4b4c66 "+(fraction*100)+"%)";
-              }
-              tiles.append(tile);
-            }
-            tiles.setAttribute("role","img");
-            tiles.setAttribute("aria-label",info.name+": "+occupied+" de "+total+
-              " vagas ocupadas, "+free+" livres, "+blocked+" bloqueadas");
-            row.append(tiles);
-            wrap.append(row);
+            const section=el("span",undefined,"v491-capacity-segment");
+            section.style.flexGrow=String(total);
+            section.style.setProperty("--v491-color",info.color);
+            section.style.setProperty("--v491-occupied",(100*occupiedCount/total)+"%");
+            section.title=info.name+": "+occupiedCount+"/"+total+" ocupadas; "+
+              free+" livres"+(blocked?"; "+blocked+" bloqueadas":"");
+            bar.append(section);
+            const caption=el("span",undefined,"v491-category-caption");
+            const dot=el("i",undefined,"v49-dot");
+            dot.style.setProperty("--shade",info.color);
+            caption.append(dot,document.createTextNode(info.name+" "+occupiedCount+"/"+total));
+            captions.append(caption);
+            descriptions.push(section.title);
           }
+          if(!bar.childElementCount){
+            bar.append(el("span",undefined,"v491-capacity-segment v491-no-capacity"));
+          }
+          bar.setAttribute("aria-label","Grupo "+round.round_number+" · "+
+            descriptions.join(" · "));
+          line.append(bar,el("strong",occupied+"/"+roundTotal,"v491-total-count"));
+          wrap.append(line,captions);
           if(Number(round.blocked||0)>0)addInfo(wrap,round.blocked+" vaga(s) bloqueada(s) não contam como ocupadas.");
           groups.append(wrap);
         }
@@ -133,14 +135,17 @@
         area.append(retry);
       }
     }
-    overview.addEventListener("toggle",()=>{if(overview.open)refresh();});
+    overview.addEventListener("toggle",()=>{
+      summaryToggle.textContent=overview.open?"Recolher detalhes ▴":"Mostrar detalhes ▾";
+      if(overview.open)refresh();
+    });
     card.addEventListener("tla-v471-participants-updated",()=>{if(overview.open)refresh();});
     return overview;
   }
   function makeEventBanner(card,eventId,anchor){
     const details=el("details",undefined,"v49-panel v49-admin-media");
     details.dataset.v49Banner="1";
-    const heading=el("summary","Banner square do evento");
+    const heading=el("summary","Upload banner evento");
     const body=el("div",undefined,"v49-media-form");
     const label=el("p","Mostrado apenas nos cartões da página principal Events. PNG, JPG ou WebP quadrado, 600–4096 px, máximo 5 MB.","muted");
     const preview=el("img",undefined,"v49-media-preview");
@@ -151,7 +156,7 @@
     uploadInput.accept="image/png,image/jpeg,image/webp";
     uploadInput.setAttribute("aria-label","Escolher banner square");
     const actions=el("div",undefined,"v49-media-actions");
-    const upload=button("Guardar banner","secondary");
+    const upload=button("Publicar banner","secondary");
     upload.disabled=true;
     const remove=button("Remover banner","secondary");
     remove.disabled=true;
@@ -174,6 +179,7 @@
       try{
         const result=await rpc("tla_v49_get_event_media",{p_event_id:eventId});
         remotePath=String(result?.banner_path||"")||null;
+        upload.textContent=remotePath?"Substituir banner":"Publicar banner";
         if(!uploadInput.files?.length)showPreview(remotePath?
           publicUrl("tla-event-banners",remotePath):null);
         remove.disabled=!remotePath||result.archived;
@@ -222,16 +228,23 @@
         if(error)throw new Error(error.message);
         try{
           const result=await rpc("tla_v49_set_event_banner",{p_event_id:eventId,p_path:path});
-          const old=remotePath;
+          // Use the row-locked previous path returned by the DB, not a stale
+          // browser copy: another admin may have replaced this banner meanwhile.
+          const old=result.previous_path;
           remotePath=result.banner_path;
+          upload.textContent="Substituir banner";
           uploadInput.value="";
           cleanup();
           showPreview(publicUrl("tla-event-banners",remotePath));
           remove.disabled=false;
-          feedback.textContent="Banner guardado. Visível apenas no catálogo público.";
+          feedback.textContent=old&&old!==remotePath
+            ?"Banner substituído e publicado. A eliminar o ficheiro antigo..."
+            :"Banner publicado apenas no catálogo.";
           if(old&&old!==remotePath){
             const deletion=await client.storage.from("tla-event-banners").remove([old]);
-            if(deletion.error)feedback.textContent+=" O ficheiro anterior não pôde ser eliminado.";
+            feedback.textContent=deletion.error
+              ?"Banner substituído, mas falhou a eliminação do anterior: "+deletion.error.message
+              :"Banner substituído. O ficheiro anterior foi eliminado do armazenamento.";
           }
         }catch(error){
           await client.storage.from("tla-event-banners").remove([path]);
@@ -245,15 +258,18 @@
       remove.disabled=true;
       feedback.textContent="A remover banner...";
       try{
-        const old=remotePath;
-        await rpc("tla_v49_set_event_banner",{p_event_id:eventId,p_path:null});
+        const changed=await rpc("tla_v49_set_event_banner",{p_event_id:eventId,p_path:null});
+        const old=changed.previous_path;
         remotePath=null;
+        upload.textContent="Publicar banner";
         cleanup();
         uploadInput.value="";
         showPreview(null);
         feedback.textContent="Banner removido do catálogo.";
-        const result=await api().storage.from("tla-event-banners").remove([old]);
-        if(result.error)feedback.textContent+=" O ficheiro anterior necessita de limpeza.";
+        if(old){
+          const result=await api().storage.from("tla-event-banners").remove([old]);
+          if(result.error)feedback.textContent+=" O ficheiro anterior necessita de limpeza: "+result.error.message;
+        }
       }catch(error){
         feedback.textContent=error?.message||"Erro ao remover o banner.";
         remove.disabled=false;

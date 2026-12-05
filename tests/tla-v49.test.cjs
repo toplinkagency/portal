@@ -45,6 +45,9 @@ test("V4.9: circular availability keeps category, free/total and text status",()
   const css=read("events/tla-v49.css");
   assert.match(page,/const ring=element\("div","v49-ring"\)/);
   assert.match(page,/ring\.append\(count\)/);
+  assert.match(page,/const free=Math\.max\(0,Math\.min\(total,available\)\)/);
+  assert.match(page,/ring\.style\.setProperty\("--v49-free"/);
+  assert.match(css,/conic-gradient\(var\(--v49-accent\) 0 var\(--v49-free\)/);
   assert.match(page,/card\.append\(name, ring, subtitle, badge\)/);
   assert.match(page,/Vagas livres \/ total/);
   assert.match(page,/label = "Sem vagas"/);
@@ -120,10 +123,15 @@ test("V4.9: overview separates occupied, blocked, free and loads only expanded",
   const sql=read("supabase/migrations/20261205180000_tla_events_v49_media_occupancy.sql");
   assert.match(admin,/Overview lotação/);
   assert.match(admin,/tla_v49_event_occupancy/);
-  assert.match(admin,/overview\.addEventListener\("toggle",\(\)=>\{if\(overview\.open\)refresh\(\);\}\)/);
+  assert.match(admin,/overview\.addEventListener\("toggle",\(\)=>\{/);
+  assert.match(admin,/summaryToggle\.textContent=overview\.open/);
   assert.match(admin,/anchor\.after\(overview\)/);
   assert.match(admin,/overview\.after\(media\)/);
-  assert.match(admin,/v49-tiles/);
+  assert.match(admin,/v491-capacity-bar/);
+  assert.match(admin,/v491-capacity-segment/);
+  assert.match(admin,/section\.style\.flexGrow=String\(total\)/);
+  assert.match(admin,/wrap\.append\(line,captions\)/);
+  assert.doesNotMatch(admin,/v49-tiles/);
   assert.match(sql,/v_total-v_occupied-v_blocked/);
   assert.match(sql,/status IN \('pending','confirmed'\)/);
   assert.match(sql,/WHERE s\.round_id=r\.id AND s\.position<=r\.capacity/);
@@ -139,4 +147,18 @@ test("V4.9: desktop/mobile styles avoid overflow and expose focus states",()=>{
   assert.match(css,/prefers-reduced-motion/);
   assert.match(css,/\.v49-media-preview/);
   assert.match(css,/\.v49-neo-upload-panel/);
+});
+
+
+test("V4.9.1: only authenticated admin can evaluate event permission for Storage RLS",()=>{
+  const sql=read("supabase/migrations/20261205194000_tla_events_v491_storage_permission_fix.sql");
+  assert.match(sql,/GRANT EXECUTE ON FUNCTION public\.tla_can_manage_event\(uuid\) TO authenticated/);
+  assert.match(sql,/REVOKE EXECUTE ON FUNCTION public\.tla_can_manage_event\(uuid\) FROM PUBLIC, anon/);
+});
+test("V4.9.1: upload panel supports banner replacement and deletes old Storage object",()=>{
+  const admin=read("events/tla-v49-admin.js");
+  assert.match(admin,/Upload banner evento/);
+  assert.match(admin,/upload\.textContent=remotePath\?"Substituir banner":"Publicar banner"/);
+  assert.match(admin,/client\.storage\.from\("tla-event-banners"\)\.remove\(\[old\]\)/);
+  assert.match(admin,/Banner substituído\. O ficheiro anterior foi eliminado/);
 });
