@@ -222,6 +222,15 @@ async function testPublic(browser){
            Math.abs((rect.left+rect.right)/2-(ring.left+ring.right)/2)<1.5 &&
            Math.abs((rect.top+rect.bottom)/2-(ring.top+ring.bottom)/2)<1.5;
        }),
+       counterDebug:counters.map((n,i)=>({
+         text:n.textContent,children:n.childElementCount,
+         display:getComputedStyle(n).display,
+         align:getComputedStyle(n).textAlign,
+         xDelta:Math.round(((counterRects[i].left+counterRects[i].right)-
+           (rings[i].left+rings[i].right))*100)/200,
+         yDelta:Math.round(((counterRects[i].top+counterRects[i].bottom)-
+           (rings[i].top+rings[i].bottom))*100)/200
+       })),
        hasCircles:rings.every(r=>Math.abs(r.width-r.height)<2),
        legendAbove:legend.bottom<=rectangles[0].top+1,
        timeAfterDate:date.bottom<=official.top+2 && date.bottom<=local.top+2,
