@@ -1,0 +1,166 @@
+/* TLA Events V4.9.6 — archive, audit alerts and irreversible-action confirmation. */
+#admin-panel .v496-notifications-panel{
+ border:1px solid #735392;
+ background:linear-gradient(145deg,#241839,#19142b);
+ border-radius:12px;
+ margin:10px 0;
+}
+#admin-panel .v496-notifications-panel.v496-has-unread{
+ border-color:rgba(223,177,89,.85);
+ box-shadow:0 0 0 1px rgba(238,196,105,.12),0 0 22px rgba(214,157,69,.13);
+}
+#admin-panel .v496-notifications-panel>summary{
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:12px;
+ cursor:pointer;
+ font-weight:850;
+ font-size:17px;
+ color:#f2d89d;
+}
+#admin-panel .v496-notifications-panel>summary::before{content:"🔔";font-size:17px;margin-right:8px}
+#admin-panel .v496-notifications-panel>summary::after{content:"▾";margin-left:auto;font-size:13px}
+#admin-panel .v496-notifications-panel:not([open])>summary::after{content:"▸"}
+#admin-panel .v496-alert-count{
+ flex:0 0 auto;
+ min-width:22px;
+ height:22px;
+ padding:2px 6px;
+ display:inline-flex;
+ align-items:center;
+ justify-content:center;
+ border-radius:999px;
+ font-size:11px;
+ font-weight:900;
+ color:#181027;
+ background:#edc875;
+ border:1px solid #ffe6aa;
+ font-variant-numeric:tabular-nums;
+}
+#admin-panel .v496-alert-count[hidden]{display:none}
+#admin-panel .v496-notification-tools{
+ display:flex;
+ align-items:start;
+ justify-content:space-between;
+ gap:10px;
+ flex-wrap:wrap;
+ margin:10px 0;
+}
+#admin-panel .v496-notification-tools .actions{gap:7px;display:flex;flex-wrap:wrap}
+#admin-panel .v496-notification-tools button{min-height:38px;padding:8px 11px;font-size:12px}
+#admin-panel .v496-notification-list{
+ display:grid;
+ gap:9px;
+ margin:12px 0;
+ max-height:460px;
+ overflow-y:auto;
+}
+#admin-panel .v496-notification-item{
+ padding:12px 13px;
+ border:1px solid #574578;
+ border-radius:10px;
+ background:#1b172d;
+}
+#admin-panel .v496-notification-item.v496-unread{
+ border-color:#c49b58;
+ background:linear-gradient(135deg,#31243a,#201827);
+ box-shadow:inset 3px 0 #e9c376;
+}
+#admin-panel .v496-notification-header{
+ display:flex;align-items:start;justify-content:space-between;
+ flex-wrap:wrap;gap:6px 12px;
+}
+#admin-panel .v496-notification-title{color:#f3e5b6;font-size:13px}
+#admin-panel .v496-notification-time{color:#bcb0d0;font-size:11px}
+#admin-panel .v496-notification-description{
+ margin:7px 0 8px;
+ color:#e4dcf0;
+ font-size:13px;
+ line-height:1.45;
+ overflow-wrap:anywhere;
+}
+#admin-panel .v496-notification-actions{display:flex;flex-wrap:wrap;gap:7px}
+#admin-panel .v496-notification-actions button{
+ min-height:36px;margin:0;padding:7px 12px;font-size:11px;
+}
+#admin-panel .v496-notifications-panel button:focus-visible,
+#admin-panel #archive-section button:focus-visible{
+ outline:3px solid #e6c982;outline-offset:3px;
+}
+#admin-panel #archive-section .v496-archive-count{
+ font-size:12px;color:#cbb6df;font-weight:650;margin-left:5px;
+}
+#admin-panel #archive-section #archive-events{
+ display:grid;gap:12px;min-width:0;
+}
+#admin-panel #archive-section .event-card{min-width:0}
+#admin-panel .v496-empty{padding:10px 0;color:#b9adc9;font-size:13px}
+
+.v496-release-dialog{
+ box-sizing:border-box;
+ width:min(460px,calc(100vw - 24px));
+ max-width:calc(100vw - 24px);
+ max-height:calc(100dvh - 24px);
+ padding:20px;
+ border-radius:14px;
+ border:1px solid #cba465;
+ background:linear-gradient(145deg,#251d36,#171227);
+ box-shadow:0 20px 60px rgba(0,0,0,.62);
+ color:#fff6e8;
+ overflow-y:auto;
+}
+.v496-release-dialog::backdrop{background:rgba(7,4,16,.76)}
+.v496-release-dialog h2{
+ font:800 18px/1.35 system-ui,sans-serif;
+ margin:0 0 15px;color:#f7d593;
+}
+.v496-release-dialog .v496-release-warning{
+ color:#ffe0a2;
+ font-size:15px;
+ font-weight:650;
+ line-height:1.48;
+ margin:0 0 13px;
+}
+.v496-release-dialog .v496-release-context{
+ color:#d5cce4;
+ font-size:13px;
+ line-height:1.5;
+ margin:0 0 18px;
+ overflow-wrap:anywhere;
+}
+.v496-release-dialog .v496-release-actions{
+ display:flex;
+ flex-wrap:wrap;
+ justify-content:flex-end;
+ gap:9px;
+}
+.v496-release-dialog button{
+ flex:1 1 165px;
+ min-height:44px;
+ margin:0;
+ padding:10px 12px;
+ font-size:13px;
+ font-weight:800;
+ border-radius:9px;
+}
+.v496-release-dialog button.secondary{
+ background:#2a2140;
+ color:#f5ebff;
+ border:1px solid #8a6ca2;
+}
+.v496-release-dialog .v496-release-confirm{
+ background:linear-gradient(120deg,#f5d389,#dfad53);
+ color:#20142b;
+ border:1px solid #ffe3a3;
+}
+.v496-release-dialog button:focus-visible{
+ outline:3px solid #fbe09b;
+ outline-offset:3px;
+}
+@media(max-width:600px){
+ #admin-panel .v496-notifications-panel{margin:8px 0}
+ #admin-panel .v496-notification-item{padding:11px}
+ .v496-release-dialog{padding:15px}
+ .v496-release-dialog h2{font-size:16px}
+}
