@@ -1,0 +1,151 @@
+"use strict";
+/* TLA V4.11 — Super Admin disaster recovery visibility and local file-check.
+ * GitHub API is used only to read public workflow metadata, never credentials.
+ * Restoration of production is deliberately forbidden from the browser.
+ */
+(()=>{
+ const $=id=>document.getElementById(id);
+ const WORKFLOW="https://github.com/toplinkagency/portal/actions/workflows/tla-disaster-backup.yml";
+ const API="https://api.github.com/repos/toplinkagency/portal";
+ const WEEK=7*24*60*60*1000;
+ const LOCAL_KEY="tla.v411.last-verified-local-backup";
+ let busy=false;
+ let lastRefresh=0;
+ const formatBytes=n=>Number.isFinite(n)&&n>=0
+   ?new Intl.NumberFormat("pt-PT",{maximumFractionDigits:1}).format(n/(n>=1e9?1e9:1e6))+
+     (n>=1e9?" GB":" MB")
+   :"Indisponível";
+ const date=iso=>new Intl.DateTimeFormat("pt-PT",{dateStyle:"short",timeStyle:"short"})
+   .format(new Date(iso));
+ function allowed(){
+   return !$("admin-panel")?.hidden&&$("admin-role")?.textContent.trim()==="Super Administrador"&&
+     !$("v411-recovery-panel")?.hidden;
+ }
+ function state(kind,content){
+   const el=$("v411-recovery-state");
+   if(el){el.dataset.level=kind;el.textContent=content;}
+ }
+ function lastLocal(){
+   try{
+     const value=JSON.parse(localStorage.getItem(LOCAL_KEY)||"null");
+     if(!value||!/^[a-f0-9]{64}$/.test(value.sha256)||!Number.isFinite(value.when))return null;
+     return value;
+   }catch{return null;}
+ }
+ function renderLocal(){
+   const value=lastLocal();
+   const label=$("v411-local-status");
+   if(!label)return;
+   if(!value){label.textContent="Nenhuma cópia local verificada neste dispositivo.";return;}
+   label.textContent="Última cópia local verificada: "+date(value.when)+
+     (Date.now()-value.when>WEEK?" · Repetir esta semana.":" · Validação recente.");
+ }
+ async function fetchJSON(url){
+   const response=await fetch(url,{headers:{Accept:"application/vnd.github+json"},cache:"no-store"});
+   if(!response.ok)throw new Error("GitHub API "+response.status);
+   return response.json();
+ }
+ async function refresh(force=false){
+   if(!allowed()||busy||(!force&&Date.now()-lastRefresh<15*60*1000))return;
+   busy=true;
+   const refreshButton=$("v411-recovery-refresh");
+   if(refreshButton)refreshButton.disabled=true;
+   state("neutral","A consultar backups...");
+   try{
+     const data=await fetchJSON(API+"/actions/workflows/tla-disaster-backup.yml/runs?per_page=10");
+     let latest=null;
+     for(const run of data.workflow_runs||[]){
+       if(run.conclusion!=="success")continue;
+       const artifacts=await fetchJSON(API+"/actions/runs/"+run.id+"/artifacts?per_page=10");
+       const valid=(artifacts.artifacts||[]).find(a=>a.name?.startsWith("tla-disaster-backup-")&&
+         !a.expired&&a.size_in_bytes>0);
+       if(valid){latest={run,valid};break;}
+     }
+     if(!latest){
+       state("critical","● Sem backup válido — verificar configuração ou execução no GitHub.");
+       $("v411-last-backup").textContent="Nenhum arquivo confirmado no GitHub Actions.";
+     }else{
+       const created=new Date(latest.valid.created_at||latest.run.created_at);
+       const overdue=Date.now()-created.getTime()>WEEK;
+       state(overdue?"warning":"normal",overdue?"● Backup semanal em atraso":"● Backup recente");
+       $("v411-last-backup").textContent=date(created)+" · "+formatBytes(latest.valid.size_in_bytes)+
+         " (arquivo GitHub; requer download local)";
+     }
+     lastRefresh=Date.now();
+   }catch(error){
+     state("warning","● Estado remoto indisponível");
+     $("v411-last-backup").textContent="Não foi possível consultar os backups: "+error.message;
+   }finally{
+     busy=false;
+     if(refreshButton)refreshButton.disabled=false;
+     renderLocal();
+   }
+ }
+ function updateEstimate(){
+   const dbText=$("v410-database-meter")?.querySelector("p")?.textContent||"";
+   const storageText=$("v410-storage-meter")?.querySelector("p")?.textContent||"";
+   const decode=value=>{
+     const match=value.match(/([\d.,]+)\s*MB/);
+     return match?Number(match[1].replace(/\./g,"").replace(",","."))*1e6:NaN;
+   };
+   const db=decode(dbText);
+   const storage=decode(storageText);
+   const target=$("v411-size-estimate");
+   if(!target)return;
+   if(Number.isFinite(db)&&Number.isFinite(storage)){
+     // GitHub repository currently ~24 MB; only a rough repository allowance.
+     target.textContent="≈ "+formatBytes(db+storage+24e6)+
+       " antes da compressão · tamanho real indicado no arquivo.";
+   }else{
+     target.textContent="Será estimado quando a capacidade Supabase estiver disponível.";
+   }
+ }
+ async function validateLocal(){
+   const backup=$("v411-encrypted-file")?.files?.[0];
+   const checksum=$("v411-checksum-file")?.files?.[0];
+   const message=$("v411-file-message");
+   const button=$("v411-file-verify");
+   if(!backup||!checksum){message.textContent="Selecione o arquivo cifrado e o ficheiro .sha256.";return;}
+   if(backup.size>250e6){
+     message.textContent="Ficheiro superior a 250 MB: valide com o verificador Node local para evitar problemas de memória.";
+     return;
+   }
+   button.disabled=true;
+   message.textContent="A calcular SHA-256 da cópia local...";
+   try{
+     const checksumText=(await checksum.text()).trim();
+     const match=checksumText.match(/^([a-fA-F0-9]{64})\s+([^\s]+)$/);
+     if(!match||match[2]!==backup.name)throw new Error("Checksum ou nome do ficheiro não correspondem.");
+     const bytes=await backup.arrayBuffer();
+     const digest=await crypto.subtle.digest("SHA-256",bytes);
+     const hex=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,"0")).join("");
+     if(hex!==match[1].toLowerCase())throw new Error("SHA-256 não corresponde: cópia local inválida.");
+     localStorage.setItem(LOCAL_KEY,JSON.stringify({when:Date.now(),sha256:hex}));
+     message.textContent="SHA-256 corresponde. Cópia presente neste dispositivo. Para validar o conteúdo cifrado e o restauro, use o verificador local e o ambiente isolado.";
+     renderLocal();
+   }catch(error){
+     message.textContent="Falha de validação: "+(error.message||"Erro");
+   }finally{
+     button.disabled=false;
+   }
+ }
+ function init(){
+   const section=$("v411-recovery-panel");
+   if(!section)return;
+   const link=$("v411-workflow-link");
+   if(link)link.href=WORKFLOW;
+   $("v411-recovery-refresh")?.addEventListener("click",()=>void refresh(true));
+   $("v411-file-verify")?.addEventListener("click",()=>void validateLocal());
+   section.addEventListener("toggle",()=>{if(section.open)void refresh();});
+   const check=()=>{if(allowed()) {renderLocal();updateEstimate();void refresh();}};
+   new MutationObserver(check).observe($("admin-panel"),{attributes:true,attributeFilter:["hidden"]});
+   new MutationObserver(check).observe(section,{attributes:true,attributeFilter:["hidden"]});
+   new MutationObserver(updateEstimate).observe($("v410-capacity-status"),{childList:true,subtree:true});
+   window.addEventListener("online",check);
+   document.addEventListener("visibilitychange",()=>{if(!document.hidden)check();});
+   setInterval(()=>{if(!document.hidden)check();},60*60*1000);
+   check();
+ }
+ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});
+ else init();
+})();
