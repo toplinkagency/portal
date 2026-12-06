@@ -2130,21 +2130,11 @@ async function loadCatalog({silent=false}={}) {
       const hasTotal=event.free_total!==undefined&&event.free_total!==null&&
         Number.isFinite(reportedFree)&&reportedFree>=0;
       const free=hasTotal?reportedFree:null;
-      const freeBy=event.free_by_category||{};
-      const availableTypes=["tla","sponsor","public"].filter(type=>
-        Math.max(0,Number(freeBy[type])||0)>0);
+      // Detailed category availability remains on the individual event page.
       const isWaiting=event.waitlist_enabled===true&&event.status==="open";
       availability.textContent=free===null?"Consulte vagas e categorias":
         free===0?"Vagas totais livres: 0":
         "Vagas totais livres: "+free;
-      const breakdown=document.createElement("span");
-      breakdown.className="v412-catalog-free-categories";
-      breakdown.textContent=free===null?"Disponibilidade por categoria no evento":
-        availableTypes.length?
-          "Categorias com vagas: "+availableTypes.map(type=>
-            categoryNames[type]+": "+Math.max(0,Number(freeBy[type])||0)).join(" · "):
-          "Sem categorias com vagas livres";
-      availability.append(breakdown);
       if(isWaiting){
         const note=document.createElement("span");
         note.className="v412-catalog-waitlist-note";
