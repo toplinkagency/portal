@@ -95,7 +95,7 @@ test("V4.9.7: admin updates event summaries safely without discarding in-progres
 });
 test("V4.9.7: archived admin page has central version",()=>{
  const meta=JSON.parse(read("events/app-version.json"));
- assert.equal(meta.appVersion,"4.13.0");
+ assert.equal(meta.appVersion,"4.14.0");
  for(const page of ["admin.html","index.html","reset-password.html"]){
   const html=read("events/"+page);
   assert.match(html,/tla-v494-update\.js/);

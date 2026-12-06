@@ -40,6 +40,15 @@ jobs:
       - name: V4.13 self-lookup privacy, state, timing and cross-browser QA
         run: node tests/tla-v413-browser.cjs
 
+      - name: V4.14 Super Admin backup panel desktop and mobile
+        run: node tests/tla-v414-recovery-browser.cjs
+
+      - name: V4.14 catalog no redundant categories at 1/2/3/0 vacancies
+        run: node tests/tla-v414-catalog-browser.cjs
+
+      - name: V4.14 admin sort/filter/personalization Chromium Firefox WebKit
+        run: node tests/tla-v414-browser.cjs
+
       - name: Chromium desktop and mobile layouts, ZIP import
         run: node tests/tla-v49-browser.cjs
       - name: Cross-engine complex picker QA (Chromium, Firefox, WebKit)
@@ -73,5 +82,6 @@ jobs:
             test-results/v411*.png
             test-results/v412*.png
             test-results/v413*.png
+            test-results/v414*.png
           retention-days: 7
           if-no-files-found: ignore

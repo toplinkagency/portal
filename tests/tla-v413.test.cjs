@@ -13,14 +13,14 @@ test("V4.13 lookup is mounted below registration, not dependent on registration 
  assert.ok(html.includes('id="v413-lookup-section" aria-labelledby="v413-lookup-title" hidden'));
  assert.ok(html.includes('Já se inscreveu?'));
  assert.ok(html.includes('Consultar minha inscrição'));
- assert.ok(html.includes('aria-controls="v413-lookup-form"'));
+ assert.ok(html.includes('aria-controls="v413-lookup-view"'));
  assert.ok(html.includes('id="v413-lookup-poppo" name="poppo_id" type="text"'));
  assert.ok(html.includes('inputmode="numeric" pattern="[0-9]{1,30}"'));
  assert.ok(html.includes('data-poppo-help'));
  assert.ok(html.includes('window.TLA_V413_LOOKUP?.update(event);'));
  assert.ok(html.includes('window.TLA_V413_TIME = Object.freeze({formatDateOnlyInZone,formatTimeInZone})'));
- assert.ok(html.includes('tla-v413-lookup.css?v=4.13.0'));
- assert.ok(html.includes('tla-v413-lookup.js?v=4.13.0'));
+ assert.ok(html.includes('tla-v413-lookup.css?v=4.14.0'));
+ assert.ok(html.includes('tla-v413-lookup.js?v=4.14.0'));
 });
 test("V4.13 client request is current event only, text ID, read-only and no PII storage",()=>{
  const js=read("events/tla-v413-lookup.js");

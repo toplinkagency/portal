@@ -123,7 +123,7 @@
    update();
  }
  function scan(){
-   for(const id of ["v498-event-status","v498-account-status"]){
+   for(const id of ["v498-event-status","v498-account-status","v414-event-sort"]){
      const select=$(id);
      if(select)mountFilter(select);
    }
@@ -168,6 +168,7 @@
      }).observe(document.body,{childList:true,subtree:true});
    }
    scan();
+   window.TLA_V410_FILTERS=Object.freeze({scan});
  }
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});
  else init();

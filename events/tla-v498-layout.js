@@ -164,6 +164,10 @@ function applyFilters(){
  }
  set($("accounts-panel")?.querySelector(":scope > summary"),
    "Gestão de administradores ("+(accounts?.querySelectorAll(":scope > .v498-account").length||0)+")");
+ if(window.TLA_V414_ADMIN_VIEWS?.apply){
+   window.TLA_V414_ADMIN_VIEWS.apply();
+   return;
+ }
  const term=($("v498-event-search")?.value||"").toLocaleLowerCase();
  const state=$("v498-event-status")?.value||"all";
  for(const card of events?.querySelectorAll(":scope > .event-card[data-event-id]")||[]){

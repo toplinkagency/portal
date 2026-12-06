@@ -1,0 +1,46 @@
+name: TLA V4.11 — Disaster Recovery QA
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "tools/disaster-recovery/**"
+      - "tests/tla-v411-recovery.test.cjs"
+      - "events/tla-v411-recovery.*"
+      - "events/admin.html"
+      - ".github/workflows/tla-disaster-backup.yml"
+      - ".github/workflows/tla-v411-recovery-tests.yml"
+  push:
+    branches: [main]
+    paths:
+      - "tools/disaster-recovery/**"
+      - "tests/tla-v411-recovery.test.cjs"
+      - "events/tla-v411-recovery.*"
+      - "events/admin.html"
+      - ".github/workflows/tla-disaster-backup.yml"
+      - ".github/workflows/tla-v411-recovery-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  archive-safety:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+      - name: Verify Node and frontend syntax
+        run: |
+          node --check tools/disaster-recovery/crypto.cjs
+          node --check tools/disaster-recovery/storage.cjs
+          node --check tools/disaster-recovery/archive.cjs
+          node --check tools/disaster-recovery/run.cjs
+          node --check tools/disaster-recovery/restore-storage.cjs
+          node --check events/tla-v411-recovery.js
+      - name: Unit tests — authenticated archives and malicious files
+        run: node --test tests/tla-v411-recovery.test.cjs
+      - name: Verify GitHub Pages build
+        run: node tools/build-events.cjs
