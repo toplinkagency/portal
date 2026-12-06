@@ -30,7 +30,7 @@
 :where(body .tla-picker-native){
   display:none!important;
 }
-.tla-picker-trigger{
+button.secondary.tla-picker-trigger{
   display:flex;
   align-items:center;
   justify-content:space-between;
@@ -51,11 +51,11 @@
   cursor:pointer;
   -webkit-tap-highlight-color:transparent;
 }
-.tla-picker-trigger:focus-visible{
+button.secondary.tla-picker-trigger:focus-visible{
   outline:3px solid #d5aafa;
   outline-offset:2px;
 }
-.tla-picker-trigger:disabled{opacity:.55;cursor:not-allowed}
+button.secondary.tla-picker-trigger:disabled{opacity:.55;cursor:not-allowed}
 .tla-picker-value{
   display:block;
   min-width:0;
@@ -168,7 +168,7 @@
   color:#f0d7b5;
 }
 .tla-choice-message:empty{display:none}
-.tla-choice-cancel{
+button.secondary.tla-choice-cancel{
   align-self:flex-end;
   min-height:44px;
   border-radius:8px;
@@ -179,10 +179,10 @@
   padding:8px 16px;
   cursor:pointer;
 }
-.tla-choice-cancel:focus-visible{outline:3px solid #dbb2fa;outline-offset:3px}
+button.secondary.tla-choice-cancel:focus-visible{outline:3px solid #dbb2fa;outline-offset:3px}
 @media(max-width:600px){
  :where(body select){font-size:16px;min-height:44px}
- .tla-picker-trigger{font-size:14px;min-height:46px;padding:10px 11px}
+ button.secondary.tla-picker-trigger{font-size:14px;min-height:46px;padding:10px 11px}
  .tla-choice-dialog{padding:12px;max-height:88dvh}
  .tla-choice-option{min-height:48px;padding:9px 10px}
  .tla-choice-primary{font-size:14px}
