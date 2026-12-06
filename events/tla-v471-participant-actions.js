@@ -70,6 +70,10 @@
   });
   window.addEventListener("scroll",()=>closePopup(false),true);
   window.addEventListener("resize",()=>closePopup(false));
+  // Clean up any floating menu if the underlying row is replaced by a refresh.
+  new MutationObserver(()=>{
+    if(activePopup&&!activePopup.trigger.isConnected)closePopup(false);
+  }).observe(document.body,{childList:true,subtree:true});
   function mount(item, registration, supabase, reload, notify, eventId) {
     if (!["pending","confirmed"].includes(registration.status)) return;
     const actions = el("div", undefined, "v471-participant-actions");
@@ -252,6 +256,7 @@
         registration.category+"."+paid))return;
       remove.disabled=true;
       replace.disabled=true;
+      transfer.disabled=true;
       notify("A remover participante...");
       try{
         const {data,error}=await supabase.rpc("tla_v481_admin_remove_registration",{
@@ -262,7 +267,7 @@
         await reload();
         notify("Participante removido. Vaga "+data.released_category+" libertada.",true);
       }catch(error){notify(error?.message||"Não foi possível remover o participante.");}
-      finally{remove.disabled=false;replace.disabled=false;}
+      finally{remove.disabled=false;replace.disabled=false;transfer.disabled=false;}
     });
     const trigger=el("button","⋮","secondary v497-more-trigger");
     trigger.type="button";
