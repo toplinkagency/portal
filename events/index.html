@@ -575,6 +575,7 @@
   <link rel="stylesheet" href="./tla-v49.css">
   <link rel="stylesheet" href="./tla-v494-responsive.css">
   <link rel="stylesheet" href="./tla-v494-update.css">
+  <link rel="stylesheet" href="./tla-v495-select.css">
 </head>
 <body>
  
@@ -696,8 +697,7 @@
         <div class="section-heading">
           <h2>Grupos e disponibilidade</h2>
           <p>
-            Os horários são apresentados no fuso do
-            evento e no fuso da sua região.
+            Confira os horários e as vagas por categoria.
           </p>
         </div>
         <div id="rounds" class="rounds"></div>
@@ -1142,9 +1142,14 @@ const CATALOG_API_URL =
 
     function formatDateOnlyInZone(value,zone){
       try{
-        return new Intl.DateTimeFormat("pt-BR",{
-          timeZone:zone,day:"2-digit",month:"2-digit",year:"numeric"
-        }).format(new Date(value));
+        const parts=new Intl.DateTimeFormat("pt-BR",{
+          timeZone:zone,day:"numeric",month:"numeric",year:"numeric"
+        }).formatToParts(new Date(value));
+        const get=type=>Number(parts.find(part=>part.type===type)?.value);
+        const month=["Jan.","Fev.","Mar.","Abr.","Mai.","Jun.",
+          "Jul.","Ago.","Set.","Out.","Nov.","Dez."][get("month")-1];
+        const day=get("day"),year=get("year");
+        return day+" "+month+" "+String(year).slice(-2);
       }catch{return "Data indisponível";}
     }
     function formatTimeInZone(value,zone){
@@ -1274,7 +1279,7 @@ const CATALOG_API_URL =
 
       const availablePanel=element("div","v494-category-panel");
       const legend=element("p","v494-availability-legend","Vagas livres / total");
-      availablePanel.append(categories,legend);
+      availablePanel.append(legend,categories);
       card.append(head,times,availablePanel);
 
       return card;
@@ -2169,6 +2174,7 @@ if (slug) {
 
   </script>
 
+<script src="./tla-v495-select.js" defer></script>
 <script src="./tla-v494-update.js" defer></script>
 </body>
 </html>

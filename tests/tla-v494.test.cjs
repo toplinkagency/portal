@@ -59,7 +59,7 @@ test("V4.9.4: mobile groups show three circles and one shared availability legen
  assert.match(js,/v494-category-panel/);
  assert.match(js,/v494-availability-legend/);
  assert.match(js,/Vagas livres \/ total/);
- assert.match(css,/grid-template-columns:repeat\(3,minmax\(0,1fr\)\)!important/);
+ assert.match(css,/grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
  assert.match(css,/@media\(max-width:359px\)/);
  assert.match(js,/return \["Disponível", "open"\]/);
  assert.match(js,/formatDateOnlyInZone\(round\.start_time,regionZone\)/);

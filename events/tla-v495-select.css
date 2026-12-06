@@ -1,0 +1,193 @@
+/* TLA Events — global input sizing and shared accessible long-option picker.
+   Native short selects are intentionally left as native Android/iOS controls.
+ */
+:where(html){-webkit-text-size-adjust:100%;text-size-adjust:100%}
+:where(body select){
+  display:block;
+  box-sizing:border-box;
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  min-height:44px;
+  padding:10px 38px 10px 12px;
+  line-height:1.35;
+  font-size:16px;
+  font-weight:500;
+}
+:where(body select option){
+  font-size:16px;
+  line-height:1.35;
+}
+:where(body select,body input,body button){
+  max-width:100%;
+}
+:where(body label,body .field,body .round-row,body .v47-waitlist-entry,body .v481-field){
+  min-width:0;
+}
+:where(body .round-fields,body .v471-waitlist-tools,body .v471-participant-actions){
+  min-width:0;
+}
+:where(body .tla-picker-native){
+  display:none!important;
+}
+button.secondary.tla-picker-trigger{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  box-sizing:border-box;
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  min-height:44px;
+  gap:9px;
+  margin-top:7px;
+  padding:10px 12px;
+  color:#f6f0ff;
+  background:#161228;
+  border:1px solid #6d578a;
+  border-radius:9px;
+  font:500 15px/1.35 system-ui,sans-serif;
+  text-align:left;
+  cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+}
+button.secondary.tla-picker-trigger:focus-visible{
+  outline:3px solid #d5aafa;
+  outline-offset:2px;
+}
+button.secondary.tla-picker-trigger:disabled{opacity:.55;cursor:not-allowed}
+.tla-picker-value{
+  display:block;
+  min-width:0;
+  flex:1 1 auto;
+  overflow-wrap:anywhere;
+  white-space:normal;
+}
+.tla-picker-chevron{flex:0 0 auto;color:#e5c986;font-size:20px;line-height:1}
+.tla-picker-announcement:empty{display:none}
+.tla-picker-announcement{
+  display:block;
+  margin-top:5px;
+  color:#ffd3a8;
+  font-size:12px;
+  line-height:1.35;
+  overflow-wrap:anywhere;
+}
+.tla-choice-dialog{
+  box-sizing:border-box;
+  width:min(560px,calc(100vw - 24px));
+  max-width:calc(100vw - 24px);
+  max-height:min(84dvh,780px);
+  margin:auto;
+  padding:16px;
+  border:1px solid #906db2;
+  border-radius:15px;
+  color:#f8f2ff;
+  background:linear-gradient(145deg,#241a36,#171227);
+  box-shadow:0 22px 65px rgba(0,0,0,.7);
+  overflow:hidden;
+}
+.tla-choice-dialog::backdrop{background:rgba(5,4,12,.76)}
+.tla-choice-dialog[open]{
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+}
+.tla-choice-header{min-width:0}
+.tla-choice-title{
+  margin:0 0 4px;
+  color:#f3dc98;
+  font:800 17px/1.3 system-ui,sans-serif;
+  overflow-wrap:anywhere;
+}
+.tla-choice-hint{
+  margin:0;
+  color:#c8bddd;
+  font:400 12px/1.45 system-ui,sans-serif;
+}
+.tla-choice-list{
+  min-width:0;
+  max-height:min(60dvh,540px);
+  overflow-y:auto;
+  overflow-x:hidden;
+  overscroll-behavior:contain;
+  border:1px solid #4f406b;
+  border-radius:10px;
+  background:#151126;
+  outline-offset:3px;
+  scrollbar-color:#80659a #171227;
+}
+.tla-choice-list:focus-visible{outline:2px solid #d3a6ff}
+.tla-choice-option{
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-items:stretch;
+  gap:3px;
+  min-height:48px;
+  padding:10px 12px;
+  border-bottom:1px solid rgba(166,132,203,.2);
+  background:transparent;
+  color:#f7f2ff;
+  cursor:pointer;
+  overflow-wrap:anywhere;
+}
+.tla-choice-option:last-child{border-bottom:0}
+.tla-choice-option.tla-choice-current,
+.tla-choice-option[aria-selected="true"]{
+  background:#39284f;
+  box-shadow:inset 3px 0 #d9b677;
+}
+.tla-choice-option:hover:not(.tla-choice-disabled){background:#302343}
+.tla-choice-option.tla-choice-disabled{
+  color:#b9b2c5;
+  background:#1b192a;
+  cursor:not-allowed;
+  opacity:.65;
+}
+.tla-choice-primary{
+  font-size:15px;
+  font-weight:700;
+  line-height:1.3;
+}
+.tla-choice-secondary{
+  font-size:13px;
+  font-weight:500;
+  line-height:1.3;
+  color:#c6bdd9;
+}
+.tla-choice-option[data-category="tla"] .tla-choice-secondary{color:#d5b9ff}
+.tla-choice-option[data-category="sponsor"] .tla-choice-secondary{color:#b4c8ff}
+.tla-choice-option[data-category="público"] .tla-choice-secondary,
+.tla-choice-option[data-category="publico"] .tla-choice-secondary{color:#93e5d2}
+.tla-choice-message{
+  margin:0;
+  min-height:0;
+  font-size:12px;
+  line-height:1.4;
+  color:#f0d7b5;
+}
+.tla-choice-message:empty{display:none}
+button.secondary.tla-choice-cancel{
+  align-self:flex-end;
+  min-height:44px;
+  border-radius:8px;
+  background:#30263f;
+  color:#f8f2ff;
+  font-weight:750;
+  font-size:14px;
+  padding:8px 16px;
+  cursor:pointer;
+}
+button.secondary.tla-choice-cancel:focus-visible{outline:3px solid #dbb2fa;outline-offset:3px}
+@media(max-width:600px){
+ :where(body select){font-size:16px;min-height:44px}
+ button.secondary.tla-picker-trigger{font-size:14px;min-height:46px;padding:10px 11px}
+ .tla-choice-dialog{padding:12px;max-height:88dvh}
+ .tla-choice-option{min-height:48px;padding:9px 10px}
+ .tla-choice-primary{font-size:14px}
+ .tla-choice-secondary{font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){
+ .tla-choice-dialog,.tla-picker-trigger{scroll-behavior:auto}
+}

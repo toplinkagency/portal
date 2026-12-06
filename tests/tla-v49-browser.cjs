@@ -189,18 +189,93 @@ async function testPublic(browser){
  for(const width of [320,360,375,390,412,430,768,1024,1440,1920]){
    await page.setViewportSize({width,height:900});
    const data=await page.locator(".v45-group").first().evaluate(n=>{
-     const items=[...n.querySelectorAll(".v45-category")];
-     const rectangles=items.map(x=>x.getBoundingClientRect());
+     const panel=n.querySelector(".v494-category-panel");
+     const categoryGrid=n.querySelector(".categories");
+     const cards=[...categoryGrid.querySelectorAll(".v45-category")];
+     const rectangles=cards.map(x=>x.getBoundingClientRect());
+     const rings=cards.map(x=>x.querySelector(".v49-ring").getBoundingClientRect());
+     const group=n.getBoundingClientRect();
+     const g=categoryGrid.getBoundingClientRect();
+     const legend=n.querySelector(".v494-availability-legend").getBoundingClientRect();
+     const date=n.querySelector(".v494-round-date").getBoundingClientRect();
+     const official=n.querySelector(".v494-round-time-official").getBoundingClientRect();
+     const local=n.querySelector(".v494-round-time-local").getBoundingClientRect();
      return {
-       columns:getComputedStyle(n.querySelector(".categories")).gridTemplateColumns.split(" ").filter(Boolean).length,
+       columns:getComputedStyle(categoryGrid).gridTemplateColumns.split(" ").filter(Boolean).length,
+       groupColumns:getComputedStyle(n).gridTemplateColumns.split(" ").filter(Boolean).length,
+       leftGap:g.left-panel.getBoundingClientRect().left,
+       panelWidth:panel.getBoundingClientRect().width,gridWidth:g.width,
+       widths:rectangles.map(x=>x.width),
+       tops:rectangles.map(x=>x.top),
+       cardHeight:rectangles.map(x=>x.height),
        right:Math.max(...rectangles.map(r=>r.right)),
-       viewport:document.documentElement.clientWidth
+       viewport:document.documentElement.clientWidth,
+       hasCenteredRings:rings.every((r,i)=>Math.abs((r.left+r.right)/2-(rectangles[i].left+rectangles[i].right)/2)<2),
+       hasCircles:rings.every(r=>Math.abs(r.width-r.height)<2),
+       legendAbove:legend.bottom<=rectangles[0].top+1,
+       timeAfterDate:date.bottom<=official.top+2 && date.bottom<=local.top+2,
+       groupWidth:group.width
      };
    });
    assert.equal(data.columns,3,"Group categories should remain side-by-side at "+width+"px");
    assert.ok(data.right<=data.viewport+2,"Clipped group category at "+width+"px");
+   assert.ok(data.hasCenteredRings&&data.hasCircles,"Incorrect circular alignment at "+width+"px");
+   assert.ok(data.legendAbove,"Shared legend must appear above availability cards at "+width+"px");
+   assert.ok(data.widths.every(size=>Math.abs(size-data.widths[0])<2),
+     "Three categories must be equal width at "+width+"px: "+JSON.stringify(data));
+   if(width<=900){
+     assert.equal(data.groupColumns,1,"Mobile/tablet group must have one column at "+width+"px");
+     assert.ok(Math.abs(data.gridWidth-data.panelWidth)<3,"Categories not full width "+JSON.stringify(data));
+     assert.ok(Math.abs(data.leftGap)<3,"Unused space left of category grid at "+width+"px");
+     assert.ok(data.timeAfterDate,"Mobile date must precede BRT and regional time "+width+"px");
+     assert.ok(Math.max(...data.tops)-Math.min(...data.tops)<2,"Card rows misaligned "+width+"px");
+   }
  }
  await checkWidths(page,"groups",".v45-group",[320,360,375,390,412,430,768,1024,1440,1920]);
+
+ // Real public complex selector: verify preserved source <select> and open/closed UI.
+ await page.setViewportSize({width:390,height:900});
+ const publicRound=page.locator("#registration-round");
+ await page.waitForFunction(()=>window.TLA_GROUP_SELECT?.isEnhanced(
+   document.getElementById("registration-round")));
+ assert.equal(await publicRound.evaluate(n=>getComputedStyle(n).display),"none");
+ const publicButton=page.locator("#registration-round + .tla-picker-trigger");
+ await publicButton.scrollIntoViewIfNeeded();
+ assert.equal(await publicButton.evaluate(n=>getComputedStyle(n).backgroundColor),"rgb(22, 18, 40)");
+ await publicButton.screenshot({path:path.join(OUT,"v495-public-picker-closed-mobile.png")});
+ await publicButton.click();
+ const publicDialog=page.locator(".tla-choice-dialog");
+ await publicDialog.waitFor({state:"visible"});
+ assert.equal(await publicDialog.locator(".tla-choice-title").textContent(),"Selecione o grupo e horário");
+ assert.equal(await publicDialog.locator('[role="listbox"]').count(),1);
+ assert.ok(await publicDialog.locator('[role="option"]').count()>=3);
+ assert.ok(await publicDialog.locator('[role="option"][aria-disabled]').count()>=3);
+ await publicDialog.screenshot({path:path.join(OUT,"v495-public-picker-open-mobile.png")});
+ await page.keyboard.press("Escape");
+ assert.equal(await publicDialog.isVisible(),false);
+ await page.setViewportSize({width:1440,height:900});
+ await publicButton.click();
+ await publicDialog.screenshot({path:path.join(OUT,"v495-public-picker-open-desktop.png")});
+ await page.keyboard.press("Escape");
+
+ // Recheck 20 instances of the actual rendered group component, without
+ // refreshing the catalog or altering real event data and API behavior.
+ await page.evaluate(()=>{
+   const list=document.getElementById("rounds");
+   const template=list.querySelector(".v45-group");
+   for(let i=4;i<=20;i++){
+     const item=template.cloneNode(true);
+     item.querySelector(".round-title").textContent="Grupo "+i;
+     list.append(item);
+   }
+ });
+ assert.equal(await page.locator(".v45-group").count(),20);
+ await page.setViewportSize({width:320,height:900});
+ await page.locator(".v45-group").nth(19).waitFor({state:"visible"});
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+3),true);
+ await page.locator(".v45-group").nth(19).screenshot({
+  path:path.join(OUT,"v495-twenty-groups-320.png")
+ });
  await page.close();
 }
 async function testAdmin(browser){
@@ -211,6 +286,7 @@ async function testAdmin(browser){
   '<link rel="stylesheet" href="'+BASE+'/tla-theme.css">',
   '<link rel="stylesheet" href="'+BASE+'/tla-v45-premium.css">',
   '<link rel="stylesheet" href="'+BASE+'/tla-v49.css">',
+  '<link rel="stylesheet" href="'+BASE+'/tla-v495-select.css">',
   '<style>body{background:#121027;color:#f6f3ff;font-family:Arial,sans-serif;margin:0;padding:16px}',
   '#admin-panel{max-width:1100px;margin:0 auto}',
   '.event-card{padding:18px;border:1px solid #55436c;border-radius:16px}</style>',
@@ -268,6 +344,7 @@ async function testAdmin(browser){
  await page.addScriptTag({url:BASE+"/tla-v22.js"});
  await page.addScriptTag({url:BASE+"/tla-v42-admin.js"});
  await page.addScriptTag({url:BASE+"/tla-v49-admin.js"});
+ await page.addScriptTag({url:BASE+"/tla-v495-select.js"});
  await page.locator(".v49-overview-panel").first().waitFor({timeout:10000});
  assert.equal(await page.locator(".tla-card-toggle").count(),0);
  assert.equal(await page.locator(".v481-event-toggle").count(),1);
@@ -341,6 +418,51 @@ async function testAdmin(browser){
  await page.waitForFunction(()=>document.querySelector(".v492-neo-state")?.textContent?.includes("0 poses publicadas"));
  assert.equal(await page.evaluate(()=>window.__neoUploads.length),0);
  console.log("Admin ZIP importer: 13 original PNGs uploaded, counted and removed (mock) PASS");
+
+ // The admin uses the same component with category+availability detail, up to 20 groups.
+ await page.evaluate(()=>{
+   const holder=document.createElement("label");
+   holder.textContent="Atribuir vaga — grupo, horário e categoria";
+   const selector=document.createElement("select");
+   selector.required=true;
+   selector.setAttribute("aria-label","Vaga de destino do participante");
+   selector.id="tla-test-admin-group";
+   selector.add(new Option("Selecione uma vaga",""));
+   for(let i=1;i<=20;i++){
+     const hh=String(18+Math.floor((i-1)/3)).padStart(2,"0");
+     const mm=String(((i-1)%3)*20).padStart(2,"0");
+     selector.add(new Option(
+       "Grupo "+i+" · "+hh+":"+mm+" BRT · Sponsor ("+(i===1?"1":"2")+" vaga(s))",
+       JSON.stringify(["mock-round-"+i,"sponsor"])
+     ));
+   }
+   selector.options[10].disabled=true; // Explicitly test an unavailable destination.
+   holder.append(selector);
+   document.querySelector(".event-card").append(holder);
+ });
+ await page.waitForFunction(()=>window.TLA_GROUP_SELECT?.isEnhanced(
+   document.getElementById("tla-test-admin-group")));
+ await page.setViewportSize({width:360,height:900});
+ const adminButton=page.locator("#tla-test-admin-group + .tla-picker-trigger");
+ await adminButton.scrollIntoViewIfNeeded();
+ assert.equal(await adminButton.evaluate(n=>getComputedStyle(n).backgroundColor),"rgb(22, 18, 40)");
+ await adminButton.screenshot({path:path.join(OUT,"v495-admin-picker-closed-mobile.png")});
+ await adminButton.click();
+ const dialog=page.locator(".tla-choice-dialog");
+ await dialog.waitFor({state:"visible"});
+ assert.equal(await dialog.locator('[role="option"]').count(),21);
+ assert.equal(await dialog.locator('[role="option"][aria-disabled="true"]').count(),1);
+ assert.match(await dialog.locator('[role="option"]').nth(1).textContent(),/1 vaga/);
+ await dialog.screenshot({path:path.join(OUT,"v495-admin-picker-open-mobile.png")});
+ await page.keyboard.press("End");
+ await page.keyboard.press("Enter");
+ assert.equal(await page.locator("#tla-test-admin-group").inputValue(),
+  JSON.stringify(["mock-round-20","sponsor"]));
+ assert.equal(await dialog.isVisible(),false);
+ await adminButton.click();
+ await page.setViewportSize({width:1440,height:900});
+ await dialog.screenshot({path:path.join(OUT,"v495-admin-picker-open-desktop.png")});
+ await page.keyboard.press("Escape");
  await page.close();
 }
 (async()=>{
