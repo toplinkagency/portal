@@ -23,16 +23,31 @@
     const eventId = card.dataset.eventId;
     if (!eventId) return;
     card.dataset.v47Waitlist = "1";
-    const details = el("details",undefined,"v47-waitlist-admin");
-    const title = el("summary","Lista de espera","v481-waitlist-button");
+    const details = el("details",undefined,"v47-waitlist-admin v497-waitlist-admin");
+    const title = el("summary","Lista de espera (0)","v481-waitlist-button");
+    const activity=el("span","—","v497-wait-activity");
+    activity.setAttribute("aria-label","Estado da lista de espera");
+    title.append(activity);
+    const setCount=count=>{
+      title.firstChild.textContent="Lista de espera ("+count+")";
+      title.dataset.count=String(count);
+      title.setAttribute("aria-label","Lista de espera · "+count+" participante"+(count===1?"":"s")+
+        " · "+activity.textContent);
+    };
+    const setActivity=enabled=>{
+      activity.textContent=enabled?"Ativa":"Inativa";
+      activity.classList.toggle("v497-active",!!enabled);
+    };
     title.dataset.count="0";
     title.setAttribute("aria-label","Lista de espera · sem pessoas em espera");
     const state = el("p","Aguardando consulta...","v47-waitlist-count");
     state.setAttribute("role","status");
     const entries = el("div",undefined,"v47-waitlist-entries");
     const toolbar = el("div",undefined,"v471-waitlist-tools");
-    const csvButton=el("button","Exportar CSV","v471-export-csv");
-    const whatsappButton=el("button","Copiar para WhatsApp","v471-whatsapp");
+    const csvButton=el("button","↓ CSV","secondary v471-export-csv");
+    csvButton.setAttribute("aria-label","Exportar lista de espera CSV");
+    const whatsappButton=el("button","⧉ WhatsApp","secondary v471-whatsapp");
+    whatsappButton.setAttribute("aria-label","Copiar lista de espera para WhatsApp");
     csvButton.type=whatsappButton.type="button";
     csvButton.disabled=whatsappButton.disabled=true;
     const exportStatus=el("p","","v471-export-status");
@@ -64,8 +79,8 @@
       .then(({data,error})=>{
         if(!error&&data){
           const count=Number(data.waiting_count||0);
-          title.dataset.count=String(count);
-          title.setAttribute("aria-label","Lista de espera · "+count+" pessoa(s)");
+          setActivity(data.enabled===true);
+          setCount(count);
         }
       }).catch(()=>{});
 
@@ -92,52 +107,74 @@
           throw slotsError||new Error("Não foi possível consultar vagas.");
         rowsCache=data;
         csvButton.disabled=whatsappButton.disabled=data.length===0;
-        title.dataset.count=String(data.length);
-        title.setAttribute("aria-label","Lista de espera · "+data.length+" pessoa(s)");
-        state.textContent="Estado: "+(settings.enabled?"ATIVA":"DESATIVADA")+
-          " · "+data.length+" pessoa(s) em espera · prioridade TLA/Sponsor, depois Público";
+        setActivity(settings.enabled===true);
+        setCount(data.length);
+        state.textContent="Prioridade: TLA e Sponsor, depois Público";
         entries.replaceChildren();
         if(data.length===0) {
           entries.append(el("p","Ainda não há inscritos na lista de espera."));
           return;
         }
         for(const participant of data) {
-          const line=el("article",undefined,"v47-waitlist-entry");
-          line.append(el("strong","#"+participant.queue_rank+" · "+participant.name));
-          const label={tla:"TLA",sponsor:"Sponsor",public:"Público"};
-          line.append(el("p","Categoria declarada: "+
-            (label[participant.declared_category]||"Público")+
-            " · Ordem original #"+participant.position));
-          const group=participant.preferred_group
+          const line=el("article",undefined,"v47-waitlist-entry v497-wait-entry");
+          const categoryNames={tla:"TLA",sponsor:"Sponsor",public:"Público"};
+          const header=el("div",undefined,"v497-wait-identity");
+          const participantName=el("strong","#"+participant.queue_rank+" · "+participant.name);
+          const category=el("span",
+            categoryNames[participant.declared_category]||"Público",
+            "v497-wait-category v497-wait-cat-"+participant.declared_category);
+          header.append(participantName,category);
+          const created=new Intl.DateTimeFormat("pt-BR",{
+            timeZone:"America/Sao_Paulo",dateStyle:"short",timeStyle:"short"
+          }).format(new Date(participant.created_at));
+          const info=el("p","ID "+participant.poppo_id+
+            " · Ordem original #"+participant.position+" · "+created,"v497-wait-info");
+          const preferred=participant.preferred_group
             ? "Grupo "+participant.preferred_group+" · "+timeBR(participant.preferred_time)
             : "Sem preferência de grupo";
-          line.append(el("p","ID Poppo: "+participant.poppo_id+
-            " · Preferência: "+group));
-          line.append(el("p","Inscrito: "+new Intl.DateTimeFormat("pt-BR",{
-            timeZone:"America/Sao_Paulo",dateStyle:"short",timeStyle:"short"
-          }).format(new Date(participant.created_at))));
-          if(participant.flagged)line.append(el("p","⚠️ Inscrição sinalizada para revisão"));
+          const preference=el("p","Preferência: "+preferred,"v497-wait-preference");
+          line.append(header,info,preference);
+          if(participant.flagged){
+            const flag=el("p","⚠️ Inscrição sinalizada para revisão","v497-wait-flag");
+            line.append(flag);
+          }
           const slotOptions=destinations.filter(slot=>Number(slot.available)>0);
           const assign=el("button","Atribuir vaga","v471-assign-button");
-          assign.type="button";
+          assign.type="button";assign.disabled=true;
           const destination=el("select");
+          destination.required=true;
           destination.setAttribute("aria-label","Vaga de destino de "+participant.name);
-          const categoryNames={tla:"TLA",sponsor:"Sponsor",public:"Público"};
+          destination.add(new Option("Selecionar vaga",""));
           for(const slot of slotOptions){
+            const count=Number(slot.available);
             destination.add(new Option(
               "Grupo "+slot.round_number+" · "+timeBR(slot.start_time)+
               " · "+(categoryNames[slot.category]||slot.category)+
-              " ("+slot.available+" vaga(s))",
+              " · "+count+" "+(count===1?"vaga":"vagas"),
               JSON.stringify([slot.round_id,slot.category])
             ));
           }
-          if(!slotOptions.length) {
-            destination.add(new Option("Sem vagas disponíveis",""));
+          if(!slotOptions.length){
+            destination.options[0].textContent="Sem vagas disponíveis";
             destination.disabled=true;
-            assign.disabled=true;
           }
+          destination.value="";
+          let pending=false;
+          const actions=el("div",undefined,"v497-wait-actions");
+          const remove=el("button","🗑","secondary v47-waitlist-remove v497-wait-remove");
+          remove.type="button";
+          remove.title="Remover da lista";
+          remove.setAttribute("aria-label","Remover "+participant.name+" da lista de espera");
+          const changeBusy=value=>{
+            pending=value;
+            destination.disabled=value||!slotOptions.length;
+            assign.disabled=value||!destination.value;
+            remove.disabled=value;
+            actions.classList.toggle("v497-pending",value);
+          };
+          destination.addEventListener("change",()=>{if(!pending)assign.disabled=!destination.value;});
           assign.addEventListener("click",async()=>{
-            if(!destination.value)return;
+            if(pending||!destination.value)return;
             let selected;
             try{selected=JSON.parse(destination.value);}catch{return;}
             const reason=prompt(
@@ -158,7 +195,7 @@
               " · "+categoryNames[slot.category]+
               "\nA posição original e a decisão serão auditadas."
             ))return;
-            assign.disabled=true;
+            changeBusy(true);
             state.textContent="A atribuir vaga...";
             try{
               const {data:result,error:promotionError}=await supabase.rpc(
@@ -174,38 +211,38 @@
               await refresh();
             }catch(error){
               state.textContent=error?.message||"Falha ao atribuir a vaga.";
-              assign.disabled=false;
+              changeBusy(false);
             }
           });
-          const assignControls=el("div",undefined,"v471-assign-controls");
-          assignControls.append(destination,assign);
-          line.append(assignControls);
-          const remove=el("button","Remover da lista","v47-waitlist-remove");
-          remove.type="button";
           remove.addEventListener("click",async()=>{
-            const reason=prompt("Motivo da remoção de "+
-              participant.name+" (#"+participant.position+") — mínimo 5 caracteres:");
+            if(pending)return;
+            if(!confirm("Remover "+participant.name+" da lista de espera?\n"+
+              "A posição #"+participant.position+" ficará no histórico e não será reutilizada."))return;
+            const reason=prompt("Motivo administrativo da remoção de "+
+              participant.name+" — mínimo 5 caracteres:");
             if(reason===null)return;
             if(reason.trim().length<5||reason.trim().length>500){
               state.textContent="Indique um motivo entre 5 e 500 caracteres.";return;
             }
-            if(!confirm("Remover "+participant.name+" da lista de espera?\n"+
-              "A posição #"+participant.position+" ficará no histórico e não será reutilizada."))return;
-            remove.disabled=true;
-            const {data:result,error:removeError}=await supabase.rpc(
-              "tla_v47_remove_waitlist",{
-                p_waitlist_id:participant.id,p_reason:reason.trim()
-              }
-            );
-            if(removeError||result?.success!==true){
-              state.textContent=removeError?.message||"Remoção não confirmada.";
-              remove.disabled=false;
-            }else {
+            changeBusy(true);
+            state.textContent="A remover participante da lista...";
+            try{
+              const {data:result,error:removeError}=await supabase.rpc(
+                "tla_v47_remove_waitlist",{
+                  p_waitlist_id:participant.id,p_reason:reason.trim()
+                }
+              );
+              if(removeError||result?.success!==true)throw removeError||
+                new Error("Remoção não confirmada.");
               busy=false;
               await refresh();
+            }catch(error){
+              state.textContent=error?.message||"Remoção não confirmada.";
+              changeBusy(false);
             }
           });
-          line.append(remove);
+          actions.append(destination,assign,remove);
+          line.append(actions);
           entries.append(line);
         }
       } catch(error) {
