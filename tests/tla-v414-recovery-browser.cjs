@@ -43,7 +43,7 @@ const markup='<!doctype html><html lang="pt-PT"><head><meta name="viewport" cont
   await section.locator(":scope > summary").click();
   await page.waitForFunction(()=>document.querySelector("#v411-recovery-state")?.textContent.includes("Sem backup válido"),
     null,{timeout:5000});
-  assert.match(await page.locator("#v411-last-backup").textContent(),/Nenhum arquivo confirmado/);
+  assert.match(await page.locator("#v411-last-backup").textContent(),/Nenhum arquivo (?:encriptado )?confirmado/);
   assert.match(await page.locator("#v411-size-estimate").textContent(),/MB/);
   assert.equal(await page.locator("a#v411-workflow-link").getAttribute("href"),
     "https://github.com/toplinkagency/portal/actions/workflows/tla-disaster-backup.yml");
