@@ -51,6 +51,8 @@ jobs:
         run: node tests/tla-v498-browser.cjs
       - name: V4.10.0 mobile, banner and Super Admin capacity QA
         run: node tests/tla-v410-browser.cjs
+      - name: V4.10.1 public registration accordion and responsive QA
+        run: node tests/tla-v411-browser.cjs
       - name: Preserve visual QA screenshots
         uses: actions/upload-artifact@v4
         if: always()
@@ -63,5 +65,6 @@ jobs:
             test-results/v498*.png
             test-results/v499*.png
             test-results/v410*.png
+            test-results/v411*.png
           retention-days: 7
           if-no-files-found: ignore

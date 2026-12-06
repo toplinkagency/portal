@@ -15,7 +15,8 @@
     return node;
   };
   let eventData=null, widgetId=null, token="",verifiedAt=0,scriptTask=null;
-  let receiptEvent=null;
+  let receiptEvent=null, lastWaitlistEventId=null;
+  const peopleInQueue=count=>count+" "+(count===1?"pessoa na fila":"pessoas na fila");
   const widget=()=>window.turnstile;
   function message(text,kind="neutral"){
     const node=$("v47-waitlist-message");
@@ -193,7 +194,7 @@
         receipt.append(el("p","Guarde esta confirmação. A entrada não garante vaga no evento."));
         details.open=false;
         details.hidden=true;
-        state.textContent=data.waiting_count+" pessoa(s) na fila";
+        state.textContent=peopleInQueue(Number(data.waiting_count)||0);
         receipt.scrollIntoView({behavior:"smooth",block:"center"});
       }catch(error){
         message(error.message||"Erro ao entrar na lista de espera.","error");
@@ -236,8 +237,8 @@
       )
     );
     const message=anyAvailable
-      ?"🟡 Entrada antecipada aberta · "+count+" pessoa(s) na fila"
-      :"🔴 VAGAS ESGOTADAS · "+count+" pessoa(s) na fila";
+      ?"🟡 Entrada antecipada aberta · "+peopleInQueue(count)
+      :"🔴 VAGAS ESGOTADAS · "+peopleInQueue(count);
     $("v47-waitlist-overview").textContent=availableCategories.length
       ?message
       :"Nenhuma categoria com vagas configuradas neste evento.";
@@ -257,12 +258,18 @@
     if([...group.options].some(option=>option.value===previous))group.value=previous;
     const rules=$("event-rules");
     const registration=$("registration-panel");
-    if(rules&&registration){rules.after(area);area.after(registration);}
+    if(rules&&registration){
+      if(rules.nextElementSibling!==area)rules.after(area);
+      if(area.nextElementSibling!==registration)area.after(registration);
+    }
     const details=$("v47-waitlist-details");
+    const changedEvent=lastWaitlistEventId!==event.id;
+    lastWaitlistEventId=event.id;
     if(receiptEvent!==event.id){
       $("v47-waitlist-receipt").hidden=true;
       details.hidden=false;
-      details.open=false;
+      // Preserve an open waitlist form and CAPTCHA during availability refresh.
+      if(changedEvent)details.open=false;
     }
   }
   window.TLA_V47_WAITLIST=Object.freeze({update});

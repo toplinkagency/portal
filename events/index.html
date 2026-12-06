@@ -2,8 +2,8 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta name="tla-build-id" content="source-4.10.0">
-  <meta name="tla-app-version" content="4.10.0">
+  <meta name="tla-build-id" content="source-4.10.1">
+  <meta name="tla-app-version" content="4.10.1">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#080d19">
@@ -562,21 +562,22 @@
 
   </style>
 
-<link rel="stylesheet" href="./tla-theme.css?v=4.10.0">
-<link rel="stylesheet" href="./tla-v2-1.css?v=4.10.0">
-<link rel="stylesheet" href="./tla-v22.css?v=4.10.0">
+<link rel="stylesheet" href="./tla-theme.css?v=4.10.1">
+<link rel="stylesheet" href="./tla-v2-1.css?v=4.10.1">
+<link rel="stylesheet" href="./tla-v22.css?v=4.10.1">
 
 
-<link rel="stylesheet" href="./tla-v2-1.css?v=4.10.0">
-        <link rel="stylesheet" href="./tla-v42-compact.css?v=4.10.0">
-  <link rel="stylesheet" href="./tla-v45-premium.css?v=4.10.0">
-  <link rel="stylesheet" href="./tla-v47.css?v=4.10.0">
-  <link rel="stylesheet" href="./tla-v471.css?v=4.10.0">
-  <link rel="stylesheet" href="./tla-v49.css?v=4.10.0">
-  <link rel="stylesheet" href="./tla-v494-responsive.css?v=4.10.0">
-  <link rel="stylesheet" href="./tla-v494-update.css?v=4.10.0">
-  <link rel="stylesheet" href="./tla-v495-select.css?v=4.10.0">
-  <link rel="stylesheet" href="./tla-v498-layout.css?v=4.10.0">
+<link rel="stylesheet" href="./tla-v2-1.css?v=4.10.1">
+        <link rel="stylesheet" href="./tla-v42-compact.css?v=4.10.1">
+  <link rel="stylesheet" href="./tla-v45-premium.css?v=4.10.1">
+  <link rel="stylesheet" href="./tla-v47.css?v=4.10.1">
+  <link rel="stylesheet" href="./tla-v471.css?v=4.10.1">
+  <link rel="stylesheet" href="./tla-v49.css?v=4.10.1">
+  <link rel="stylesheet" href="./tla-v494-responsive.css?v=4.10.1">
+  <link rel="stylesheet" href="./tla-v494-update.css?v=4.10.1">
+  <link rel="stylesheet" href="./tla-v495-select.css?v=4.10.1">
+  <link rel="stylesheet" href="./tla-v498-layout.css?v=4.10.1">
+  <link rel="stylesheet" href="./tla-v411-registration.css?v=4.10.1">
 </head>
 <body>
  
@@ -717,14 +718,19 @@
 
 <section id="v47-waitlist-section" hidden aria-label="Lista de espera"></section>
 
-<section
-  id="registration-panel"
-  class="card"
-  style="margin-bottom: 48px;"
->
-  <div class="section-heading">
-    <h2>Inscrição no evento</h2>
+<section id="registration-panel" class="card v411-registration-card"
+  aria-labelledby="v411-registration-title">
+  <div class="section-heading v411-registration-heading">
+    <h2 id="v411-registration-title"><span class="v411-registration-icon" aria-hidden="true">✦</span> Inscrição no evento</h2>
+    <span id="v411-registration-status" role="status" aria-live="polite">A verificar inscrições</span>
   </div>
+  <p id="v411-registration-description">Consulte as vagas disponíveis antes de se inscrever.</p>
+  <button id="v411-registration-open" class="v411-registration-cta" type="button"
+    aria-controls="v411-registration-body" aria-expanded="false" disabled>Quero inscrever agora!</button>
+  <div id="v411-registration-body" hidden>
+    <button id="v411-registration-close" type="button"
+      aria-controls="v411-registration-body" aria-expanded="true">Recolher formulário</button>
+    <p id="v411-registration-change" role="status" aria-live="polite" hidden></p>
 
   <form id="registration-form">
 
@@ -1033,6 +1039,7 @@ cursor: not-allowed;
 </div>
 
   
+</div><!-- /v411-registration-body -->
 </section>
 
 
@@ -1045,12 +1052,13 @@ cursor: not-allowed;
     </div>
   </footer>
 
-  <script src="./tla-v42-public.js?v=4.10.0"></script>
-  <script src="./tla-v47-waitlist.js?v=4.10.0"></script>
-  <script src="./tla-turnstile.js?v=4.10.0" defer></script>
-  <script src="./tla-v49-neo.js?v=4.10.0" defer></script>
-  <script src="./tla-v493-showcase.js?v=4.10.0" defer></script>
-  <script src="./tla-v498-layout.js?v=4.10.0" defer></script>
+  <script src="./tla-v42-public.js?v=4.10.1"></script>
+  <script src="./tla-v411-registration.js?v=4.10.1"></script>
+  <script src="./tla-v47-waitlist.js?v=4.10.1"></script>
+  <script src="./tla-turnstile.js?v=4.10.1" defer></script>
+  <script src="./tla-v49-neo.js?v=4.10.1" defer></script>
+  <script src="./tla-v493-showcase.js?v=4.10.1" defer></script>
+  <script src="./tla-v498-layout.js?v=4.10.1" defer></script>
   <script>
     "use strict";
 
@@ -1344,7 +1352,7 @@ function updateRegistrationRounds(event) {
     const label = "Grupo " + round.number + " · " +
       formatGroupTime(round.start_time,event.timezone) + " · " +
       (canRegister
-        ? available + " vaga(s) livres"
+        ? available + (available===1 ? " vaga livre" : " vagas livres")
         : (available < 1 ? "LOTADO" : "INSCRIÇÕES FECHADAS"));
     const option = new Option(label, round.id);
     option.disabled = !canRegister;
@@ -1381,6 +1389,7 @@ function updateRegistrationCategories(event) {
   updateRegistrationRounds(event);
 }
     function renderEvent(event) {
+      const previousRegistration=window.TLA_V411_REGISTRATION.capture(event);
       currentEvent = event;
       
   const notice = document.querySelector("aside.notice");
@@ -1515,6 +1524,7 @@ if (
 
       window.TLA_V42_PUBLIC.update(event);
       window.TLA_V47_WAITLIST.update(event);
+      window.TLA_V411_REGISTRATION.update(event,previousRegistration);
       $("content").hidden = false;
     }
 
@@ -2183,7 +2193,7 @@ if (slug) {
 
   </script>
 
-<script src="./tla-v495-select.js?v=4.10.0" defer></script>
-<script src="./tla-v494-update.js?v=4.10.0" defer></script>
+<script src="./tla-v495-select.js?v=4.10.1" defer></script>
+<script src="./tla-v494-update.js?v=4.10.1" defer></script>
 </body>
 </html>

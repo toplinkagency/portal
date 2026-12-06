@@ -274,8 +274,8 @@ jobs:
           assert.match(page,/Nome \(Poppo Live\)/);
           assert.match(page,/Selecione o grupo/);
           assert.match(page,/Na sua região[ :·]/);
-          assert.match(publicJS,/notice\.after\(prizeSection\)/);
-          assert.match(publicJS,/\(prizeSection\|\|notice\)\.after\(groupsSection\)/);
+          assert.match(publicJS,/placeAfter\(notice,prizeSection\)/);
+          assert.match(publicJS,/placeAfter\(prizeSection\|\|notice,groupsSection\)/);
           for(const [name,source] of [
             ["admin",admin],["recovery",reset],["create",create],["first",first]
           ]) {
@@ -332,3 +332,8 @@ jobs:
           node --check events/tla-v410-admin-layout.js
           node --check events/tla-v410-capacity.js
           node tests/tla-v410.test.cjs
+
+      - name: Validate V4.10.1 public registration disclosure and waitlist
+        run: |
+          node --check events/tla-v411-registration.js
+          node tests/tla-v411.test.cjs

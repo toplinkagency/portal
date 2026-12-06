@@ -35,8 +35,8 @@ const groupPos=publicPage.indexOf("<h2>Grupos e disponibilidade</h2>");
 assert.ok(prizePos>0&&prizePos<groupPos);
 assert.match(publicPage,/addDetail\(prizes, "Prêmios", event\.prizes\)/);
 assert.match(publicLayout,/const prizeSection=\$\("event-prizes"\)/);
-assert.match(publicLayout,/notice\.after\(prizeSection\)/);
-assert.match(publicLayout,/\(prizeSection\|\|notice\)\.after\(groupsSection\)/);
+assert.match(publicLayout,/placeAfter\(notice,prizeSection\)/);
+assert.match(publicLayout,/placeAfter\(prizeSection\|\|notice,groupsSection\)/);
 
 // Waitlist: one prominent CTA and a clear full status, avoiding repetitive copy.
 assert.match(css,/border:2px solid #e6b961!important/);
