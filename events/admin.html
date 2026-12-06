@@ -566,15 +566,18 @@
       </div>
     </dl>
     <div class="v411-recovery-actions">
+      <a id="v416-download-latest" href="#" target="_blank" rel="noopener noreferrer" hidden
+         aria-label="Descarregar o último backup encriptado em ZIP">Descarregar último backup</a>
       <a id="v411-workflow-link" href="https://github.com/toplinkagency/portal/actions/workflows/tla-disaster-backup.yml"
-         target="_blank" rel="noopener noreferrer">Executar / descarregar backup no GitHub</a>
+         target="_blank" rel="noopener noreferrer">Criar novo backup no GitHub</a>
       <button id="v411-recovery-refresh" type="button" class="secondary">Atualizar estado</button>
     </div>
+    <p class="v416-download-note">A transferência do último backup abre o ficheiro do GitHub diretamente, sem procurar a execução ou o artefacto. Pode ser necessário iniciar sessão no GitHub. Não cria uma cópia nova.</p>
     <details class="v415-backup-help">
       <summary>Primeira configuração e instruções de backup</summary>
       <ol>
         <li><a href="https://github.com/toplinkagency/portal/settings/secrets/actions" target="_blank" rel="noopener noreferrer">Abrir os segredos do GitHub</a> e adicionar, uma única vez: <code>TLA_BACKUP_DB_URL</code>, <code>TLA_BACKUP_SUPABASE_URL</code>, <code>TLA_BACKUP_SERVICE_ROLE_KEY</code> e <code>TLA_BACKUP_PASSPHRASE</code>. Nunca partilhar os valores ou colocar segredos no portal público.</li>
-        <li>Abrir «Executar / descarregar backup», clicar em <strong>Run workflow</strong>, selecionar <strong>main</strong> e executar. A falta de configuração passa a produzir uma falha vermelha, sem criar um backup fictício.</li>
+        <li>Para guardar uma cópia existente, usar <strong>Descarregar último backup</strong>. O GitHub pode pedir autenticação. Para gerar uma cópia nova, abrir <strong>Criar novo backup no GitHub</strong>, escolher <strong>Run workflow → main</strong> e executar.</li>
         <li>Na execução concluída com êxito, procurar <strong>Artifacts</strong>, descarregar o ficheiro ZIP e extrair <code>.tla.enc</code> e <code>.sha256</code>. Guardar a palavra-passe de encriptação num local seguro separado.</li>
         <li>Utilizar «Verificar cópia local» abaixo. Esta verificação confirma o hash, não substitui um ensaio de recuperação num Supabase isolado.</li>
       </ol>
