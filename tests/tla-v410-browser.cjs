@@ -100,9 +100,23 @@ const fixture='<!doctype html><html lang="pt-PT"><head>'+
     "tla-v49-admin.js","tla-v410-capacity.js"]){
     await page.addScriptTag({url:BASE+"/"+name});
   }
+  await page.waitForTimeout(350);
+  console.log("V410 initialization diagnostic",JSON.stringify(await page.evaluate(()=>({
+    url:location.href,
+    secure:window.isSecureContext,
+    body:document.body?.className,
+    events:!!document.querySelector("#admin-events"),
+    banner:!!document.querySelector(".v410-banner-body"),
+    groups:document.querySelectorAll(".v498-group-item").length,
+    capacity:document.querySelector("#v410-capacity-summary-state")?.textContent,
+    capacityStatus:document.querySelector("#v410-capacity-status")?.textContent,
+    scriptLoaded:!!window.TLA_V410_CAPACITY,
+    role:document.querySelector("#admin-role")?.textContent
+  }))));
   await page.waitForFunction(()=>document.querySelector(".v410-banner-body")&&
     document.querySelectorAll(".v498-group-item").length===4&&
-    document.querySelector("#v410-capacity-summary-state")?.textContent.includes("Normal"));
+    document.querySelector("#v410-capacity-summary-state")?.textContent.includes("Normal"),
+    null,{timeout:4000});
   await page.locator(".v49-admin-media").evaluate(n=>n.open=true);
   await page.waitForFunction(()=>document.querySelector(".v49-admin-media .v49-media-message")?.textContent.includes("Ainda não existe"));
   const count=await page.locator(".v498-bulk-block").count();
