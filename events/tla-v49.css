@@ -224,8 +224,8 @@
  #content .v45-group{grid-template-columns:minmax(200px,.55fr) minmax(0,2.3fr)}
 }
 @media(max-width:850px){
- #content .v45-group{grid-template-columns:1fr;grid-template-areas:"head" "time" "categories";gap:12px}
- #content .v45-group .round-time{grid-area:time;align-self:start}
+ #content .v45-group{grid-template-columns:minmax(0,1fr);gap:12px}
+ #content .v45-group .round-time{align-self:start}
  #content .v45-group .v45-category{min-height:170px}
  .tla-neo-crop--hero.tla-v49-mascot{right:0;width:170px;height:210px}
  .hero:has(.tla-v49-mascot){padding-right:135px}
@@ -252,8 +252,7 @@
  #admin-panel .v49-media-actions button{flex:1 1 auto}
 }
 @media(max-width:365px){
- #content .v45-group .categories{grid-template-columns:repeat(2,minmax(0,1fr))}
- #content .v45-group .v45-category{min-height:170px}
+ #content .v45-group .categories{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 @media(prefers-reduced-motion:reduce){
  .catalog-card .catalog-action{transition:none}
