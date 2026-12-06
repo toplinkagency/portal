@@ -332,3 +332,8 @@ jobs:
           node --check events/tla-v410-admin-layout.js
           node --check events/tla-v410-capacity.js
           node tests/tla-v410.test.cjs
+
+      - name: Validate V4.10.1 public registration disclosure and waitlist
+        run: |
+          node --check events/tla-v411-registration.js
+          node tests/tla-v411.test.cjs

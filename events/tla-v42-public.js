@@ -115,11 +115,16 @@
     const prizeSection=$("event-prizes");
     const ruleBox=$("event-rules");
     if (stats) {
-      stats.after(notice);
-      if (prizeSection) notice.after(prizeSection);
-      if (groupsSection) (prizeSection||notice).after(groupsSection);
-      if (ruleBox) (groupsSection||prizeSection||notice).after(ruleBox);
-      (ruleBox||groupsSection||prizeSection||notice).after(panel);
+      // Preserve focus and scroll when the same snapshot refreshes. Moving an
+      // already-positioned registration form can interrupt keyboard input.
+      const placeAfter=(anchor,node)=>{
+        if(anchor&&node&&anchor.nextElementSibling!==node)anchor.after(node);
+      };
+      placeAfter(stats,notice);
+      placeAfter(notice,prizeSection);
+      placeAfter(prizeSection||notice,groupsSection);
+      placeAfter(groupsSection||prizeSection||notice,ruleBox);
+      placeAfter(ruleBox||groupsSection||prizeSection||notice,panel);
     }
     const groupList=$("rounds");
     if (groupList) {
