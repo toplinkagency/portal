@@ -1,4 +1,4 @@
-name: TLA Events V4.9 Browser Layout QA
+name: TLA Events V4.9–4.9.5 Browser Layout QA
 
 on:
   push:
