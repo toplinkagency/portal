@@ -175,6 +175,21 @@ body.admin-page .tla-ds-chevron{
 }
 #admin-panel .v415-backup-help a{color:var(--tla-ds-gold)}
 #admin-panel .v415-backup-help code{overflow-wrap:anywhere;white-space:normal}
+/* Native fieldset's default min-content sizing exceeded 320px by 13px.
+   Allow file inputs to shrink instead of hiding content with overflow:hidden. */
+#admin-panel #v411-recovery-panel .v411-file-check{
+ min-inline-size:0;
+ width:100%;
+ max-width:100%;
+ box-sizing:border-box;
+}
+#admin-panel #v411-recovery-panel .v411-file-check input[type=file]{
+ min-width:0;
+ width:100%;
+ max-width:100%;
+ box-sizing:border-box;
+}
+
 #admin-panel .v415-backup-help>summary:focus-visible{outline:3px solid var(--tla-ds-gold);outline-offset:3px}
 /* Smaller native disclosures keep functionality and keyboard interaction intact. */
 body.admin-page .tla-ds-subaccordion>summary.tla-ds-sub-summary{
