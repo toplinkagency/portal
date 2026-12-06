@@ -38,6 +38,7 @@ jobs:
           node --check tools/disaster-recovery/storage.cjs
           node --check tools/disaster-recovery/archive.cjs
           node --check tools/disaster-recovery/run.cjs
+          node --check tools/disaster-recovery/restore-storage.cjs
           node --check events/tla-v411-recovery.js
       - name: Unit tests — authenticated archives and malicious files
         run: node --test tests/tla-v411-recovery.test.cjs
