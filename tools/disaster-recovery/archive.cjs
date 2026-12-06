@@ -10,7 +10,7 @@ const { encryptFile, decryptFile, sha256 } = require("./crypto.cjs");
 
 const REQUIRED = [
   "database/roles.sql", "database/schema.sql", "database/data.sql",
-  "repository/source.tar", "storage/buckets.json",
+  "repository/source.tar", "repository/full-history.bundle", "storage/buckets.json",
 ];
 
 function filesUnder(dir, prefix = "") {
