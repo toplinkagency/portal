@@ -576,6 +576,7 @@
   <link rel="stylesheet" href="./tla-v494-responsive.css">
   <link rel="stylesheet" href="./tla-v494-update.css">
   <link rel="stylesheet" href="./tla-v495-select.css">
+  <link rel="stylesheet" href="./tla-v498-layout.css">
 </head>
 <body>
  
@@ -1049,6 +1050,7 @@ cursor: not-allowed;
   <script src="./tla-turnstile.js" defer></script>
   <script src="./tla-v49-neo.js" defer></script>
   <script src="./tla-v493-showcase.js" defer></script>
+  <script src="./tla-v498-layout.js" defer></script>
   <script>
     "use strict";
 
@@ -2022,8 +2024,10 @@ async function loadCatalog({silent=false}={}) {
     window.TLA_V493_CATALOG=events;
     document.dispatchEvent(new CustomEvent("tla:v493-catalog",{detail:{events}}));
     for (const event of events) {
-      const card = document.createElement("article");
+      const card = document.createElement("a");
       card.className = "catalog-card";
+      card.href = "./?slug=" + encodeURIComponent(event.slug);
+      card.setAttribute("aria-label","Abrir evento: "+(event.name||"Evento TLA"));
 
       const state = document.createElement("span");
       const canRegister=event.status==="open" && event.registration_enabled===true;
@@ -2072,12 +2076,9 @@ async function loadCatalog({silent=false}={}) {
             Number(event.waitlist_count||0)+" em espera)"
           : "Vagas públicas esgotadas";
 
-      const link = document.createElement("a");
+      const link = document.createElement("span");
       link.className = "catalog-action";
-      link.setAttribute("aria-label","Abrir "+(event.name||"evento TLA")+
-        " · "+(Number(event.public_available||0))+" vagas públicas livres");
-      link.href =
-        "./?slug=" + encodeURIComponent(event.slug);
+      link.setAttribute("aria-hidden","true");
       link.textContent = Number(event.public_available||0)<1 &&
         event.waitlist_enabled === true
           ? "Entrar na lista de espera"
