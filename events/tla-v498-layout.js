@@ -188,6 +188,21 @@ function applyFilters(){
  const eventsLabel=eventsSummary?.querySelector(":scope > .tla-ds-title");
  set(eventsLabel||eventsSummary,
    "Gestão de eventos ("+(events?.querySelectorAll(":scope > .event-card[data-event-id]").length||0)+")");
+}
+function admin(){
+ const events=$("admin-events"),accounts=$("accounts-list");
+ if(!events)return;
+ filters();
+ let pending=false;
+ const paint=()=>{
+   pending=false;
+   for(const item of accounts?.querySelectorAll(":scope > article[data-account-id]")||[])account(item);
+   for(const item of events.querySelectorAll(":scope > article[data-event-id]")){
+     eventCard(item);quick(item);
+   }
+   for(const header of document.querySelectorAll(".v491-overview-summary-title"))
+     set(header,"Resumo de ocupação");
+   applyFilters();
  };
  const schedule=()=>{if(!pending){pending=true;queueMicrotask(paint)}};
  const observer=new MutationObserver(schedule);
