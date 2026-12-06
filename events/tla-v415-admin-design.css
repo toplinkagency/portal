@@ -263,6 +263,12 @@ body.admin-page>header .v47-topnav :is(button,a,summary):focus-visible{
  outline:3px solid var(--tla-ds-gold);outline-offset:3px;
 }
 body.admin-page>header #admin-profile-menu[hidden]{display:none!important}
+/* The fixed-position profile dropdown must not contribute to mobile overflow
+   while the native details element is closed. */
+body.admin-page>header #admin-profile-menu:not([open])>.v47-profile-dropdown{
+ display:none!important;
+}
+
 body.admin-page>header .v47-profile-dropdown{box-shadow:0 12px 36px #06020bcc}
 #tla-ds-mobile-tools{display:none}
 @media(max-width:1100px){
