@@ -42,6 +42,7 @@
  }
  async function refreshNow(confirmUnsafe=false){
    if(refreshBusy||!active())return;
+   if(!confirmUnsafe&&busy())return;
    if(confirmUnsafe&&busy()&&!confirm(
      "Existem dados em edição ou eventos abertos. Atualizar a gestão poderá recolher os painéis. Pretende continuar?"
    ))return;
@@ -50,7 +51,11 @@
    try{
      if(typeof window.loadAdminEvents!=="function")return;
      await window.loadAdminEvents();
-     changed=false;notice.hidden=true;
+     if(changed){
+       notice.hidden=false;
+       $("v497-admin-data-label").textContent=
+         "Não foi possível confirmar a atualização. Utilize Atualizar gestão.";
+     }else notice.hidden=true;
    }catch(error){
      notice.hidden=false;
      $("v497-admin-data-label").textContent=
