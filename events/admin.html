@@ -362,6 +362,7 @@
   <link rel="stylesheet" href="./tla-v494-update.css">
   <link rel="stylesheet" href="./tla-v495-select.css">
   <link rel="stylesheet" href="./tla-v496-admin.css">
+  <link rel="stylesheet" href="./tla-v497-admin.css">
 </head>
 
 
@@ -1688,7 +1689,8 @@ function addParticipantTools(
   registrations,
   eventSlug,
   reload,
-  eventTitle
+  eventTitle,
+  saved
 ) {
   const cards = [
     ...area.querySelectorAll("article.round-row")
@@ -1751,35 +1753,60 @@ function addParticipantTools(
   const refresh = document.createElement("button");
   refresh.type = "button";
   refresh.className = "secondary";
-  refresh.textContent = "Atualizar lista";
+  refresh.textContent = "↻ Atualizar";
+  refresh.setAttribute("aria-label","Atualizar participantes");
 
   const exportButton = document.createElement("button");
   exportButton.type = "button";
-  exportButton.textContent = "Exportar CSV";
+  exportButton.textContent = "↓ CSV";
+  exportButton.setAttribute("aria-label","Exportar participantes CSV");
   const whatsappButton = document.createElement("button");
   whatsappButton.type = "button";
   whatsappButton.className = "secondary v471-whatsapp";
-  whatsappButton.textContent = "Copiar para WhatsApp";
+  whatsappButton.textContent = "⧉ WhatsApp";
+  whatsappButton.setAttribute("aria-label","Copiar participantes para WhatsApp");
   whatsappButton.title = "Copia apenas os participantes confirmados, respeitando os filtros.";
 
   const counter = document.createElement("p");
   counter.className = "participant-count";
   counter.setAttribute("role", "status");
 
-  toolbar.append(
-    search,
-    category,
-    status,
-    groupFilter,
-    refresh,
-    exportButton,
-    whatsappButton
-  );
+  const filterToggle=document.createElement("button");
+  filterToggle.type="button";
+  filterToggle.className="secondary v497-filter-toggle";
+  filterToggle.textContent="Filtros";
+  const filterGrid=document.createElement("div");
+  filterGrid.className="v497-filter-grid";
+  filterGrid.id="v497-filter-"+eventSlug.replace(/[^\w-]/g,"-");
+  filterToggle.setAttribute("aria-controls",filterGrid.id);
+  filterToggle.setAttribute("aria-expanded","false");
+  const clear=document.createElement("button");
+  clear.type="button";clear.className="secondary v497-clear-filters";
+  clear.textContent="Limpar filtros";
+  filterGrid.append(category,status,groupFilter,clear);
+  const buttons=document.createElement("div");
+  buttons.className="v497-toolbar-actions";
+  buttons.append(refresh,exportButton,whatsappButton);
+  toolbar.classList.add("v497-participant-toolbar");
+  toolbar.append(search,filterToggle,filterGrid,counter,buttons);
 
   const firstCard = cards[0] || null;
-
   area.insertBefore(toolbar, firstCard);
-  area.insertBefore(counter, firstCard);
+  if(saved){
+    search.value=saved.search||"";
+    if([...category.options].some(o=>o.value===saved.category))
+      category.value=saved.category;
+    if([...status.options].some(o=>o.value===saved.status))
+      status.value=saved.status;
+    if([...groupFilter.options].some(o=>o.value===saved.group))
+      groupFilter.value=saved.group;
+  }
+  let filterOpen=false;
+  filterToggle.addEventListener("click",()=>{
+    filterOpen=!filterOpen;
+    toolbar.classList.toggle("v497-filters-open",filterOpen);
+    filterToggle.setAttribute("aria-expanded",String(filterOpen));
+  });
 
   const normalize = value =>
     String(value ?? "")
@@ -1831,9 +1858,15 @@ function addParticipantTools(
     });
 
     counter.textContent =
-      `A mostrar ${visibleRows.length} de ` +
-      `${registrations.length} participante(s).`;
-
+      visibleRows.length+" de "+registrations.length+
+      " "+(registrations.length===1?"participante":"participantes");
+    const countActive=[category.value!=="all",status.value!=="all",
+      groupFilter.value!=="all"].filter(Boolean).length;
+    filterToggle.textContent=countActive?"Filtros ("+countActive+")":"Filtros";
+    if(saved)Object.assign(saved,{
+      search:search.value,category:category.value,status:status.value,
+      group:groupFilter.value
+    });
     exportButton.disabled = visibleRows.length === 0;
     whatsappButton.disabled = !visibleRows.some(r => r.status === "confirmed");
   }
@@ -1842,6 +1875,12 @@ function addParticipantTools(
   category.addEventListener("change", applyFilters);
   status.addEventListener("change", applyFilters);
   groupFilter.addEventListener("change", applyFilters);
+  clear.addEventListener("click",()=>{
+    category.value="all";status.value="all";groupFilter.value="all";
+    for(const select of [category,status,groupFilter]){
+      select.dispatchEvent(new Event("change",{bubbles:true}));
+    }
+  });
 
   refresh.addEventListener("click", async () => {
     refresh.disabled = true;
@@ -2032,6 +2071,7 @@ async function loadAdminEvents() {
     // Every event starts minimized, including a hard reload (Ctrl+F5).
     card.dataset.v481Collapsed="true";
     let refreshRoundPanel = null;
+    const participantFilterState={search:"",category:"all",status:"all",group:"all"};
 
     const title = document.createElement("h3");
     title.textContent = event.event_name;
@@ -2477,7 +2517,14 @@ refreshRoundPanel = async () => {
       const heading = document.createElement("h3");
       heading.textContent =
         `Participantes (${registrations.length})`;
-
+      const pending=registrations.filter(r=>r.status==="pending"&&
+        ["tla","sponsor"].includes(r.category)).length;
+      if(pending){
+        const badge=document.createElement("span");
+        badge.className="v497-pending-badge";
+        badge.textContent=pending+" por aprovar";
+        heading.append(" ",badge);
+      }
       participantsArea.append(heading);
 
       if (registrations.length === 0) {
@@ -2575,7 +2622,7 @@ refreshRoundPanel = async () => {
             }finally{chooser.disabled=false;}
           });
           payment.append(chooser,feedback);
-          status.replaceWith(payment);
+          status.after(payment);
         }
 
         if (registration.flagged) {
@@ -2704,6 +2751,7 @@ refreshRoundPanel = async () => {
             event.event_id
           );
         }
+        window.TLA_V497_PARTICIPANTS?.decorateItem(item,registration);
         participantsArea.append(item);
       }
 
@@ -2712,8 +2760,10 @@ refreshRoundPanel = async () => {
         registrations,
         event.event_slug,
         loadParticipants,
-        event.event_name || event.name || event.event_slug
+        event.event_name || event.name || event.event_slug,
+        participantFilterState
       );
+      window.TLA_V497_PARTICIPANTS?.decorateTable(participantsArea);
     }
 
 
@@ -3562,6 +3612,7 @@ initialize();
 <script src="./tla-v49-admin.js" defer></script>
 <script src="./tla-v495-select.js" defer></script>
 <script src="./tla-v496-notifications.js" defer></script>
+<script src="./tla-v497-admin-ui.js" defer></script>
 <script src="./tla-v494-update.js" defer></script>
 </body>
 </html>
