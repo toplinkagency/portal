@@ -76,7 +76,7 @@
     feedback=el("p","tla-choice-message");
     feedback.setAttribute("role","status");
     feedback.setAttribute("aria-live","polite");
-    const cancel=el("button","tla-choice-cancel","Cancelar");
+    const cancel=el("button","tla-choice-cancel secondary","Cancelar");
     cancel.type="button";
     cancel.addEventListener("click",()=>dialog.close());
     dialog.append(head,list,feedback,cancel);
@@ -208,7 +208,7 @@
   }
   function mount(select){
     if(instances.has(select)||!groupOption(select))return;
-    const button=el("button","tla-picker-trigger");
+    const button=el("button","tla-picker-trigger secondary");
     button.type="button";
     button.setAttribute("aria-haspopup","dialog");
     button.setAttribute("aria-expanded","false");
