@@ -277,8 +277,13 @@
     ensureDialog();
     scan(document);
     const watcher=new MutationObserver(records=>{
-      if(records.some(record=>[...record.addedNodes].some(node=>
-        node.nodeType===1&&(node.matches?.("select")||node.querySelector?.("select"))))scheduleScan();
+      const hasNewSelect=records.some(record=>
+        [...record.addedNodes].some(node=>
+          node.nodeType===1 &&
+          (node.matches?.("select") || Boolean(node.querySelector?.("select")))
+        )
+      );
+      if(hasNewSelect)scheduleScan();
       if(records.some(record=>record.removedNodes.length))sweep();
     });
     watcher.observe(document.body,{childList:true,subtree:true});
