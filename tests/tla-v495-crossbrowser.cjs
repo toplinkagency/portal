@@ -61,7 +61,9 @@ async function checkEngine(name,engine){
    assert.ok(metrics.left>=0 && metrics.right<=metrics.viewport+2,
      name+" modal overflow "+JSON.stringify(metrics));
    await dialog.screenshot({path:path.join(OUT,"v495-"+name+"-open-320.png")});
-   await dialog.locator('[role="option"]').nth(10).click();
+   // ARIA-disabled elements correctly refuse Playwright pointer clicks.
+   // Dispatching a synthetic click verifies no selection handler can bypass it.
+   await dialog.locator('[role="option"]').nth(10).dispatchEvent("click");
    assert.equal(await dialog.isVisible(),true,"Disabled option must not close picker");
    await page.keyboard.press("End");
    await page.keyboard.press("Enter");
