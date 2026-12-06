@@ -79,6 +79,20 @@ test("V4.9.7: participant table/mobile cards, menus, approval and payments are s
  assert.match(css,/@media\(max-width:760px\)/);
  assert.match(css,/v497-participant-table-head/);
 });
+test("V4.9.7: admin updates event summaries safely without discarding in-progress work",()=>{
+ const js=read("events/tla-v497-admin-sync.js");
+ const html=read("events/admin.html");
+ assert.doesNotThrow(()=>new vm.Script(js));
+ assert.match(js,/tla_admin_list_events/);
+ assert.match(js,/data-v481-collapsed="false"/);
+ assert.match(js,/TLA_APP_UPDATES\?\.isDirty/);
+ assert.match(js,/await window\.loadAdminEvents\(\)/);
+ assert.match(js,/visibilitychange/);
+ assert.match(js,/60000/);
+ assert.match(html,/id="v497-admin-data-notice"/);
+ assert.match(html,/id="v497-admin-data-refresh"/);
+ assert.match(html,/TLA_V497_ADMIN_SYNC\?\.snapshot\(events\)/);
+});
 test("V4.9.7: archived admin page has central version",()=>{
  const meta=JSON.parse(read("events/app-version.json"));
  assert.equal(meta.appVersion,"4.9.7");
