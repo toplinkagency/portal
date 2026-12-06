@@ -60,12 +60,19 @@ for(const name of files){
  if(assetExtensions.has(ext))emit(name);
 }
 for(const name of files.filter(x=>x.endsWith(".html"))){
- let html=sources.get(name).toString("utf8");
- html=rewrite(html)
-   .replace(/__TLA_BUILD_ID__/g,buildId)
+ let html=rewrite(sources.get(name).toString("utf8"));
+ // Source HTML also works with Pages branch publishing. The Actions build
+ // replaces those concrete source metadata values with this deployment's ID.
+ for(const [field,value] of [
+   ["tla-build-id",buildId],
+   ["tla-app-version",meta.appVersion]
+ ]){
+   const pattern=new RegExp('(<meta\\s+name="'+field+'"\\s+content=")[^"]*(")',"i");
+   if(!pattern.test(html))throw Error("Missing "+field+" meta on "+name);
+   html=html.replace(pattern,(_,prefix,suffix)=>prefix+value+suffix);
+ }
+ html=html.replace(/__TLA_BUILD_ID__/g,buildId)
    .replace(/__TLA_APP_VERSION__/g,meta.appVersion);
- if(!html.includes('name="tla-build-id"'))
-  throw Error("Missing build-id meta on "+name);
  fs.writeFileSync(path.join(eventsTarget,name),html);
 }
 fs.writeFileSync(path.join(eventsTarget,"version.json"),

@@ -22,6 +22,10 @@ test("compiled pages reference only content-addressed CSS/JS and preserve deep l
  for(const page of ["index.html","admin.html","reset-password.html"]){
   const content=read(page);
   assert.match(content,/<meta name="tla-build-id" content="[^"]+">/);
+  const manifest=JSON.parse(read("version.json"));
+  assert.ok(content.includes('<meta name="tla-build-id" content="'+manifest.buildId+'">'),
+    "Compiled page must identify the deployment rather than the source branch");
+  assert.ok(content.includes('<meta name="tla-app-version" content="'+manifest.appVersion+'">'));
   assert.doesNotMatch(content,/__TLA_BUILD_ID__/);
   assert.match(content,/tla-v494-update\.[a-f0-9]{14}\.js/);
   for(const name of ["tla-v494-update.js","tla-v494-update.css"]){

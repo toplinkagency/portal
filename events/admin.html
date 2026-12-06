@@ -2,8 +2,8 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta name="tla-build-id" content="__TLA_BUILD_ID__">
-  <meta name="tla-app-version" content="__TLA_APP_VERSION__">
+  <meta name="tla-build-id" content="source-4.9.9">
+  <meta name="tla-app-version" content="4.9.9">
   <meta charset="UTF-8">
   <meta name="viewport"
         content="width=device-width, initial-scale=1">
@@ -349,21 +349,21 @@
 
 </style>
 
-<link rel="stylesheet" href="./tla-theme.css">
-<link rel="stylesheet" href="./tla-v2-1.css">
-<link rel="stylesheet" href="./tla-v22.css">
+<link rel="stylesheet" href="./tla-theme.css?v=4.9.9">
+<link rel="stylesheet" href="./tla-v2-1.css?v=4.9.9">
+<link rel="stylesheet" href="./tla-v22.css?v=4.9.9">
 
-      <link rel="stylesheet" href="./tla-v42-compact.css">
-  <link rel="stylesheet" href="./tla-v45-premium.css">
-  <link rel="stylesheet" href="./tla-v47.css">
-  <link rel="stylesheet" href="./tla-v471.css">
-  <link rel="stylesheet" href="./tla-v49.css">
-  <script src="./tla-v471-export.js" defer></script>
-  <link rel="stylesheet" href="./tla-v494-update.css">
-  <link rel="stylesheet" href="./tla-v495-select.css">
-  <link rel="stylesheet" href="./tla-v496-admin.css">
-  <link rel="stylesheet" href="./tla-v497-admin.css">
-  <link rel="stylesheet" href="./tla-v498-layout.css">
+      <link rel="stylesheet" href="./tla-v42-compact.css?v=4.9.9">
+  <link rel="stylesheet" href="./tla-v45-premium.css?v=4.9.9">
+  <link rel="stylesheet" href="./tla-v47.css?v=4.9.9">
+  <link rel="stylesheet" href="./tla-v471.css?v=4.9.9">
+  <link rel="stylesheet" href="./tla-v49.css?v=4.9.9">
+  <script src="./tla-v471-export.js?v=4.9.9" defer></script>
+  <link rel="stylesheet" href="./tla-v494-update.css?v=4.9.9">
+  <link rel="stylesheet" href="./tla-v495-select.css?v=4.9.9">
+  <link rel="stylesheet" href="./tla-v496-admin.css?v=4.9.9">
+  <link rel="stylesheet" href="./tla-v497-admin.css?v=4.9.9">
+  <link rel="stylesheet" href="./tla-v498-layout.css?v=4.9.9">
 </head>
 
 
@@ -384,6 +384,8 @@
   </div>
 
   <nav class="v47-topnav" aria-label="Navegação administrativa">
+    <div id="tla-update-header" class="tla-update-header" hidden
+      aria-label="Versão e atualização do portal"></div>
     <details id="admin-profile-menu" class="v47-profile" hidden>
       <summary id="admin-profile-trigger">Definições de conta</summary>
       <div class="v47-profile-dropdown">
@@ -916,8 +918,8 @@
   </div>
 </main>
 
-<script src="./tla-rounds-generator.js"></script>
-<script src="./tla-rounds-ui.js" defer></script>
+<script src="./tla-rounds-generator.js?v=4.9.9"></script>
+<script src="./tla-rounds-ui.js?v=4.9.9" defer></script>
 <script type="module">
 
 import { createClient } from
@@ -975,6 +977,7 @@ function setMessage(id, message, ok = false) {
 function showLogin(message = "") {
   $("admin-profile-menu").open = false;
   $("admin-profile-menu").hidden = true;
+  $("tla-update-header").hidden = true;
   clearResetCredentials();
   $("admin-panel").hidden = true;
   $("first-password-panel").hidden = true;
@@ -986,6 +989,7 @@ function showLogin(message = "") {
 
 function showAdmin(user, admin) {
   $("admin-profile-menu").hidden = false;
+  $("tla-update-header").hidden = false;
   $("admin-profile-menu").open = false;
   $("admin-profile-trigger").textContent = "⚙ Definições de conta";
   $("v47-account-tools").append($("own-account-panel"));
@@ -3650,17 +3654,17 @@ async function initialize() {
 initialize();
 
 </script>
-<script src="./tla-v22.js" defer></script>
-<script type="module" src="./tla-v4-admin.js"></script>
-<script src="./tla-v42-admin.js" defer></script>
-<script src="./tla-v471-participant-actions.js" defer></script>
-<script src="./tla-v47-admin.js" defer></script>
-<script src="./tla-v49-admin.js" defer></script>
-<script src="./tla-v495-select.js" defer></script>
-<script src="./tla-v496-notifications.js" defer></script>
-<script src="./tla-v497-admin-ui.js" defer></script>
-<script src="./tla-v497-admin-sync.js" defer></script>
-<script src="./tla-v498-layout.js" defer></script>
-<script src="./tla-v494-update.js" defer></script>
+<script src="./tla-v22.js?v=4.9.9" defer></script>
+<script type="module" src="./tla-v4-admin.js?v=4.9.9"></script>
+<script src="./tla-v42-admin.js?v=4.9.9" defer></script>
+<script src="./tla-v471-participant-actions.js?v=4.9.9" defer></script>
+<script src="./tla-v47-admin.js?v=4.9.9" defer></script>
+<script src="./tla-v49-admin.js?v=4.9.9" defer></script>
+<script src="./tla-v495-select.js?v=4.9.9" defer></script>
+<script src="./tla-v496-notifications.js?v=4.9.9" defer></script>
+<script src="./tla-v497-admin-ui.js?v=4.9.9" defer></script>
+<script src="./tla-v497-admin-sync.js?v=4.9.9" defer></script>
+<script src="./tla-v498-layout.js?v=4.9.9" defer></script>
+<script src="./tla-v494-update.js?v=4.9.9" defer></script>
 </body>
 </html>

@@ -19,7 +19,7 @@ test("V4.9.7: app update checks deployment proof, supports unknown old build, av
  assert.match(js,/function unsafe\(\)/);
  assert.match(js,/sessionStorage\.setItem\(lastGuardKey/);
  assert.match(js,/location\.replace\(cacheBustedUrl\(next\)\)/);
- assert.match(js,/const INTERVAL_MS=300000/);
+ assert.match(js,/const INTERVAL_MS=60000/);
  assert.match(js,/window\.addEventListener\("online"/);
  assert.match(js,/visibilitychange/);
  assert.match(js,/Verificar atualizações/);
@@ -95,7 +95,7 @@ test("V4.9.7: admin updates event summaries safely without discarding in-progres
 });
 test("V4.9.7: archived admin page has central version",()=>{
  const meta=JSON.parse(read("events/app-version.json"));
- assert.equal(meta.appVersion,"4.9.8");
+ assert.equal(meta.appVersion,"4.9.9");
  for(const page of ["admin.html","index.html","reset-password.html"]){
   const html=read("events/"+page);
   assert.match(html,/tla-v494-update\.js/);

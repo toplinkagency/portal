@@ -10,7 +10,7 @@
  // A missing build identifier is not grounds to silently disable updates.
  const currentBuild=build.startsWith("__TLA_")?"":build;
  const IS_ADMIN=document.body.classList.contains("admin-page");
- const INTERVAL_MS=300000;
+ const INTERVAL_MS=60000;
  const lastGuardKey="tla-update-last-reload-v2";
  const deploymentProofTTL=30000;
  let verified=null;
@@ -20,36 +20,69 @@
  let prompted=false;
  let deferred=false;
  let refreshing=false;
- const dirtyForms=new WeakSet();
- const submittingForms=new WeakSet();
+ const dirtyForms=new WeakMap();
+ const submittingUntil=new WeakMap();
  let status="A aplicação está atualizada.";
  function visible(form){
    if(!form||!form.isConnected)return false;
    if(form.closest('[hidden],dialog:not([open])'))return false;
    return form.getClientRects().length>0;
  }
- function unsafe(){
-   if(document.querySelector("dialog[open]"))return true;
-   if(document.activeElement?.matches("input,textarea,select,[contenteditable=true]"))return true;
-   return [...document.forms].some(form=>
-     visible(form)&&(dirtyForms.has(form)||submittingForms.has(form)));
+ function snapshot(form){
+   return JSON.stringify([...form.elements].filter(field=>
+     field.matches("input:not([type=hidden]),textarea,select")&&!field.disabled
+   ).map(field=>[
+     field.name||field.id||"",
+     field.type==="checkbox"||field.type==="radio"?field.checked:field.value
+   ]));
  }
- document.addEventListener("input",event=>{
+ // Capture the value BEFORE editing, even when the form was populated after login.
+ document.addEventListener("focusin",event=>{
    const form=event.target?.closest("form");
-   if(form)dirtyForms.add(form);
+   if(form&&!dirtyForms.has(form))
+     dirtyForms.set(form,{baseline:snapshot(form),userEdited:false});
  },true);
- document.addEventListener("change",event=>{
+ function markEdited(event){
    const form=event.target?.closest("form");
-   if(form)dirtyForms.add(form);
- },true);
+   if(!form)return;
+   // Ignore programmatic updates. The public custom picker dispatches
+   // synthetic changes following an explicit user interaction with the form.
+   if(!event.isTrusted){
+     const previous=dirtyForms.get(form);
+     if(form.id!=="registration-form"||!previous||
+        previous.baseline===snapshot(form))return;
+   }
+   const previous=dirtyForms.get(form);
+   if(previous)previous.userEdited=true;
+   else dirtyForms.set(form,{baseline:null,userEdited:true});
+ }
+ document.addEventListener("input",markEdited,true);
+ document.addEventListener("change",markEdited,true);
  document.addEventListener("submit",event=>{
    const form=event.target?.closest("form");
-   if(form)submittingForms.add(form);
+   if(form&&event.isTrusted){
+     // A submitted form is never marked busy permanently. Server-side actions
+     // still control whether the user may actually navigate away.
+     submittingUntil.set(form,Date.now()+10000);
+   }
  },true);
  document.addEventListener("reset",event=>{
    const form=event.target?.closest("form");
-   if(form){dirtyForms.delete(form);submittingForms.delete(form);}
+   if(form){
+     dirtyForms.delete(form);
+     submittingUntil.delete(form);
+   }
  },true);
+ function unsafe(){
+   if(document.querySelector("dialog[open]"))return true;
+   return [...document.forms].some(form=>{
+     if(!visible(form))return false;
+     if(Number(submittingUntil.get(form)||0)>Date.now())return true;
+     const state=dirtyForms.get(form);
+     return Boolean(state?.userEdited &&
+       (state.baseline===null||state.baseline!==snapshot(form)));
+   });
+ }
  function setStatus(value){
    status=value;
    const node=document.getElementById("tla-update-status");
@@ -198,26 +231,30 @@
  }
  function installAdmin(){
    if(!IS_ADMIN)return;
-   const target=document.getElementById("v47-account-tools");
+   const target=document.getElementById("tla-update-header");
    if(!target||target.querySelector("#tla-update-check"))return;
-   const box=document.createElement("div");
-   box.className="tla-update-profile";
-   const detail=document.createElement("p");
-   const buildShort=build.split("-")[0];
-   detail.textContent="Versão "+version+" · build "+buildShort;
-   const state=document.createElement("p");
+   target.classList.add("tla-update-header");
+   const versionDisplay=document.createElement("span");
+   versionDisplay.className="tla-update-version";
+   versionDisplay.textContent=/^\d+\.\d+\.\d+$/.test(version)?
+     "v"+version:"Versão por verificar";
+   const state=document.createElement("span");
    state.id="tla-update-status";
    state.textContent=status;
    state.setAttribute("role","status");
+   state.setAttribute("aria-live","polite");
    const button=document.createElement("button");
    button.id="tla-update-check";
-   button.type="button";button.className="secondary";
-   button.textContent="Verificar atualizações";
+   button.type="button";
+   button.className="secondary";
+   button.textContent="↻ Atualizações";
+   button.setAttribute("aria-label","Verificar atualizações");
+   button.title="Verificar se existe uma nova versão do TLA Events";
    button.addEventListener("click",()=>{
-     deferred=false;void check(true);
+     deferred=false;
+     void check(true);
    });
-   box.append(detail,state,button);
-   target.append(box);
+   target.append(versionDisplay,button,state);
  }
  function init(){
    installAdmin();

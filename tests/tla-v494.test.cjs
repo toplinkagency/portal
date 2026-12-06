@@ -97,7 +97,8 @@ test("V4.9.4: central manifest and update watcher integrated across all pages",(
  const update=read("events/tla-v494-update.js");
  const build=read("tools/build-events.cjs");
  assert.doesNotThrow(()=>new vm.Script(update));
- assert.match(update,/INTERVAL_MS=300000/);
+ // More responsive deploy detection without relying on Ctrl+F5.
+  assert.match(update,/INTERVAL_MS=60000/);
  assert.match(update,/fetch\("\.\/version\.json\?b="\+nonce/);
  assert.match(update,/document\.addEventListener\("submit"/);
  assert.match(update,/dirtyForms/);
