@@ -67,6 +67,9 @@ function render(event,snapshot){
  shownEventId=event.id;
  const invalidSelection=restore(event,snapshot);
  panel.hidden=false;
+ // The old standalone notice duplicates this card's availability message.
+ const redundantNotice=document.querySelector("#content aside.notice");
+ if(redundantNotice)redundantNotice.hidden=true;
  panel.dataset.registrationState=current.tone;
  panel.classList.toggle("v411-expanded",expanded);
  body.hidden=!expanded;
@@ -119,6 +122,29 @@ function init(){
  if(!opener||!closer)return;
  opener.addEventListener("click",()=>setExpanded(true));
  closer.addEventListener("click",()=>setExpanded(false));
+ // Review, security verification and receipt must remain visible after the
+ // original form controller changes their hidden/display state.
+ const confirmation=$("registration-confirmation");
+ const receipt=$("registration-success");
+ const syncWorkflow=()=>{
+   const protectedStep=Boolean((confirmation&&!confirmation.hidden)||
+     (receipt&&!receipt.hidden));
+   if(protectedStep){
+     expanded=true;
+     const body=$("v411-registration-body");
+     if(body)body.hidden=false;
+     $("registration-panel")?.classList.add("v411-expanded");
+     opener.hidden=true;
+     closer.hidden=true;
+   }else if(expanded){
+     closer.hidden=false;
+   }
+ };
+ const observer=new MutationObserver(syncWorkflow);
+ for(const target of [confirmation,receipt]){
+   if(target)observer.observe(target,{attributes:true,attributeFilter:["hidden","style"]});
+ }
+ syncWorkflow();
 }
 window.TLA_V411_REGISTRATION=Object.freeze({capture,update:render,isOpen:()=>expanded});
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});

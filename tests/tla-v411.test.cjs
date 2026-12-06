@@ -47,6 +47,8 @@ test("V4.10.1: form state restored without modifying the server-owned validation
  assert.ok(js.includes('$("registration-submit").disabled=true'));
  assert.ok(js.includes("justClosed"));
  assert.ok(js.includes("window.TLA_V411_REGISTRATION=Object.freeze"));
+ assert.ok(js.includes("new MutationObserver(syncWorkflow)"));
+ assert.ok(js.includes('attributeFilter:["hidden","style"]'));
  assert.ok(read("events/index.html").includes('window.TLA_TURNSTILE.prepare()'));
  assert.ok(read("events/index.html").includes('TLA_V42_PUBLIC.consentValid()'));
 });
