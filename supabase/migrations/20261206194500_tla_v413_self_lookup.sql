@@ -41,11 +41,11 @@ BEGIN
   -- All keys except event UUID are HMACs computed only in the Edge Function.
   FOR v_scope,v_bucket,v_window,v_limit IN
     SELECT 'event'::text,p_event_id::text,
-      pg_catalog.to_timestamp(pg_catalog.floor(pg_catalog.extract(epoch FROM v_now)/60)*60),120
+      pg_catalog.to_timestamp(pg_catalog.floor(pg_catalog.date_part('epoch',v_now)/60)*60),120
     UNION ALL SELECT 'visitor', p_event_id::text||':'||p_visitor_digest,
-      pg_catalog.to_timestamp(pg_catalog.floor(pg_catalog.extract(epoch FROM v_now)/600)*600),8
+      pg_catalog.to_timestamp(pg_catalog.floor(pg_catalog.date_part('epoch',v_now)/600)*600),8
     UNION ALL SELECT 'poppo', p_event_id::text||':'||p_poppo_digest,
-      pg_catalog.to_timestamp(pg_catalog.floor(pg_catalog.extract(epoch FROM v_now)/600)*600),5
+      pg_catalog.to_timestamp(pg_catalog.floor(pg_catalog.date_part('epoch',v_now)/600)*600),5
   LOOP
     v_attempts := NULL;
     INSERT INTO public.tla_lookup_rate_limits AS rl (
