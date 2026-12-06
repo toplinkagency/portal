@@ -134,12 +134,14 @@ async function run(engine,name){
   await page.waitForFunction(()=>!document.querySelector("#events-section")?.open);
   // A new design panel inserted after initial rendering must join Personalização.
   await page.evaluate(()=>{
+    document.querySelector(".v492-design-panel")?.remove();
     const extra=document.createElement("details");
     extra.className="v492-design-panel panel v47-top-section";
     extra.innerHTML="<summary>Atualizar design</summary><div class='v47-section-inner'>Definições</div>";
     document.getElementById("admin-panel").append(extra);
   });
-  await page.waitForFunction(()=>document.querySelectorAll('[data-area="personalization"] > details').length===2);
+  await page.waitForFunction(()=>document.querySelectorAll('[data-area="personalization"] > details').length===1 &&
+    document.querySelector('[data-area="personalization"] .tla-ds-title')?.textContent==="Aparência do portal");
   assert.equal(await page.locator("[data-area=personalization] > details").last()
     .locator(":scope > summary .tla-ds-title").textContent(),"Aparência do portal");
   // Role-protected options remain individually hidden for organizers.
