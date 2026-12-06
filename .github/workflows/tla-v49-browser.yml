@@ -41,6 +41,8 @@ jobs:
         run: node tests/tla-v49-browser.cjs
       - name: Cross-engine complex picker QA (Chromium, Firefox, WebKit)
         run: node tests/tla-v495-crossbrowser.cjs
+      - name: Archive / notifications / release-confirmation UI QA
+        run: node tests/tla-v496-browser.cjs
       - name: Preserve visual QA screenshots
         uses: actions/upload-artifact@v4
         if: always()
