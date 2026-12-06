@@ -1,4 +1,4 @@
-name: TLA Events V4.9–4.9.5 Browser Layout QA
+name: TLA Events Browser Layout QA
 
 on:
   push:
@@ -43,6 +43,10 @@ jobs:
         run: node tests/tla-v495-crossbrowser.cjs
       - name: Archive / notifications / release-confirmation UI QA
         run: node tests/tla-v496-browser.cjs
+      - name: V4.9.7 waitlist and participant responsive/functional QA
+        run: node tests/tla-v497-browser.cjs
+      - name: V4.9.7 auto-update and cache regression QA
+        run: node tests/tla-v497-update-browser.cjs
       - name: Preserve visual QA screenshots
         uses: actions/upload-artifact@v4
         if: always()
@@ -51,5 +55,6 @@ jobs:
           path: |
             test-results/v49*.png
             test-results/v496*.png
+            test-results/v497*.png
           retention-days: 7
           if-no-files-found: ignore
