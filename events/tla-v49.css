@@ -23,7 +23,7 @@
 #content .v45-group .v45-category{
  --v49-accent:var(--v49-teal);
  min-height:188px;
- padding:13px 10px 12px!important;
+ padding:13px 10px 12px;
  gap:8px;
  border:1px solid #5f5174;
  border-radius:15px;
@@ -233,7 +233,7 @@
 @media(max-width:600px){
  #content .v45-group{padding:14px;gap:10px}
  #content .v45-group .categories{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
- #content .v45-group .v45-category{min-height:158px;padding:9px 4px!important;gap:6px}
+ #content .v45-group .v45-category{padding:9px 4px;gap:6px}
  #content .v45-group .category-name{font-size:11px;gap:3px}
  #content .v45-group .v45-category-icon{font-size:14px}
  #content .v45-group .v49-ring{width:clamp(70px,21vw,97px)}
