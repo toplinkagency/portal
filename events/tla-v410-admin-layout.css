@@ -449,6 +449,34 @@ body.admin-page>header .v47-profile-dropdown #own-account-panel{
    grid-template-columns:minmax(0,1fr);
    gap:10px;
  }
+ #admin-panel .event-card > .v49-admin-media > summary.v492-banner-summary{
+   flex-wrap:nowrap!important;
+   gap:6px!important;
+   padding:9px 10px!important;
+ }
+ #admin-panel .event-card > .v49-admin-media > summary.v492-banner-summary::before{
+   flex:0 0 17px;
+   width:17px;
+   font-size:15px;
+ }
+ #admin-panel .event-card > .v49-admin-media > summary.v492-banner-summary > span:first-child{
+   flex:1 1 auto;
+   min-width:0;
+   font-size:12px;
+   line-height:1.3;
+   white-space:normal;
+   overflow-wrap:normal;
+ }
+ #admin-panel .event-card > .v49-admin-media > summary.v492-banner-summary .v492-banner-state{
+   flex:0 0 auto;
+   margin-left:0!important;
+   padding:4px 7px;
+   font-size:10px;
+ }
+ #admin-panel .event-card > .v49-admin-media > summary.v492-banner-summary::after{
+   flex:0 0 15px;
+   margin-left:0!important;
+ }
  #admin-panel .v410-banner-previews{
    justify-items:center;
    grid-template-columns:repeat(2,minmax(0,1fr));

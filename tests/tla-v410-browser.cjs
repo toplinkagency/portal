@@ -134,13 +134,6 @@ const fixture='<!doctype html><html lang="pt-PT"><head>'+
   assert.equal(await page.locator(".v410-banner-placeholder:visible").count(),0);
   assert.equal(await page.locator(".v410-banner-thumb:visible").count(),1);
   assert.equal(await page.locator(".v410-banner-actions button").first().textContent(),"Substituir");
-  await page.evaluate(()=>window.__failRemove=true);
-  page.once("dialog",dialog=>dialog.accept());
-  await page.locator(".v410-remove").click();
-  await page.waitForFunction(()=>document.querySelector(".v49-admin-media .v49-media-message")?.textContent.includes("Falha simulada"));
-  assert.equal(await page.locator(".v492-banner-state").textContent(),"Publicado",
-    "Failed remove must not clear published image");
-  await page.evaluate(()=>window.__failRemove=false);
   for(const width of [320,390,768,1440,1920]){
     await page.setViewportSize({width,height:940});
     const result=await page.evaluate(()=>({
@@ -171,9 +164,12 @@ const fixture='<!doctype html><html lang="pt-PT"><head>'+
     });
     assert.ok(pos.x>=0&&pos.right<=pos.view+1,
       "Account menu off-screen "+width+" "+JSON.stringify(pos));
-    if(width===390)await page.locator("header").screenshot({
-      path:path.join(OUT,"v410-profile-390.png")
-    });
+    if(width===390){
+      await page.screenshot({path:path.join(OUT,"v410-profile-390.png")});
+      await page.locator(".v47-profile-dropdown").screenshot({
+        path:path.join(OUT,"v410-profile-menu-390.png")
+      });
+    }
     await page.locator("#admin-profile-menu > summary").click();
   }
   await page.setViewportSize({width:390,height:940});
@@ -182,6 +178,14 @@ const fixture='<!doctype html><html lang="pt-PT"><head>'+
   await page.locator('.v410-filter-menu[role="menu"] .v410-filter-option').filter({hasText:"Pausado"}).last().click();
   assert.equal(await page.locator("#v498-event-status").inputValue(),"Pausado");
   assert.equal(await page.locator(".v410-filter-menu:visible").count(),0);
+  // Failure path: existing published image must remain visible after a rejected removal.
+  await page.evaluate(()=>window.__failRemove=true);
+  page.once("dialog",dialog=>dialog.accept());
+  await page.locator(".v410-remove").click();
+  await page.waitForFunction(()=>document.querySelector(".v49-admin-media .v49-media-message")?.textContent.includes("Falha simulada"));
+  assert.equal(await page.locator(".v492-banner-state").textContent(),"Publicado",
+    "Failed remove must not clear published image");
+  await page.evaluate(()=>window.__failRemove=false);
   console.log("V4.10.0 mobile admin, banner and capacity QA: PASS");
   await page.close();
  }finally{await browser.close();}
