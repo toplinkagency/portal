@@ -1,0 +1,312 @@
+/* TLA Events V4.15 — Admin Design System
+   One central surface/spacing/icon system scoped to the Admin.
+   Legacy feature styles remain intact inside the opened panels.
+ */
+body.admin-page{
+ --tla-ds-bg:#171328;
+ --tla-ds-raised:#211931;
+ --tla-ds-line:#584969;
+ --tla-ds-gold:#e5c27b;
+ --tla-ds-text:#f2ecf7;
+ --tla-ds-muted:#bfb1cc;
+ --tla-ds-green:#a4e7c4;
+ --tla-ds-amber:#f0c47e;
+ --tla-ds-red:#ff9b9b;
+ --tla-ds-radius:12px;
+ --tla-ds-space-1:4px;
+ --tla-ds-space-2:8px;
+ --tla-ds-space-3:12px;
+ --tla-ds-space-4:16px;
+ --tla-ds-space-6:24px;
+}
+body.admin-page .tla-ds-icon,
+body.admin-page .tla-ds-chevron{
+ flex:0 0 19px;
+ display:inline-block;
+ width:19px;
+ height:19px;
+ vertical-align:middle;
+ stroke-width:1.8;
+}
+#admin-panel #tla-ds-sections{display:grid;gap:14px;min-width:0;margin:0 0 14px}
+#admin-panel .tla-ds-area{display:grid;gap:8px;min-width:0}
+#admin-panel .tla-ds-area[hidden]{display:none!important}
+#admin-panel .tla-ds-area-heading{
+ margin:1px 3px 2px;
+ font-size:11px;
+ font-weight:800;
+ text-transform:uppercase;
+ letter-spacing:.11em;
+ color:var(--tla-ds-muted);
+ line-height:1.4;
+}
+/* Only direct top-level feature panels receive the common accordion treatment. */
+#admin-panel .tla-ds-area>.tla-ds-accordion,
+#admin-panel .tla-ds-area>.tla-ds-accordion.v47-top-section,
+#admin-panel .tla-ds-area>.tla-ds-accordion.v410-capacity-panel,
+#admin-panel .tla-ds-area>#v411-recovery-panel{
+ box-sizing:border-box;
+ width:100%;
+ min-width:0;
+ margin:0;
+ padding:0!important;
+ background:var(--tla-ds-bg);
+ border:1px solid var(--tla-ds-line);
+ border-radius:var(--tla-ds-radius);
+ box-shadow:none;
+ overflow:visible;
+}
+#admin-panel .tla-ds-area>.tla-ds-accordion[hidden]{display:none!important}
+#admin-panel .tla-ds-area>.tla-ds-accordion.v496-has-unread{border-color:#ab8954;box-shadow:none}
+#admin-panel .tla-ds-area>.tla-ds-accordion>summary.tla-ds-summary{
+ display:grid;
+ grid-template-columns:20px minmax(0,max-content) minmax(0,1fr) 20px;
+ align-items:center;
+ justify-content:stretch;
+ column-gap:10px;
+ row-gap:4px;
+ box-sizing:border-box;
+ min-height:52px;
+ padding:12px 16px;
+ margin:0;
+ width:100%;
+ color:var(--tla-ds-gold);
+ font-size:14px;
+ font-weight:780;
+ line-height:1.4;
+ list-style:none;
+ cursor:pointer;
+ border-radius:inherit;
+ background:transparent;
+}
+#admin-panel .tla-ds-area>.tla-ds-accordion>summary.tla-ds-summary::-webkit-details-marker{display:none}
+#admin-panel .tla-ds-area>.tla-ds-accordion>summary.tla-ds-summary::before,
+#admin-panel .tla-ds-area>.tla-ds-accordion>summary.tla-ds-summary::after{
+ content:none!important;display:none!important;
+}
+#admin-panel .tla-ds-area>.tla-ds-accordion>summary.tla-ds-summary:hover{
+ background:#251d39;
+}
+#admin-panel .tla-ds-area>.tla-ds-accordion>summary.tla-ds-summary:focus-visible{
+ outline:3px solid var(--tla-ds-gold);
+ outline-offset:2px;
+}
+#admin-panel .tla-ds-title{
+ min-width:0;
+ font-size:14px;
+ font-weight:790;
+ color:var(--tla-ds-gold);
+ white-space:normal;
+}
+#admin-panel .tla-ds-summary>.tla-ds-icon{color:var(--tla-ds-gold)}
+#admin-panel .tla-ds-summary>.tla-ds-chevron{
+ grid-column:4;
+ justify-self:end;
+ color:#cbb6db;
+ transition:transform .16s ease;
+}
+#admin-panel .tla-ds-accordion[open]>.tla-ds-summary>.tla-ds-chevron{transform:rotate(180deg)}
+#admin-panel .tla-ds-summary>.tla-ds-count,
+#admin-panel .tla-ds-summary>#archive-count{
+ color:#d5c6e1;
+ font-size:12px;
+ font-weight:700;
+ margin:0;
+ white-space:nowrap;
+ grid-column:3;
+ justify-self:start;
+}
+#admin-panel .tla-ds-summary>#archive-count:empty{display:none}
+#admin-panel .tla-ds-summary>.tla-ds-state{
+ grid-column:3;
+ justify-self:end;
+ font-size:11px;
+ font-weight:750;
+ min-width:0;
+ color:var(--tla-ds-muted);
+ max-width:100%;
+ overflow-wrap:anywhere;
+}
+#admin-panel .tla-ds-summary>.tla-ds-state[hidden]{display:none!important}
+#admin-panel .tla-ds-summary>#v496-notifications-badge{
+ background:#dbbd7b;
+ color:#19112b;
+ font-size:11px;
+ justify-self:start;
+ padding:2px 6px;
+ min-width:23px;
+ text-align:center;
+}
+#admin-panel .tla-ds-summary>#v410-capacity-summary-state[data-level=normal],
+#admin-panel .tla-ds-summary>#v411-recovery-state[data-level=normal]{color:var(--tla-ds-green)}
+#admin-panel .tla-ds-summary>#v410-capacity-summary-state[data-level=warning],
+#admin-panel .tla-ds-summary>#v411-recovery-state[data-level=warning]{color:var(--tla-ds-amber)}
+#admin-panel .tla-ds-summary>#v410-capacity-summary-state[data-level=critical],
+#admin-panel .tla-ds-summary>#v411-recovery-state[data-level=critical]{color:var(--tla-ds-red)}
+#admin-panel .tla-ds-accordion>.v47-section-inner,
+#admin-panel .tla-ds-accordion>.v410-capacity-content,
+#admin-panel .tla-ds-accordion>.v411-recovery-body{
+ margin:0;
+ padding:10px 16px 16px;
+ border-top:1px solid #3a304d;
+ box-sizing:border-box;
+ min-width:0;
+}
+/* Keep existing nested management forms, badges, filters and permissions unchanged. */
+#admin-panel .tla-ds-accordion .v411-recovery-actions>*{min-height:44px}
+#admin-panel .v415-backup-diagnostic{
+ color:#ddcde6;font-size:12px;line-height:1.5;
+ border-left:3px solid #a68d67;
+ padding:8px 11px;
+ margin:9px 0;
+ background:#251d37;
+}
+#admin-panel .v415-backup-help{padding:9px 0;margin:10px 0}
+#admin-panel .v415-backup-help>summary{
+ cursor:pointer;font-size:13px;font-weight:750;
+ color:var(--tla-ds-gold);min-height:39px;
+ display:flex;align-items:center;
+}
+#admin-panel .v415-backup-help ol{
+ padding-left:22px;margin:9px 0;
+ display:grid;gap:11px;
+ font-size:12px;line-height:1.55;
+ color:#e7dbea;
+}
+#admin-panel .v415-backup-help a{color:var(--tla-ds-gold)}
+#admin-panel .v415-backup-help code{overflow-wrap:anywhere;white-space:normal}
+#admin-panel .v415-backup-help>summary:focus-visible{outline:3px solid var(--tla-ds-gold);outline-offset:3px}
+/* Compact header. Profile menu remains the existing authenticated component. */
+body.admin-page>header{
+ display:flex;
+ flex-wrap:nowrap;
+ justify-content:space-between;
+ align-items:center;
+ gap:16px;
+}
+body.admin-page>header .brand.tla-brand{min-width:0;flex:0 1 auto}
+body.admin-page>header .tla-brand .tla-wordmark{
+ white-space:nowrap;
+ font-size:clamp(11px,1vw,17px);
+ letter-spacing:.07em;
+}
+body.admin-page>header .v47-topnav{
+ display:flex;align-items:center;
+ gap:8px;justify-content:flex-end;
+ flex:0 1 auto;min-width:0;
+ flex-wrap:nowrap!important;
+}
+body.admin-page>header .v47-topnav>a,
+body.admin-page>header .v47-topnav .v47-profile>summary,
+body.admin-page>header .tla-update-header #tla-update-check{
+ display:inline-flex;align-items:center;justify-content:center;gap:7px;
+ min-height:44px;
+ padding:7px 10px;
+ box-sizing:border-box;
+ font-size:12px;
+ white-space:nowrap;
+}
+body.admin-page>header .v47-topnav>a{color:var(--tla-ds-gold)}
+body.admin-page>header .v47-topnav .tla-update-header{
+ flex:0 1 auto;
+ display:flex;align-items:center;gap:8px;margin:0;
+}
+body.admin-page>header .tla-update-header #tla-update-status{
+ display:inline-block;
+ width:auto;height:auto;
+ position:static;
+ max-width:220px;
+ min-width:0;
+ clip-path:none;
+ overflow:hidden;
+ font-size:11px;
+ white-space:nowrap;
+}
+body.admin-page>header .tla-update-header #tla-update-status[hidden]{display:none!important}
+body.admin-page>header .tla-update-header .tla-update-version{font-size:11px;color:var(--tla-ds-muted)}
+body.admin-page>header .v47-topnav :is(button,a,summary):focus-visible{
+ outline:3px solid var(--tla-ds-gold);outline-offset:3px;
+}
+body.admin-page>header #admin-profile-menu[hidden]{display:none!important}
+body.admin-page>header .v47-profile-dropdown{box-shadow:0 12px 36px #06020bcc}
+#tla-ds-mobile-tools{display:none}
+@media(max-width:1100px){
+ body.admin-page>header .tla-update-header #tla-update-status{
+  max-width:140px;
+ }
+}
+@media(max-width:850px){
+ body.admin-page>header{gap:9px;padding-inline:12px!important}
+ body.admin-page>header .v47-topnav{
+  flex:0 0 auto;gap:7px;
+  flex-wrap:nowrap!important;
+  justify-content:flex-end!important;
+ }
+ body.admin-page>header .tla-update-header{
+  flex:0 0 auto;min-width:0;margin:0;
+ }
+ body.admin-page>header #tla-update-check,
+ body.admin-page>header .v47-topnav>a[href="./"]{display:none!important}
+ body.admin-page>header #tla-update-status{display:none!important}
+ body.admin-page>header .v47-profile>summary{min-height:44px;padding:8px 10px}
+ #tla-ds-mobile-tools{
+  display:grid;gap:8px;
+  border-top:1px solid #594269;
+  border-bottom:1px solid #594269;
+  padding:12px 0;margin:12px 0;
+ }
+ #tla-ds-mobile-tools :is(button,a){
+  display:inline-flex;
+  align-items:center;justify-content:center;
+  gap:9px;
+  min-height:44px;
+  border:1px solid #78638a;
+  border-radius:8px;
+  background:#281d3a;
+  color:#efd9a5;
+  text-decoration:none;
+  font-size:12px;font-weight:750;
+ }
+}
+@media(max-width:540px){
+ body.admin-page>header .tla-brand .tla-wordmark{
+  font-size:11px;
+  white-space:normal;
+  max-width:120px;
+  line-height:1.25;
+ }
+ body.admin-page>header .tla-logo-window{max-width:145px}
+ body.admin-page>header .tla-logo-window img{max-width:100%;height:auto}
+ body.admin-page>header .v47-profile>summary{
+  font-size:0!important;gap:0;
+  width:44px;height:44px;
+ }
+ body.admin-page>header .v47-profile>summary .tla-ds-icon{width:21px;height:21px}
+ body.admin-page>header .tla-update-header .tla-update-version{font-size:10px}
+ #admin-panel #tla-ds-sections{gap:12px}
+ #admin-panel .tla-ds-area{gap:7px}
+ #admin-panel .tla-ds-area>.tla-ds-accordion>summary.tla-ds-summary{
+  min-height:50px;padding:10px 12px;
+  grid-template-columns:20px minmax(0,1fr) minmax(0,max-content) 19px;
+  column-gap:8px;
+ }
+ #admin-panel .tla-ds-title{font-size:13px}
+ #admin-panel .tla-ds-summary>.tla-ds-state{font-size:11px;max-width:130px}
+ #admin-panel .tla-ds-accordion>.v47-section-inner,
+ #admin-panel .tla-ds-accordion>.v410-capacity-content,
+ #admin-panel .tla-ds-accordion>.v411-recovery-body{padding:10px 12px 13px}
+}
+@media(max-width:350px){
+ #admin-panel .tla-ds-area>.tla-ds-accordion>summary.tla-ds-summary{
+  grid-template-columns:20px minmax(0,1fr) 18px;
+ }
+ #admin-panel .tla-ds-summary>.tla-ds-state{
+  grid-column:2;grid-row:2;justify-self:start;max-width:100%;
+ }
+ #admin-panel .tla-ds-summary>.tla-ds-count,
+ #admin-panel .tla-ds-summary>#archive-count{grid-column:2}
+ #admin-panel .tla-ds-summary>.tla-ds-chevron{grid-column:3;grid-row:1}
+}
+@media(prefers-reduced-motion:reduce){
+ #admin-panel .tla-ds-accordion>.tla-ds-summary>.tla-ds-chevron{transition:none}
+}
