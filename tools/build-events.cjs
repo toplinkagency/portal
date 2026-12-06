@@ -84,6 +84,24 @@ for(const filename of fs.readdirSync(root)){
    fs.copyFileSync(full,path.join(target,filename));
  }
 }
-fs.writeFileSync(path.join(target,"build-report.json"),
- JSON.stringify({manifest,hashedAssets:Object.fromEntries(emitted)},null,2)+"\n");
+// Published-site total, NOT repository size. A fixed-width string gives this
+// file a stable byte length so the report includes its own exact byte count.
+// Only public build metadata is published; no API tokens or account billing.
+const reportFile=path.join(target,"build-report.json");
+const report={manifest,hashedAssets:Object.fromEntries(emitted),publishedBytes:"000000000000"};
+fs.writeFileSync(reportFile,JSON.stringify(report,null,2)+"\n");
+function publishedBytes(dir){
+ let total=0;
+ for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
+  const file=path.join(dir,entry.name);
+  if(entry.isDirectory())total+=publishedBytes(file);
+  else if(entry.isFile())total+=fs.statSync(file).size;
+ }
+ return total;
+}
+const bytes=publishedBytes(target);
+if(bytes>=1e12)throw Error("Published build exceeds supported size range");
+report.publishedBytes=String(bytes).padStart(12,"0");
+fs.writeFileSync(reportFile,JSON.stringify(report,null,2)+"\n");
+if(publishedBytes(target)!==bytes)throw Error("Published site byte count is not stable");
 console.log(JSON.stringify({version:manifest,assets:emitted.size,pages:["index.html","admin.html","reset-password.html"]},null,2));
