@@ -2,6 +2,28 @@
  * Desktop table is a CSS Grid with accessible table semantics; mobile becomes cards.
  * All identifiers and action handlers remain on their original elements.
  */
+#admin-panel .v497-admin-data-notice{
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ flex-wrap:wrap;
+ gap:8px 12px;
+ padding:10px 12px;
+ margin:7px 0 11px;
+ border:1px solid #aa874e;
+ background:#32263c;
+ border-radius:10px;
+ color:#f3dcac;
+ font-size:12px;
+ line-height:1.45;
+}
+#admin-panel .v497-admin-data-notice[hidden]{display:none}
+#admin-panel .v497-admin-data-notice button{
+ min-height:40px;
+ padding:7px 12px;
+ font-size:12px;
+ margin:0;
+}
 #admin-panel .event-card .v497-waitlist-admin[open]{
  display:grid;
  grid-template-columns:minmax(0,1fr) auto;
