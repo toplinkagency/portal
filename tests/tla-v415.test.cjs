@@ -34,8 +34,8 @@ test("V4.15: Super Admin backup feedback has exact short states and setup help",
  assert.match(html,/04:00 de Portugal/);
  assert.match(html,/Criar novo backup no GitHub/);
  assert.match(html,/settings\/secrets\/actions/);
- assert.match(html,/tla-v415-admin-design\.js\?v=4\.15\.1/);
- assert.match(html,/tla-v415-admin-design\.css\?v=4\.15\.1/);
+ assert.match(html,/tla-v415-admin-design\.js\?v=4\.15\.2/);
+ assert.match(html,/tla-v415-admin-design\.css\?v=4\.15\.2/);
  assert.match(html,/\$\("v411-recovery-panel"\)\.hidden = !isSuperAdmin/);
  assert.doesNotMatch(html,/\bSUPABASE_SERVICE_ROLE_KEY\s*=/);
 });
