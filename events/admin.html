@@ -690,6 +690,10 @@
       <summary>Gestão de eventos</summary>
       <div class="v47-section-inner">
 
+      <div id="v497-admin-data-notice" class="v497-admin-data-notice" hidden role="status">
+        <span id="v497-admin-data-label">Existem alterações nos eventos.</span>
+        <button id="v497-admin-data-refresh" class="secondary" type="button">Atualizar gestão</button>
+      </div>
       <div class="actions">
         <button id="new-event-button"
                 type="button">
@@ -2043,6 +2047,7 @@ async function loadAdminEvents() {
   }
 
   const events = Array.isArray(data) ? data : [];
+  window.TLA_V497_ADMIN_SYNC?.snapshot(events);
   const isSuperAdmin=$("admin-role").textContent==="Super Administrador";
   const activeEvents=events.filter(event=>!event.archived);
   const archivedEvents=isSuperAdmin?events.filter(event=>event.archived):[];
@@ -3613,6 +3618,7 @@ initialize();
 <script src="./tla-v495-select.js" defer></script>
 <script src="./tla-v496-notifications.js" defer></script>
 <script src="./tla-v497-admin-ui.js" defer></script>
+<script src="./tla-v497-admin-sync.js" defer></script>
 <script src="./tla-v494-update.js" defer></script>
 </body>
 </html>
