@@ -262,7 +262,10 @@ function init(){
    }
  });
  input.addEventListener("input",()=>{
+   const wasConsulting=busy;
    invalidateQuery();
+   // An interrupted query consumes its CAPTCHA token. Obtain a fresh one.
+   if(wasConsulting)resetToken();
    if(input.value.trim()&&!validId())status("O Poppo ID deve conter apenas números.","warning");
    else status("");
  });
