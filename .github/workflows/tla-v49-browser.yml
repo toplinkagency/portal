@@ -40,6 +40,9 @@ jobs:
       - name: V4.13 self-lookup privacy, state, timing and cross-browser QA
         run: node tests/tla-v413-browser.cjs
 
+      - name: V4.14 Super Admin backup panel desktop and mobile
+        run: node tests/tla-v414-recovery-browser.cjs
+
       - name: V4.14 catalog no redundant categories at 1/2/3/0 vacancies
         run: node tests/tla-v414-catalog-browser.cjs
 
