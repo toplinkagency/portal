@@ -83,7 +83,10 @@ async function initWidget(){
      callback:value=>{
        token=typeof value==="string"?value:"";
        tokenAt=Date.now();
-       status(token?"Verificação concluída. Introduza o ID e consulte.":"Verificação inválida.");
+       // Challenge renewal must never mask the outcome of the last lookup.
+       const kind=$("v413-lookup-message")?.dataset.kind;
+       if(kind!=="error"&&kind!=="success")
+         status(token?"Verificação concluída. Introduza o ID e consulte.":"Verificação inválida.");
        updateSubmit();
      },
      "expired-callback":()=>{
