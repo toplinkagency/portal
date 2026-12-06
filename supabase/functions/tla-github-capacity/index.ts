@@ -62,7 +62,7 @@ async function httpJSON(url,headers={}){
  try{
   const response=await fetch(url,{headers:{
    "Accept":"application/vnd.github+json","User-Agent":"TLA-Events-Capacity-Monitor/4.16",
-   ...(GH_TOKEN?{"Authorization":"Bearer "+GH_TOKEN}:{}),...headers},
+   ...(GH_TOKEN&&new URL(url).origin===GITHUB_API?{"Authorization":"Bearer "+GH_TOKEN}:{}),...headers},
    signal:controller.signal,cache:"no-store"});
   if(!response.ok)return {ok:false,status:response.status,
    limited:response.status===429||response.status===403&&response.headers.get("x-ratelimit-remaining")==="0"};
