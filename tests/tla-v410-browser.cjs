@@ -67,7 +67,12 @@ const fixture='<!doctype html><html lang="pt-PT"><head>'+
     status:200,contentType:"image/svg+xml",
     body:'<svg xmlns="http://www.w3.org/2000/svg" width="700" height="700"><rect width="700" height="700" fill="#6a4389"/></svg>'
   }));
-  await page.setContent(fixture,{waitUntil:"domcontentloaded"});
+  // Serve the fixture from localhost: crypto.randomUUID requires a secure context,
+  // and about:blank setContent does not reproduce the deployed origin.
+  await page.route(BASE+"/v410-fixture",route=>route.fulfill({
+    status:200,contentType:"text/html",body:fixture
+  }));
+  await page.goto(BASE+"/v410-fixture",{waitUntil:"domcontentloaded"});
   await page.evaluate(()=>{
     window.tlaV4Supabase={
       async rpc(name,params){
@@ -122,7 +127,16 @@ const fixture='<!doctype html><html lang="pt-PT"><head>'+
   assert.equal(await page.locator(".v410-banner-placeholder:visible").count(),1,
     "Published preview stays unchanged before publication");
   await page.locator(".v410-banner-actions button").first().click();
-  await page.waitForFunction(()=>document.querySelector(".v492-banner-state")?.textContent==="Publicado");
+  await page.waitForTimeout(150);
+  console.log("V410 publish diagnostic",await page.evaluate(()=>({
+    badge:document.querySelector(".v49-admin-media .v492-banner-state")?.textContent,
+    feedback:document.querySelector(".v49-admin-media .v49-media-message")?.textContent,
+    bannerPath:window.__banner,
+    secure:window.isSecureContext,
+    cryptoUuid:typeof crypto.randomUUID
+  })));
+  await page.waitForFunction(()=>document.querySelector(".v49-admin-media .v492-banner-state")?.textContent==="Publicado",
+    null,{timeout:4000});
   assert.equal(await page.locator(".v410-banner-placeholder:visible").count(),0);
   assert.equal(await page.locator(".v410-banner-thumb:visible").count(),1);
   assert.equal(await page.locator(".v410-banner-actions button").first().textContent(),"Substituir");
