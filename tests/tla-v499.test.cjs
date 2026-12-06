@@ -47,3 +47,16 @@ test("V4.9.9: the event title and metadata do not carry a hidden button overlay"
  assert.doesNotMatch(css,/content:"";position:absolute;inset:0;cursor:pointer/);
  assert.ok(css.includes("cursor:default"));
 });
+
+test("V4.9.9: raw Pages asset URLs bust browser cache on each source release",()=>{
+ const app=JSON.parse(read("events/app-version.json")).appVersion;
+ for(const page of ["admin.html","index.html","reset-password.html"]){
+  const html=read("events/"+page);
+  const links=[...html.matchAll(/<(?:script|link)\b[^>]*?\b(?:src|href)="(\.\/[A-Za-z0-9._-]+\.(?:js|css)(?:\?[^"]*)?)"/gi)]
+    .map(match=>match[1]);
+  assert.ok(links.length>0,"No script/style links in "+page);
+  for(const url of links){
+   assert.ok(url.endsWith("?v="+app),"Unversioned source asset: "+page+" "+url);
+  }
+ }
+});
