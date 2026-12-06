@@ -98,7 +98,7 @@ async function verifyArchive(encryptedSource, passphrase) {
     // Hash verification alone is insufficient against malicious tar entries.
     const verbose = execFileSync("tar", ["-tvzf", compressed], {
       encoding: "utf8", maxBuffer: 8 * 1024 * 1024, timeout: 600_000,
-    }).trim().split("\\n");
+    }).trim().split("\n");
     if (verbose.length !== listing.length || verbose.some(line => !line.startsWith("-"))) {
       throw new Error("Tipos de entrada TAR não permitidos.");
     }
