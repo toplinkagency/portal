@@ -101,6 +101,17 @@ async function waitlistTest(browser){
   });
  }
  await page.setViewportSize({width:1440,height:900});
+ const layout=await page.locator(".v497-waitlist-admin").evaluate(n=>{
+   const outer=n.getBoundingClientRect();
+   const entries=n.querySelector(".v47-waitlist-entries").getBoundingClientRect();
+   const header=n.querySelector(".v497-wait-header").getBoundingClientRect();
+   return {outerLeft:outer.left,entriesLeft:entries.left,
+     headerLeft:header.left,entriesWidth:entries.width,outerWidth:outer.width};
+ });
+ assert.ok(Math.abs(layout.entriesLeft-layout.outerLeft)<16,
+   "Desktop waitlist wasted a left-hand grid column: "+JSON.stringify(layout));
+ assert.ok(Math.abs(layout.entriesWidth-layout.outerWidth)<20,
+   "Desktop waitlist did not use full width: "+JSON.stringify(layout));
  const waitHeight=await page.locator(".v497-wait-entry").first()
    .evaluate(n=>n.getBoundingClientRect().height);
  assert.ok(waitHeight<138,"Desktop waitlist card still too tall: "+waitHeight);
