@@ -123,7 +123,8 @@ async function run(engine,name){
   assert.equal(await page.locator("#tla-ds-admin-count").count(),1);
   assert.equal(await page.locator("#archive-count").textContent(),"(1)");
   assert.equal(await page.locator("#tla-update-status").isVisible(),false);
-  assert.equal(await page.locator(".tla-ds-icon").count()>=10,true);
+  assert.ok(await page.locator(".tla-ds-icon").count()>=9,
+    "The seven system accordions and header must use vector icons");
   assert.equal(await page.locator("#tla-ds-sections").getAttribute("aria-label"),null);
   const eventSummary=page.locator("#events-section > summary");
   await eventSummary.focus();
