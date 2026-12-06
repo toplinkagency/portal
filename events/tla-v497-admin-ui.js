@@ -22,7 +22,8 @@
   item.setAttribute("role","row");
   const name=item.querySelector(":scope > h4");
   const cat=item.querySelector(":scope > .v45-participant-category");
-  const details=item.querySelector(":scope > p:not(.v45-status)");
+  item.dataset.v497EventFee=(registration.current_public_fee_coins!=null||
+    registration.public_fee_coins_at_registration!=null)?"1":"0";
   const state=item.querySelector(":scope > .v45-status");
   const payment=item.querySelector(":scope > .v472-payment-control");
   const warning=[...item.querySelectorAll(":scope > p")].find(p=>p.textContent.includes("sinalizada"));
@@ -63,7 +64,8 @@
   const table=node("div","v497-participant-table");
   table.setAttribute("role","table");
   table.setAttribute("aria-label","Participantes ativos do evento");
-  const hasFees=rows.some(row=>row.querySelector(".v472-payment-control"));
+  const hasFees=rows.some(row=>row.dataset.v497EventFee==="1"||
+    row.querySelector(".v472-payment-control"));
   table.classList.toggle("v497-has-fees",hasFees);
   const head=node("div","v497-participant-table-head");
   head.setAttribute("role","row");
