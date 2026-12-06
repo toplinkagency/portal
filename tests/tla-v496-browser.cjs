@@ -17,6 +17,7 @@ const fixture=[
 '<link rel="stylesheet" href="'+BASE+'/tla-theme.css">',
 '<link rel="stylesheet" href="'+BASE+'/tla-v47.css">',
 '<link rel="stylesheet" href="'+BASE+'/tla-v471.css">',
+'<link rel="stylesheet" href="'+BASE+'/tla-v49.css">',
 '<link rel="stylesheet" href="'+BASE+'/tla-v496-admin.css">',
 '<style>body{background:#121027;color:#f6f3ff;font:15px system-ui;margin:0;padding:16px}',
 '#admin-panel{max-width:950px;margin:0 auto}',
@@ -101,6 +102,7 @@ function setup(){
   assert.equal(await page.locator("#archive-count").textContent(),"(1)");
   await page.screenshot({path:path.join(OUT,"v496-archive-desktop.png"),fullPage:true});
   page.on("dialog",dialog=>dialog.accept());
+  await page.locator("#admin-events .v481-event-toggle").click();
   await page.locator("#admin-events").getByRole("button",{name:"Arquivar evento"}).click();
   await page.waitForFunction(()=>document.querySelectorAll("#admin-events .event-card").length===0
     &&document.querySelectorAll("#archive-events .event-card").length===2);
