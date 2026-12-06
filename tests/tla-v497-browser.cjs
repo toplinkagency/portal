@@ -110,8 +110,9 @@ async function waitlistTest(browser){
  });
  assert.ok(Math.abs(layout.entriesLeft-layout.outerLeft)<16,
    "Desktop waitlist wasted a left-hand grid column: "+JSON.stringify(layout));
- assert.ok(Math.abs(layout.entriesWidth-layout.outerWidth)<20,
-   "Desktop waitlist did not use full width: "+JSON.stringify(layout));
+ assert.ok(Math.abs(layout.entriesWidth-
+   (layout.outerWidth-2*(layout.entriesLeft-layout.outerLeft)))<3,
+   "Desktop waitlist did not use the available inner width: "+JSON.stringify(layout));
  const waitHeight=await page.locator(".v497-wait-entry").first()
    .evaluate(n=>n.getBoundingClientRect().height);
  assert.ok(waitHeight<138,"Desktop waitlist card still too tall: "+waitHeight);
