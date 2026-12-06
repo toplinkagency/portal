@@ -53,14 +53,14 @@ async function refresh(force=false){
        highest>=85?"Aviso · acima de 85%.":highest>=70?"Atenção · acima de 70%.":"Dentro dos limites do plano Free.";
      status.textContent=warning+" · Atualizado: "+formatted+".";
      $("v410-capacity-content").hidden=false;
-     $("v410-capacity-summary-state").textContent=highest>=85?"● Limite próximo":
-       highest>=70?"● Atenção":"● Normal";
+     $("v410-capacity-summary-state").textContent=highest>=85?"Limite próximo":
+       highest>=70?"Atenção":"Normal";
      $("v410-capacity-summary-state").dataset.level=level(highest);
      lastSuccess=Date.now();
    }catch(error){
      status.textContent="Não foi possível consultar a capacidade: "+(error?.message||"Erro de rede")+
        ". Pode tentar novamente.";
-     $("v410-capacity-summary-state").textContent="● Indisponível";
+     $("v410-capacity-summary-state").textContent="Indisponível";
    }finally{
      fetching=null;
      if(button)button.disabled=false;
