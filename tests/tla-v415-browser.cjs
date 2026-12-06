@@ -183,6 +183,21 @@ async function run(engine,name){
       scroll:document.documentElement.scrollWidth,
       viewport:document.documentElement.clientWidth
     }));
+    if(result.scroll>result.viewport+3){
+      const offenders=await page.evaluate(()=>{
+        const vw=document.documentElement.clientWidth;
+        return [...document.querySelectorAll("body *")].filter(el=>{
+          if(el.closest("[hidden]"))return false;
+          const b=el.getBoundingClientRect();
+          return b.right>vw+2 && b.width>0 && b.height>0;
+        }).slice(0,20).map(el=>{
+          const b=el.getBoundingClientRect();
+          return {tag:el.tagName,id:el.id,cls:String(el.className||"").slice(0,70),
+            left:Math.round(b.left),right:Math.round(b.right),width:Math.round(b.width)};
+        });
+      });
+      console.error("V4.15 overflow diagnostics",name,width,JSON.stringify(offenders));
+    }
     assert.ok(result.scroll<=result.viewport+3,name+" overflow "+width+" "+JSON.stringify(result));
     if(name==="chromium"&&[320,390,1440].includes(width)){
       await page.screenshot({path:path.join(OUT,"v415-admin-"+width+".png"),
