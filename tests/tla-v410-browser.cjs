@@ -173,11 +173,6 @@ const fixture='<!doctype html><html lang="pt-PT"><head>'+
     await page.locator("#admin-profile-menu > summary").click();
   }
   await page.setViewportSize({width:390,height:940});
-  await page.locator("#v498-event-filters .v410-filter-button").click();
-  assert.equal(await page.locator(".v410-filter-menu:visible").count(),1);
-  await page.locator('.v410-filter-menu[role="menu"] .v410-filter-option').filter({hasText:"Pausado"}).last().click();
-  assert.equal(await page.locator("#v498-event-status").inputValue(),"Pausado");
-  assert.equal(await page.locator(".v410-filter-menu:visible").count(),0);
   // Failure path: existing published image must remain visible after a rejected removal.
   await page.evaluate(()=>window.__failRemove=true);
   page.once("dialog",dialog=>dialog.accept());
@@ -186,6 +181,11 @@ const fixture='<!doctype html><html lang="pt-PT"><head>'+
   assert.equal(await page.locator(".v492-banner-state").textContent(),"Publicado",
     "Failed remove must not clear published image");
   await page.evaluate(()=>window.__failRemove=false);
+  await page.locator("#v498-event-filters .v410-filter-button").click();
+  assert.equal(await page.locator(".v410-filter-menu:visible").count(),1);
+  await page.locator('.v410-filter-menu[role="menu"] .v410-filter-option').filter({hasText:"Pausado"}).last().click();
+  assert.equal(await page.locator("#v498-event-status").inputValue(),"Pausado");
+  assert.equal(await page.locator(".v410-filter-menu:visible").count(),0);
   console.log("V4.10.0 mobile admin, banner and capacity QA: PASS");
   await page.close();
  }finally{await browser.close();}
