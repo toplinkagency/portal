@@ -220,8 +220,63 @@ async function participantTest(browser){
  await page.close();
  console.log("V4.9.7 participant table/cards 320–1920, menus, filters, payment and exports PASS");
 }
+async function adminSyncTest(browser){
+ const page=await browser.newPage({viewport:{width:390,height:844}});
+ const html='<!doctype html><html lang="pt-PT"><head>'+standard+
+ '</head><body class="admin-page"><main id="admin-panel">'+
+ '<strong id="admin-role">Super Administrador</strong>'+
+ '<div id="v497-admin-data-notice" class="v497-admin-data-notice" role="status" hidden>'+
+ '<span id="v497-admin-data-label">Existem alterações nos eventos.</span>'+
+ '<button id="v497-admin-data-refresh" class="secondary">Atualizar gestão</button></div>'+
+ '<div id="admin-events"><article class="event-card" data-v481-collapsed="true"></article></div>'+
+ '<div id="archive-events"></div></main></body></html>';
+ await page.setContent(html,{waitUntil:"domcontentloaded"});
+ await page.evaluate(()=>{
+  window.__events=[{event_id:"event-1",event_status:"open",registrations_count:0,
+   rounds_count:2,archived:false,event_name:"Demo",event_date:"2026-12-09"}];
+  window.__refreshCount=0;window.__dirty=false;
+  window.TLA_APP_UPDATES={isDirty:()=>window.__dirty};
+  window.tlaV4Supabase={rpc:async name=>name==="tla_admin_list_events"
+   ?{data:window.__events,error:null}:{data:null,error:{message:"Wrong RPC"}}};
+  window.loadAdminEvents=async()=>{
+   window.__refreshCount++;
+   window.TLA_V497_ADMIN_SYNC.snapshot(window.__events);
+  };
+ });
+ await page.addScriptTag({url:BASE+"/tla-v497-admin-sync.js"});
+ await page.evaluate(()=>window.TLA_V497_ADMIN_SYNC.snapshot(window.__events));
+ await page.evaluate(async()=>{
+  window.__events=[{...window.__events[0],registrations_count:3}];
+  await window.TLA_V497_ADMIN_SYNC.check();
+ });
+ assert.equal(await page.evaluate(()=>window.__refreshCount),1);
+ await page.evaluate(async()=>{
+  window.__events=[{...window.__events[0],registrations_count:4}];
+  document.querySelector(".event-card").dataset.v481Collapsed="false";
+  await window.TLA_V497_ADMIN_SYNC.check();
+ });
+ assert.equal(await page.evaluate(()=>window.__refreshCount),1);
+ assert.equal(await page.locator("#v497-admin-data-notice").isVisible(),true);
+ await page.screenshot({path:path.join(OUT,"v497-admin-sync-mobile.png")});
+ page.once("dialog",dialog=>dialog.dismiss());
+ await page.locator("#v497-admin-data-refresh").click();
+ assert.equal(await page.evaluate(()=>window.__refreshCount),1);
+ page.once("dialog",dialog=>dialog.accept());
+ await page.locator("#v497-admin-data-refresh").click();
+ await page.waitForFunction(()=>window.__refreshCount===2);
+ await page.evaluate(async()=>{
+  document.querySelector(".event-card").dataset.v481Collapsed="true";
+  window.__dirty=true;
+  window.__events=[{...window.__events[0],registrations_count:6}];
+  await window.TLA_V497_ADMIN_SYNC.check();
+ });
+ assert.equal(await page.evaluate(()=>window.__refreshCount),2);
+ assert.equal(await page.locator("#v497-admin-data-notice").isVisible(),true);
+ await page.close();
+ console.log("V4.9.7 admin safe auto refresh, open cards, dirty forms and manual confirm PASS");
+}
 (async()=>{
  const browser=await chromium.launch({headless:true});
- try{await waitlistTest(browser);await participantTest(browser);}
+ try{await waitlistTest(browser);await participantTest(browser);await adminSyncTest(browser);}
  finally{await browser.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});
