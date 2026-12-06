@@ -79,7 +79,15 @@ async function checkEngine(name,engine){
    await dialog.screenshot({path:path.join(OUT,"v495-"+name+"-open-1440.png")});
    await page.keyboard.press("Escape");
    assert.equal(await dialog.isVisible(),false);
-   // Option invalidation after a dynamic availability refresh.
+   // Retain a selected ID after availability refresh replaces the option nodes.
+   await page.evaluate(()=>{
+     const select=document.getElementById("target");
+     select.replaceChildren(new Option("Selecione uma vaga",""),
+       new Option("Grupo 20 · 20:20 BRT · Sponsor (2 vaga(s))","round-20"),
+       new Option("Grupo 1 · 19:00 BRT · TLA (3 vaga(s))","new-round"));
+   });
+   await page.waitForFunction(()=>document.querySelector("#target").value==="round-20");
+   // When the actual slot disappears, invalidate it and ask for another choice.
    await page.evaluate(()=>{
      const select=document.getElementById("target");
      select.replaceChildren(new Option("Selecione uma vaga",""),
@@ -88,8 +96,38 @@ async function checkEngine(name,engine){
    await page.waitForFunction(()=>document.querySelector("#target").value==="");
    assert.equal(await page.locator(".tla-picker-announcement").textContent()
      .then(s=>s.includes("deixou de estar disponível")),true);
+   // Dynamically mounted admin group selector starts with no options.
+   await page.evaluate(()=>{
+     const label=document.createElement("label");
+     label.textContent="Novo grupo e horário (mesma categoria)";
+     const select=document.createElement("select");
+     select.id="dynamic-round";
+     select.required=true;
+     label.append(select);
+     document.querySelector("main").append(label);
+     const category=document.createElement("select");
+     category.id="simple-category";
+     category.setAttribute("aria-label","Categoria de inscrição");
+     category.add(new Option("TLA","tla"));
+     category.add(new Option("Público","public"));
+     document.querySelector("main").append(category);
+   });
+   await page.waitForFunction(()=>window.TLA_GROUP_SELECT?.isEnhanced(
+     document.getElementById("dynamic-round")));
+   assert.equal(await page.locator("#dynamic-round + .tla-picker-trigger").isDisabled(),true);
+   assert.equal(await page.evaluate(()=>window.TLA_GROUP_SELECT.isEnhanced(
+     document.getElementById("simple-category"))),false);
+   await page.evaluate(()=>{
+     const select=document.getElementById("dynamic-round");
+     select.add(new Option("Grupo 9 · 20:20 BRT · Público (1 vaga(s))","dyn-9"));
+   });
+   await page.locator("#dynamic-round + .tla-picker-trigger").waitFor({state:"visible"});
+   await page.waitForFunction(()=>!document.querySelector("#dynamic-round + .tla-picker-trigger").disabled);
+   await page.locator("#dynamic-round + .tla-picker-trigger").click();
+   await page.locator(".tla-choice-dialog [role=option]").first().click();
+   assert.equal(await page.locator("#dynamic-round").inputValue(),"dyn-9");
    await page.close();
-   console.log(name+": 20 groups, disabled options, keyboard, native value, resize and screenshots PASS");
+   console.log(name+": 20 groups, disabled options, keyboard, dynamic mounting, persistence and screenshots PASS");
  }finally{await browser.close();}
 }
 (async()=>{
