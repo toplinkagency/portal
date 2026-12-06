@@ -162,8 +162,17 @@ function applyFilters(){
    const status=card.querySelector(":scope > p:nth-child(3)")?.textContent||"";
    card.hidden=!(text.includes(accountTerm)&&(accountStatus==="all"||status.includes(accountStatus)));
  }
- set($("accounts-panel")?.querySelector(":scope > summary"),
-   "Gestão de administradores ("+(accounts?.querySelectorAll(":scope > .v498-account").length||0)+")");
+ const accountTotal=accounts?.querySelectorAll(":scope > .v498-account").length||0;
+ const accountSummary=$("accounts-panel")?.querySelector(":scope > summary");
+ const accountLabel=accountSummary?.querySelector(":scope > .tla-ds-title");
+ if(accountLabel){
+   // The V4.15 design system owns this summary's SVG icon and chevron.
+   // Change the visible label and badge, never replace summary.textContent.
+   set(accountLabel,"Gestão de administradores");
+   window.TLA_V415_ADMIN_DESIGN?.counts?.accounts(accountTotal);
+ }else{
+   set(accountSummary,"Gestão de administradores ("+accountTotal+")");
+ }
  if(window.TLA_V414_ADMIN_VIEWS?.apply){
    window.TLA_V414_ADMIN_VIEWS.apply();
    return;
@@ -175,7 +184,9 @@ function applyFilters(){
    const meta=card.querySelector(".v498-event-meta")?.textContent||"";
    card.hidden=!(name.includes(term)&&(state==="all"||meta.includes("Estado: "+state)));
  }
- set($("events-section")?.querySelector(":scope > summary"),
+ const eventsSummary=$("events-section")?.querySelector(":scope > summary");
+ const eventsLabel=eventsSummary?.querySelector(":scope > .tla-ds-title");
+ set(eventsLabel||eventsSummary,
    "Gestão de eventos ("+(events?.querySelectorAll(":scope > .event-card[data-event-id]").length||0)+")");
 }
 function admin(){

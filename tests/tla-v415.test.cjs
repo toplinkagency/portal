@@ -34,8 +34,8 @@ test("V4.15: Super Admin backup feedback has exact short states and setup help",
  assert.match(html,/04:00 de Portugal/);
  assert.match(html,/Executar \/ descarregar backup no GitHub/);
  assert.match(html,/settings\/secrets\/actions/);
- assert.match(html,/tla-v415-admin-design\.js\?v=4\.15\.0/);
- assert.match(html,/tla-v415-admin-design\.css\?v=4\.15\.0/);
+ assert.match(html,/tla-v415-admin-design\.js\?v=4\.15\.1/);
+ assert.match(html,/tla-v415-admin-design\.css\?v=4\.15\.1/);
  assert.match(html,/\$\("v411-recovery-panel"\)\.hidden = !isSuperAdmin/);
  assert.doesNotMatch(html,/\bSUPABASE_SERVICE_ROLE_KEY\s*=/);
 });
@@ -102,4 +102,15 @@ test("V4.15: app keeps operational permissions and native actions",()=>{
    'id="v496-notifications-panel"','id="v410-capacity-panel"','id="v411-recovery-panel"']){
    assert.ok(admin.includes(text));
  }
+});
+
+test("V4.15.1: legacy V4.9.8 account/event counters preserve the SVG summaries",()=>{
+ const legacy=read("events/tla-v498-layout.js");
+ assert.doesNotThrow(()=>new vm.Script(legacy));
+ assert.ok(legacy.includes('accountSummary?.querySelector(":scope > .tla-ds-title")'));
+ assert.ok(legacy.includes('set(accountLabel,"Gestão de administradores")'));
+ assert.ok(legacy.includes('TLA_V415_ADMIN_DESIGN?.counts?.accounts(accountTotal)'));
+ assert.ok(legacy.includes('set(eventsLabel||eventsSummary,'));
+ // Regressão: não atribuir texto ao summary inteiro depois de montado V4.15.
+ assert.ok(legacy.includes('if(accountLabel){'));
 });
