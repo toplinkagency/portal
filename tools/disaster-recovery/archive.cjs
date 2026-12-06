@@ -140,4 +140,25 @@ async function verifyArchive(encryptedSource, passphrase) {
   }
 }
 
-module.exports = { prepareManifest, packPrepared, verifyArchive, safeRelative };
+async function extractArchive(encryptedSource, destination, passphrase) {
+  // Verify ALL members before exposing an extraction directory to the operator.
+  const verified = await verifyArchive(encryptedSource, passphrase);
+  const target = path.resolve(destination);
+  if (fs.existsSync(target)) throw new Error("Diretório de destino já existe. Use um diretório novo.");
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "tla-extract-"));
+  const compressed = path.join(temp, "backup.tar.gz");
+  try {
+    await decryptFile(encryptedSource, compressed, passphrase);
+    fs.mkdirSync(target, { recursive: false, mode: 0o700 });
+    execFileSync("tar", ["-xzf", compressed, "--no-same-owner", "-C", target],
+      { stdio: "pipe", timeout: 600_000 });
+    return verified;
+  } catch (error) {
+    fs.rmSync(target, { recursive: true, force: true });
+    throw error;
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
+}
+
+module.exports = { prepareManifest, packPrepared, verifyArchive, extractArchive, safeRelative };
