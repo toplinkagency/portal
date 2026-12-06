@@ -84,7 +84,7 @@ function mount(){
  const count=document.createElement("span");count.id="v414-event-result-count";
  count.setAttribute("role","status");count.setAttribute("aria-live","polite");
  const save=document.createElement("button");
- save.id="v414-view-save";save.type="button";save.textContent="♧ Salvar minha vista";
+ save.id="v414-view-save";save.type="button";save.textContent="🔖 Salvar minha vista";
  const reset=document.createElement("button");
  reset.id="v414-view-reset";reset.type="button";reset.textContent="Restaurar vista padrão";
  const dirty=document.createElement("span");dirty.id="v414-view-dirty";
@@ -99,6 +99,7 @@ function mount(){
  search.addEventListener("input",apply);
  save.addEventListener("click",()=>void saveView());
  reset.addEventListener("click",()=>void restoreView());
+ if(loaded)updateSelects(saved);
  paintState();
  schedule();
 }
@@ -121,10 +122,22 @@ function upcomingEvent(event,meta){
  const hasRound=Number(event.rounds_count)>0;
  if(!hasRound){
    const date=safeDate(meta?.event_date||event.event_date);
-   const brazilToday=new Intl.DateTimeFormat("en-CA",{
-     timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"
-   }).format(new Date());
+   const parts=new Intl.DateTimeFormat("en-US",{
+     timeZone:meta?.timezone||"America/Sao_Paulo",
+     year:"numeric",month:"2-digit",day:"2-digit"
+   }).formatToParts(new Date());
+   const part=k=>parts.find(p=>p.type===k)?.value||"";
+   const brazilToday=part("year")+"-"+part("month")+"-"+part("day");
    if(date&&date>=brazilToday)return true;
+ }
+ // Metadata may arrive after the card snapshot: show calendar-future
+ // events provisionally, rather than flashing an empty list.
+ if(!meta){
+   const parts=new Intl.DateTimeFormat("en-US",{
+     timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"
+   }).formatToParts(new Date());
+   const get=k=>parts.find(p=>p.type===k)?.value||"";
+   return safeDate(event.event_date)>=get("year")+"-"+get("month")+"-"+get("day");
  }
  return false;
 }
