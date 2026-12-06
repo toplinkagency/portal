@@ -361,6 +361,7 @@
   <script src="./tla-v471-export.js" defer></script>
   <link rel="stylesheet" href="./tla-v494-update.css">
   <link rel="stylesheet" href="./tla-v495-select.css">
+  <link rel="stylesheet" href="./tla-v496-admin.css">
 </head>
 
 
@@ -539,6 +540,29 @@
   </details>
 </section>
 
+<!-- NOTIFICAÇÕES — apenas Super Administrador; sempre acima das contas. -->
+<details id="v496-notifications-panel"
+  class="panel v47-top-section v496-notifications-panel" hidden>
+  <summary>
+    <span>Notificações</span>
+    <span id="v496-notifications-badge" class="v496-alert-count" hidden
+      aria-label="Notificações por ler"></span>
+  </summary>
+  <div class="v47-section-inner">
+    <div class="v496-notification-tools">
+      <p class="muted">Conclusões e arquivos efetuados pelos administradores.</p>
+      <div class="actions">
+        <button id="v496-refresh-notifications" class="secondary" type="button">Atualizar</button>
+        <button id="v496-mark-all-read" class="secondary" type="button" disabled>
+          Marcar todas como lidas
+        </button>
+      </div>
+    </div>
+    <p id="v496-notification-status" class="muted" role="status">A carregar notificações...</p>
+    <div id="v496-notification-list" class="v496-notification-list"></div>
+  </div>
+</details>
+
 <!-- GESTAO DE ADMINISTRADORES V3 -->
 
 <details id="accounts-panel" class="panel v47-top-section" hidden>
@@ -685,6 +709,18 @@
 
       <div id="admin-events"></div>
     </div></details>
+
+    <!-- ARQUIVO — exclusivo do Super Administrador -->
+    <details id="archive-section" class="panel v47-top-section" hidden>
+      <summary>Arquivo <span id="archive-count" class="v496-archive-count"></span></summary>
+      <div class="v47-section-inner">
+        <div class="actions">
+          <button id="reload-archive" class="secondary" type="button">Atualizar arquivo</button>
+        </div>
+        <p id="archive-status" role="status" class="muted"></p>
+        <div id="archive-events"></div>
+      </div>
+    </details>
 
     <!-- CRIAR EVENTO -->
 
@@ -965,6 +1001,10 @@ function showAdmin(user, admin) {
 
   $("accounts-panel").hidden = !isSuperAdmin;
   $("accounts-panel").open = false;
+  $("archive-section").hidden = !isSuperAdmin;
+  $("archive-section").open = false;
+  $("v496-notifications-panel").hidden = !isSuperAdmin;
+  $("v496-notifications-panel").open = false;
 
   $("login-panel").hidden = true;
   $("admin-panel").hidden = false;
@@ -975,6 +1015,7 @@ function showAdmin(user, admin) {
   }
 
   loadAdminEvents();
+  window.TLA_V496_NOTIFICATIONS?.show(isSuperAdmin);
 }
 
 
@@ -1891,9 +1932,62 @@ async function refreshPendingSummary() {
   }
 }
 
+// Modal partilhado: nenhuma libertação de vagas sem confirmação explícita.
+// Os totais são informativos: o servidor volta a validar concorrência e ocupação.
+function confirmReleaseV496(eventName,scope,count){
+  return new Promise(resolve=>{
+    const modal=document.createElement("dialog");
+    modal.className="v496-release-dialog";
+    modal.setAttribute("aria-labelledby","v496-release-heading");
+    modal.setAttribute("aria-describedby","v496-release-warning");
+    const heading=document.createElement("h2");
+    heading.id="v496-release-heading";
+    heading.textContent="Confirmar liberação de vagas";
+    const warning=document.createElement("p");
+    warning.id="v496-release-warning";
+    warning.className="v496-release-warning";
+    warning.textContent="⚠️ Tem certeza de que deseja liberar todas as vagas? Esta ação é permanente e não poderá ser desfeita.";
+    const context=document.createElement("p");
+    context.className="v496-release-context";
+    context.textContent="Evento: "+eventName+" · "+scope+
+      " · "+count+" vaga"+(count===1?"":"s")+" livre"+(count===1?"":"s")+
+      " TLA/Sponsor para Público. Inscrições ativas permanecem protegidas.";
+    const actions=document.createElement("div");
+    actions.className="v496-release-actions";
+    const cancel=document.createElement("button");
+    cancel.type="button";cancel.className="secondary";
+    cancel.textContent="Cancelar";
+    const accept=document.createElement("button");
+    accept.type="button";accept.className="v496-release-confirm";
+    accept.textContent="Sim, liberar vagas";
+    actions.append(cancel,accept);
+    modal.append(heading,warning,context,actions);
+    let answered=false;
+    const finish=value=>{
+      if(answered)return;
+      answered=true;
+      if(modal.open)modal.close();
+      modal.remove();
+      resolve(value);
+    };
+    cancel.addEventListener("click",()=>finish(false));
+    accept.addEventListener("click",()=>finish(true));
+    modal.addEventListener("cancel",event=>{
+      event.preventDefault();finish(false);
+    });
+    modal.addEventListener("close",()=>finish(false));
+    document.body.append(modal);
+    modal.showModal();
+    cancel.focus();
+  });
+}
+
 async function loadAdminEvents() {
   const list = $("admin-events");
+  const archiveList = $("archive-events");
   list.replaceChildren();
+  archiveList.replaceChildren();
+  $("archive-status").textContent="A carregar arquivo...";
 
   $("events-status").textContent =
     "A carregar eventos...";
@@ -1905,13 +1999,21 @@ async function loadAdminEvents() {
   if (error) {
     $("events-status").textContent =
       "Não foi possível carregar os eventos.";
+    $("archive-status").textContent="Não foi possível carregar o arquivo.";
     return;
   }
 
   const events = Array.isArray(data) ? data : [];
+  const isSuperAdmin=$("admin-role").textContent==="Super Administrador";
+  const activeEvents=events.filter(event=>!event.archived);
+  const archivedEvents=isSuperAdmin?events.filter(event=>event.archived):[];
 
   $("events-status").textContent =
-    `${events.length} evento(s) encontrado(s).`;
+    `${activeEvents.length} evento(s) em gestão.`;
+  $("archive-status").textContent =
+    `${archivedEvents.length} evento(s) arquivado(s).`;
+  $("archive-count").textContent=archivedEvents.length?
+    "(" + archivedEvents.length + ")" : "";
 
   const labels = {
     draft: "Rascunho",
@@ -1922,6 +2024,7 @@ async function loadAdminEvents() {
   };
 
   for (const event of events) {
+    if(event.archived&&!isSuperAdmin)continue;
     const card = document.createElement("article");
     card.className = "event-card";
     // Required by the V4/V4.2 event-management extensions.
@@ -2804,10 +2907,7 @@ refreshRoundPanel = async () => {
         releaseAll.textContent="Liberar todas as "+availableTotal+" vaga(s) para Público";
         releaseAll.disabled=availableTotal===0;
         releaseAll.addEventListener("click",async()=>{
-          if(!confirm("Converter TODAS as "+availableTotal+
-            " vagas TLA/Sponsor livres de todos os grupos para Público?\n\n"+
-            "Inscrições pendentes e confirmadas não são alteradas. "+
-            "Esta operação não poderá ser desfeita automaticamente."))return;
+          if(!await confirmReleaseV496(event.event_name,"Todos os grupos",availableTotal))return;
           releaseAll.disabled=true;
           operationMessage.textContent="A liberar vagas em todos os grupos...";
           try{
@@ -2843,9 +2943,7 @@ refreshRoundPanel = async () => {
             :"Sem vagas para liberar";
           action.disabled=count===0;
           action.addEventListener("click",async()=>{
-            if(!confirm("Liberar "+count+" vaga(s) TLA/Sponsor para Público no Grupo "+
-              group.round_number+"?\n\nSomente vagas livres serão liberadas. "+
-              "Esta operação não poderá ser desfeita automaticamente."))return;
+            if(!await confirmReleaseV496(event.event_name,"Grupo "+group.round_number,count))return;
             action.disabled=true;
             operationMessage.textContent="Liberando vagas do Grupo "+group.round_number+"...";
             try{
@@ -2882,9 +2980,22 @@ refreshRoundPanel = async () => {
       card.append(finalOperations);
     }
 
-    list.append(card);
+    (event.archived?archiveList:list).append(card);
+  }
+  if(!activeEvents.length){
+    const empty=document.createElement("p");
+    empty.className="muted v496-empty";
+    empty.textContent="Não existem eventos ativos em gestão.";
+    list.append(empty);
+  }
+  if(isSuperAdmin&&!archivedEvents.length){
+    const empty=document.createElement("p");
+    empty.className="muted v496-empty";
+    empty.textContent="Ainda não existem eventos arquivados.";
+    archiveList.append(empty);
   }
   await refreshPendingSummary();
+  window.TLA_V496_NOTIFICATIONS?.refresh();
 }
 
 // ========================================
@@ -3410,6 +3521,7 @@ $("reload-events").addEventListener(
   "click",
   loadAdminEvents
 );
+$("reload-archive").addEventListener("click",loadAdminEvents);
 
 // Atualizar apenas as notificações ao regressar ao painel, sem
 // recarregar ou recolher o formulário de participantes.
@@ -3449,6 +3561,7 @@ initialize();
 <script src="./tla-v47-admin.js" defer></script>
 <script src="./tla-v49-admin.js" defer></script>
 <script src="./tla-v495-select.js" defer></script>
+<script src="./tla-v496-notifications.js" defer></script>
 <script src="./tla-v494-update.js" defer></script>
 </body>
 </html>

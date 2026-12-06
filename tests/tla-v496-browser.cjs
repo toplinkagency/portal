@@ -1,0 +1,156 @@
+"use strict";
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const path=require("node:path");
+const {chromium}=require("playwright");
+const BASE="http://127.0.0.1:8765";
+const OUT=path.resolve(__dirname,"../test-results");
+fs.mkdirSync(OUT,{recursive:true});
+const source=fs.readFileSync(path.resolve(__dirname,"../events/admin.html"),"utf8");
+const first=source.indexOf("function confirmReleaseV496(");
+const last=source.indexOf("// ========================================\n// CRIAR EVENTO",first);
+assert.ok(first>0&&last>first);
+const production=source.slice(first,last);
+const fixture=[
+'<!doctype html><html lang="pt-PT"><head>',
+'<meta name="viewport" content="width=device-width,initial-scale=1">',
+'<link rel="stylesheet" href="'+BASE+'/tla-theme.css">',
+'<link rel="stylesheet" href="'+BASE+'/tla-v47.css">',
+'<link rel="stylesheet" href="'+BASE+'/tla-v471.css">',
+'<link rel="stylesheet" href="'+BASE+'/tla-v49.css">',
+'<link rel="stylesheet" href="'+BASE+'/tla-v496-admin.css">',
+'<style>body{background:#121027;color:#f6f3ff;font:15px system-ui;margin:0;padding:16px}',
+'#admin-panel{max-width:950px;margin:0 auto}',
+'.event-card{padding:16px;margin:12px 0;border:1px solid #6c5287;border-radius:12px}</style>',
+'</head><body class="admin-page"><main id="admin-panel">',
+'<strong id="admin-role">Super Administrador</strong>',
+'<details id="v496-notifications-panel" class="panel v47-top-section v496-notifications-panel" hidden>',
+'<summary>Notificações <span id="v496-notifications-badge" class="v496-alert-count" hidden></span></summary>',
+'<div class="v47-section-inner"><div class="v496-notification-tools"><div class="actions">',
+'<button id="v496-refresh-notifications" class="secondary">Atualizar</button>',
+'<button id="v496-mark-all-read" class="secondary">Marcar todas como lidas</button></div></div>',
+'<p id="v496-notification-status" role="status"></p><div id="v496-notification-list"></div>',
+'</div></details>',
+'<details id="accounts-panel" class="panel v47-top-section"><summary>Gestão de Administradores</summary></details>',
+'<details id="events-section" class="panel v47-top-section" open>',
+'<summary>Gestão de eventos</summary><div class="v47-section-inner">',
+'<p id="events-status"></p><div id="admin-events"></div></div></details>',
+'<details id="archive-section" class="panel v47-top-section" open>',
+'<summary>Arquivo <span id="archive-count"></span></summary><div class="v47-section-inner">',
+'<p id="archive-status"></p><div id="archive-events"></div></div></details>',
+'</main></body></html>'
+].join("");
+function setup(){
+ window.$=id=>document.getElementById(id);
+ window.shortDateBR=value=>String(value);
+ window.refreshPendingSummary=async()=>{};
+ window.openRoundEditor=()=>{};
+ window.__events=[
+  {event_id:"00000000-0000-4000-8000-000000000001",event_name:"Chair Challenge",
+   event_slug:"chair-test",event_status:"completed",event_date:"2026-12-09",
+   rounds_count:0,registrations_count:0,archived:false},
+  {event_id:"00000000-0000-4000-8000-000000000002",event_name:"Evento arquivado",
+   event_slug:"old-archive",event_status:"completed",event_date:"2026-12-02",
+   rounds_count:0,registrations_count:3,archived:true}
+ ];
+ window.__notes=[
+  {id:"11111111-1111-4111-8111-111111111111",
+   event_id:"00000000-0000-4000-8000-000000000001",
+   event_name:"Chair Challenge",actor_name:"Maria Admin",
+   kind:"event_completed",created_at:"2026-12-06T09:00:00Z",read_at:null},
+  {id:"22222222-2222-4222-8222-222222222222",
+   event_id:"00000000-0000-4000-8000-000000000002",
+   event_name:"Evento arquivado",actor_name:"João Admin",
+   kind:"event_archived",created_at:"2026-12-06T10:00:00Z",read_at:null}
+ ];
+ window.__operations=[];
+ window.supabase={
+  rpc:async(name,args)=>{
+   window.__operations.push(name);
+   if(name==="tla_admin_list_events")return {data:window.__events.map(e=>({...e})),error:null};
+   if(name==="tla_admin_operate"){
+    const e=window.__events.find(e=>e.event_id===args.p_event_id);
+    if(!e)return {data:null,error:{message:"Evento não encontrado"}};
+    e.archived=args.p_operation==="archive";
+    return {data:{success:true},error:null};
+   }
+   if(name==="tla_v496_notifications")return {data:{
+    items:window.__notes.map(e=>({...e})),
+    unread_count:window.__notes.filter(e=>!e.read_at).length},error:null};
+   if(name==="tla_v496_mark_notifications_read"){
+    let changed=0;
+    for(const n of window.__notes){
+     if(n.read_at||(args.p_notification_id&&n.id!==args.p_notification_id))continue;
+     n.read_at="2026-12-06T11:00:00Z";changed++;
+    }
+    return {data:{success:true,marked:changed},error:null};
+   }
+   return {data:null,error:{message:"Unexpected "+name}};
+  }
+ };
+ window.tlaV4Supabase=window.supabase;
+}
+(async()=>{
+ const browser=await chromium.launch({headless:true});
+ try{
+  const page=await browser.newPage({viewport:{width:1440,height:900}});
+  await page.setContent(fixture,{waitUntil:"domcontentloaded"});
+  await page.addScriptTag({content:"("+setup.toString()+")();\n"+production});
+  await page.evaluate(()=>loadAdminEvents());
+  assert.equal(await page.locator("#admin-events .event-card").count(),1);
+  assert.equal(await page.locator("#archive-events .event-card").count(),1);
+  assert.equal(await page.locator("#archive-count").textContent(),"(1)");
+  await page.screenshot({path:path.join(OUT,"v496-archive-desktop.png"),fullPage:true});
+  page.on("dialog",dialog=>dialog.accept());
+  await page.locator("#admin-events .v481-event-toggle").click();
+  await page.locator("#admin-events").getByRole("button",{name:"Arquivar evento"}).click();
+  await page.waitForFunction(()=>document.querySelectorAll("#admin-events .event-card").length===0
+    &&document.querySelectorAll("#archive-events .event-card").length===2);
+  await page.evaluate(async()=>{
+    document.getElementById("admin-role").textContent="Administrador";
+    document.getElementById("archive-section").hidden=true;
+    await loadAdminEvents();
+  });
+  assert.equal(await page.locator("#admin-events .event-card").count(),0);
+  assert.equal(await page.locator("#archive-events .event-card").count(),0);
+  await page.evaluate(async()=>{
+    document.getElementById("admin-role").textContent="Super Administrador";
+    document.getElementById("archive-section").hidden=false;
+    await loadAdminEvents();
+  });
+  assert.equal(await page.locator("#archive-events .event-card").count(),2);
+  const p1=page.evaluate(()=>confirmReleaseV496("Evento de teste","Grupo 1",3));
+  const modal=page.locator(".v496-release-dialog");
+  await modal.waitFor({state:"visible"});
+  assert.equal(await modal.locator("#v496-release-warning").textContent(),
+    "⚠️ Tem certeza de que deseja liberar todas as vagas? Esta ação é permanente e não poderá ser desfeita.");
+  assert.match(await modal.locator(".v496-release-context").textContent(),/Grupo 1 · 3 vagas/);
+  await page.setViewportSize({width:390,height:844});
+  await modal.screenshot({path:path.join(OUT,"v496-release-confirm-mobile.png")});
+  await modal.getByRole("button",{name:"Cancelar"}).click();
+  assert.equal(await p1,false);
+  const p2=page.evaluate(()=>confirmReleaseV496("Evento de teste","Todos os grupos",8));
+  await modal.waitFor({state:"visible"});
+  assert.equal(await modal.getByRole("button",{name:"Cancelar"})
+    .evaluate(n=>document.activeElement===n),true);
+  await page.setViewportSize({width:1440,height:900});
+  await modal.screenshot({path:path.join(OUT,"v496-release-confirm-desktop.png")});
+  await modal.getByRole("button",{name:"Sim, liberar vagas"}).click();
+  assert.equal(await p2,true);
+  await page.addScriptTag({url:BASE+"/tla-v496-notifications.js"});
+  await page.evaluate(()=>window.TLA_V496_NOTIFICATIONS.show(true));
+  await page.waitForFunction(()=>document.getElementById("v496-notifications-badge").textContent==="2");
+  assert.equal(await page.locator(".v496-notification-item.v496-unread").count(),2);
+  await page.locator("#v496-notifications-panel summary").click();
+  await page.screenshot({path:path.join(OUT,"v496-notifications-desktop.png"),fullPage:true});
+  await page.setViewportSize({width:390,height:844});
+  await page.locator("#v496-notifications-panel").screenshot({
+    path:path.join(OUT,"v496-notifications-mobile.png")
+  });
+  await page.locator("#v496-mark-all-read").click();
+  await page.waitForFunction(()=>document.getElementById("v496-notifications-badge").hidden);
+  assert.equal(await page.locator(".v496-notification-item.v496-unread").count(),0);
+  await page.close();
+  console.log("TLA V4.9.6 archive, notifications and modal visual QA PASS");
+ }finally{await browser.close();}
+})().catch(err=>{console.error(err);process.exitCode=1;});

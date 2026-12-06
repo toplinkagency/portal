@@ -438,7 +438,7 @@ body.v494-event-view :is(a,button,summary,input,select,textarea):focus-visible{
    aspect-ratio:1/1;
  }
  #content .v45-group .v49-ring::before{inset:5px}
- #content .v45-group .v49-ring .category-count{font-size:clamp(14px,4.4vw,19px)}
+ #content .v45-group .v49-ring .category-count{font-size:clamp(16px,4.6vw,19px)}
  #content .v45-group .v45-category .badge{
    min-height:22px;
    padding:4px 5px;

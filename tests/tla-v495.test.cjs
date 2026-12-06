@@ -62,7 +62,7 @@ test("V4.9.5: complex picker integrated in public and admin, others native",()=>
  assert.match(js,/if\(old&&!valid&&!select\.disabled\)/);
  assert.match(js,/A seleção anterior deixou de estar disponível/);
 });
-test("V4.9.5: app version incremented without Supabase migration",()=>{
+test("V4.9.5: central functional app version uses valid numeric SemVer",()=>{
  const v=JSON.parse(read("events/app-version.json"));
- assert.equal(v.appVersion,"4.9.5");
+ assert.match(v.appVersion,/^\d+\.\d+\.\d+$/);
 });
