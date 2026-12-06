@@ -66,10 +66,10 @@ test("V4.14.0: catalog counts physical free slots across all categories",()=>{
  const migration=read("supabase/migrations/20261206181500_tla_v412_catalog_global_free.sql");
  assert.ok(html.includes('Vagas totais livres'));
  assert.ok(html.includes("available += free"));
- assert.ok(html.includes('Categorias com vagas: '));
+ assert.ok(!html.includes('Categorias com vagas: '));
  assert.ok(!html.includes("Vagas públicas esgotadas"));
  assert.ok(html.includes('Number(event.free_total)'));
- assert.ok(html.includes('event.free_by_category||{}'));
+ assert.ok(!html.includes('event.free_by_category||{}'));
  assert.ok(html.includes('Number(event.open_free)===0'));
  assert.ok(migration.includes("'free_total', x.free_total"));
  assert.ok(migration.includes("'free_by_category', jsonb_build_object"));
