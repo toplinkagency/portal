@@ -1,0 +1,71 @@
+/* V4.11 — Super Admin disaster recovery. Dense, accessible and responsive. */
+#v411-recovery-panel{
+  margin:0 0 12px;
+  padding:0;
+  border:1px solid #685376;
+  border-radius:12px;
+  background:#151426;
+  box-shadow:inset 0 1px 0 #ffffff08;
+  overflow:hidden;
+}
+#v411-recovery-panel[hidden]{display:none!important}
+#v411-recovery-panel>summary{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:8px;
+  min-height:46px;
+  padding:11px 15px;
+  cursor:pointer;
+  font-size:14px;
+  color:#efd9a5;
+  font-weight:800;
+  list-style:none;
+}
+#v411-recovery-panel>summary::-webkit-details-marker{display:none}
+#v411-recovery-panel>summary::after{content:"⌄";color:#c3a9d8;transition:transform .15s}
+#v411-recovery-panel[open]>summary::after{transform:rotate(180deg)}
+#v411-recovery-panel>summary:focus-visible,
+#v411-recovery-panel button:focus-visible,
+#v411-recovery-panel a:focus-visible,
+#v411-recovery-panel input:focus-visible{
+  outline:3px solid #e6bd77;
+  outline-offset:3px;
+}
+#v411-recovery-state{
+  margin-left:auto;
+  font-size:12px;
+  font-weight:750;
+  color:#d5c7e4;
+}
+#v411-recovery-state[data-level="normal"]{color:#93dfb6}
+#v411-recovery-state[data-level="warning"]{color:#f9c878}
+#v411-recovery-state[data-level="critical"]{color:#fb9898}
+.v411-recovery-body{padding:2px 15px 16px}
+.v411-recovery-body p{margin:8px 0;color:#d4c7df;font-size:12px;line-height:1.55}
+.v411-recovery-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.v411-recovery-facts>div{border:1px solid #574868;background:#211a34;border-radius:9px;padding:10px;min-width:0}
+.v411-recovery-facts dt{color:#d5c5e1;font-size:11px;font-weight:700;margin-bottom:5px}
+.v411-recovery-facts dd{margin:0;color:#f4e4ff;font-size:12px;overflow-wrap:anywhere;line-height:1.4}
+.v411-recovery-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.v411-recovery-actions>*{min-height:42px}
+#v411-workflow-link{
+  display:inline-flex;align-items:center;justify-content:center;
+  padding:10px 13px;border-radius:8px;background:#d0ae67;
+  text-decoration:none;color:#181322;font-weight:800;font-size:12px;
+}
+#v411-workflow-link:hover{background:#e2c47f}
+#v411-recovery-panel .v411-recovery-actions button{padding:10px 13px;font-size:12px}
+.v411-file-check{margin-top:12px;border:1px solid #58476a;border-radius:9px;padding:11px}
+.v411-file-check legend{font-weight:750;color:#efd9a5;font-size:12px;padding:0 5px}
+.v411-file-check label{font-size:12px;color:#dfcfee;margin:9px 0}
+.v411-file-check input{font-size:12px;max-width:100%;padding:8px}
+#v411-file-message{font-size:12px;overflow-wrap:anywhere}
+.v411-recovery-warning{border-left:3px solid #d0ae67;padding:7px 10px;background:#28213a}
+.v411-recovery-warning a{color:#efd9a5;text-decoration:underline}
+@media(max-width:600px){
+  .v411-recovery-facts{grid-template-columns:1fr}
+  .v411-recovery-actions>*{width:100%}
+  #v411-recovery-panel>summary{font-size:13px;gap:6px}
+}
