@@ -50,31 +50,48 @@
    busy=true;
    const refreshButton=$("v411-recovery-refresh");
    if(refreshButton)refreshButton.disabled=true;
-   state("neutral","A consultar backups...");
+   state("neutral","A consultar...");
+   const diagnostic=$("v415-backup-diagnostic");
    try{
-     const data=await fetchJSON(API+"/actions/workflows/tla-disaster-backup.yml/runs?per_page=10");
+     const data=await fetchJSON(API+"/actions/workflows/tla-disaster-backup.yml/runs?per_page=20");
+     const runs=(Array.isArray(data.workflow_runs)?data.workflow_runs:[])
+       .filter(run=>run?.head_branch==="main"&&run?.status==="completed");
+     const newest=runs[0]||null;
      let latest=null;
-     for(const run of data.workflow_runs||[]){
+     for(const run of runs){
        if(run.conclusion!=="success")continue;
        const artifacts=await fetchJSON(API+"/actions/runs/"+run.id+"/artifacts?per_page=10");
-       const valid=(artifacts.artifacts||[]).find(a=>a.name?.startsWith("tla-disaster-backup-")&&
+       const valid=(artifacts.artifacts||[]).find(a=>
+         a.name?.startsWith("tla-disaster-backup-")&&
          !a.expired&&a.size_in_bytes>0);
        if(valid){latest={run,valid};break;}
      }
      if(!latest){
-       state("critical","● Sem backup válido — verificar configuração ou execução no GitHub.");
-       $("v411-last-backup").textContent="Nenhum arquivo confirmado no GitHub Actions.";
+       const failed=newest?.conclusion==="failure"||newest?.conclusion==="timed_out";
+       state("critical",failed?"Falha de execução":"Sem backup válido");
+       $("v411-last-backup").textContent="Nenhum arquivo encriptado confirmado no GitHub Actions.";
+       if(diagnostic)diagnostic.textContent=failed
+         ?"A última tentativa falhou. Consulte a execução para verificar a causa."
+         :"Nenhum ficheiro de backup foi encontrado. Confirme se os quatro segredos foram guardados no GitHub. Uma execução verde antiga pode não ter criado ficheiros.";
      }else{
        const created=new Date(latest.valid.created_at||latest.run.created_at);
-       const overdue=Date.now()-created.getTime()>WEEK;
-       state(overdue?"warning":"normal",overdue?"● Backup semanal em atraso":"● Backup recente");
+       const overdue=Date.now()-created.getTime()>72*60*60*1000;
+       const failed=newest?.conclusion==="failure"&&
+         new Date(newest.created_at).getTime()>created.getTime();
+       state(failed?"critical":overdue?"warning":"normal",
+         failed?"Falha de execução":overdue?"Backup desatualizado":"Backup disponível");
        $("v411-last-backup").textContent=date(created)+" · "+formatBytes(latest.valid.size_in_bytes)+
-         " (arquivo GitHub; requer download local)";
+         " (ficheiro encriptado; descarregar para guardar localmente)";
+       if(diagnostic)diagnostic.textContent=failed
+         ?"A execução mais recente falhou. Existe um arquivo anterior, sujeito a expiração."
+         :overdue?"A última cópia ultrapassou o intervalo previsto. Verifique o agendamento."
+         :"O GitHub disponibiliza um arquivo encriptado. A recuperação completa ainda necessita de um ensaio isolado.";
      }
      lastRefresh=Date.now();
    }catch(error){
-     state("warning","● Estado remoto indisponível");
+     state("warning","Estado desconhecido");
      $("v411-last-backup").textContent="Não foi possível consultar os backups: "+error.message;
+     if(diagnostic)diagnostic.textContent="A ligação ao GitHub falhou. O estado atual não confirma sucesso nem falha de backup.";
    }finally{
      busy=false;
      if(refreshButton)refreshButton.disabled=false;
