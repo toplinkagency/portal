@@ -330,6 +330,7 @@ async function testAdmin(browser){
   '<link rel="stylesheet" href="'+BASE+'/tla-v45-premium.css">',
   '<link rel="stylesheet" href="'+BASE+'/tla-v49.css">',
   '<link rel="stylesheet" href="'+BASE+'/tla-v495-select.css">',
+  '<link rel="stylesheet" href="'+BASE+'/tla-v410-admin-layout.css">',
   '<style>body{background:#121027;color:#f6f3ff;font-family:Arial,sans-serif;margin:0;padding:16px}',
   '#admin-panel{max-width:1100px;margin:0 auto}',
   '.event-card{padding:18px;border:1px solid #55436c;border-radius:16px}</style>',
