@@ -13,7 +13,7 @@ test("V4.13 lookup is mounted below registration, not dependent on registration 
  assert.ok(html.includes('id="v413-lookup-section" aria-labelledby="v413-lookup-title" hidden'));
  assert.ok(html.includes('Já se inscreveu?'));
  assert.ok(html.includes('Consultar minha inscrição'));
- assert.ok(html.includes('aria-controls="v413-lookup-form"'));
+ assert.ok(html.includes('aria-controls="v413-lookup-view"'));
  assert.ok(html.includes('id="v413-lookup-poppo" name="poppo_id" type="text"'));
  assert.ok(html.includes('inputmode="numeric" pattern="[0-9]{1,30}"'));
  assert.ok(html.includes('data-poppo-help'));
