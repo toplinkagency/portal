@@ -1010,6 +1010,7 @@ function showLogin(message = "") {
   $("tla-update-header").hidden = true;
   clearResetCredentials();
   $("admin-panel").hidden = true;
+  window.TLA_V414_ADMIN_VIEWS?.clearSession();
   $("first-password-panel").hidden = true;
   $("login-panel").hidden = false;
   setMessage("login-message", message);
@@ -1055,6 +1056,7 @@ function showAdmin(user, admin) {
     loadAdminAccounts();
   }
 
+  window.TLA_V414_ADMIN_VIEWS?.initialize(user);
   loadAdminEvents();
   window.TLA_V496_NOTIFICATIONS?.show(isSuperAdmin);
 }
@@ -2119,12 +2121,12 @@ async function loadAdminEvents() {
 
   const events = Array.isArray(data) ? data : [];
   window.TLA_V497_ADMIN_SYNC?.snapshot(events);
+  window.TLA_V414_ADMIN_VIEWS?.snapshot(events);
   const isSuperAdmin=$("admin-role").textContent==="Super Administrador";
   const activeEvents=events.filter(event=>!event.archived);
   const archivedEvents=isSuperAdmin?events.filter(event=>event.archived):[];
 
-  $("events-status").textContent =
-    `${activeEvents.length} evento(s) em gestão.`;
+  $("events-status").textContent = "";
   $("archive-status").textContent =
     `${archivedEvents.length} evento(s) arquivado(s).`;
   $("archive-count").textContent=archivedEvents.length?
