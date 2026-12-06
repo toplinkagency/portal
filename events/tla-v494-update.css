@@ -21,14 +21,55 @@
  font-size:12px;font-weight:800;
 }
 .tla-update-prompt button:focus-visible,
-.tla-update-profile button:focus-visible{outline:3px solid #be97f9;outline-offset:3px}
-.tla-update-profile{
- margin:8px 0;padding:12px;
- border:1px solid #675381;border-radius:9px;
- background:#1b1930;
+.tla-update-header #tla-update-check:focus-visible{
+ outline:3px solid #be97f9;outline-offset:3px;
 }
-.tla-update-profile p{font-size:11px;margin:0 0 7px;line-height:1.35;color:#d9cce9}
-.tla-update-profile button{font-size:11px;min-height:36px;padding:7px 10px}
+.tla-update-header[hidden]{display:none!important}
+body.admin-page>header .tla-update-header{
+ display:flex;align-items:center;justify-content:flex-start;
+ flex:0 1 auto;min-width:0;gap:7px;
+}
+.tla-update-header .tla-update-version{
+ font-size:11px;font-weight:800;letter-spacing:.01em;
+ color:#f1d59d;white-space:nowrap;
+}
+.tla-update-header #tla-update-check{
+ margin:0;padding:7px 10px;min-height:44px;
+ font-size:11px;font-weight:750;
+ border:1px solid #736093;border-radius:9px;
+ background:#251936;color:#f5e9fb;white-space:nowrap;
+}
+.tla-update-header #tla-update-check:hover{
+ background:#36244e;border-color:#b997da;
+}
+.tla-update-header #tla-update-status{
+ display:block;min-width:0;max-width:185px;overflow:hidden;
+ white-space:nowrap;text-overflow:ellipsis;
+ font-size:10px;line-height:1.35;color:#c5b8d7;
+}
+@media(max-width:1150px){
+ body.admin-page>header .tla-update-header #tla-update-status{
+  position:absolute;width:1px;height:1px;overflow:hidden;
+  clip-path:inset(50%);white-space:nowrap;
+ }
+}
+@media(max-width:760px){
+ body.admin-page>header .v47-topnav{
+  flex-wrap:wrap;justify-content:flex-end;gap:7px;
+ }
+ body.admin-page>header .tla-update-header{
+  flex:0 1 auto;gap:5px;margin-right:auto;
+ }
+ body.admin-page>header .tla-update-header #tla-update-check{
+  min-height:44px;font-size:10px;padding:7px 8px;
+ }
+}
+@media(max-width:375px){
+ body.admin-page>header .v47-topnav{gap:6px}
+ body.admin-page>header .tla-update-header{flex:1 1 100%;min-width:0}
+ body.admin-page>header .tla-update-version{font-size:10px}
+ body.admin-page>header .v47-profile{margin-right:auto!important}
+}
 @media(max-width:600px){
  .tla-update-prompt{left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom))}
 }

@@ -59,5 +59,6 @@ jobs:
             test-results/v496*.png
             test-results/v497*.png
             test-results/v498*.png
+            test-results/v499*.png
           retention-days: 7
           if-no-files-found: ignore

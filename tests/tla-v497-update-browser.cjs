@@ -9,7 +9,15 @@ function fixture(build="sha-old-build-33",form=false){
   '<meta name="tla-build-id" content="'+build+'">'+
   '<meta name="tla-app-version" content="4.9.7">'+
   '<meta name="viewport" content="width=device-width,initial-scale=1">'+
-  '</head><body class="admin-page"><div id="v47-account-tools"></div>'+
+  '<link rel="stylesheet" href="'+BASE+'/tla-v47.css">'+
+  '<link rel="stylesheet" href="'+BASE+'/tla-v471.css">'+
+  '<link rel="stylesheet" href="'+BASE+'/tla-v494-update.css">'+
+  '</head><body class="admin-page">'+
+  '<header><div class="brand tla-brand"><span class="tla-wordmark">TLA EVENTS</span></div>'+
+  '<nav class="v47-topnav">'+
+  '<div id="tla-update-header" class="tla-update-header"></div>'+
+  '<details id="admin-profile-menu" class="v47-profile"><summary>Definições de conta</summary></details>'+
+  '<a href="./">Portal público</a></nav></header>'+
   (form?'<form id="edit"><input id="entry" autocomplete="off"></form>':'')+
   '</body></html>';
 }
@@ -89,6 +97,47 @@ async function harness(browser,options={}){
   assert.equal(c.records.includes("navigation"),true);
   await c.page.close();
 
-  console.log("V4.9.7 build auto-update: preflight, safe forms and legacy HTML PASS");
+  // 4. A focused but unchanged input is NOT an unsaved edit.
+  const d=await harness(browser,{form:true,manifest:"sha-old-build-33"});
+  await d.page.addScriptTag({url:BASE+"/tla-v494-update.js"});
+  await d.page.waitForFunction(()=>
+    document.querySelector("#tla-update-status")?.textContent.includes("atualizada"));
+  await d.page.locator("#entry").focus();
+  assert.equal(await d.page.evaluate(()=>window.TLA_APP_UPDATES.isDirty()),false,
+    "Input focus without changes must not block automatic updates");
+  d.setManifest(NEW);
+  await d.page.evaluate(()=>window.TLA_APP_UPDATES.check());
+  await d.page.waitForURL(url=>url.searchParams.get("tla_build")===NEW);
+  await d.page.close();
+
+  // 5. Real source-branch metadata and version manifest do not loop.
+  const e=await harness(browser,{build:"source-4.9.9",manifest:"source-4.9.9"});
+  await e.page.addScriptTag({url:BASE+"/tla-v494-update.js"});
+  await e.page.waitForFunction(()=>
+    document.querySelector("#tla-update-status")?.textContent.includes("atualizada"));
+  assert.equal(e.records.includes("navigation"),false);
+  assert.equal(await e.page.locator("#tla-update-header #tla-update-check").count(),1);
+  assert.equal(await e.page.locator("#v47-account-tools #tla-update-check").count(),0);
+  assert.equal(await e.page.locator(".tla-update-version").textContent(),"v4.9.7");
+  const path=require("node:path"),fs=require("node:fs");
+  const OUT=path.resolve(__dirname,"../test-results");
+  fs.mkdirSync(OUT,{recursive:true});
+  for(const width of [390,1440]){
+    await e.page.setViewportSize({width,height:900});
+    await e.page.locator("header").screenshot({
+      path:path.join(OUT,"v499-header-"+width+".png")
+    });
+    const overlap=await e.page.evaluate(()=>{
+      const indicator=document.querySelector("#tla-update-header").getBoundingClientRect();
+      const account=document.querySelector("#admin-profile-menu").getBoundingClientRect();
+      return indicator.right>account.left+2;
+    });
+    assert.equal(overlap,false,"Update header overlaps account at "+width+"px");
+  }
+  e.setManifest("source-4.9.10");
+  await e.page.evaluate(()=>window.TLA_APP_UPDATES.check());
+  await e.page.waitForURL(url=>url.searchParams.get("tla_build")==="source-4.9.10");
+  await e.page.close();
+  console.log("V4.9.9 build updates: pristine focus, source Pages mode, header and guard PASS");
  }finally{await browser.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});

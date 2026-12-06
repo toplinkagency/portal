@@ -163,8 +163,9 @@ body.v494-event-view #content .v45-group .v494-category-panel{align-self:center}
 #admin-panel #admin-events>.v498-event[data-v481-collapsed="true"]>.v498-event-actions{
   grid-area:actions;display:flex!important;gap:6px;align-items:center;margin:0;
 }
+/* Only the visible button is actionable; never overlay the event row. */
 #admin-panel .v498-event[data-v481-collapsed="true"] .v481-event-toggle::before{
-  content:"";position:absolute;inset:0;cursor:pointer;
+  content:none!important;display:none!important;
 }
 #admin-panel .v498-event[data-v481-collapsed="true"] .v481-event-toggle:focus-visible{
   outline:3px solid #e8b65d;outline-offset:3px;
@@ -173,7 +174,10 @@ body.v494-event-view #content .v45-group .v494-category-panel{align-self:center}
   position:relative;z-index:3;
 }
 #admin-panel .v498-event[data-v481-collapsed="true"] .v481-event-toggle{
-  position:static;z-index:2;
+  position:relative;z-index:2;cursor:pointer;
+}
+#admin-panel .v498-event[data-v481-collapsed="true"] > :is(h3,.v498-event-meta,.v498-event-stats){
+  cursor:default;
 }
 #admin-panel .v498-event[data-v481-collapsed="false"]{padding:14px!important}
 #admin-panel .v498-event[data-v481-collapsed="false"]>.v498-event-actions{

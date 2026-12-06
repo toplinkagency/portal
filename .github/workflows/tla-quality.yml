@@ -321,3 +321,8 @@ jobs:
         run: |
           node --check events/tla-v498-layout.js
           node tests/tla-v498.test.cjs
+
+      - name: Validate V4.9.9 Pages source, update UX and event click targets
+        run: |
+          node --check events/tla-v494-update.js
+          node tests/tla-v499.test.cjs

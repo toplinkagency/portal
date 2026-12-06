@@ -76,6 +76,22 @@ const markup='<!doctype html><html lang="pt-PT"><head>'+
   assert.equal(await page.locator(".v498-event:visible").count(),0);
   await page.locator("#v498-event-search").fill("CHAIR");
   assert.equal(await page.locator(".v498-event:visible").count(),1);
+  // A hover or click on the event name must never activate the manage button.
+  await page.evaluate(()=>{
+    const card=document.querySelector(".v498-event");
+    card.dataset.v481Collapsed="true";
+    window.__manageClicks=0;
+    card.querySelector(".v481-event-toggle").addEventListener("click",()=>{
+      window.__manageClicks++;
+    });
+  });
+  const title=page.locator(".v498-event > h3");
+  assert.equal(await title.evaluate(node=>getComputedStyle(node).cursor),"default");
+  await title.click();
+  assert.equal(await page.evaluate(()=>window.__manageClicks),0);
+  await page.locator(".v498-event > .v481-event-toolbar .v481-event-toggle").click();
+  assert.equal(await page.evaluate(()=>window.__manageClicks),1);
+  await page.evaluate(()=>document.querySelector(".v498-event").dataset.v481Collapsed="false");
   for(const width of [390,1440]){
    await page.setViewportSize({width,height:900});
    const result=await page.evaluate(()=>({
