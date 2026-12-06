@@ -276,7 +276,8 @@ async function testPublic(browser){
  }
  await checkWidths(page,"groups",".v45-group",[320,360,375,390,412,430,768,1024,1440,1920]);
 
- // Real public complex selector: verify preserved source <select> and open/closed UI.
+ // Real public complex selector: open the new disclosure before testing its original fields.
+ await page.locator("#v411-registration-open").click();
  await page.setViewportSize({width:390,height:900});
  const publicRound=page.locator("#registration-round");
  await page.waitForFunction(()=>window.TLA_GROUP_SELECT?.isEnhanced(
