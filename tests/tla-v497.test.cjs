@@ -1,0 +1,104 @@
+"use strict";
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const path=require("node:path");
+const vm=require("node:vm");
+const root=path.resolve(__dirname,"..");
+const read=p=>fs.readFileSync(path.join(root,p),"utf8");
+
+test("V4.9.7: app update checks deployment proof, supports unknown old build, avoids unsafe reloads",()=>{
+ const js=read("events/tla-v494-update.js");
+ assert.doesNotThrow(()=>new vm.Script(js));
+ assert.doesNotMatch(js,/if\(!build\|\|build\.startsWith\("__TLA_"\)\)return/);
+ assert.match(js,/currentBuild=build\.startsWith\("__TLA_"\)\?"":build/);
+ assert.match(js,/async function verifyHtml\(next\)/);
+ assert.match(js,/await verifyHtml\(available\)/);
+ assert.match(js,/tla_html_probe/);
+ assert.match(js,/cache:"no-store"/);
+ assert.match(js,/function unsafe\(\)/);
+ assert.match(js,/sessionStorage\.setItem\(lastGuardKey/);
+ assert.match(js,/location\.replace\(cacheBustedUrl\(next\)\)/);
+ assert.match(js,/const INTERVAL_MS=300000/);
+ assert.match(js,/window\.addEventListener\("online"/);
+ assert.match(js,/visibilitychange/);
+ assert.match(js,/Verificar atualizações/);
+});
+test("V4.9.7: public catalog silently refreshes and live availability respects unsaved edits",()=>{
+ const html=read("events/index.html");
+ assert.match(html,/async function loadCatalog\(\{silent=false\}=\{\}\)/);
+ assert.match(html,/const signature=JSON\.stringify\(events\)/);
+ assert.match(html,/silent&&signature===lastCatalogSignature/);
+ assert.match(html,/else void loadCatalog\(\{silent:true\}\)/);
+ assert.match(html,/window\.TLA_APP_UPDATES\?\.isDirty\(\)/);
+ assert.match(html,/cache: "no-store"/);
+});
+test("V4.9.7: waiter cards are compact, keep original queue priority, explicit slot choice, audited RPCs",()=>{
+ const js=read("events/tla-v47-admin.js");
+ const css=read("events/tla-v497-admin.css");
+ assert.doesNotThrow(()=>new vm.Script(js));
+ assert.match(js,/Lista de espera \(/);
+ assert.match(js,/Prioridade: TLA e Sponsor, depois Público/);
+ assert.match(js,/v497-wait-identity/);
+ assert.match(js,/Ordem original #/);
+ assert.match(js,/Categoria declarada:/);
+ assert.match(js,/destination\.add\(new Option\("Selecionar vaga",""\)\)/);
+ assert.match(js,/assign\.disabled=true/);
+ assert.match(js,/destination\.addEventListener\("change"/);
+ assert.match(js,/v497-wait-remove/);
+ assert.match(js,/remove\.setAttribute\("aria-label"/);
+ assert.match(js,/tla_v471_admin_promote_waitlist/);
+ assert.match(js,/tla_v47_remove_waitlist/);
+ assert.match(js,/formatWaitlist\(rowsCache,titleText\)/);
+ assert.match(js,/waitlistCsv\(rowsCache\)/);
+ assert.match(css,/grid-template-columns:minmax\(0,1fr\) auto 42px/);
+ assert.match(css,/\.v497-wait-actions/);
+});
+test("V4.9.7: participant table/mobile cards, menus, approval and payments are separate",()=>{
+ const html=read("events/admin.html");
+ const ui=read("events/tla-v497-admin-ui.js");
+ const actions=read("events/tla-v471-participant-actions.js");
+ const css=read("events/tla-v497-admin.css");
+ for(const script of [ui,actions])assert.doesNotThrow(()=>new vm.Script(script));
+ assert.match(html,/tla-v497-admin-ui\.js/);
+ assert.match(html,/tla-v497-admin\.css/);
+ assert.match(html,/status\.after\(payment\)/);
+ assert.match(html,/TLA_V497_PARTICIPANTS\?\.decorateItem/);
+ assert.match(html,/TLA_V497_PARTICIPANTS\?\.decorateTable/);
+ assert.match(html,/participantFilterState/);
+ assert.match(html,/v497-filter-toggle/);
+ assert.match(html,/v497-toolbar-actions/);
+ assert.match(ui,/role","table"/);
+ assert.match(ui,/role","columnheader"/);
+ assert.match(ui,/v497-person-cell/);
+ assert.match(ui,/v497-payment-cell/);
+ assert.match(actions,/v497-more-trigger/);
+ assert.match(actions,/aria-haspopup","menu"/);
+ assert.match(actions,/v497-action-popup/);
+ assert.match(actions,/keydown"/);
+ assert.match(css,/@media\(max-width:760px\)/);
+ assert.match(css,/v497-participant-table-head/);
+});
+test("V4.9.7: admin updates event summaries safely without discarding in-progress work",()=>{
+ const js=read("events/tla-v497-admin-sync.js");
+ const html=read("events/admin.html");
+ assert.doesNotThrow(()=>new vm.Script(js));
+ assert.match(js,/tla_admin_list_events/);
+ assert.match(js,/data-v481-collapsed="false"/);
+ assert.match(js,/TLA_APP_UPDATES\?\.isDirty/);
+ assert.match(js,/await window\.loadAdminEvents\(\)/);
+ assert.match(js,/visibilitychange/);
+ assert.match(js,/60000/);
+ assert.match(html,/id="v497-admin-data-notice"/);
+ assert.match(html,/id="v497-admin-data-refresh"/);
+ assert.match(html,/TLA_V497_ADMIN_SYNC\?\.snapshot\(events\)/);
+});
+test("V4.9.7: archived admin page has central version",()=>{
+ const meta=JSON.parse(read("events/app-version.json"));
+ assert.equal(meta.appVersion,"4.9.7");
+ for(const page of ["admin.html","index.html","reset-password.html"]){
+  const html=read("events/"+page);
+  assert.match(html,/tla-v494-update\.js/);
+  assert.match(html,/name="tla-build-id"/);
+ }
+});

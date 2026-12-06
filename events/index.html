@@ -1528,7 +1528,7 @@ async function refreshLiveAvailability() {
   // Não interromper a confirmação de uma inscrição.
   const confirmation = $("registration-confirmation");
 
-  if (!confirmation.hidden) return;
+  if (!confirmation.hidden || window.TLA_APP_UPDATES?.isDirty()) return;
 
   availabilityRefreshRunning = true;
 
@@ -1970,15 +1970,20 @@ confirmButton.style.cursor = currentEvent?.registration_enabled ? "pointer" : "n
 // TLA EVENTS - CATALOGO PUBLICO
 // ==========================================
 
-async function loadCatalog() {
+let catalogRefreshRunning=false;
+let lastCatalogSignature="";
+async function loadCatalog({silent=false}={}) {
+  if(catalogRefreshRunning)return;
+  catalogRefreshRunning=true;
   const loading = $("loading");
   const errorBox = $("error");
   const container = $("catalog-cards");
 
-  loading.textContent = "A carregar próximos eventos...";
-  loading.hidden = false;
-  errorBox.hidden = true;
-  container.replaceChildren();
+  if(!silent){
+    loading.textContent = "A carregar próximos eventos...";
+    loading.hidden = false;
+    errorBox.hidden = true;
+  }
 
   try {
     const response = await fetch(CATALOG_API_URL, {
@@ -1997,6 +2002,11 @@ async function loadCatalog() {
     const events = Array.isArray(result.events)
       ? result.events
       : [];
+    const signature=JSON.stringify(events);
+    // Background refresh keeps existing cards visible unless data really changed.
+    if(silent&&signature===lastCatalogSignature)return;
+    lastCatalogSignature=signature;
+    container.replaceChildren();
 
     if (events.length === 0) {
       window.TLA_V493_CATALOG=[];
@@ -2115,12 +2125,14 @@ async function loadCatalog() {
     }
 
   } catch (error) {
-    errorBox.textContent =
-      error.message || "Erro ao carregar eventos.";
-    errorBox.hidden = false;
-
+    if(!silent){
+      errorBox.textContent =
+        error.message || "Erro ao carregar eventos.";
+      errorBox.hidden = false;
+    }
   } finally {
-    loading.hidden = true;
+    if(!silent)loading.hidden = true;
+    catalogRefreshRunning=false;
   }
 }
 
@@ -2128,16 +2140,16 @@ async function loadCatalog() {
 // Atualizar vagas a cada 60 segundos,
 // apenas quando a página estiver visível.
 setInterval(() => {
-  if (slug && !document.hidden) {
-    refreshLiveAvailability();
-  }
+  if(document.hidden)return;
+  if(slug)refreshLiveAvailability();
+  else void loadCatalog({silent:true});
 }, 60000);
 
 // Atualizar ao regressar ao separador.
 document.addEventListener("visibilitychange", () => {
-  if (slug && !document.hidden) {
-    refreshLiveAvailability();
-  }
+  if (document.hidden)return;
+  if(slug)refreshLiveAvailability();
+  else void loadCatalog({silent:true});
 });
 
 $("refresh").addEventListener("click", loadEvent);

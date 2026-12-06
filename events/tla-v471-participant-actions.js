@@ -21,6 +21,59 @@
     wrapper.append(input);
     return {wrapper, input};
   };
+  // One floating action menu at a time; portal to body avoids clipping in cards.
+  let activePopup=null;
+  function closePopup(restoreFocus=true){
+    if(!activePopup)return;
+    const {trigger,popup,store}=activePopup;
+    activePopup=null;
+    for(const button of [...popup.children])store.append(button);
+    popup.remove();
+    trigger.setAttribute("aria-expanded","false");
+    if(restoreFocus&&trigger.isConnected)trigger.focus({preventScroll:true});
+  }
+  function showPopup(trigger,store){
+    if(activePopup?.trigger===trigger){closePopup();return;}
+    closePopup(false);
+    const popup=el("div",undefined,"v497-action-popup");
+    popup.setAttribute("role","menu");
+    popup.setAttribute("aria-label","Ações do participante");
+    for(const button of [...store.children])popup.append(button);
+    document.body.append(popup);
+    trigger.setAttribute("aria-expanded","true");
+    activePopup={trigger,popup,store};
+    const rect=trigger.getBoundingClientRect();
+    const width=Math.min(250,window.innerWidth-24);
+    popup.style.width=width+"px";
+    popup.style.left=Math.max(12,Math.min(window.innerWidth-width-12,rect.right-width))+"px";
+    popup.style.top=(rect.bottom+popup.offsetHeight+6>window.innerHeight
+      ?Math.max(12,rect.top-popup.offsetHeight-6):rect.bottom+6)+"px";
+    popup.querySelector("button")?.focus({preventScroll:true});
+    popup.addEventListener("click",event=>{
+      if(event.target.closest("button"))queueMicrotask(()=>closePopup(false));
+    },{once:true});
+    popup.addEventListener("keydown",event=>{
+      if(event.key!=="ArrowDown"&&event.key!=="ArrowUp")return;
+      event.preventDefault();
+      const buttons=[...popup.querySelectorAll("button:not(:disabled)")];
+      const index=buttons.indexOf(document.activeElement);
+      const delta=event.key==="ArrowDown"?1:-1;
+      buttons[(index+delta+buttons.length)%buttons.length]?.focus();
+    });
+  }
+  document.addEventListener("pointerdown",event=>{
+    if(activePopup&&!activePopup.popup.contains(event.target)&&
+       !activePopup.trigger.contains(event.target))closePopup(false);
+  },true);
+  document.addEventListener("keydown",event=>{
+    if(event.key==="Escape"&&activePopup){event.preventDefault();closePopup();}
+  });
+  window.addEventListener("scroll",()=>closePopup(false),true);
+  window.addEventListener("resize",()=>closePopup(false));
+  // Clean up any floating menu if the underlying row is replaced by a refresh.
+  new MutationObserver(()=>{
+    if(activePopup&&!activePopup.trigger.isConnected)closePopup(false);
+  }).observe(document.body,{childList:true,subtree:true});
   function mount(item, registration, supabase, reload, notify, eventId) {
     if (!["pending","confirmed"].includes(registration.status)) return;
     const actions = el("div", undefined, "v471-participant-actions");
@@ -203,6 +256,7 @@
         registration.category+"."+paid))return;
       remove.disabled=true;
       replace.disabled=true;
+      transfer.disabled=true;
       notify("A remover participante...");
       try{
         const {data,error}=await supabase.rpc("tla_v481_admin_remove_registration",{
@@ -213,9 +267,23 @@
         await reload();
         notify("Participante removido. Vaga "+data.released_category+" libertada.",true);
       }catch(error){notify(error?.message||"Não foi possível remover o participante.");}
-      finally{remove.disabled=false;replace.disabled=false;}
+      finally{remove.disabled=false;replace.disabled=false;transfer.disabled=false;}
     });
-    actions.append(remove,replace,transfer);
+    const trigger=el("button","⋮","secondary v497-more-trigger");
+    trigger.type="button";
+    trigger.title="Gerir participante";
+    trigger.setAttribute("aria-label","Ações de "+registration.participant_name);
+    trigger.setAttribute("aria-haspopup","menu");
+    trigger.setAttribute("aria-expanded","false");
+    const store=el("div",undefined,"v497-actions-store");
+    store.hidden=true;
+    for(const button of [transfer,replace,remove]){
+      button.setAttribute("role","menuitem");
+      store.append(button);
+    }
+    remove.classList.add("v497-destructive");
+    trigger.addEventListener("click",()=>showPopup(trigger,store));
+    actions.append(trigger,store);
     item.append(actions,dialog,transferDialog);
   }
   window.TLA_V471_PARTICIPANTS=Object.freeze({mount});

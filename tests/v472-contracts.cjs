@@ -38,7 +38,7 @@ assert.match(adm,/formatter\.participantsCsv\(visibleRows\)/);
 
 // Compact payment occupies the old status grid slot and never requires a
 // new extra row/fee caption. Payment writes still go through audited RPC.
-assert.match(adm,/status\.replaceWith\(payment\)/);
+assert.match(adm,/status\.after\(payment\)/);
 assert.match(adm,/v472-payment-control/);
 assert.doesNotMatch(adm,/caption\.textContent="Pagamento/);
 assert.match(adm,/tla_v47_update_payment/);
