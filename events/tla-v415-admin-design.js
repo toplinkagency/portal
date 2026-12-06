@@ -164,7 +164,7 @@ function decorateSecondary(){
    const summary=details?.querySelector(":scope > summary");
    if(!summary||summary.dataset.tlaDsSecondary==="true")continue;
    const title=document.createElement("span");
-   title.textContent=(summary.textContent||"").replace(/^\\+\\s*/,"").trim();
+   title.textContent=(summary.textContent||"").replace(/^\+\s*/,"").trim();
    const arrow=icon("chevron-down","tla-ds-chevron");
    summary.replaceChildren(title,arrow);
    summary.classList.add("tla-ds-sub-summary");
