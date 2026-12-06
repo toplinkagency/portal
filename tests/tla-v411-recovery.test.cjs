@@ -85,3 +85,24 @@ test("backup codec cannot be decrypted without the secret or into an existing fi
     assert.equal(fs.readFileSync(dest,"utf8"),"preserve");
   } finally {cleanup(f);}
 });
+
+test("storage restore refuses production and enforces staging project identity", () => {
+  const { guardTarget } = require("../tools/disaster-recovery/restore-storage.cjs");
+  const valid = "abcdefghijklmnopqrst";
+  assert.equal(guardTarget({
+    url:"https://"+valid+".supabase.co",
+    ref:valid,approval:"I_CONFIRM_STAGING_ONLY",
+  }),"https://"+valid+".supabase.co");
+  assert.throws(()=>guardTarget({
+    url:"https://zuhozwndujsnnxkrcopk.supabase.co",
+    ref:"zuhozwndujsnnxkrcopk",approval:"I_CONFIRM_STAGING_ONLY",
+  }),/staging/);
+  assert.throws(()=>guardTarget({
+    url:"https://"+valid+".supabase.co",
+    ref:valid,approval:"no",
+  }),/staging/);
+  assert.throws(()=>guardTarget({
+    url:"https://wrong-domain.example.com",
+    ref:valid,approval:"I_CONFIRM_STAGING_ONLY",
+  }),/URL de staging/);
+});
