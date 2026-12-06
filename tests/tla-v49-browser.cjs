@@ -129,6 +129,14 @@ async function testPublic(browser){
  await page.goto(BASE+"/",{waitUntil:"domcontentloaded"});
  await page.locator(".catalog-card").first().waitFor({timeout:15000});
  assert.equal(await page.locator(".catalog-card").count(),3);
+ assert.equal(await page.locator("a.catalog-card").count(),3,
+   "Every event catalog card must be a semantic link");
+ assert.equal(await page.locator(".catalog-card a").count(),0,
+   "Event cards must not contain nested links");
+ assert.match(await page.locator("a.catalog-card").first().getAttribute("href"),
+   /slug=tla-v49-demo/);
+ assert.equal(await page.locator("a.catalog-card").first().getAttribute("aria-label"),
+   "Abrir evento: "+event.name);
  assert.equal(await page.locator(".v49-catalog-banner").count(),2);
  await page.locator("#v493-showcase:not([hidden])").waitFor();
  assert.equal(await page.locator(".v493-showcase-counter").count(),0);
@@ -164,6 +172,19 @@ async function testPublic(browser){
  await page.goto(BASE+"/?slug=tla-v49-demo",{waitUntil:"domcontentloaded"});
  await page.locator(".v45-group").first().waitFor({timeout:15000});
  assert.equal(await page.locator(".v45-group").count(),3);
+ await page.waitForFunction(()=>document.querySelectorAll(".v498-time-value").length===6);
+ assert.equal(await page.locator(".v498-time-label").count(),6);
+ assert.equal(await page.locator(".v494-round-date:visible").count(),0,
+   "Identical event dates should not repeat in each group");
+ for(const width of [390,1440]){
+   await page.setViewportSize({width,height:900});
+   await page.locator(".v45-group").first().screenshot({
+     path:path.join(OUT,"v498-times-"+width+".png")
+   });
+   const font=await page.locator(".v498-time-value").first()
+     .evaluate(n=>parseFloat(getComputedStyle(n).fontSize));
+   assert.ok(font>=22,"Group schedule should be readable at "+width+"px: "+font);
+ }
  await page.locator("#event-prizes .detail-content").waitFor({state:"visible"});
  assert.equal(await page.locator(".event-title").evaluate(n=>getComputedStyle(n).textAlign),"left");
  assert.equal(await page.locator("#event-prizes .detail-content").evaluate(n=>getComputedStyle(n).textAlign),"left");

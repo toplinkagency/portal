@@ -363,6 +363,7 @@
   <link rel="stylesheet" href="./tla-v495-select.css">
   <link rel="stylesheet" href="./tla-v496-admin.css">
   <link rel="stylesheet" href="./tla-v497-admin.css">
+  <link rel="stylesheet" href="./tla-v498-layout.css">
 </head>
 
 
@@ -1948,18 +1949,53 @@ async function refreshPendingSummary() {
   const reviewEvents=data.filter(row=>Number(row.pending_count)>0);
   notice.replaceChildren();
   notice.hidden=total===0;
-  if (total>0) {
+  if(total>0){
     const title=document.createElement("strong");
-    title.textContent="⏳ "+total+" inscrição(ões) aguardam aprovação";
+    title.textContent="⏳ "+total+" "+(total===1?"inscrição por aprovar":"inscrições por aprovar");
     notice.append(title);
-    for(const entry of reviewEvents) {
-      const row=document.createElement("p");
-      row.textContent=entry.event_name+": "+entry.pending_count+" pendente(s)";
+    for(const entry of reviewEvents){
+      const row=document.createElement("div");
+      row.className="v498-review-row";
+      const label=document.createElement("span");
+      const count=Number(entry.pending_count)||0;
+      label.textContent=entry.event_name+" · "+count+" "+
+        (count===1?"inscrição por aprovar":"inscrições por aprovar");
+      const action=document.createElement("button");
+      action.type="button";
+      action.className="secondary";
+      action.textContent="Rever inscrições";
+      action.setAttribute("aria-label","Rever inscrições pendentes de "+entry.event_name);
+      action.addEventListener("click",()=>{
+        const card=[...$("admin-events").querySelectorAll(".event-card[data-event-id]")]
+          .find(item=>item.dataset.eventId===String(entry.event_id));
+        if(!card){
+          notice.textContent="Não foi possível encontrar o evento. Atualize a gestão de eventos.";
+          return;
+        }
+        if(card.dataset.v481Collapsed==="true")
+          card.querySelector(".v481-event-toggle")?.click();
+        const show=card.querySelector(".v481-participants-button");
+        if(show&&show.textContent.includes("Ver participantes"))show.click();
+        const selectPending=()=>{
+          const filter=card.querySelector('.participant-toolbar select[aria-label="Filtrar por estado"]');
+          if(!filter)return false;
+          filter.value="pending";
+          filter.dispatchEvent(new Event("change",{bubbles:true}));
+          filter.scrollIntoView({block:"center",behavior:"auto"});
+          filter.focus({preventScroll:true});
+          return true;
+        };
+        if(selectPending())return;
+        const watcher=new MutationObserver(()=>{
+          if(selectPending())watcher.disconnect();
+        });
+        watcher.observe(card,{subtree:true,childList:true});
+        window.setTimeout(()=>watcher.disconnect(),10000);
+        show?.scrollIntoView({block:"center",behavior:"auto"});
+      });
+      row.append(label,action);
       notice.append(row);
     }
-    const note=document.createElement("p");
-    note.textContent="Abra o evento e clique em Ver participantes para aprovar ou rejeitar.";
-    notice.append(note);
   }
 
   const counts=new Map(data.map(row=>[String(row.event_id),Number(row.pending_count)||0]));
@@ -3624,6 +3660,7 @@ initialize();
 <script src="./tla-v496-notifications.js" defer></script>
 <script src="./tla-v497-admin-ui.js" defer></script>
 <script src="./tla-v497-admin-sync.js" defer></script>
+<script src="./tla-v498-layout.js" defer></script>
 <script src="./tla-v494-update.js" defer></script>
 </body>
 </html>

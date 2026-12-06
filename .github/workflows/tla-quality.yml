@@ -316,3 +316,8 @@ jobs:
           node --check events/tla-v42-public.js
           node --check events/tla-v471-export.js
           node tests/v472-contracts.cjs
+
+      - name: Validate V4.9.8 catalog navigation and compact administration
+        run: |
+          node --check events/tla-v498-layout.js
+          node tests/tla-v498.test.cjs

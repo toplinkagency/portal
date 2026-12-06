@@ -1,0 +1,44 @@
+"use strict";
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const path=require("node:path");
+const vm=require("node:vm");
+const root=path.resolve(__dirname,"..");
+const read=file=>fs.readFileSync(path.join(root,file),"utf8");
+test("V4.9.8: full catalog card is semantic link with no nested actions",()=>{
+ const html=read("events/index.html");
+ assert.match(html,/const card = document\.createElement\("a"\)/);
+ assert.match(html,/card\.href = "\.\/\?slug=" \+ encodeURIComponent\(event\.slug\)/);
+ assert.match(html,/const link = document\.createElement\("span"\)/);
+ assert.match(html,/card\.setAttribute\("aria-label"/);
+ assert.match(html,/tla-v498-layout\.css/);
+ assert.match(html,/tla-v498-layout\.js/);
+});
+test("V4.9.8: administration retains business rules and direct pending review",()=>{
+ const html=read("events/admin.html");
+ const quick=read("events/tla-v42-admin.js");
+ const frontend=read("events/tla-v498-layout.js");
+ assert.doesNotThrow(()=>new vm.Script(frontend));
+ assert.match(html,/Rever inscrições/);
+ assert.match(html,/filter\.value="pending"/);
+ assert.match(frontend,/Gestão rápida de inscrições e vagas/);
+ assert.match(frontend,/originalActions=new WeakMap/);
+ assert.match(frontend,/v498-menu-trigger/);
+ assert.match(frontend,/Gestão de administradores \(/);
+ assert.match(frontend,/Gestão de eventos \(/);
+ assert.match(quick,/tla_v4_set_registration_enabled/);
+ assert.match(quick,/tla_v42_bulk_category/);
+ assert.match(quick,/tla_v42_delete_draft_event/);
+});
+test("V4.9.8: responsive schedule keeps Intl time conversions unchanged",()=>{
+ const css=read("events/tla-v498-layout.css");
+ const code=read("events/tla-v498-layout.js");
+ const html=read("events/index.html");
+ assert.match(css,/@media\(max-width:760px\)/);
+ assert.match(css,/@media\(max-width:560px\)/);
+ assert.match(css,/v498-time-value/);
+ assert.match(code,/v494-round-time-local/);
+ assert.match(html,/formatTimeInZone\(round\.start_time,regionZone\)/);
+ assert.match(html,/formatDateOnlyInZone\(round\.start_time,regionZone\)/);
+});
