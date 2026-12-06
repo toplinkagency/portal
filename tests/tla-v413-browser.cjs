@@ -45,6 +45,9 @@ async function startBrowser(browserType,name) {
    };
  });
  const page=await context.newPage();
+ page.setDefaultTimeout(10000);
+ page.setDefaultNavigationTimeout(12000);
+ console.log("V4.13 "+name+" browser started");
  const pageErrors=[];
  page.on("pageerror",error=>pageErrors.push(error.message));
  const state={data:clone(active),status:200,requests:[],delayed:false};
@@ -76,15 +79,16 @@ async function startBrowser(browserType,name) {
  await page.locator("#v413-lookup-trigger").click();
  await page.locator("#v413-lookup-poppo").waitFor({state:"visible"});
  const ready=async()=>{
-   await page.waitForFunction(()=>!document.querySelector("#v413-lookup-submit").disabled,{timeout:10000});
+   await page.waitForFunction(()=>!document.querySelector("#v413-lookup-submit").disabled,null,{timeout:8000});
  };
  const query=async id=>{
    await page.locator("#v413-lookup-poppo").fill(id);
    await ready();
    await page.locator("#v413-lookup-poppo").press("Enter");
-   await page.waitForFunction(()=>!document.querySelector("#v413-lookup-submit").disabled,{timeout:10000});
+   await page.waitForFunction(()=>!document.querySelector("#v413-lookup-submit").disabled,null,{timeout:8000});
  };
  const title=page.locator(".v413-result-title");
+ console.log("V4.13 "+name+" first confirmed lookup");
  await query("00012345678");
  await title.waitFor({state:"visible"});
  assert.match(await title.textContent(),/Inscrição confirmada/);
@@ -105,6 +109,7 @@ async function startBrowser(browserType,name) {
      await page.screenshot({path:path.join(OUT,"v413-full-page-"+width+".png"),fullPage:true,animations:"disabled"});
    }
  }
+ console.log("V4.13 "+name+" validating all result states");
  state.data={...clone(active),state:"pending",category:"tla"};
  await query("00012345678");
  assert.match(await title.textContent(),/Aguardando aprovação/);
