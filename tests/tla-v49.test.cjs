@@ -50,7 +50,7 @@ test("V4.9: circular availability keeps category, free/total and text status",()
   assert.match(page,/ring\.style\.setProperty\("--v49-free"/);
   assert.match(css,/conic-gradient\(var\(--v49-accent\) 0 var\(--v49-free\)/);
   assert.match(page,/card\.append\(name, ring, badge\)/);
-  assert.match(page,/availablePanel\.append\(categories,legend\)/);
+  assert.match(page,/availablePanel\.append\(legend,categories\)/);
   assert.match(page,/Vagas livres \/ total/);
   assert.match(page,/label = "Sem vagas"/);
   assert.match(css,/conic-gradient\(var\(--v49-accent\)/);
