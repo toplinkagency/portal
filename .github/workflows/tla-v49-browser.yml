@@ -37,6 +37,9 @@ jobs:
             if curl -fsS http://127.0.0.1:8765/ >/dev/null; then break; fi
             sleep 1
           done
+      - name: V4.13 self-lookup privacy, state, timing and cross-browser QA
+        run: node tests/tla-v413-browser.cjs
+
       - name: Chromium desktop and mobile layouts, ZIP import
         run: node tests/tla-v49-browser.cjs
       - name: Cross-engine complex picker QA (Chromium, Firefox, WebKit)
@@ -55,9 +58,6 @@ jobs:
         run: node tests/tla-v411-browser.cjs
       - name: V4.10.2 global vacancies, date and Poppo guide QA
         run: node tests/tla-v412-browser.cjs
-      - name: V4.13 self-lookup privacy, state, timing and cross-browser QA
-        run: node tests/tla-v413-browser.cjs
-
       - name: Preserve visual QA screenshots
         uses: actions/upload-artifact@v4
         if: always()
