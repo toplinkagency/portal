@@ -95,9 +95,19 @@ const fixture='<!doctype html><html lang="pt-PT"><head>'+
     "tla-v49-admin.js","tla-v410-capacity.js"]){
     await page.addScriptTag({url:BASE+"/"+name});
   }
+  await page.waitForTimeout(350);
+  console.log("V410 fixture diagnostic",await page.evaluate(()=>({
+    banner:!!document.querySelector(".v410-banner-body"),
+    groups:document.querySelectorAll(".v498-group-item").length,
+    capacity:document.querySelector("#v410-capacity-summary-state")?.textContent,
+    capacityText:document.querySelector("#v410-capacity-status")?.textContent,
+    role:document.querySelector("#admin-role")?.textContent,
+    hasApi:!!window.tlaV4Supabase
+  })));
   await page.waitForFunction(()=>document.querySelector(".v410-banner-body")&&
     document.querySelectorAll(".v498-group-item").length===4&&
-    document.querySelector("#v410-capacity-summary-state").textContent.includes("Normal"));
+    document.querySelector("#v410-capacity-summary-state")?.textContent.includes("Normal"),
+    null,{timeout:4000});
   await page.locator(".v49-admin-media").evaluate(n=>n.open=true);
   await page.waitForFunction(()=>document.querySelector(".v49-media-message")?.textContent.includes("Ainda não existe"));
   const count=await page.locator(".v498-bulk-block").count();
