@@ -169,7 +169,8 @@ async function run(engine,name){
     }));
     assert.ok(size.scroll<=size.viewport+3,name+" overflow "+width+" "+JSON.stringify(size));
   }
-  await page.locator("#v413-lookup-trigger").click();
+  if(await page.locator("#v413-lookup-details").getAttribute("open")!==null)
+    await page.locator("#v413-lookup-trigger").click();
   assert.equal(await page.locator("#v413-lookup-poppo").isVisible(),false);
   assert.deepEqual(errors,[]);
   console.log("V4.14 "+name+" compact lookup QA PASS");
