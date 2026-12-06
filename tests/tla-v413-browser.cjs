@@ -29,6 +29,7 @@ const active={
 const clone=value=>JSON.parse(JSON.stringify(value));
 async function startBrowser(browserType,name) {
  const browser=await browserType.launch({headless:true,args:name==="chromium"?["--no-sandbox"]:[]});
+ try {
  const context=await browser.newContext({timezoneId:"Europe/Lisbon",viewport:{width:1440,height:920}});
  await context.addInitScript(()=>{
    let config=null;
@@ -173,8 +174,10 @@ async function startBrowser(browserType,name) {
  assert.equal(await page.locator("#v413-lookup-poppo").isVisible(),false);
  assert.equal(await page.locator("#v413-lookup-poppo").inputValue(),"");
  assert.deepEqual(pageErrors,[]);
- await browser.close();
  console.log("V4.13 "+name+" browser functional & responsive QA PASS");
+ } finally {
+   await browser.close();
+ }
 }
 (async()=>{
  for(const [browser,name] of [[chromium,"chromium"],[firefox,"firefox"],[webkit,"webkit"]]){
