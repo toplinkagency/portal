@@ -21,6 +21,7 @@ function fixture() {
     ["database/schema.sql", "create table sample(id integer);\n"],
     ["database/data.sql", "copy sample from stdin;\n1\n\\.\n"],
     ["repository/source.tar", "mock archive of GitHub repository"],
+    ["repository/full-history.bundle", "mock complete Git history"],
     ["storage/buckets.json", '[{"id":"test","public":true}]\n'],
     ["storage/files/00000000.bin", "fake storage image bytes"],
   ]) fs.writeFileSync(path.join(stage, file), text);
