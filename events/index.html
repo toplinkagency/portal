@@ -1352,7 +1352,7 @@ function updateRegistrationRounds(event) {
     const label = "Grupo " + round.number + " · " +
       formatGroupTime(round.start_time,event.timezone) + " · " +
       (canRegister
-        ? available + " vaga(s) livres"
+        ? available + (available===1 ? " vaga livre" : " vagas livres")
         : (available < 1 ? "LOTADO" : "INSCRIÇÕES FECHADAS"));
     const option = new Option(label, round.id);
     option.disabled = !canRegister;

@@ -31,6 +31,8 @@ test("V4.10.1: original form and final confirmation remain inside disclosure",()
  assert.ok(html.includes('id="v411-registration-open"'));
  assert.ok(html.includes("Quero inscrever agora!"));
  assert.ok(html.includes("Recolher formulário"));
+ assert.ok(html.includes('available===1 ? " vaga livre" : " vagas livres"'));
+ assert.ok(!html.includes("vaga(s) livres"));
  assert.ok(html.includes('aria-controls="v411-registration-body"'));
  assert.ok(html.includes('TLA_V411_REGISTRATION.capture(event)'));
  assert.ok(html.includes('TLA_V411_REGISTRATION.update(event,previousRegistration)'));
