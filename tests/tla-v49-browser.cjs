@@ -194,6 +194,8 @@ async function testPublic(browser){
      const cards=[...categoryGrid.querySelectorAll(".v45-category")];
      const rectangles=cards.map(x=>x.getBoundingClientRect());
      const rings=cards.map(x=>x.querySelector(".v49-ring").getBoundingClientRect());
+     const counters=cards.map(x=>x.querySelector(".v49-ring .category-count"));
+     const counterRects=counters.map(x=>x.getBoundingClientRect());
      const group=n.getBoundingClientRect();
      const g=categoryGrid.getBoundingClientRect();
      const legend=n.querySelector(".v494-availability-legend").getBoundingClientRect();
@@ -211,6 +213,15 @@ async function testPublic(browser){
        right:Math.max(...rectangles.map(r=>r.right)),
        viewport:document.documentElement.clientWidth,
        hasCenteredRings:rings.every((r,i)=>Math.abs((r.left+r.right)/2-(rectangles[i].left+rectangles[i].right)/2)<2),
+       hasCenteredNumbers:counters.every((n,i)=>{
+         const rect=counterRects[i],ring=rings[i];
+         return n.childElementCount===0 &&
+           /^\d+\/\d+$/.test(n.textContent.trim()) &&
+           getComputedStyle(n).textAlign==="center" &&
+           getComputedStyle(n).display==="grid" &&
+           Math.abs((rect.left+rect.right)/2-(ring.left+ring.right)/2)<1.5 &&
+           Math.abs((rect.top+rect.bottom)/2-(ring.top+ring.bottom)/2)<1.5;
+       }),
        hasCircles:rings.every(r=>Math.abs(r.width-r.height)<2),
        legendAbove:legend.bottom<=rectangles[0].top+1,
        timeAfterDate:date.bottom<=official.top+2 && date.bottom<=local.top+2,
@@ -220,6 +231,7 @@ async function testPublic(browser){
    assert.equal(data.columns,3,"Group categories should remain side-by-side at "+width+"px");
    assert.ok(data.right<=data.viewport+2,"Clipped group category at "+width+"px");
    assert.ok(data.hasCenteredRings&&data.hasCircles,"Incorrect circular alignment at "+width+"px");
+   assert.ok(data.hasCenteredNumbers,"Vacancy values are not centered inside their circles at "+width+"px: "+JSON.stringify(data));
    assert.ok(data.legendAbove,"Shared legend must appear above availability cards at "+width+"px");
    assert.ok(data.widths.every(size=>Math.abs(size-data.widths[0])<2),
      "Three categories must be equal width at "+width+"px: "+JSON.stringify(data));
