@@ -114,11 +114,21 @@
      const actions=document.createElement("div");
      const apply=document.createElement("button");
      apply.type="button";apply.textContent="Atualizar agora";
-     apply.addEventListener("click",()=>{
+     apply.addEventListener("click",async()=>{
        if(unsafe()&&!confirm("Existem alterações não guardadas ou uma operação em curso. "+
          "Quer atualizar mesmo assim? Os dados introduzidos podem perder-se."))return;
-       deferred=false;
-       navigate(available,true);
+       if(!available)return;
+       apply.disabled=true;
+       try{
+         if(!await verifyHtml(available)){
+           setStatus("A publicação ainda está a concluir. Volte a verificar a atualização.");
+           return;
+         }
+         deferred=false;
+         navigate(available,true);
+       }catch{
+         setStatus("Ainda não foi possível confirmar a nova página.");
+       }finally{apply.disabled=false;}
      });
      const later=document.createElement("button");
      later.type="button";later.className="secondary";later.textContent="Mais tarde";
@@ -203,7 +213,9 @@
    button.id="tla-update-check";
    button.type="button";button.className="secondary";
    button.textContent="Verificar atualizações";
-   button.addEventListener("click",()=>check(true));
+   button.addEventListener("click",()=>{
+     deferred=false;void check(true);
+   });
    box.append(detail,state,button);
    target.append(box);
  }
