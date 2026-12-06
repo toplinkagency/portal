@@ -73,7 +73,9 @@
       finally{whatsappButton.disabled=false;}
     });
     toolbar.append(csvButton,whatsappButton);
-    details.append(title,state,toolbar,exportStatus,entries);
+    const header=el("div",undefined,"v497-wait-header");
+    header.append(state,toolbar);
+    details.append(title,header,exportStatus,entries);
     // Show pending count on the collapsed event card too.
     window.tlaV4Supabase?.rpc("tla_v47_waitlist_settings",{p_event_id:eventId})
       .then(({data,error})=>{
