@@ -110,6 +110,10 @@ async function run(browserType,name){
   await page.waitForFunction(()=>document.querySelector("#v414-event-sort")?.value==="name_desc");
   assert.equal(await page.locator("#v498-event-status").inputValue(),"Aberto");
   assert.equal(await page.locator("#v498-event-search").inputValue(),"");
+  // Simulate the real showAdmin -> loadAdminEvents flow after signing back in.
+  await page.evaluate(data=>window.TLA_V414_ADMIN_VIEWS.snapshot(data),events);
+  await page.waitForFunction(()=>document.querySelector("#v414-event-result-count")?.textContent==="2 de 4 eventos");
+  assert.deepEqual(await titles(),["Zeta (primeiro)","Água (mesma data)"]);
   if(name==="chromium"){
     for(const width of [1440,390]){
       await page.setViewportSize({width,height:900});
