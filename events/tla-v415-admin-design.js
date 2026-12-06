@@ -154,6 +154,33 @@ function updateHeadIcons(){
  const brand=document.querySelector("body.admin-page>header .tla-wordmark");
  if(brand)brand.textContent="TLA EVENTS · ADMIN";
 }
+function decorateSecondary(){
+ for(const selector of [
+   "#create-admin-details","#own-account-details",
+   "#v411-recovery-panel .v411-restore",
+   "#v411-recovery-panel .v415-backup-help"
+ ]){
+   const details=document.querySelector(selector);
+   const summary=details?.querySelector(":scope > summary");
+   if(!summary||summary.dataset.tlaDsSecondary==="true")continue;
+   const title=document.createElement("span");
+   title.textContent=(summary.textContent||"").replace(/^\\+\\s*/,"").trim();
+   const arrow=icon("chevron-down","tla-ds-chevron");
+   summary.replaceChildren(title,arrow);
+   summary.classList.add("tla-ds-sub-summary");
+   details.classList.add("tla-ds-subaccordion");
+   summary.dataset.tlaDsSecondary="true";
+   const body=summary.nextElementSibling;
+   if(body){
+     if(!body.id)body.id="tla-ds-sub-body-"+(details.id||selector.replace(/[^a-z]+/gi,"-"));
+     summary.setAttribute("aria-controls",body.id);
+   }
+   summary.setAttribute("aria-expanded",String(details.open));
+   details.addEventListener("toggle",()=>{
+     summary.setAttribute("aria-expanded",String(details.open));
+   });
+ }
+}
 function syncAreas(){
  const root=$("admin-panel");
  if(!root)return;
@@ -176,6 +203,13 @@ function syncAreas(){
    const panes=[...area.children].filter(e=>e.tagName==="DETAILS");
    area.hidden=!panes.some(e=>!e.hidden);
  }
+ const accounts=$("accounts-list");
+ const loadedCount=accounts?.querySelectorAll(":scope > .event-card[data-account-id]").length||0;
+ if(loadedCount>0){
+   const counter=$("tla-ds-admin-count");
+   if(counter?.textContent!=="("+loadedCount+")")adminCount(loadedCount);
+ }
+ decorateSecondary();
  updateHeadIcons();
 }
 function schedule(){
