@@ -7,7 +7,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { snapshotStorage } = require("./storage.cjs");
-const { packPrepared, verifyArchive } = require("./archive.cjs");
+const { packPrepared, verifyArchive, extractArchive } = require("./archive.cjs");
 
 async function main() {
   const operation = process.argv[2];
@@ -55,6 +55,15 @@ async function main() {
       if (expected !== result.encrypted_sha256) throw new Error("SHA-256 do ficheiro cifrado não corresponde.");
     }
     console.log(JSON.stringify(result, null, 2));
+  } else if (operation === "extract") {
+    const file = process.argv[3];
+    const destination = process.argv[4];
+    if (!file || !destination) {
+      throw new Error("Utilize extract <arquivo.tla.enc> <novo-diretório>.");
+    }
+    const result = await extractArchive(file, destination, passphrase);
+    console.log("STAGING_FILES_EXTRACTED " + JSON.stringify(result));
+    console.log("Este comando NÃO restaura qualquer base de dados.");
   } else {
     throw new Error("Operação inválida. Utilize create ou verify.");
   }
