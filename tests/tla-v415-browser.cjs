@@ -23,7 +23,7 @@ const html='<!doctype html><html lang="pt-PT"><head>'+
  '<img src="'+BASE+'/tla-logo.png" alt="Top Link 70007"></span>'+
  '<span class="tla-wordmark">TLA EVENTS · ADMIN</span></div>'+
  '<nav class="v47-topnav" aria-label="Navegação administrativa">'+
- '<div id="tla-update-header" class="tla-update-header"><span class="tla-update-version">v4.15.0</span>'+
+ '<div id="tla-update-header" class="tla-update-header"><span class="tla-update-version">v4.15.1</span>'+
  '<button id="tla-update-check" class="secondary" type="button">↻ Atualizações</button>'+
  '<span id="tla-update-status" hidden>A aplicação está atualizada.</span></div>'+
  '<details class="v47-profile" id="admin-profile-menu">'+
