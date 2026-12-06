@@ -410,7 +410,8 @@ async function testAdmin(browser){
    "Bar must contain only categories with configured capacity");
  assert.equal(await page.locator(".v491-category-caption").count(),2);
  assert.equal(await page.locator(".v49-overview-category").count(),0);
- assert.equal(await page.locator(".v491-overview-summary-toggle").textContent(),"Recolher detalhes ▴");
+ assert.equal(await page.locator(".v491-overview-summary-toggle").textContent(),"⌃");
+ assert.equal(await page.locator(".v491-overview-summary-toggle").isVisible(),false);
  await checkWidths(page,"admin",".v49-overview-panel",[1440,390,320]);
  const bannerPanel=page.locator(".v49-admin-media");
  await bannerPanel.locator("summary").click();
