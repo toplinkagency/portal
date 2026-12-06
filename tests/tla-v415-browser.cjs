@@ -126,6 +126,31 @@ async function run(engine,name){
   assert.ok(await page.locator(".tla-ds-icon").count()>=9,
     "The seven system accordions and header must use vector icons");
   assert.equal(await page.locator("#tla-ds-sections").getAttribute("aria-label"),null);
+  // Regression: the V4.9.8 filter must not replace the V4.15 SVG
+  // icon, account title and chevron when the account list updates.
+  await page.addScriptTag({url:BASE+"/tla-v498-layout.js"});
+  await page.evaluate(()=>{
+    const accounts=document.getElementById("accounts-list");
+    for(let i=0;i<9;i++){
+      const card=document.createElement("article");
+      card.className="event-card v498-account";
+      card.dataset.accountId="test-"+i;
+      card.dataset.v498Account="1";
+      card.hidden=true;
+      accounts.append(card);
+    }
+  });
+  await page.waitForFunction(()=>{
+    const summary=document.querySelector("#accounts-panel > summary");
+    return summary?.querySelector(":scope > .tla-ds-icon") &&
+      summary.querySelector(":scope > .tla-ds-chevron") &&
+      summary.querySelector(":scope > .tla-ds-title")?.textContent==="Gestão de administradores" &&
+      summary.querySelector(":scope > #tla-ds-admin-count")?.textContent==="(9)";
+  });
+  assert.equal(await page.locator("#accounts-panel > summary svg").count(),2);
+  assert.equal(await page.locator("#accounts-panel > summary .tla-ds-title").textContent(),
+    "Gestão de administradores");
+  assert.equal(await page.locator("#events-section > summary svg").count(),2);
   const eventSummary=page.locator("#events-section > summary");
   await eventSummary.focus();
   await page.keyboard.press("Enter");
