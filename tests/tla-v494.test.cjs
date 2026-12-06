@@ -71,7 +71,7 @@ test("V4.9.4: event detail is compact and outside promotional hero",()=>{
  assert.match(page,/id="v494-event-nav"/);
  assert.match(page,/id="v494-event-registration-status"/);
  assert.match(page,/class="stats v494-stats"/);
- assert.match(page,/Vagas públicas livres/);
+ assert.match(page,/Vagas totais livres/);
  assert.match(css,/body\.v494-event-view \.hero\{display:none!important\}/);
  assert.match(css,/grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
  assert.match(css,/#event-prizes \.detail-content/);
