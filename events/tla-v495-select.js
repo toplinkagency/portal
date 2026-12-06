@@ -157,6 +157,11 @@
       if(option.selected&&!entry.disabled)selectedIndex=entry.index;
       if(!entry.disabled){
         row.addEventListener("click",()=>commit(instance,entry.value));
+      }else{
+        row.addEventListener("click",()=>{
+          feedback.textContent="Esta opção não está disponível.";
+          list.focus({preventScroll:true});
+        });
       }
       list.append(row);
     });
