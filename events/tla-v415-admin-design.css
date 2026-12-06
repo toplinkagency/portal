@@ -176,6 +176,41 @@ body.admin-page .tla-ds-chevron{
 #admin-panel .v415-backup-help a{color:var(--tla-ds-gold)}
 #admin-panel .v415-backup-help code{overflow-wrap:anywhere;white-space:normal}
 #admin-panel .v415-backup-help>summary:focus-visible{outline:3px solid var(--tla-ds-gold);outline-offset:3px}
+/* Smaller native disclosures keep functionality and keyboard interaction intact. */
+body.admin-page .tla-ds-subaccordion>summary.tla-ds-sub-summary{
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:10px;
+ padding:8px 10px;
+ min-height:44px;
+ font-size:12px;
+ font-weight:750;
+ color:var(--tla-ds-gold);
+ list-style:none;
+ cursor:pointer;
+}
+body.admin-page .tla-ds-subaccordion>summary.tla-ds-sub-summary::-webkit-details-marker{display:none}
+body.admin-page .tla-ds-subaccordion>summary.tla-ds-sub-summary::before,
+body.admin-page .tla-ds-subaccordion>summary.tla-ds-sub-summary::after{
+ content:none!important;display:none!important;
+}
+body.admin-page .tla-ds-subaccordion>summary.tla-ds-sub-summary .tla-ds-chevron{
+ margin-left:auto;
+ color:#beaace;
+ transition:transform .16s ease;
+}
+body.admin-page .tla-ds-subaccordion[open]>summary.tla-ds-sub-summary .tla-ds-chevron{
+ transform:rotate(180deg);
+}
+body.admin-page .tla-ds-subaccordion>summary.tla-ds-sub-summary:focus-visible{
+ outline:3px solid var(--tla-ds-gold);
+ outline-offset:2px;
+}
+#admin-panel .v496-notification-title>.tla-ds-icon{
+ margin-right:6px;
+ color:var(--tla-ds-gold);
+}
 /* Compact header. Profile menu remains the existing authenticated component. */
 body.admin-page>header{
  display:flex;
@@ -308,5 +343,6 @@ body.admin-page>header .v47-profile-dropdown{box-shadow:0 12px 36px #06020bcc}
  #admin-panel .tla-ds-summary>.tla-ds-chevron{grid-column:3;grid-row:1}
 }
 @media(prefers-reduced-motion:reduce){
- #admin-panel .tla-ds-accordion>.tla-ds-summary>.tla-ds-chevron{transition:none}
+ #admin-panel .tla-ds-accordion>.tla-ds-summary>.tla-ds-chevron,
+ body.admin-page .tla-ds-subaccordion>summary .tla-ds-chevron{transition:none}
 }
