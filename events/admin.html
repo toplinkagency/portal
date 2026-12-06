@@ -366,6 +366,8 @@
   <link rel="stylesheet" href="./tla-v498-layout.css?v=4.13.0">
   <link rel="stylesheet" href="./tla-v410-admin-layout.css?v=4.13.0">
   <link rel="stylesheet" href="./tla-v412-guide-date.css?v=4.13.0">
+  <link rel="stylesheet" href="./tla-v411-recovery.css?v=4.13.0">
+  <link rel="stylesheet" href="./tla-v414-ux.css?v=4.13.0">
 </head>
 
 
@@ -532,6 +534,61 @@
       <button id="v410-capacity-refresh" type="button" class="secondary">Atualizar capacidade</button>
     </div>
     <p class="muted">Limites de referência do plano Free. Atualização diária enquanto o painel está em uso. Alertas aos 70%, 85% e 95%.</p>
+  </div>
+</details>
+
+<!-- V4.11 — BACKUP E RECUPERAÇÃO: exclusivo Super Administrador -->
+<details id="v411-recovery-panel" hidden>
+  <summary>
+    <span>◈ Backup e recuperação</span>
+    <span id="v411-recovery-state" data-level="neutral">A verificar...</span>
+  </summary>
+  <div class="v411-recovery-body">
+    <p>Backup semanal externo, encriptado e com validação de integridade. Contém código do GitHub, exportação lógica da base de dados e ficheiros Storage.</p>
+    <dl class="v411-recovery-facts">
+      <div>
+        <dt>Última cópia gerada</dt>
+        <dd id="v411-last-backup">A consultar...</dd>
+      </div>
+      <div>
+        <dt>Estimativa de tamanho</dt>
+        <dd id="v411-size-estimate">A calcular...</dd>
+      </div>
+      <div>
+        <dt>Cópia local · validação semanal</dt>
+        <dd id="v411-local-status">Nenhuma cópia local verificada neste dispositivo.</dd>
+      </div>
+      <div>
+        <dt>Recuperação</dt>
+        <dd>Restauro testado primeiro num projeto isolado; produção protegida.</dd>
+      </div>
+    </dl>
+    <div class="v411-recovery-actions">
+      <a id="v411-workflow-link" href="https://github.com/toplinkagency/portal/actions/workflows/tla-disaster-backup.yml"
+         target="_blank" rel="noopener noreferrer">Abrir backups no GitHub</a>
+      <button id="v411-recovery-refresh" type="button" class="secondary">Atualizar estado</button>
+    </div>
+    <p>Os arquivos do GitHub expiram. Descarregue semanalmente o arquivo <code>.tla.enc</code> e o respetivo <code>.sha256</code> para uma pasta segura no seu computador.</p>
+    <fieldset class="v411-file-check">
+      <legend>Verificar cópia local · SHA-256</legend>
+      <label for="v411-encrypted-file">Arquivo encriptado
+        <input id="v411-encrypted-file" type="file" accept=".enc" autocomplete="off">
+      </label>
+      <label for="v411-checksum-file">Ficheiro de verificação
+        <input id="v411-checksum-file" type="file" accept=".sha256,.txt" autocomplete="off">
+      </label>
+      <button id="v411-file-verify" type="button" class="secondary">Validar ficheiros</button>
+      <p id="v411-file-message" role="status" aria-live="polite"></p>
+    </fieldset>
+    <details class="v411-restore">
+      <summary>Restaurar sistema · recuperação protegida</summary>
+      <p class="v411-recovery-warning">
+        O restauro direto sobre a base de dados ativa está bloqueado por segurança. 
+        Para recuperação de desastre, valide o arquivo com a palavra-passe de backup e restaure primeiro num Supabase isolado.
+      </p>
+      <p><a href="https://github.com/toplinkagency/portal/blob/main/docs/tla-disaster-recovery.md"
+          target="_blank" rel="noopener noreferrer">Procedimento de restauro e recuperação</a></p>
+    </details>
   </div>
 </details>
 
@@ -1041,6 +1098,7 @@ function showAdmin(user, admin) {
     admin.role === "super_admin";
 
   $("v410-capacity-panel").hidden = !isSuperAdmin;
+  $("v411-recovery-panel").hidden = !isSuperAdmin;
   $("accounts-panel").hidden = !isSuperAdmin;
   $("accounts-panel").open = false;
   $("archive-section").hidden = !isSuperAdmin;
@@ -3701,6 +3759,8 @@ initialize();
 <script src="./tla-v498-layout.js?v=4.13.0" defer></script>
 <script src="./tla-v410-admin-layout.js?v=4.13.0" defer></script>
 <script src="./tla-v410-capacity.js?v=4.13.0" defer></script>
+<script src="./tla-v411-recovery.js?v=4.13.0" defer></script>
+<script src="./tla-v414-admin-views.js?v=4.13.0" defer></script>
 <script src="./tla-v494-update.js?v=4.13.0" defer></script>
 </body>
 </html>
