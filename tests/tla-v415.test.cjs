@@ -32,7 +32,7 @@ test("V4.15: Super Admin backup feedback has exact short states and setup help",
  assert.match(html,/id="v415-backup-diagnostic"/);
  assert.match(html,/Primeira configuração e instruções de backup/);
  assert.match(html,/04:00 de Portugal/);
- assert.match(html,/Executar \/ descarregar backup no GitHub/);
+ assert.match(html,/Criar novo backup no GitHub/);
  assert.match(html,/settings\/secrets\/actions/);
  assert.match(html,/tla-v415-admin-design\.js\?v=4\.15\.1/);
  assert.match(html,/tla-v415-admin-design\.css\?v=4\.15\.1/);
