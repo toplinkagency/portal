@@ -369,6 +369,7 @@
   <link rel="stylesheet" href="./tla-v411-recovery.css?v=4.15.2">
   <link rel="stylesheet" href="./tla-v414-ux.css?v=4.15.2">
   <link rel="stylesheet" href="./tla-v415-admin-design.css?v=4.15.2">
+  <link rel="stylesheet" href="./tla-v416-github.css?v=4.15.2">
 </head>
 
 
@@ -535,6 +536,38 @@
       <button id="v410-capacity-refresh" type="button" class="secondary">Atualizar capacidade</button>
     </div>
     <p class="muted">Limites de referência do plano Free. Atualização diária enquanto o painel está em uso. Alertas aos 70%, 85% e 95%.</p>
+  </div>
+</details>
+
+<!-- V4.16 — CAPACIDADE GITHUB: exclusivo Super Administrador -->
+<details id="v416-github-panel" class="v416-github-panel" hidden>
+  <summary>
+    <span>Capacidade GitHub</span>
+    <span id="v416-github-summary" data-level="neutral">A verificar...</span>
+  </summary>
+  <div class="v416-github-body">
+    <div class="v416-github-toolbar">
+      <span id="v416-github-updated">Última recolha indisponível</span>
+      <button id="v416-github-refresh" class="secondary" type="button">Atualizar</button>
+    </div>
+    <p id="v416-github-message" role="status" aria-live="polite">A consultar os indicadores no servidor...</p>
+    <div id="v416-github-metrics" class="v416-github-metrics" aria-label="Indicadores de capacidade GitHub"></div>
+    <details class="v416-github-workflows" id="v416-github-workflows">
+      <summary>Últimas execuções e publicação</summary>
+      <div id="v416-github-workflow-list"></div>
+    </details>
+    <details class="v416-github-help">
+      <summary>Referências, limites e recomendações</summary>
+      <p>Os indicadores de origem usam exclusivamente fontes oficiais. A referência de 1 GB para o repositório é recomendada; o website publicado tem limite de 1 GB; 100 GB/mês de Pages é um limite flexível. A franquia de artifacts (500 MB no GitHub Free) é agregada à conta, não ao repositório. A cache inclui 10 GB por repositório, sujeitos à configuração atual.</p>
+      <p>Consumo de tráfego e faturação sem fonte oficial acessível aparecem como «Métrica indisponível». Os workflows com falhas são apresentados separadamente dos alertas de capacidade. A monitorização não apaga artifacts, caches ou backups.</p>
+      <p>Referências verificadas em <time datetime="2026-12-06">06/12/2026</time>: <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits" target="_blank" rel="noopener noreferrer">Limites GitHub Pages</a> e <a href="https://docs.github.com/en/billing/concepts/product-billing/github-actions" target="_blank" rel="noopener noreferrer">Faturação GitHub Actions</a>.</p>
+    </details>
+    <nav class="v416-github-links" aria-label="Acessos rápidos GitHub">
+      <a href="https://github.com/toplinkagency/portal" target="_blank" rel="noopener noreferrer">Repositório</a>
+      <a href="https://github.com/toplinkagency/portal/actions" target="_blank" rel="noopener noreferrer">Actions</a>
+      <a href="https://github.com/toplinkagency/portal/settings/pages" target="_blank" rel="noopener noreferrer">GitHub Pages</a>
+      <a href="https://github.com/settings/billing" target="_blank" rel="noopener noreferrer">Faturação e utilização</a>
+    </nav>
   </div>
 </details>
 
@@ -1112,6 +1145,7 @@ function showAdmin(user, admin) {
     admin.role === "super_admin";
 
   $("v410-capacity-panel").hidden = !isSuperAdmin;
+  $("v416-github-panel").hidden = !isSuperAdmin;
   $("v411-recovery-panel").hidden = !isSuperAdmin;
   $("accounts-panel").hidden = !isSuperAdmin;
   $("accounts-panel").open = false;
@@ -3776,5 +3810,6 @@ initialize();
 <script src="./tla-v414-admin-views.js?v=4.15.2" defer></script>
 <script src="./tla-v494-update.js?v=4.15.2" defer></script>
 <script src="./tla-v415-admin-design.js?v=4.15.2" defer></script>
+<script src="./tla-v416-github.js?v=4.15.2" defer></script>
 </body>
 </html>
