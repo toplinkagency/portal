@@ -330,6 +330,7 @@ async function testAdmin(browser){
   '<link rel="stylesheet" href="'+BASE+'/tla-v45-premium.css">',
   '<link rel="stylesheet" href="'+BASE+'/tla-v49.css">',
   '<link rel="stylesheet" href="'+BASE+'/tla-v495-select.css">',
+  '<link rel="stylesheet" href="'+BASE+'/tla-v410-admin-layout.css">',
   '<style>body{background:#121027;color:#f6f3ff;font-family:Arial,sans-serif;margin:0;padding:16px}',
   '#admin-panel{max-width:1100px;margin:0 auto}',
   '.event-card{padding:18px;border:1px solid #55436c;border-radius:16px}</style>',
@@ -410,7 +411,8 @@ async function testAdmin(browser){
    "Bar must contain only categories with configured capacity");
  assert.equal(await page.locator(".v491-category-caption").count(),2);
  assert.equal(await page.locator(".v49-overview-category").count(),0);
- assert.equal(await page.locator(".v491-overview-summary-toggle").textContent(),"Recolher detalhes ▴");
+ assert.equal(await page.locator(".v491-overview-summary-toggle").textContent(),"⌃");
+ assert.equal(await page.locator(".v491-overview-summary-toggle").isVisible(),false);
  await checkWidths(page,"admin",".v49-overview-panel",[1440,390,320]);
  const bannerPanel=page.locator(".v49-admin-media");
  await bannerPanel.locator("summary").click();

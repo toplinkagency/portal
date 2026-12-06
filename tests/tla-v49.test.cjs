@@ -123,7 +123,7 @@ test("V4.9: event banners are validated square and stored with an audited RPC",(
 test("V4.9: overview separates occupied, blocked, free and loads only expanded",()=>{
   const admin=read("events/tla-v49-admin.js");
   const sql=read("supabase/migrations/20261205180000_tla_events_v49_media_occupancy.sql");
-  assert.match(admin,/Overview lotação/);
+  assert.match(admin,/Resumo de ocupação/);
   assert.match(admin,/tla_v49_event_occupancy/);
   assert.match(admin,/overview\.addEventListener\("toggle",\(\)=>\{/);
   assert.match(admin,/summaryToggle\.textContent=overview\.open/);
@@ -159,8 +159,8 @@ test("V4.9.1: only authenticated admin can evaluate event permission for Storage
 });
 test("V4.9.1: upload panel supports banner replacement and deletes old Storage object",()=>{
   const admin=read("events/tla-v49-admin.js");
-  assert.match(admin,/Upload banner evento/);
-  assert.match(admin,/upload\.textContent=remotePath\?"Substituir banner":"Publicar banner"/);
+  assert.match(admin,/Banner do evento/);
+  assert.match(admin,/upload\.textContent=remotePath\?"Substituir":"Publicar"/);
   assert.match(admin,/client\.storage\.from\("tla-event-banners"\)\.remove\(\[old\]\)/);
-  assert.match(admin,/Banner substituído\. O ficheiro anterior foi eliminado/);
+  assert.match(admin,/Imagem substituída\. O ficheiro anterior foi eliminado/);
 });

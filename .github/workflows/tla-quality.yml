@@ -326,3 +326,9 @@ jobs:
         run: |
           node --check events/tla-v494-update.js
           node tests/tla-v499.test.cjs
+
+      - name: Validate V4.10.0 mobile administration, banners and capacity
+        run: |
+          node --check events/tla-v410-admin-layout.js
+          node --check events/tla-v410-capacity.js
+          node tests/tla-v410.test.cjs
