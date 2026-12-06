@@ -104,7 +104,7 @@ test("V4.15: app keeps operational permissions and native actions",()=>{
  }
 });
 
-test("V4.15.1: legacy V4.9.8 account/event counters preserve the SVG summaries",()=>{
+test("V4.15.2: legacy V4.9.8 account/event counters preserve the SVG summaries",()=>{
  const legacy=read("events/tla-v498-layout.js");
  assert.doesNotThrow(()=>new vm.Script(legacy));
  assert.ok(legacy.includes('accountSummary?.querySelector(":scope > .tla-ds-title")'));
