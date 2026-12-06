@@ -2,8 +2,8 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta name="tla-build-id" content="source-4.10.2">
-  <meta name="tla-app-version" content="4.10.2">
+  <meta name="tla-build-id" content="source-4.13.0">
+  <meta name="tla-app-version" content="4.13.0">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#080d19">
@@ -562,23 +562,24 @@
 
   </style>
 
-<link rel="stylesheet" href="./tla-theme.css?v=4.10.2">
-<link rel="stylesheet" href="./tla-v2-1.css?v=4.10.2">
-<link rel="stylesheet" href="./tla-v22.css?v=4.10.2">
+<link rel="stylesheet" href="./tla-theme.css?v=4.13.0">
+<link rel="stylesheet" href="./tla-v2-1.css?v=4.13.0">
+<link rel="stylesheet" href="./tla-v22.css?v=4.13.0">
 
 
-<link rel="stylesheet" href="./tla-v2-1.css?v=4.10.2">
-        <link rel="stylesheet" href="./tla-v42-compact.css?v=4.10.2">
-  <link rel="stylesheet" href="./tla-v45-premium.css?v=4.10.2">
-  <link rel="stylesheet" href="./tla-v47.css?v=4.10.2">
-  <link rel="stylesheet" href="./tla-v471.css?v=4.10.2">
-  <link rel="stylesheet" href="./tla-v49.css?v=4.10.2">
-  <link rel="stylesheet" href="./tla-v494-responsive.css?v=4.10.2">
-  <link rel="stylesheet" href="./tla-v494-update.css?v=4.10.2">
-  <link rel="stylesheet" href="./tla-v495-select.css?v=4.10.2">
-  <link rel="stylesheet" href="./tla-v498-layout.css?v=4.10.2">
-  <link rel="stylesheet" href="./tla-v411-registration.css?v=4.10.2">
-  <link rel="stylesheet" href="./tla-v412-guide-date.css?v=4.10.2">
+<link rel="stylesheet" href="./tla-v2-1.css?v=4.13.0">
+        <link rel="stylesheet" href="./tla-v42-compact.css?v=4.13.0">
+  <link rel="stylesheet" href="./tla-v45-premium.css?v=4.13.0">
+  <link rel="stylesheet" href="./tla-v47.css?v=4.13.0">
+  <link rel="stylesheet" href="./tla-v471.css?v=4.13.0">
+  <link rel="stylesheet" href="./tla-v49.css?v=4.13.0">
+  <link rel="stylesheet" href="./tla-v494-responsive.css?v=4.13.0">
+  <link rel="stylesheet" href="./tla-v494-update.css?v=4.13.0">
+  <link rel="stylesheet" href="./tla-v495-select.css?v=4.13.0">
+  <link rel="stylesheet" href="./tla-v498-layout.css?v=4.13.0">
+  <link rel="stylesheet" href="./tla-v411-registration.css?v=4.13.0">
+  <link rel="stylesheet" href="./tla-v412-guide-date.css?v=4.13.0">
+  <link rel="stylesheet" href="./tla-v413-lookup.css?v=4.13.0">
 </head>
 <body>
  
@@ -1051,6 +1052,42 @@ cursor: not-allowed;
 </div><!-- /v411-registration-body -->
 </section>
 
+<!-- V4.13 — consulta autónoma de inscrição (sem alterações de dados) -->
+<section id="v413-lookup-section" aria-labelledby="v413-lookup-title" hidden>
+  <h2 id="v413-lookup-title" class="v413-lookup-heading">
+    <span class="v413-lookup-icon" aria-hidden="true">⌕</span>
+    Já se inscreveu?
+  </h2>
+  <p class="v413-lookup-description">Consulte o estado da sua inscrição, grupo e horário.</p>
+  <details id="v413-lookup-details">
+    <summary id="v413-lookup-trigger" aria-controls="v413-lookup-form">Consultar minha inscrição</summary>
+    <form id="v413-lookup-form" autocomplete="off">
+      <div class="v413-form-row">
+        <label for="v413-lookup-poppo">
+          Poppo ID
+          <input id="v413-lookup-poppo" name="poppo_id" type="text"
+            inputmode="numeric" pattern="[0-9]{1,30}" minlength="1"
+            maxlength="30" placeholder="Ex.: 12345678"
+            autocomplete="off" autocapitalize="off" spellcheck="false"
+            required aria-describedby="v413-lookup-message">
+        </label>
+        <button id="v413-lookup-submit" type="submit" disabled>Consultar</button>
+      </div>
+      <div class="v413-lookup-tools">
+        <button type="button" class="v412-help-trigger" data-poppo-help
+          aria-haspopup="dialog" aria-controls="v412-poppo-help-dialog">
+          <span class="v412-help-icon" aria-hidden="true">?</span>
+          Onde encontro o meu ID Poppo?
+        </button>
+        <button id="v413-lookup-close" type="button">Recolher formulário</button>
+      </div>
+      <div id="v413-lookup-captcha" aria-label="Verificação Cloudflare Turnstile"></div>
+      <button id="v413-lookup-retry-captcha" type="button">Repetir verificação de segurança</button>
+      <p id="v413-lookup-message" role="status" aria-live="polite"></p>
+      <div id="v413-lookup-result" aria-live="polite" hidden></div>
+    </form>
+  </details>
+</section>
 
     </div>
   </main>
@@ -1061,14 +1098,15 @@ cursor: not-allowed;
     </div>
   </footer>
 
-  <script src="./tla-v42-public.js?v=4.10.2"></script>
-  <script src="./tla-v411-registration.js?v=4.10.2"></script>
-  <script src="./tla-v412-guide-date.js?v=4.10.2" defer></script>
-  <script src="./tla-v47-waitlist.js?v=4.10.2"></script>
-  <script src="./tla-turnstile.js?v=4.10.2" defer></script>
-  <script src="./tla-v49-neo.js?v=4.10.2" defer></script>
-  <script src="./tla-v493-showcase.js?v=4.10.2" defer></script>
-  <script src="./tla-v498-layout.js?v=4.10.2" defer></script>
+  <script src="./tla-v42-public.js?v=4.13.0"></script>
+  <script src="./tla-v411-registration.js?v=4.13.0"></script>
+  <script src="./tla-v412-guide-date.js?v=4.13.0" defer></script>
+  <script src="./tla-v413-lookup.js?v=4.13.0" defer></script>
+  <script src="./tla-v47-waitlist.js?v=4.13.0"></script>
+  <script src="./tla-turnstile.js?v=4.13.0" defer></script>
+  <script src="./tla-v49-neo.js?v=4.13.0" defer></script>
+  <script src="./tla-v493-showcase.js?v=4.13.0" defer></script>
+  <script src="./tla-v498-layout.js?v=4.13.0" defer></script>
   <script>
     "use strict";
 
@@ -1179,6 +1217,9 @@ const CATALOG_API_URL =
         }).format(new Date(value));
       }catch{return "Horário indisponível";}
     }
+
+    // Share existing Intl/BRT conversion code with the lookup component.
+    window.TLA_V413_TIME = Object.freeze({formatDateOnlyInZone,formatTimeInZone});
 
     function availabilityState(event, round, category) {
       if (event.status !== "open" || event.registration_enabled !== true) {
@@ -1533,6 +1574,7 @@ function updateRegistrationCategories(event) {
       window.TLA_V42_PUBLIC.update(event);
       window.TLA_V47_WAITLIST.update(event);
       window.TLA_V411_REGISTRATION.update(event,previousRegistration);
+      window.TLA_V413_LOOKUP?.update(event);
       $("content").hidden = false;
     }
 
@@ -2217,7 +2259,7 @@ if (slug) {
 
   </script>
 
-<script src="./tla-v495-select.js?v=4.10.2" defer></script>
-<script src="./tla-v494-update.js?v=4.10.2" defer></script>
+<script src="./tla-v495-select.js?v=4.13.0" defer></script>
+<script src="./tla-v494-update.js?v=4.13.0" defer></script>
 </body>
 </html>

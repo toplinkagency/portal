@@ -37,6 +37,9 @@ jobs:
             if curl -fsS http://127.0.0.1:8765/ >/dev/null; then break; fi
             sleep 1
           done
+      - name: V4.13 self-lookup privacy, state, timing and cross-browser QA
+        run: node tests/tla-v413-browser.cjs
+
       - name: Chromium desktop and mobile layouts, ZIP import
         run: node tests/tla-v49-browser.cjs
       - name: Cross-engine complex picker QA (Chromium, Firefox, WebKit)
@@ -69,5 +72,6 @@ jobs:
             test-results/v410*.png
             test-results/v411*.png
             test-results/v412*.png
+            test-results/v413*.png
           retention-days: 7
           if-no-files-found: ignore

@@ -338,6 +338,14 @@ jobs:
           node --check events/tla-v412-guide-date.js
           node --test tests/tla-v412.test.cjs
 
+      - name: Validate V4.13 read-only public self-lookup
+        run: |
+          node --check events/tla-v413-lookup.js
+          node --test tests/tla-v413.test.cjs
+
+      - name: Smoke-test deployed V4.13 Edge endpoint (no participant data)
+        run: node tests/tla-v413-edge-smoke.cjs
+
       - name: Validate V4.10.1 public registration disclosure and waitlist
         run: |
           node --check events/tla-v411-registration.js
