@@ -247,7 +247,7 @@ async function testPublic(browser){
  await publicDialog.waitFor({state:"visible"});
  assert.equal(await publicDialog.locator('[role="listbox"]').count(),1);
  assert.ok(await publicDialog.locator('[role="option"]').count()>=3);
- assert.ok(await publicDialog.locator('[aria-disabled="true"]').count()>=1);
+ assert.ok(await publicDialog.locator('[role="option"][aria-disabled]').count()>=3);
  await publicDialog.screenshot({path:path.join(OUT,"v495-public-picker-open-mobile.png")});
  await page.keyboard.press("Escape");
  assert.equal(await publicDialog.isVisible(),false);
@@ -428,6 +428,7 @@ async function testAdmin(browser){
        JSON.stringify(["mock-round-"+i,"sponsor"])
      ));
    }
+   selector.options[10].disabled=true; // Explicitly test an unavailable destination.
    holder.append(selector);
    document.querySelector(".event-card").append(holder);
  });
@@ -441,6 +442,7 @@ async function testAdmin(browser){
  const dialog=page.locator(".tla-choice-dialog");
  await dialog.waitFor({state:"visible"});
  assert.equal(await dialog.locator('[role="option"]').count(),21);
+ assert.equal(await dialog.locator('[role="option"][aria-disabled="true"]').count(),1);
  assert.match(await dialog.locator('[role="option"]').nth(1).textContent(),/1 vaga/);
  await dialog.screenshot({path:path.join(OUT,"v495-admin-picker-open-mobile.png")});
  await page.keyboard.press("End");
