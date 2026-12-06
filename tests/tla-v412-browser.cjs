@@ -58,7 +58,7 @@ async function catalogTest(browser){
  await page.locator(".catalog-card").first().waitFor();
  const card=page.locator(".catalog-card").first();
  assert.match(await card.textContent(),/Vagas totais livres: 64/);
- assert.match(await card.textContent(),/TLA: 64/);
+ assert.doesNotMatch(await card.textContent(),/Categorias com vagas:|TLA: 64/);
  assert.doesNotMatch(await card.textContent(),/Vagas públicas esgotadas/);
  assert.match(await card.textContent(),/Ver evento e grupos/);
  for(const width of [320,390,1440,1920])await overflow(page,width);
