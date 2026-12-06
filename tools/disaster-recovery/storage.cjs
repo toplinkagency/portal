@@ -34,7 +34,7 @@ async function request(uri, options = {}) {
       });
       if (response.ok) return response;
       if (response.status < 500 && response.status !== 429) {
-        throw new Error("Storage HTTP " + response.status + " em " + uri.split("?")[0]);
+        throw new Error("Storage HTTP " + response.status + " durante pedido de backup.");
       }
     } catch (error) {
       if (attempt === 4) throw error;
