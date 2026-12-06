@@ -45,8 +45,13 @@
  function markEdited(event){
    const form=event.target?.closest("form");
    if(!form)return;
-   // Programmatic change events used to refresh filters are not user edits.
-   if(!event.isTrusted&&!form.matches("#registration-form"))return;
+   // Ignore programmatic updates. The public custom picker dispatches
+   // synthetic changes following an explicit user interaction with the form.
+   if(!event.isTrusted){
+     const previous=dirtyForms.get(form);
+     if(form.id!=="registration-form"||!previous||
+        previous.baseline===snapshot(form))return;
+   }
    const previous=dirtyForms.get(form);
    if(previous)previous.userEdited=true;
    else dirtyForms.set(form,{baseline:null,userEdited:true});
