@@ -3,7 +3,10 @@ name: TLA Events — Disaster Backup (encrypted)
 on:
   workflow_dispatch:
   schedule:
-    - cron: "0 8 * * 0"
+    # Quatro cópias por semana às 04:00 de Portugal continental.
+    # Europe/Lisbon aplica automaticamente horário de verão/inverno.
+    - cron: "0 4 * * 0,1,3,5"
+      timezone: "Europe/Lisbon"
 
 permissions:
   contents: read
@@ -46,18 +49,29 @@ jobs:
         id: preflight
         shell: bash
         run: |
-          ready=true
+          set -euo pipefail
+          missing=()
           for name in TLA_BACKUP_DB_URL TLA_BACKUP_SUPABASE_URL TLA_BACKUP_SERVICE_ROLE_KEY TLA_BACKUP_PASSPHRASE; do
             if [[ -z "${!name}" ]]; then
-              echo "::warning title=Backup configuration pending::Required Actions secret ${name} is missing"
-              ready=false
+              echo "::error title=Backup não configurado::Falta o Repository Secret ${name} em Settings > Secrets and variables > Actions"
+              missing+=("${name}")
             fi
           done
-          echo "ready=${ready}" >> "$GITHUB_OUTPUT"
-          if [[ "${ready}" != true ]]; then
-            echo "## Backup not yet configured" >> "$GITHUB_STEP_SUMMARY"
-            echo "Configure all four repository Actions secrets. No backup file was generated." >> "$GITHUB_STEP_SUMMARY"
+          if (( ${#missing[@]} > 0 )); then
+            echo "## ❌ Backup NÃO criado — configuração incompleta" >> "$GITHUB_STEP_SUMMARY"
+            echo "Segredos em falta (apenas nomes, nunca valores):" >> "$GITHUB_STEP_SUMMARY"
+            for name in "${missing[@]}"; do echo "- \`${name}\`" >> "$GITHUB_STEP_SUMMARY"; done
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "[Configurar Repository Secrets](https://github.com/toplinkagency/portal/settings/secrets/actions)" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
           fi
+          if [[ ${#TLA_BACKUP_PASSPHRASE} -lt 20 ]]; then
+            echo "::error title=Encriptação inválida::A palavra-passe de backup tem de ter pelo menos 20 caracteres"
+            exit 1
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+          echo "## Configuração mínima presente" >> "$GITHUB_STEP_SUMMARY"
+          echo "A exportação será iniciada. Só existe backup válido após arquivo e verificação." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Set up Supabase CLI
         if: steps.preflight.outputs.ready == 'true'
@@ -103,6 +117,25 @@ jobs:
           retention-days: 90
           if-no-files-found: error
           compression-level: 0
+
+      - name: Confirm produced artifact before completion
+        if: steps.preflight.outputs.ready == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Checks an actual encrypted artifact was produced and uploaded.
+          test -s "$TLA_BACKUP_OUTPUT_DIR/backup-report.json"
+          shopt -s nullglob
+          archives=("$TLA_BACKUP_OUTPUT_DIR"/*.tla.enc)
+          hashes=("$TLA_BACKUP_OUTPUT_DIR"/*.sha256)
+          if (( ${#archives[@]} != 1 || ${#hashes[@]} != 1 )); then
+            echo "::error title=Backup incompleto::Arquivo encriptado ou hash não gerados."
+            exit 1
+          fi
+          test -s "${archives[0]}"
+          test -s "${hashes[0]}"
+          echo "## ✅ Backup criado, validado e enviado" >> "$GITHUB_STEP_SUMMARY"
+          echo "Descarregue o artefacto em **Artifacts** nesta execução. Guarde também a palavra-passe offline." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Remove plaintext staging data
         if: always()

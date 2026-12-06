@@ -2,8 +2,8 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta name="tla-build-id" content="source-4.14.0">
-  <meta name="tla-app-version" content="4.14.0">
+  <meta name="tla-build-id" content="source-4.15.0">
+  <meta name="tla-app-version" content="4.15.0">
   <meta charset="UTF-8">
   <meta name="viewport"
         content="width=device-width, initial-scale=1">
@@ -349,25 +349,26 @@
 
 </style>
 
-<link rel="stylesheet" href="./tla-theme.css?v=4.14.0">
-<link rel="stylesheet" href="./tla-v2-1.css?v=4.14.0">
-<link rel="stylesheet" href="./tla-v22.css?v=4.14.0">
+<link rel="stylesheet" href="./tla-theme.css?v=4.15.0">
+<link rel="stylesheet" href="./tla-v2-1.css?v=4.15.0">
+<link rel="stylesheet" href="./tla-v22.css?v=4.15.0">
 
-      <link rel="stylesheet" href="./tla-v42-compact.css?v=4.14.0">
-  <link rel="stylesheet" href="./tla-v45-premium.css?v=4.14.0">
-  <link rel="stylesheet" href="./tla-v47.css?v=4.14.0">
-  <link rel="stylesheet" href="./tla-v471.css?v=4.14.0">
-  <link rel="stylesheet" href="./tla-v49.css?v=4.14.0">
-  <script src="./tla-v471-export.js?v=4.14.0" defer></script>
-  <link rel="stylesheet" href="./tla-v494-update.css?v=4.14.0">
-  <link rel="stylesheet" href="./tla-v495-select.css?v=4.14.0">
-  <link rel="stylesheet" href="./tla-v496-admin.css?v=4.14.0">
-  <link rel="stylesheet" href="./tla-v497-admin.css?v=4.14.0">
-  <link rel="stylesheet" href="./tla-v498-layout.css?v=4.14.0">
-  <link rel="stylesheet" href="./tla-v410-admin-layout.css?v=4.14.0">
-  <link rel="stylesheet" href="./tla-v412-guide-date.css?v=4.14.0">
-  <link rel="stylesheet" href="./tla-v411-recovery.css?v=4.14.0">
-  <link rel="stylesheet" href="./tla-v414-ux.css?v=4.14.0">
+      <link rel="stylesheet" href="./tla-v42-compact.css?v=4.15.0">
+  <link rel="stylesheet" href="./tla-v45-premium.css?v=4.15.0">
+  <link rel="stylesheet" href="./tla-v47.css?v=4.15.0">
+  <link rel="stylesheet" href="./tla-v471.css?v=4.15.0">
+  <link rel="stylesheet" href="./tla-v49.css?v=4.15.0">
+  <script src="./tla-v471-export.js?v=4.15.0" defer></script>
+  <link rel="stylesheet" href="./tla-v494-update.css?v=4.15.0">
+  <link rel="stylesheet" href="./tla-v495-select.css?v=4.15.0">
+  <link rel="stylesheet" href="./tla-v496-admin.css?v=4.15.0">
+  <link rel="stylesheet" href="./tla-v497-admin.css?v=4.15.0">
+  <link rel="stylesheet" href="./tla-v498-layout.css?v=4.15.0">
+  <link rel="stylesheet" href="./tla-v410-admin-layout.css?v=4.15.0">
+  <link rel="stylesheet" href="./tla-v412-guide-date.css?v=4.15.0">
+  <link rel="stylesheet" href="./tla-v411-recovery.css?v=4.15.0">
+  <link rel="stylesheet" href="./tla-v414-ux.css?v=4.15.0">
+  <link rel="stylesheet" href="./tla-v415-admin-design.css?v=4.15.0">
 </head>
 
 
@@ -511,7 +512,7 @@
   <div id="admin-panel" hidden>
 <details id="v410-capacity-panel" class="v410-capacity-panel" hidden>
   <summary>
-    <span>▤ Capacidade Supabase</span>
+    <span>Capacidade Supabase</span>
     <span id="v410-capacity-summary-state" class="muted">A verificar...</span>
   </summary>
   <div class="v410-capacity-content">
@@ -540,11 +541,12 @@
 <!-- V4.11 — BACKUP E RECUPERAÇÃO: exclusivo Super Administrador -->
 <details id="v411-recovery-panel" hidden>
   <summary>
-    <span>◈ Backup e recuperação</span>
+    <span>Backup e recuperação</span>
     <span id="v411-recovery-state" data-level="neutral">A verificar...</span>
   </summary>
   <div class="v411-recovery-body">
-    <p>Backup semanal externo, encriptado e com validação de integridade. Contém código do GitHub, exportação lógica da base de dados e ficheiros Storage.</p>
+    <p>Backups automáticos: segunda, quarta, sexta e domingo às 04:00 de Portugal (Europe/Lisbon). Incluem código, base de dados e ficheiros Storage, encriptados e com verificação de integridade.</p>
+    <p id="v415-backup-diagnostic" class="v415-backup-diagnostic" role="status">A verificar a existência de cópias.</p>
     <dl class="v411-recovery-facts">
       <div>
         <dt>Última cópia gerada</dt>
@@ -565,10 +567,19 @@
     </dl>
     <div class="v411-recovery-actions">
       <a id="v411-workflow-link" href="https://github.com/toplinkagency/portal/actions/workflows/tla-disaster-backup.yml"
-         target="_blank" rel="noopener noreferrer">Abrir backups no GitHub</a>
+         target="_blank" rel="noopener noreferrer">Executar / descarregar backup no GitHub</a>
       <button id="v411-recovery-refresh" type="button" class="secondary">Atualizar estado</button>
     </div>
-    <p>Os arquivos do GitHub expiram. Descarregue semanalmente o arquivo <code>.tla.enc</code> e o respetivo <code>.sha256</code> para uma pasta segura no seu computador.</p>
+    <details class="v415-backup-help">
+      <summary>Primeira configuração e instruções de backup</summary>
+      <ol>
+        <li><a href="https://github.com/toplinkagency/portal/settings/secrets/actions" target="_blank" rel="noopener noreferrer">Abrir os segredos do GitHub</a> e adicionar, uma única vez: <code>TLA_BACKUP_DB_URL</code>, <code>TLA_BACKUP_SUPABASE_URL</code>, <code>TLA_BACKUP_SERVICE_ROLE_KEY</code> e <code>TLA_BACKUP_PASSPHRASE</code>. Nunca partilhar os valores ou colocar segredos no portal público.</li>
+        <li>Abrir «Executar / descarregar backup», clicar em <strong>Run workflow</strong>, selecionar <strong>main</strong> e executar. A falta de configuração passa a produzir uma falha vermelha, sem criar um backup fictício.</li>
+        <li>Na execução concluída com êxito, procurar <strong>Artifacts</strong>, descarregar o ficheiro ZIP e extrair <code>.tla.enc</code> e <code>.sha256</code>. Guardar a palavra-passe de encriptação num local seguro separado.</li>
+        <li>Utilizar «Verificar cópia local» abaixo. Esta verificação confirma o hash, não substitui um ensaio de recuperação num Supabase isolado.</li>
+      </ol>
+    </details>
+    <p>Os arquivos do GitHub expiram. Guarde uma cópia encriptada no computador e num segundo local seguro.</p>
     <fieldset class="v411-file-check">
       <legend>Verificar cópia local · SHA-256</legend>
       <label for="v411-encrypted-file">Arquivo encriptado
@@ -1005,8 +1016,8 @@
   </div>
 </main>
 
-<script src="./tla-rounds-generator.js?v=4.14.0"></script>
-<script src="./tla-rounds-ui.js?v=4.14.0" defer></script>
+<script src="./tla-rounds-generator.js?v=4.15.0"></script>
+<script src="./tla-rounds-ui.js?v=4.15.0" defer></script>
 <script type="module">
 
 import { createClient } from
@@ -1079,7 +1090,7 @@ function showAdmin(user, admin) {
   $("admin-profile-menu").hidden = false;
   $("tla-update-header").hidden = false;
   $("admin-profile-menu").open = false;
-  $("admin-profile-trigger").textContent = "⚙ Definições de conta";
+  $("admin-profile-trigger").textContent = "Definições de conta";
   $("v47-account-tools").append($("own-account-panel"));
   $("own-account-details").open = false;
   $("events-section").open = false;
@@ -1440,8 +1451,8 @@ async function loadAdminAccounts() {
   }
 
   const accounts = data.accounts;
-  status.textContent =
-    `${accounts.length} conta(s) administrativa(s).`;
+  status.textContent = "";
+  window.TLA_V415_ADMIN_DESIGN?.counts?.accounts(accounts.length);
 
   for (const account of accounts) {
     const card = document.createElement("article");
@@ -2185,8 +2196,7 @@ async function loadAdminEvents() {
   const archivedEvents=isSuperAdmin?events.filter(event=>event.archived):[];
 
   $("events-status").textContent = "";
-  $("archive-status").textContent =
-    `${archivedEvents.length} evento(s) arquivado(s).`;
+  $("archive-status").textContent = "";
   $("archive-count").textContent=archivedEvents.length?
     "(" + archivedEvents.length + ")" : "";
 
@@ -3745,22 +3755,23 @@ async function initialize() {
 initialize();
 
 </script>
-<script src="./tla-v22.js?v=4.14.0" defer></script>
-<script src="./tla-v412-guide-date.js?v=4.14.0" defer></script>
-<script type="module" src="./tla-v4-admin.js?v=4.14.0"></script>
-<script src="./tla-v42-admin.js?v=4.14.0" defer></script>
-<script src="./tla-v471-participant-actions.js?v=4.14.0" defer></script>
-<script src="./tla-v47-admin.js?v=4.14.0" defer></script>
-<script src="./tla-v49-admin.js?v=4.14.0" defer></script>
-<script src="./tla-v495-select.js?v=4.14.0" defer></script>
-<script src="./tla-v496-notifications.js?v=4.14.0" defer></script>
-<script src="./tla-v497-admin-ui.js?v=4.14.0" defer></script>
-<script src="./tla-v497-admin-sync.js?v=4.14.0" defer></script>
-<script src="./tla-v498-layout.js?v=4.14.0" defer></script>
-<script src="./tla-v410-admin-layout.js?v=4.14.0" defer></script>
-<script src="./tla-v410-capacity.js?v=4.14.0" defer></script>
-<script src="./tla-v411-recovery.js?v=4.14.0" defer></script>
-<script src="./tla-v414-admin-views.js?v=4.14.0" defer></script>
-<script src="./tla-v494-update.js?v=4.14.0" defer></script>
+<script src="./tla-v22.js?v=4.15.0" defer></script>
+<script src="./tla-v412-guide-date.js?v=4.15.0" defer></script>
+<script type="module" src="./tla-v4-admin.js?v=4.15.0"></script>
+<script src="./tla-v42-admin.js?v=4.15.0" defer></script>
+<script src="./tla-v471-participant-actions.js?v=4.15.0" defer></script>
+<script src="./tla-v47-admin.js?v=4.15.0" defer></script>
+<script src="./tla-v49-admin.js?v=4.15.0" defer></script>
+<script src="./tla-v495-select.js?v=4.15.0" defer></script>
+<script src="./tla-v496-notifications.js?v=4.15.0" defer></script>
+<script src="./tla-v497-admin-ui.js?v=4.15.0" defer></script>
+<script src="./tla-v497-admin-sync.js?v=4.15.0" defer></script>
+<script src="./tla-v498-layout.js?v=4.15.0" defer></script>
+<script src="./tla-v410-admin-layout.js?v=4.15.0" defer></script>
+<script src="./tla-v410-capacity.js?v=4.15.0" defer></script>
+<script src="./tla-v411-recovery.js?v=4.15.0" defer></script>
+<script src="./tla-v414-admin-views.js?v=4.15.0" defer></script>
+<script src="./tla-v494-update.js?v=4.15.0" defer></script>
+<script src="./tla-v415-admin-design.js?v=4.15.0" defer></script>
 </body>
 </html>

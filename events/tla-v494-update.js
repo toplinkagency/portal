@@ -23,6 +23,8 @@
  const dirtyForms=new WeakMap();
  const submittingUntil=new WeakMap();
  let status="A aplicação está atualizada.";
+ let manualFeedbackUntil=0;
+ let manualFeedbackTimer=null;
  function visible(form){
    if(!form||!form.isConnected)return false;
    if(form.closest('[hidden],dialog:not([open])'))return false;
@@ -86,7 +88,17 @@
  function setStatus(value){
    status=value;
    const node=document.getElementById("tla-update-status");
-   if(node)node.textContent=value;
+   if(!node)return;
+   node.textContent=value;
+   const quiet=value==="A aplicação está atualizada." ||
+     value==="A verificar atualizações...";
+   node.hidden=quiet&&Date.now()>manualFeedbackUntil;
+   if(manualFeedbackTimer){clearTimeout(manualFeedbackTimer);manualFeedbackTimer=null;}
+   if(quiet&&!node.hidden){
+     manualFeedbackTimer=setTimeout(()=>{
+       if(node.textContent===value)node.hidden=true;
+     },6000);
+   }
  }
  function guardMatches(id){
    try{
@@ -241,6 +253,7 @@
    const state=document.createElement("span");
    state.id="tla-update-status";
    state.textContent=status;
+   state.hidden=true;
    state.setAttribute("role","status");
    state.setAttribute("aria-live","polite");
    const button=document.createElement("button");
@@ -251,6 +264,7 @@
    button.setAttribute("aria-label","Verificar atualizações");
    button.title="Verificar se existe uma nova versão do TLA Events";
    button.addEventListener("click",()=>{
+     manualFeedbackUntil=Date.now()+6000;
      deferred=false;
      void check(true);
    });

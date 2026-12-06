@@ -208,7 +208,11 @@ function apply(){
  const total=cards.length;
  if(count)count.textContent=filtered.length+" de "+total+" eventos";
  const heading=$("events-section")?.querySelector(":scope > summary");
- if(heading)heading.textContent="Gestão de eventos ("+total+")";
+ if(heading){
+   const label=heading.querySelector(".tla-ds-title");
+   if(label)label.textContent="Gestão de eventos ("+total+")";
+   else heading.textContent="Gestão de eventos ("+total+")";
+ }
  const empty=$("v414-event-empty");
  if(empty)empty.hidden=filtered.length!==0||total===0;
  paintState();

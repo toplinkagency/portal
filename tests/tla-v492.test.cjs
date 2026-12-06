@@ -21,7 +21,7 @@ test("V4.9.2: admin event cards start closed after hard reload",()=>{
 test("V4.9.2: reusable design > mascot settings reports live published inventory",()=>{
   const source=read("events/tla-v49-admin.js");
   assert.doesNotThrow(()=>new vm.Script(source));
-  assert.match(source,/el\("summary","Atualizar design"\)/);
+  assert.match(source,/el\("summary","Aparência do portal"\)/);
   assert.match(source,/el\("summary",undefined,"v492-mascot-header"\)/);
   assert.match(source,/el\("span","Mascote"\)/);
   assert.match(source,/\.list\("",\{limit:100,offset,sortBy:/);

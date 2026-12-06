@@ -346,6 +346,14 @@ jobs:
       - name: Smoke-test deployed V4.13 Edge endpoint (no participant data)
         run: node tests/tla-v413-edge-smoke.cjs
 
+      - name: Validate V4.15 admin design system and backup policy
+        run: |
+          node --check events/tla-v415-admin-design.js
+          node --check events/tla-v494-update.js
+          node --check events/tla-v496-notifications.js
+          node --check events/tla-v411-recovery.js
+          node --test tests/tla-v415.test.cjs
+
       - name: Validate V4.14 lookup, per-admin views, catalog and protected backup
         run: |
           node --check events/tla-v414-admin-views.js

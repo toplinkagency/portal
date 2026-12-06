@@ -61,8 +61,11 @@
      item.dataset.notificationId=notice.id;
      const header=node("div","v496-notification-header");
      const kind=notice.kind==="event_archived"?"Evento arquivado":"Evento concluído";
-     const label=node("strong","v496-notification-title",
-       (notice.kind==="event_archived"?"🗃 ":"🏁 ")+kind);
+     const label=node("strong","v496-notification-title",kind);
+     const mark=window.TLA_V415_ADMIN_DESIGN?.icon?.(
+       notice.kind==="event_archived"?"archive":"check-circle"
+     );
+     if(mark)label.prepend(mark);
      const when=node("time","v496-notification-time",timestamp(notice.created_at));
      if(notice.created_at)when.dateTime=notice.created_at;
      header.append(label,when);
