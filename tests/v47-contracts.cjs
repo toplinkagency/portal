@@ -46,7 +46,7 @@ assert.match(manager,/tla_v47_remove_waitlist/);
 assert.match(page,/id="v47-waitlist-section"/);
 assert.match(page,/TLA_V47_WAITLIST\.update\(event\)/);
 assert.match(page,/tla-v47-waitlist\.js/);
-assert.match(page,/available \+ " vaga\(s\) livres"/);
+assert.match(page,/available===1 \? " vaga livre" : " vagas livres"/);
 assert.match(page,/LOTADO/);
 assert.match(page,/Lista de espera disponível/);
 assert.match(publicWaitlist,/A lista de espera respeita a ordem de inscrição/);
