@@ -93,8 +93,8 @@
    const target=$("v411-size-estimate");
    if(!target)return;
    if(Number.isFinite(db)&&Number.isFinite(storage)){
-     // GitHub repository currently ~24 MB; only a rough repository allowance.
-     target.textContent="≈ "+formatBytes(db+storage+24e6)+
+     // GitHub source and full Git history together ~48 MB; rough allowance only.
+     target.textContent="≈ "+formatBytes(db+storage+48e6)+
        " antes da compressão · tamanho real indicado no arquivo.";
    }else{
      target.textContent="Será estimado quando a capacidade Supabase estiver disponível.";
