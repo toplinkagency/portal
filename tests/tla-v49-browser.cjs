@@ -241,10 +241,12 @@ async function testPublic(browser){
  assert.equal(await publicRound.evaluate(n=>getComputedStyle(n).display),"none");
  const publicButton=page.locator("#registration-round + .tla-picker-trigger");
  await publicButton.scrollIntoViewIfNeeded();
+ assert.equal(await publicButton.evaluate(n=>getComputedStyle(n).backgroundColor),"rgb(22, 18, 40)");
  await publicButton.screenshot({path:path.join(OUT,"v495-public-picker-closed-mobile.png")});
  await publicButton.click();
  const publicDialog=page.locator(".tla-choice-dialog");
  await publicDialog.waitFor({state:"visible"});
+ assert.equal(await publicDialog.locator(".tla-choice-title").textContent(),"Selecione o grupo e horário");
  assert.equal(await publicDialog.locator('[role="listbox"]').count(),1);
  assert.ok(await publicDialog.locator('[role="option"]').count()>=3);
  assert.ok(await publicDialog.locator('[role="option"][aria-disabled]').count()>=3);
@@ -443,6 +445,7 @@ async function testAdmin(browser){
  await page.setViewportSize({width:360,height:900});
  const adminButton=page.locator("#tla-test-admin-group + .tla-picker-trigger");
  await adminButton.scrollIntoViewIfNeeded();
+ assert.equal(await adminButton.evaluate(n=>getComputedStyle(n).backgroundColor),"rgb(22, 18, 40)");
  await adminButton.screenshot({path:path.join(OUT,"v495-admin-picker-closed-mobile.png")});
  await adminButton.click();
  const dialog=page.locator(".tla-choice-dialog");
