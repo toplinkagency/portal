@@ -40,6 +40,9 @@ jobs:
       - name: V4.13 self-lookup privacy, state, timing and cross-browser QA
         run: node tests/tla-v413-browser.cjs
 
+      - name: V4.14 catalog no redundant categories at 1/2/3/0 vacancies
+        run: node tests/tla-v414-catalog-browser.cjs
+
       - name: V4.14 admin sort/filter/personalization Chromium Firefox WebKit
         run: node tests/tla-v414-browser.cjs
 
