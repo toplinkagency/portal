@@ -10,6 +10,7 @@ const styles=["tla-v42-compact.css","tla-v47.css","tla-v471.css",
   "tla-v49.css","tla-v498-layout.css","tla-v410-admin-layout.css"]
   .map(name=>'<link rel="stylesheet" href="'+BASE+'/'+name+'">').join("");
 const fixture='<!doctype html><html lang="pt-PT"><head>'+
+ '<meta charset="UTF-8">'+
  '<meta name="viewport" content="width=device-width,initial-scale=1">'+styles+
  '<style>body{background:#121027;color:#f6f3ff;font:14px system-ui;margin:0}'+
  '#admin-panel{box-sizing:border-box;max-width:1180px;padding:12px;margin:0 auto}'+
@@ -70,7 +71,7 @@ const fixture='<!doctype html><html lang="pt-PT"><head>'+
   // Serve the fixture from localhost: crypto.randomUUID requires a secure context,
   // and about:blank setContent does not reproduce the deployed origin.
   await page.route(BASE+"/v410-fixture",route=>route.fulfill({
-    status:200,contentType:"text/html",body:fixture
+    status:200,contentType:"text/html; charset=utf-8",body:fixture
   }));
   await page.goto(BASE+"/v410-fixture",{waitUntil:"domcontentloaded"});
   await page.evaluate(()=>{
@@ -100,19 +101,6 @@ const fixture='<!doctype html><html lang="pt-PT"><head>'+
     "tla-v49-admin.js","tla-v410-capacity.js"]){
     await page.addScriptTag({url:BASE+"/"+name});
   }
-  await page.waitForTimeout(350);
-  console.log("V410 initialization diagnostic",JSON.stringify(await page.evaluate(()=>({
-    url:location.href,
-    secure:window.isSecureContext,
-    body:document.body?.className,
-    events:!!document.querySelector("#admin-events"),
-    banner:!!document.querySelector(".v410-banner-body"),
-    groups:document.querySelectorAll(".v498-group-item").length,
-    capacity:document.querySelector("#v410-capacity-summary-state")?.textContent,
-    capacityStatus:document.querySelector("#v410-capacity-status")?.textContent,
-    scriptLoaded:!!window.TLA_V410_CAPACITY,
-    role:document.querySelector("#admin-role")?.textContent
-  }))));
   await page.waitForFunction(()=>document.querySelector(".v410-banner-body")&&
     document.querySelectorAll(".v498-group-item").length===4&&
     document.querySelector("#v410-capacity-summary-state")?.textContent.includes("Normal"),
@@ -141,14 +129,6 @@ const fixture='<!doctype html><html lang="pt-PT"><head>'+
   assert.equal(await page.locator(".v410-banner-placeholder:visible").count(),1,
     "Published preview stays unchanged before publication");
   await page.locator(".v410-banner-actions button").first().click();
-  await page.waitForTimeout(150);
-  console.log("V410 publish diagnostic",await page.evaluate(()=>({
-    badge:document.querySelector(".v49-admin-media .v492-banner-state")?.textContent,
-    feedback:document.querySelector(".v49-admin-media .v49-media-message")?.textContent,
-    bannerPath:window.__banner,
-    secure:window.isSecureContext,
-    cryptoUuid:typeof crypto.randomUUID
-  })));
   await page.waitForFunction(()=>document.querySelector(".v49-admin-media .v492-banner-state")?.textContent==="Publicado",
     null,{timeout:4000});
   assert.equal(await page.locator(".v410-banner-placeholder:visible").count(),0);
