@@ -31,6 +31,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - name: Set up Node 24
         uses: actions/setup-node@v6
@@ -70,9 +71,11 @@ jobs:
           supabase db dump --db-url "$TLA_BACKUP_DB_URL" -f "$TLA_BACKUP_STAGE_DIR/database/schema.sql"
           supabase db dump --db-url "$TLA_BACKUP_DB_URL" -f "$TLA_BACKUP_STAGE_DIR/database/data.sql" --use-copy --data-only -x "storage.buckets_vectors" -x "storage.vector_indexes"
           git archive --format=tar --output="$TLA_BACKUP_STAGE_DIR/repository/source.tar" HEAD
+          git bundle create "$TLA_BACKUP_STAGE_DIR/repository/full-history.bundle" --all
           test -s "$TLA_BACKUP_STAGE_DIR/database/schema.sql"
           test -s "$TLA_BACKUP_STAGE_DIR/database/data.sql"
           test -s "$TLA_BACKUP_STAGE_DIR/repository/source.tar"
+          test -s "$TLA_BACKUP_STAGE_DIR/repository/full-history.bundle"
 
       - name: Export all Storage buckets, encrypt and verify
         if: steps.preflight.outputs.ready == 'true'
