@@ -44,7 +44,7 @@ test("V4.9.5: one shared native-value-based accessible long option picker",()=>{
  assert.match(js,/source/);
  assert.match(js,/MutationObserver/);
  assert.match(js,/event\.preventDefault\(\)/);
- assert.match(js,/instance\.button\.setAttribute\("aria-expanded","false"\)/);
+ assert.match(js,/previous\.button\.setAttribute\("aria-expanded","false"\)/);
  assert.match(js,/option\.disabled/);
  assert.match(css,/min-height:44px/);
  assert.match(css,/max-height:min\(60dvh,540px\)/);
