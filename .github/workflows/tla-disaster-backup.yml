@@ -1,0 +1,104 @@
+name: TLA Events — Disaster Backup (encrypted)
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 8 * * 0"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tla-disaster-backup
+  cancel-in-progress: false
+
+jobs:
+  encrypted-backup:
+    name: Generate and verify encrypted disaster backup
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      TLA_BACKUP_DB_URL: ${{ secrets.TLA_BACKUP_DB_URL }}
+      TLA_BACKUP_SUPABASE_URL: ${{ secrets.TLA_BACKUP_SUPABASE_URL }}
+      TLA_BACKUP_SERVICE_ROLE_KEY: ${{ secrets.TLA_BACKUP_SERVICE_ROLE_KEY }}
+      TLA_BACKUP_PASSPHRASE: ${{ secrets.TLA_BACKUP_PASSPHRASE }}
+      TLA_BACKUP_PROJECT_REF: zuhozwndujsnnxkrcopk
+      TLA_BACKUP_STAGE_DIR: ${{ runner.temp }}/tla-backup-source
+      TLA_BACKUP_OUTPUT_DIR: ${{ runner.temp }}/tla-backup-encrypted
+
+    steps:
+      - name: Checkout application and Supabase migrations
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Node 24
+        uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+
+      - name: Verify secret configuration without disclosing values
+        id: preflight
+        shell: bash
+        run: |
+          ready=true
+          for name in TLA_BACKUP_DB_URL TLA_BACKUP_SUPABASE_URL TLA_BACKUP_SERVICE_ROLE_KEY TLA_BACKUP_PASSPHRASE; do
+            if [[ -z "${!name}" ]]; then
+              echo "::warning title=Backup configuration pending::Required Actions secret ${name} is missing"
+              ready=false
+            fi
+          done
+          echo "ready=${ready}" >> "$GITHUB_OUTPUT"
+          if [[ "${ready}" != true ]]; then
+            echo "## Backup not yet configured" >> "$GITHUB_STEP_SUMMARY"
+            echo "Configure all four repository Actions secrets. No backup file was generated." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Set up Supabase CLI
+        if: steps.preflight.outputs.ready == 'true'
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Export database and exact repository source
+        if: steps.preflight.outputs.ready == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$TLA_BACKUP_STAGE_DIR/database" "$TLA_BACKUP_STAGE_DIR/repository" "$TLA_BACKUP_OUTPUT_DIR"
+          supabase db dump --db-url "$TLA_BACKUP_DB_URL" -f "$TLA_BACKUP_STAGE_DIR/database/roles.sql" --role-only
+          supabase db dump --db-url "$TLA_BACKUP_DB_URL" -f "$TLA_BACKUP_STAGE_DIR/database/schema.sql"
+          supabase db dump --db-url "$TLA_BACKUP_DB_URL" -f "$TLA_BACKUP_STAGE_DIR/database/data.sql" --use-copy --data-only -x "storage.buckets_vectors" -x "storage.vector_indexes"
+          git archive --format=tar --output="$TLA_BACKUP_STAGE_DIR/repository/source.tar" HEAD
+          test -s "$TLA_BACKUP_STAGE_DIR/database/schema.sql"
+          test -s "$TLA_BACKUP_STAGE_DIR/database/data.sql"
+          test -s "$TLA_BACKUP_STAGE_DIR/repository/source.tar"
+
+      - name: Export all Storage buckets, encrypt and verify
+        if: steps.preflight.outputs.ready == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tools/disaster-recovery/run.cjs create
+          echo "## Encrypted disaster backup verified" >> "$GITHUB_STEP_SUMMARY"
+          echo "Database, repository snapshot and Supabase Storage were included." >> "$GITHUB_STEP_SUMMARY"
+          echo "This verifies file integrity; it does not prove that a complete restore will succeed." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload encrypted offline backup
+        if: steps.preflight.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: tla-disaster-backup-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/tla-backup-encrypted/*.tla.enc
+            ${{ runner.temp }}/tla-backup-encrypted/*.sha256
+            ${{ runner.temp }}/tla-backup-encrypted/backup-report.json
+          retention-days: 90
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Remove plaintext staging data
+        if: always()
+        shell: bash
+        run: |
+          rm -rf "$TLA_BACKUP_STAGE_DIR" "$TLA_BACKUP_OUTPUT_DIR"
