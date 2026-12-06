@@ -38,6 +38,8 @@ jobs:
           node --check events/tla-v49-neo.js
           node --check events/tla-v495-select.js
           node --check events/tla-v496-notifications.js
+          node --check events/tla-v497-admin-ui.js
+          node --check events/tla-v494-update.js
       - name: Legacy V4.7 source and export contracts
         run: |
           node tests/v47-contracts.cjs
@@ -53,6 +55,7 @@ jobs:
           node --test tests/tla-v494.test.cjs
           node --test tests/tla-v495.test.cjs
           node --test tests/tla-v496.test.cjs
+          node --test tests/tla-v497.test.cjs
       - name: Validate hashed Pages build and version manifests
         run: |
           node tools/build-events.cjs
