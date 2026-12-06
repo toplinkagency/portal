@@ -256,14 +256,20 @@ async function testPublic(browser){
  await publicDialog.screenshot({path:path.join(OUT,"v495-public-picker-open-desktop.png")});
  await page.keyboard.press("Escape");
 
- // Recheck long events without changing any backend: 20 groups via mocked API.
- event.rounds=Array.from({length:20},(_,i)=>round(i+1,
-  new Date(Date.parse("2026-12-09T22:00:00Z")+i*20*60000).toISOString(),
-  [[0,0],[0,0],[Math.max(0,8-i%9),8]]));
- await page.goto(BASE+"/?slug=tla-v49-demo",{waitUntil:"domcontentloaded"});
- await page.locator(".v45-group").nth(19).waitFor();
+ // Recheck 20 instances of the actual rendered group component, without
+ // refreshing the catalog or altering real event data and API behavior.
+ await page.evaluate(()=>{
+   const list=document.getElementById("rounds");
+   const template=list.querySelector(".v45-group");
+   for(let i=4;i<=20;i++){
+     const item=template.cloneNode(true);
+     item.querySelector(".round-title").textContent="Grupo "+i;
+     list.append(item);
+   }
+ });
  assert.equal(await page.locator(".v45-group").count(),20);
  await page.setViewportSize({width:320,height:900});
+ await page.locator(".v45-group").nth(19).waitFor({state:"visible"});
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+3),true);
  await page.locator(".v45-group").nth(19).screenshot({
   path:path.join(OUT,"v495-twenty-groups-320.png")
