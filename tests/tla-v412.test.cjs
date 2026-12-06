@@ -21,13 +21,13 @@ test("V4.10.2: version and cache-busted assets are coherent",()=>{
  }
 });
 test("V4.10.2: original supplied Poppo guide is not modified",()=>{
- const file=path.join(root,"events/GuiaID.webp");
- assert.ok(fs.existsSync(file),"Exact original GuiaID.webp must be included in the repository");
+ const file=path.join(root,"events/GuiaID.png");
+ assert.ok(fs.existsSync(file),"The user-uploaded GuiaID.png must be published under events");
  const bytes=fs.readFileSync(file);
- assert.equal(bytes.length,58636,"Original image size changed");
- assert.equal(crypto.createHash("sha256").update(bytes).digest("hex"),
-  "595343b8182811034c12e58c793c76f379c27bde64f733fc9a99a94cbf0e223b",
-  "The user-supplied image was modified");
+ assert.equal(bytes.length,1668577,"User-uploaded PNG size changed");
+ const gitBlob=crypto.createHash("sha1").update("blob "+bytes.length+"\\0".replace("\\0","\0")).update(bytes).digest("hex");
+ assert.equal(gitBlob,"f721e75350e199f5179620efba7be054f468bb8d",
+  "The user-uploaded PNG bytes were altered");
 });
 test("V4.10.2: help is available on both public identification forms",()=>{
  const html=read("events/index.html");
@@ -39,7 +39,7 @@ test("V4.10.2: help is available on both public identification forms",()=>{
  assert.ok(html.includes('data-poppo-help'));
  assert.ok(wait.includes('helpButton.setAttribute("data-poppo-help","")'));
  assert.ok(wait.includes('form.append(help,nameLabel,idLabel'));
- assert.ok(js.includes('img class="v412-help-image" src="./GuiaID.webp"'));
+ assert.ok(js.includes('img class="v412-help-image" src="./GuiaID.png"'));
  assert.ok(js.includes("dialog.showModal()"));
  assert.ok(js.includes('modal.addEventListener("close"'));
  assert.ok(js.includes('DOC.addEventListener("click",onHelpClick)'));

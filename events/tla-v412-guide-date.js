@@ -58,7 +58,7 @@ function makeModal(){
    '</div>',
    '<div class="v412-help-modal-scroll">',
     '<div class="v412-help-image-scroll">',
-     '<img class="v412-help-image" src="./GuiaID.webp" alt="Guia do perfil Poppo. A seta superior indica o nome do perfil, LunaStar. A seta inferior indica o número ID Poppo 86473291." width="1634" height="962" loading="eager">',
+     '<img class="v412-help-image" src="./GuiaID.png" alt="Guia do perfil Poppo. A seta superior indica o nome do perfil, LunaStar. A seta inferior indica o número ID Poppo 86473291." width="1634" height="962" loading="eager">',
     '</div>',
     '<button type="button" class="v412-help-zoom" aria-pressed="false">Ampliar imagem</button>',
     '<p>No seu perfil da Poppo, copie:</p>',

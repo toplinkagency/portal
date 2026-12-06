@@ -80,7 +80,7 @@ async function helpTest(browser){
  const modal=page.locator("#v412-poppo-help-dialog");
  await modal.waitFor({state:"visible"});
  assert.equal(await modal.getAttribute("aria-labelledby"),"v412-poppo-help-title");
- assert.equal(await modal.locator("img").getAttribute("src"),"./GuiaID.webp");
+ assert.equal(await modal.locator("img").getAttribute("src"),"./GuiaID.png");
  const image=await modal.locator("img").evaluate(img=>({
   loaded:img.complete&&img.naturalWidth>0,
   width:img.naturalWidth,height:img.naturalHeight
