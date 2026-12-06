@@ -129,10 +129,17 @@ async function run(engine,name){
   const eventSummary=page.locator("#events-section > summary");
   await eventSummary.focus();
   await page.keyboard.press("Enter");
-  await page.waitForFunction(()=>document.querySelector("#events-section")?.open);
-  assert.equal(await eventSummary.getAttribute("aria-expanded"),"true");
+  await page.waitForFunction(()=>{
+    const section=document.querySelector("#events-section");
+    return section?.open &&
+      section.querySelector(":scope > summary")?.getAttribute("aria-expanded")==="true";
+  });
   await page.keyboard.press("Enter");
-  await page.waitForFunction(()=>!document.querySelector("#events-section")?.open);
+  await page.waitForFunction(()=>{
+    const section=document.querySelector("#events-section");
+    return !section?.open &&
+      section.querySelector(":scope > summary")?.getAttribute("aria-expanded")==="false";
+  });
   // A new design panel inserted after initial rendering must join Personalização.
   await page.evaluate(()=>{
     document.querySelector(".v492-design-panel")?.remove();
