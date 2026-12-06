@@ -31,7 +31,7 @@ test("cancelled and rejected participants are removed from roster and counts",()
   assert.match(admin,/data\.filter\(r => \["pending","confirmed"\]\.includes\(r\.status\)\)/);
   assert.match(sql,/reg\.status IN \('pending','confirmed'\)/);
   assert.match(admin,/Participantes \(\$\{registrations\.length\}\)/);
-  assert.match(admin,/A mostrar \$\{visibleRows\.length\} de/);
+  assert.match(admin,/visibleRows\.length\+" de "\+registrations\.length/);
   assert.match(sql,/registration_replaced_by_admin/);
   assert.match(sql,/status='cancelled'/);
 });
@@ -39,7 +39,8 @@ test("cancelled and rejected participants are removed from roster and counts",()
 test("remove / replace controls are compact and require no administrative reason",()=>{
   const script=read("events/tla-v471-participant-actions.js");
   const admin=read("events/admin.html");
-  assert.match(script,/actions\.append\(remove,replace,transfer\)/);
+  assert.match(script,/for\(const button of \[transfer,replace,remove\]\)/);
+  assert.match(script,/v497-more-trigger/);
   assert.match(script,/dialog\.showModal\(\)/);
   assert.match(script,/tla_v481_admin_remove_registration/);
   assert.match(script,/tla_v481_admin_replace_registration/);
@@ -103,7 +104,7 @@ test("event toolbar and counters satisfy collapsed/expanded states",()=>{
   assert.match(admin,/participantsButton\.after\(groupsButton\)/);
   assert.match(admin,/button\.dataset\.pending=String\(count\)/);
   assert.match(waiting,/v481-waitlist-button/);
-  assert.match(waiting,/title\.dataset\.count=String\(data\.length\)/);
+  assert.match(waiting,/setCount\(data\.length\)/);
   assert.match(advanced,/Pausar evento/);
   assert.match(advanced,/Fechar evento/);
 });
