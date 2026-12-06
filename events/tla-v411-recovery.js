@@ -32,6 +32,23 @@
      return value;
    }catch{return null;}
  }
+ function setLatestDownload(latest){
+   const link=$("v416-download-latest");
+   if(!link)return;
+   const runId=latest?.run?.id;
+   const artifactId=latest?.valid?.id;
+   const valid=Number.isSafeInteger(runId)&&runId>0&&
+     Number.isSafeInteger(artifactId)&&artifactId>0&&
+     latest.valid.expired===false&&latest.valid.size_in_bytes>0;
+   // Same-origin-owned UI metadata; never place an API secret or a signed
+   // GitHub URL in the client. GitHub enforces its own download permissions.
+   if(!valid){link.hidden=true;link.removeAttribute("href");return;}
+   link.href="https://github.com/toplinkagency/portal/actions/runs/"+
+     runId+"/artifacts/"+artifactId;
+   link.hidden=false;
+   link.setAttribute("aria-label","Descarregar o último backup ZIP, "+
+     formatBytes(latest.valid.size_in_bytes)+". Pode exigir sessão GitHub.");
+ }
  function renderLocal(){
    const value=lastLocal();
    const label=$("v411-local-status");
@@ -52,6 +69,8 @@
    if(refreshButton)refreshButton.disabled=true;
    state("neutral","A consultar...");
    const diagnostic=$("v415-backup-diagnostic");
+   // Fail closed on a missing or stale API response: hide last download link.
+   setLatestDownload(null);
    try{
      const data=await fetchJSON(API+"/actions/workflows/tla-disaster-backup.yml/runs?per_page=20");
      const runs=(Array.isArray(data.workflow_runs)?data.workflow_runs:[])
@@ -66,6 +85,7 @@
          !a.expired&&a.size_in_bytes>0);
        if(valid){latest={run,valid};break;}
      }
+     setLatestDownload(latest);
      if(!latest){
        const failed=newest?.conclusion==="failure"||newest?.conclusion==="timed_out";
        state("critical",failed?"Falha de execução":"Sem backup válido");
