@@ -54,7 +54,9 @@ test("V4.9.2: mobile catalog has two readable columns, one on narrow devices",()
   assert.match(css,/-webkit-line-clamp:3/);
   assert.match(page,/description\.className = "catalog-description"/);
   assert.match(page,/title\.title = event\.name/);
-  assert.match(page,/link\.setAttribute\("aria-label","Abrir "/);
+  // V4.9.8: the accessible name belongs to the single full-card link.
+  assert.match(page,/card\.setAttribute\("aria-label","Abrir evento: "/);
+  assert.match(page,/const link = document\.createElement\("span"\)/);
 });
 
 test("V4.9.2: event overview and prize typography retain centered hierarchy",()=>{

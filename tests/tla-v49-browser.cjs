@@ -135,8 +135,9 @@ async function testPublic(browser){
    "Event cards must not contain nested links");
  assert.match(await page.locator("a.catalog-card").first().getAttribute("href"),
    /slug=tla-v49-demo/);
- assert.equal(await page.locator("a.catalog-card").first().getAttribute("aria-label"),
-   "Abrir evento: "+event.name);
+ assert.equal(await page.locator("a.catalog-card").first().evaluate(card=>
+   card.getAttribute("aria-label")==="Abrir evento: "+card.querySelector("h3").textContent),true,
+   "Full-card accessible name must describe its own catalog event");
  assert.equal(await page.locator(".v49-catalog-banner").count(),2);
  await page.locator("#v493-showcase:not([hidden])").waitFor();
  assert.equal(await page.locator(".v493-showcase-counter").count(),0);
