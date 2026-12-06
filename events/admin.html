@@ -2492,8 +2492,12 @@ refreshRoundPanel = async () => {
     participantsMessage.setAttribute("role", "status");
 
     async function loadParticipants() {
-      participantsArea.textContent =
-        "A carregar participantes...";
+      // Preserve current rows and active filters during network refreshes.
+      if(!participantsArea.querySelector(".v497-participant-table")){
+        participantsArea.textContent="A carregar participantes...";
+      }else{
+        participantsMessage.textContent="A atualizar participantes...";
+      }
 
       const { data, error } = await supabase.rpc(
         "tla_admin_list_registrations",
@@ -2510,6 +2514,7 @@ refreshRoundPanel = async () => {
           : [];
 
       participantsArea.replaceChildren();
+      participantsMessage.textContent="";
 
       const activeCount = registrations.filter(
         r => ["pending", "confirmed"].includes(r.status)
