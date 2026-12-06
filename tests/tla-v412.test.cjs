@@ -7,9 +7,9 @@ const crypto=require("node:crypto");
 const vm=require("node:vm");
 const root=path.resolve(__dirname,"..");
 const read=p=>fs.readFileSync(path.join(root,p),"utf8");
-test("V4.13.0: version and cache-busted assets are coherent",()=>{
+test("V4.14.0: version and cache-busted assets are coherent",()=>{
  const version=JSON.parse(read("events/app-version.json")).appVersion;
- assert.equal(version,"4.13.0");
+ assert.equal(version,"4.14.0");
  const v=JSON.parse(read("events/version.json"));
  assert.equal(v.appVersion,version);
  assert.equal(v.buildId,"source-"+version);
@@ -20,7 +20,7 @@ test("V4.13.0: version and cache-busted assets are coherent",()=>{
   assert.ok(urls.length&&urls.every(x=>x[1]===version),p+" assets should match version");
  }
 });
-test("V4.13.0: original supplied Poppo guide is not modified",()=>{
+test("V4.14.0: original supplied Poppo guide is not modified",()=>{
  const file=path.join(root,"events/GuiaID.png");
  assert.ok(fs.existsSync(file),"The user-uploaded GuiaID.png must be published under events");
  const bytes=fs.readFileSync(file);
@@ -29,7 +29,7 @@ test("V4.13.0: original supplied Poppo guide is not modified",()=>{
  assert.equal(gitBlob,"f721e75350e199f5179620efba7be054f468bb8d",
   "The user-uploaded PNG bytes were altered");
 });
-test("V4.13.0: help is available on both public identification forms",()=>{
+test("V4.14.0: help is available on both public identification forms",()=>{
  const html=read("events/index.html");
  const wait=read("events/tla-v47-waitlist.js");
  const js=read("events/tla-v412-guide-date.js");
@@ -46,7 +46,7 @@ test("V4.13.0: help is available on both public identification forms",()=>{
  assert.ok(css.includes(".v412-help-zoomed .v412-help-image"));
  assert.ok(css.includes(":focus-visible"));
 });
-test("V4.13.0: date input stays native/ISO, display always DD/MM/AA",()=>{
+test("V4.14.0: date input stays native/ISO, display always DD/MM/AA",()=>{
  const js=read("events/tla-v412-guide-date.js");
  const calls={};
  const document={readyState:"loading",addEventListener:(event,fn)=>{calls[event]=fn}};
@@ -61,7 +61,7 @@ test("V4.13.0: date input stays native/ISO, display always DD/MM/AA",()=>{
  assert.ok(admin.includes('p_event_date: $("ev-date").value'));
  assert.ok(admin.includes("tla-v412-guide-date.js"));
 });
-test("V4.13.0: catalog counts physical free slots across all categories",()=>{
+test("V4.14.0: catalog counts physical free slots across all categories",()=>{
  const html=read("events/index.html");
  const migration=read("supabase/migrations/20261206181500_tla_v412_catalog_global_free.sql");
  assert.ok(html.includes('Vagas totais livres'));
