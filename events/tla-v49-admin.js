@@ -85,8 +85,8 @@
     const overview=el("details",undefined,"v49-panel v49-overview-panel");
     overview.dataset.v49Overview="1";
     const title=el("summary",undefined,"v491-overview-summary");
-    const summaryLabel=el("span","Overview lotação","v491-overview-summary-title");
-    const summaryToggle=el("span","Mostrar detalhes ▾","v491-overview-summary-toggle");
+    const summaryLabel=el("span","Resumo de ocupação","v491-overview-summary-title");
+    const summaryToggle=el("span","⌄","v491-overview-summary-toggle");
     summaryToggle.setAttribute("aria-hidden","true");
     title.append(summaryLabel,summaryToggle);
     const area=el("div",undefined,"v49-overview-content");
@@ -169,7 +169,7 @@
       }
     }
     overview.addEventListener("toggle",()=>{
-      summaryToggle.textContent=overview.open?"Recolher detalhes ▴":"Mostrar detalhes ▾";
+      summaryToggle.textContent=overview.open?"⌃":"⌄";
       if(overview.open)refresh();
     });
     card.addEventListener("tla-v471-participants-updated",()=>{if(overview.open)refresh();});
@@ -179,7 +179,7 @@
     const details=el("details",undefined,"v49-panel v49-admin-media");
     details.dataset.v49Banner="1";
     const heading=el("summary",undefined,"v492-banner-summary");
-    heading.append(el("span","Upload banner evento"));
+    heading.append(el("span","Banner do evento"));
     const bannerBadge=el("span","A verificar...","v492-banner-state");
     bannerBadge.dataset.status="loading";
     bannerBadge.setAttribute("role","status");
@@ -188,52 +188,109 @@
       bannerBadge.dataset.status=present?"published":"optional";
       bannerBadge.textContent=present?"Publicado":"Por publicar · Opcional";
     };
-    const body=el("div",undefined,"v49-media-form");
-    const label=el("p","Opcional: pode publicar o banner mais tarde. Aparece apenas nos cartões da página principal Events. "+
-      "PNG, JPG ou WebP quadrado, 600–4096 px, máximo 15 MB.","muted");
-    const preview=el("img",undefined,"v49-media-preview");
-    preview.alt="Pré-visualização do banner quadrado do evento";
+    const body=el("div",undefined,"v49-media-form v410-banner-body");
+    const previews=el("div",undefined,"v410-banner-previews");
+    const publishedBlock=el("figure",undefined,"v410-banner-thumb");
+    publishedBlock.append(el("figcaption","Imagem publicada","v410-banner-caption"));
+    const preview=el("img",undefined,"v49-media-preview v410-banner-image");
+    preview.alt="Imagem atualmente publicada no catálogo do evento";
     preview.hidden=true;
+    const empty=el("div","Sem imagem publicada","v410-banner-placeholder");
+    publishedBlock.append(preview,empty);
+    const selectedBlock=el("figure",undefined,"v410-banner-thumb");
+    selectedBlock.hidden=true;
+    selectedBlock.append(el("figcaption","Nova imagem · Não publicada","v410-banner-caption"));
+    const selectedPreview=el("img",undefined,"v49-media-preview v410-banner-image");
+    selectedPreview.alt="Pré-visualização da imagem escolhida, ainda não publicada";
+    selectedBlock.append(selectedPreview);
+    previews.append(publishedBlock,selectedBlock);
+    const editor=el("div",undefined,"v410-banner-editor");
+    const choose=el("label",undefined,"v410-file-label");
+    choose.append(el("span","▧","v410-file-icon"),el("span","Selecionar imagem"));
     const uploadInput=document.createElement("input");
     uploadInput.type="file";
+    uploadInput.className="v410-file-native";
     uploadInput.accept="image/png,image/jpeg,image/webp";
-    uploadInput.setAttribute("aria-label","Escolher banner square");
-    const actions=el("div",undefined,"v49-media-actions");
-    const upload=button("Publicar banner","secondary");
+    uploadInput.setAttribute("aria-label","Selecionar imagem");
+    choose.append(uploadInput);
+    const fileName=el("div","Nenhuma imagem selecionada","v410-banner-file-name");
+    const requirements=el("p","PNG, JPG ou WebP · Formato quadrado · 600–4096 px · Máx. 15 MB",
+      "v410-banner-requirements");
+    const description=el("p","A imagem aparece nos cartões e, quando aplicável, no slideshow da página principal.",
+      "v410-banner-description");
+    const actions=el("div",undefined,"v49-media-actions v410-banner-actions");
+    const upload=button("Publicar","secondary");
     upload.disabled=true;
-    const remove=button("Remover banner","secondary");
+    const remove=button("▤ Remover","secondary v410-remove");
+    remove.setAttribute("aria-label","Remover imagem publicada do evento");
     remove.disabled=true;
     actions.append(upload,remove);
     const feedback=status("");
-    body.append(label,preview,uploadInput,actions,feedback);
+    editor.append(choose,fileName,requirements,description,actions,feedback);
+    body.append(previews,editor);
     details.append(heading,body);
     anchor.after(details);
     let remotePath=null;
     let pendingUrl=null;
-    const showPreview=(src)=>{
-      if(src){preview.src=src;preview.hidden=false;}
-      else {preview.removeAttribute("src");preview.hidden=true;}
-    };
-    const cleanup=()=>{
+    let selectedValid=false;
+    let archived=false;
+    let busy=false;
+    let requestId=0;
+    let validationId=0;
+    function publishedUrl(){return remotePath?publicUrl("tla-event-banners",remotePath):null;}
+    function showPreview(src){
+      if(src){
+        preview.src=src;
+        preview.hidden=false;
+        empty.hidden=true;
+      }else{
+        preview.removeAttribute("src");
+        preview.hidden=true;
+        empty.hidden=false;
+      }
+    }
+    function cleanup(){
       if(pendingUrl){URL.revokeObjectURL(pendingUrl);pendingUrl=null;}
-    };
+      selectedPreview.removeAttribute("src");
+    }
+    function refreshActions(){
+      upload.textContent=remotePath?"Substituir":"Publicar";
+      upload.disabled=busy||archived||!selectedValid;
+      remove.disabled=busy||archived||!remotePath;
+      uploadInput.disabled=busy||archived;
+      choose.setAttribute("aria-disabled",String(busy||archived));
+      editor.setAttribute("aria-busy",String(busy));
+    }
+    function resetSelection(){
+      validationId++;
+      selectedValid=false;
+      uploadInput.value="";
+      fileName.textContent="Nenhuma imagem selecionada";
+      selectedBlock.hidden=true;
+      cleanup();
+      refreshActions();
+    }
     async function current(){
-      feedback.textContent="A consultar banner...";
+      if(busy)return;
+      const request=++requestId;
+      feedback.textContent="A consultar imagem...";
       try{
         const result=await rpc("tla_v49_get_event_media",{p_event_id:eventId});
+        if(request!==requestId||busy||!details.isConnected)return;
         remotePath=String(result?.banner_path||"")||null;
+        archived=Boolean(result?.archived);
         setBadge(Boolean(remotePath));
-        upload.textContent=remotePath?"Substituir banner":"Publicar banner";
-        if(!uploadInput.files?.length)showPreview(remotePath?
-          publicUrl("tla-event-banners",remotePath):null);
-        remove.disabled=!remotePath||result.archived;
-        uploadInput.disabled=Boolean(result.archived);
-        feedback.textContent=result.archived?"Evento arquivado: banner apenas para consulta.":
-          remotePath?"Banner publicado na página principal.":"Ainda não existe banner para este evento.";
+        showPreview(publishedUrl());
+        refreshActions();
+        feedback.textContent=archived
+          ?"Evento arquivado: imagem apenas para consulta."
+          :remotePath?"Imagem publicada no catálogo e no slideshow, quando aplicável."
+            :"Ainda não existe imagem publicada.";
       }catch(error){
+        if(request!==requestId||busy)return;
         bannerBadge.dataset.status="error";
         bannerBadge.textContent="Estado indisponível";
-        feedback.textContent=error?.message||"Erro ao consultar banner.";
+        feedback.textContent=error?.message||"Erro ao consultar a imagem.";
       }
     }
     async function validateImage(file){
@@ -248,82 +305,97 @@
           throw new Error("O banner deve ser quadrado (1:1), com 600–4096 px.");
       }finally{bitmap?.close();}
     }
-    uploadInput.addEventListener("change",()=>{
+    uploadInput.addEventListener("change",async()=>{
+      if(busy||archived)return;
+      const currentValidation=++validationId;
+      selectedValid=false;
+      selectedBlock.hidden=true;
       cleanup();
       const file=uploadInput.files?.[0];
-      upload.disabled=!file;
-      if(file){
+      fileName.textContent=file?.name||"Nenhuma imagem selecionada";
+      refreshActions();
+      if(!file){
+        feedback.textContent=remotePath?"Imagem publicada mantida.":"Selecione uma imagem.";
+        return;
+      }
+      feedback.textContent="A validar a imagem escolhida...";
+      try{
+        await validateImage(file);
+        if(validationId!==currentValidation||!details.isConnected)return;
         pendingUrl=URL.createObjectURL(file);
-        showPreview(pendingUrl);
-        feedback.textContent="Pré-visualização local; ainda não publicado.";
-      }else{
-        showPreview(remotePath?publicUrl("tla-event-banners",remotePath):null);
+        selectedPreview.src=pendingUrl;
+        selectedBlock.hidden=false;
+        selectedValid=true;
+        feedback.textContent="Pré-visualização local; ainda não publicada.";
+      }catch(error){
+        if(validationId!==currentValidation)return;
+        feedback.textContent=error?.message||"Imagem inválida.";
+      }finally{
+        if(currentValidation===validationId)refreshActions();
       }
     });
     upload.addEventListener("click",async()=>{
       const file=uploadInput.files?.[0];
-      if(!file)return;
-      upload.disabled=true;
-      feedback.textContent="A validar imagem...";
+      if(!file||!selectedValid||busy||archived)return;
+      busy=true;
+      requestId++;
+      refreshActions();
+      feedback.textContent=remotePath?"A substituir imagem...":"A publicar imagem...";
       try{
         await validateImage(file);
         const ext=file.type==="image/png"?"png":file.type==="image/jpeg"?"jpg":"webp";
         const path=eventId+"/"+crypto.randomUUID()+"."+ext;
-        feedback.textContent="A enviar banner...";
         const client=api();
         const {error}=await client.storage.from("tla-event-banners")
           .upload(path,file,{contentType:file.type,cacheControl:"31536000",upsert:false});
         if(error)throw new Error(error.message);
+        let result;
         try{
-          const result=await rpc("tla_v49_set_event_banner",{p_event_id:eventId,p_path:path});
-          // Use the row-locked previous path returned by the DB, not a stale
-          // browser copy: another admin may have replaced this banner meanwhile.
-          const old=result.previous_path;
-          remotePath=result.banner_path;
-          setBadge(true);
-          upload.textContent="Substituir banner";
-          uploadInput.value="";
-          cleanup();
-          showPreview(publicUrl("tla-event-banners",remotePath));
-          remove.disabled=false;
-          feedback.textContent=old&&old!==remotePath
-            ?"Banner substituído e publicado. A eliminar o ficheiro antigo..."
-            :"Banner publicado apenas no catálogo.";
-          if(old&&old!==remotePath){
-            const deletion=await client.storage.from("tla-event-banners").remove([old]);
-            feedback.textContent=deletion.error
-              ?"Banner substituído, mas falhou a eliminação do anterior: "+deletion.error.message
-              :"Banner substituído. O ficheiro anterior foi eliminado do armazenamento.";
-          }
+          result=await rpc("tla_v49_set_event_banner",{p_event_id:eventId,p_path:path});
         }catch(error){
           await client.storage.from("tla-event-banners").remove([path]);
           throw error;
         }
-      }catch(error){feedback.textContent=error?.message||"Falha ao carregar o banner.";}
-      finally{upload.disabled=!uploadInput.files?.length;}
+        const old=result.previous_path;
+        remotePath=String(result.banner_path||path);
+        setBadge(true);
+        showPreview(publishedUrl());
+        resetSelection();
+        feedback.textContent=old&&old!==remotePath
+          ?"Imagem substituída e publicada; a limpar o ficheiro antigo..."
+          :"Imagem publicada com sucesso.";
+        if(old&&old!==remotePath){
+          const removed=await client.storage.from("tla-event-banners").remove([old]);
+          feedback.textContent=removed.error
+            ?"Imagem publicada, mas não foi possível limpar o ficheiro antigo: "+removed.error.message
+            :"Imagem substituída. O ficheiro anterior foi eliminado.";
+        }
+      }catch(error){
+        feedback.textContent=error?.message||"Falha ao publicar a imagem. A imagem anterior foi mantida.";
+      }finally{busy=false;refreshActions();}
     });
     remove.addEventListener("click",async()=>{
-      if(!remotePath||!confirm("Remover o banner do catálogo público deste evento?"))return;
-      remove.disabled=true;
-      feedback.textContent="A remover banner...";
+      if(!remotePath||busy||archived||
+        !confirm("Remover a imagem publicada deste evento? O evento e as inscrições serão mantidos."))return;
+      busy=true;
+      requestId++;
+      refreshActions();
+      feedback.textContent="A remover a imagem...";
       try{
         const changed=await rpc("tla_v49_set_event_banner",{p_event_id:eventId,p_path:null});
         const old=changed.previous_path;
         remotePath=null;
         setBadge(false);
-        upload.textContent="Publicar banner";
-        cleanup();
-        uploadInput.value="";
         showPreview(null);
-        feedback.textContent="Banner removido do catálogo.";
+        resetSelection();
+        feedback.textContent="Imagem removida do catálogo; evento preservado.";
         if(old){
           const result=await api().storage.from("tla-event-banners").remove([old]);
-          if(result.error)feedback.textContent+=" O ficheiro anterior necessita de limpeza: "+result.error.message;
+          if(result.error)feedback.textContent+=" Ficheiro antigo pendente de limpeza: "+result.error.message;
         }
       }catch(error){
-        feedback.textContent=error?.message||"Erro ao remover o banner.";
-        remove.disabled=false;
-      }
+        feedback.textContent=error?.message||"Erro ao remover a imagem. A imagem publicada foi mantida.";
+      }finally{busy=false;refreshActions();}
     });
     details.addEventListener("toggle",()=>{if(details.open)current();});
     // Resolve the header badge at mount, even while the details stay collapsed.

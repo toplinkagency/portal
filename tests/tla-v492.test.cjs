@@ -34,7 +34,7 @@ test("V4.9.2: reusable design > mascot settings reports live published inventory
 test("V4.9.2: banner is optional and its published state persists",()=>{
   const source=read("events/tla-v49-admin.js");
   const css=read("events/tla-v49.css");
-  assert.match(source,/Upload banner evento/);
+  assert.match(source,/Banner do evento/);
   assert.match(source,/Por publicar · Opcional/);
   assert.match(source,/Publicado/);
   assert.match(source,/setBadge\(Boolean\(remotePath\)\)/);
