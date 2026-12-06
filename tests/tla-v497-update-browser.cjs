@@ -5,6 +5,7 @@ const BASE="http://127.0.0.1:8765";
 const NEW="sha-new-build-44";
 function fixture(build="sha-old-build-33",form=false){
  return '<!doctype html><html lang="pt-PT"><head>'+
+  '<meta charset="UTF-8">'+
   '<meta name="tla-build-id" content="'+build+'">'+
   '<meta name="tla-app-version" content="4.9.7">'+
   '<meta name="viewport" content="width=device-width,initial-scale=1">'+
