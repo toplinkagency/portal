@@ -29,7 +29,7 @@ jobs:
       - name: Install pinned Playwright
         run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.65.2
       - name: Install Chromium runtime
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps chromium firefox webkit
       - name: Start isolated static site
         run: |
           python3 -m http.server 8765 --bind 127.0.0.1 --directory events > /tmp/tla-v49-http.log 2>&1 &
@@ -39,6 +39,8 @@ jobs:
           done
       - name: Chromium desktop and mobile layouts, ZIP import
         run: node tests/tla-v49-browser.cjs
+      - name: Cross-engine complex picker QA (Chromium, Firefox, WebKit)
+        run: node tests/tla-v495-crossbrowser.cjs
       - name: Preserve visual QA screenshots
         uses: actions/upload-artifact@v4
         if: always()
