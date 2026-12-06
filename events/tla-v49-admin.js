@@ -500,7 +500,7 @@
     // A reusable design/settings area rather than a one-time installer.
     // Same top-level panel as Gestão de Administradores / Gestão de eventos.
     const panel=el("details",undefined,"panel v47-top-section v49-neo-upload-panel v492-design-panel");
-    panel.append(el("summary","Atualizar design"));
+    panel.append(el("summary","Aparência do portal"));
     const inner=el("div",undefined,"v47-section-inner");
     const mascot=el("details",undefined,"v492-mascot-panel");
     const mascotHeader=el("summary",undefined,"v492-mascot-header");
