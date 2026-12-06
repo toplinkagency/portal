@@ -44,6 +44,6 @@ jobs:
         if: always()
         with:
           name: tla-v49-browser-screenshots
-          path: test-results/v49-*.png
+          path: test-results/v49*.png
           retention-days: 7
           if-no-files-found: ignore
