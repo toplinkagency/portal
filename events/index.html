@@ -2,8 +2,8 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta name="tla-build-id" content="source-4.10.1">
-  <meta name="tla-app-version" content="4.10.1">
+  <meta name="tla-build-id" content="source-4.10.2">
+  <meta name="tla-app-version" content="4.10.2">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#080d19">
@@ -562,22 +562,23 @@
 
   </style>
 
-<link rel="stylesheet" href="./tla-theme.css?v=4.10.1">
-<link rel="stylesheet" href="./tla-v2-1.css?v=4.10.1">
-<link rel="stylesheet" href="./tla-v22.css?v=4.10.1">
+<link rel="stylesheet" href="./tla-theme.css?v=4.10.2">
+<link rel="stylesheet" href="./tla-v2-1.css?v=4.10.2">
+<link rel="stylesheet" href="./tla-v22.css?v=4.10.2">
 
 
-<link rel="stylesheet" href="./tla-v2-1.css?v=4.10.1">
-        <link rel="stylesheet" href="./tla-v42-compact.css?v=4.10.1">
-  <link rel="stylesheet" href="./tla-v45-premium.css?v=4.10.1">
-  <link rel="stylesheet" href="./tla-v47.css?v=4.10.1">
-  <link rel="stylesheet" href="./tla-v471.css?v=4.10.1">
-  <link rel="stylesheet" href="./tla-v49.css?v=4.10.1">
-  <link rel="stylesheet" href="./tla-v494-responsive.css?v=4.10.1">
-  <link rel="stylesheet" href="./tla-v494-update.css?v=4.10.1">
-  <link rel="stylesheet" href="./tla-v495-select.css?v=4.10.1">
-  <link rel="stylesheet" href="./tla-v498-layout.css?v=4.10.1">
-  <link rel="stylesheet" href="./tla-v411-registration.css?v=4.10.1">
+<link rel="stylesheet" href="./tla-v2-1.css?v=4.10.2">
+        <link rel="stylesheet" href="./tla-v42-compact.css?v=4.10.2">
+  <link rel="stylesheet" href="./tla-v45-premium.css?v=4.10.2">
+  <link rel="stylesheet" href="./tla-v47.css?v=4.10.2">
+  <link rel="stylesheet" href="./tla-v471.css?v=4.10.2">
+  <link rel="stylesheet" href="./tla-v49.css?v=4.10.2">
+  <link rel="stylesheet" href="./tla-v494-responsive.css?v=4.10.2">
+  <link rel="stylesheet" href="./tla-v494-update.css?v=4.10.2">
+  <link rel="stylesheet" href="./tla-v495-select.css?v=4.10.2">
+  <link rel="stylesheet" href="./tla-v498-layout.css?v=4.10.2">
+  <link rel="stylesheet" href="./tla-v411-registration.css?v=4.10.2">
+  <link rel="stylesheet" href="./tla-v412-guide-date.css?v=4.10.2">
 </head>
 <body>
  
@@ -690,7 +691,8 @@
         </div>
         <div class="stat">
           <span class="stat-number" id="available-slots">0</span>
-          <span class="stat-label">Vagas públicas livres</span>
+          <span class="stat-label">Vagas totais livres</span>
+          <span class="v412-total-categories" id="available-categories" aria-live="polite"></span>
         </div>
       </section>
 
@@ -735,6 +737,13 @@
   <form id="registration-form">
 
     <div style="display: grid; gap: 16px;">
+      <p class="v412-id-help">
+        <button type="button" class="v412-help-trigger" data-poppo-help
+          aria-haspopup="dialog" aria-controls="v412-poppo-help-dialog">
+          <span class="v412-help-icon" aria-hidden="true">?</span>
+          Onde encontro o meu Nome e ID Poppo?
+        </button>
+      </p>
 
       <label style="display: grid; gap: 7px;">
         <span>Nome (Poppo Live)</span>
@@ -1052,13 +1061,14 @@ cursor: not-allowed;
     </div>
   </footer>
 
-  <script src="./tla-v42-public.js?v=4.10.1"></script>
-  <script src="./tla-v411-registration.js?v=4.10.1"></script>
-  <script src="./tla-v47-waitlist.js?v=4.10.1"></script>
-  <script src="./tla-turnstile.js?v=4.10.1" defer></script>
-  <script src="./tla-v49-neo.js?v=4.10.1" defer></script>
-  <script src="./tla-v493-showcase.js?v=4.10.1" defer></script>
-  <script src="./tla-v498-layout.js?v=4.10.1" defer></script>
+  <script src="./tla-v42-public.js?v=4.10.2"></script>
+  <script src="./tla-v411-registration.js?v=4.10.2"></script>
+  <script src="./tla-v412-guide-date.js?v=4.10.2" defer></script>
+  <script src="./tla-v47-waitlist.js?v=4.10.2"></script>
+  <script src="./tla-turnstile.js?v=4.10.2" defer></script>
+  <script src="./tla-v49-neo.js?v=4.10.2" defer></script>
+  <script src="./tla-v493-showcase.js?v=4.10.2" defer></script>
+  <script src="./tla-v498-layout.js?v=4.10.2" defer></script>
   <script>
     "use strict";
 
@@ -1444,27 +1454,25 @@ function updateRegistrationCategories(event) {
 
       let total = 0;
       let available = 0;
+      const freeCategories={tla:0,sponsor:0,public:0};
 
       for (const round of rounds) {
         for (const category of round.categories || []) {
           total += Number(category.total) || 0;
-          
-if (
-  event.status === "open" &&
-  event.registration_enabled === true &&
-  round.status === "open" &&
-  category.category === "public" &&
-  category.registration_open === true
-) {
-  available += Number(category.available) || 0;
-}
-
+          const free=Math.max(0,Number(category.available)||0);
+          available += free;
+          if(Object.hasOwn(freeCategories,category.category))
+            freeCategories[category.category]+=free;
         }
       }
 
       $("total-rounds").textContent = rounds.length;
       $("total-slots").textContent = total;
       $("available-slots").textContent = available;
+      const availableGroups=Object.entries(freeCategories).filter(([,n])=>n>0);
+      $("available-categories").textContent=availableGroups.length?
+        availableGroups.map(([type,n])=>categoryNames[type]+": "+n).join(" · "):
+        "Sem vagas disponíveis";
       updateRegistrationCategories(event);
 
       const roundsContainer = $("rounds");
@@ -2075,24 +2083,40 @@ async function loadCatalog({silent=false}={}) {
         "Grupos: " + Number(event.rounds_count || 0);
 
       const availability = document.createElement("p");
-      availability.className = "catalog-availability";
-      const free = Number(event.public_available || 0);
-      const isWaiting = event.waitlist_enabled === true && event.status === "open";
-      availability.textContent = free > 0
-        ? "Vagas públicas livres: " + free +
-          (isWaiting ? " · Lista de espera disponível" : "")
-        : isWaiting
-          ? "Vagas esgotadas · Lista de espera disponível ("+
-            Number(event.waitlist_count||0)+" em espera)"
-          : "Vagas públicas esgotadas";
+      availability.className="catalog-availability";
+      const reportedFree=Number(event.free_total);
+      const hasTotal=event.free_total!==undefined&&event.free_total!==null&&
+        Number.isFinite(reportedFree)&&reportedFree>=0;
+      const free=hasTotal?reportedFree:null;
+      const freeBy=event.free_by_category||{};
+      const availableTypes=["tla","sponsor","public"].filter(type=>
+        Math.max(0,Number(freeBy[type])||0)>0);
+      const isWaiting=event.waitlist_enabled===true&&event.status==="open";
+      availability.textContent=free===null?"Consulte vagas e categorias":
+        free===0?"Vagas totais livres: 0":
+        "Vagas totais livres: "+free;
+      const breakdown=document.createElement("span");
+      breakdown.className="v412-catalog-free-categories";
+      breakdown.textContent=free===null?"Disponibilidade por categoria no evento":
+        availableTypes.length?
+          "Categorias com vagas: "+availableTypes.map(type=>
+            categoryNames[type]+": "+Math.max(0,Number(freeBy[type])||0)).join(" · "):
+          "Sem categorias com vagas livres";
+      availability.append(breakdown);
+      if(isWaiting){
+        const note=document.createElement("span");
+        note.className="v412-catalog-waitlist-note";
+        note.textContent="Lista de espera disponível";
+        availability.append(note);
+      }
 
       const link = document.createElement("span");
       link.className = "catalog-action";
       link.setAttribute("aria-hidden","true");
-      link.textContent = Number(event.public_available||0)<1 &&
-        event.waitlist_enabled === true
-          ? "Entrar na lista de espera"
-          : "Ver evento e grupos";
+      link.textContent = isWaiting&&Number(event.open_free)===0&&
+        event.open_free!==null&&event.open_free!==undefined
+        ? "Entrar na lista de espera"
+        : "Ver evento e grupos";
 
       // Uniform media slot: no-banner fallback keeps every date and heading aligned.
       // Square banners appear only in the catalog, never the event detail view.
@@ -2193,7 +2217,7 @@ if (slug) {
 
   </script>
 
-<script src="./tla-v495-select.js?v=4.10.1" defer></script>
-<script src="./tla-v494-update.js?v=4.10.1" defer></script>
+<script src="./tla-v495-select.js?v=4.10.2" defer></script>
+<script src="./tla-v494-update.js?v=4.10.2" defer></script>
 </body>
 </html>

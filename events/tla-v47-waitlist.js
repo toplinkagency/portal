@@ -101,6 +101,16 @@
       "A entrada não garante vaga no evento. O grupo escolhido é apenas uma preferência.",
       "v47-waitlist-info");
     const form=el("form");form.id="v47-waitlist-form";
+    const help=el("p",undefined,"v412-id-help");
+    const helpButton=el("button",undefined,"v412-help-trigger");
+    helpButton.type="button";
+    helpButton.setAttribute("data-poppo-help","");
+    helpButton.setAttribute("aria-haspopup","dialog");
+    helpButton.setAttribute("aria-controls","v412-poppo-help-dialog");
+    const icon=el("span","?","v412-help-icon");
+    icon.setAttribute("aria-hidden","true");
+    helpButton.append(icon,document.createTextNode("Onde encontro o meu Nome e ID Poppo?"));
+    help.append(helpButton);
     const nameLabel=el("label","Nome (Poppo Live)");
     const name=el("input");name.id="v47-waitlist-name";
     name.required=true;name.minLength=2;name.maxLength=100;
@@ -147,7 +157,7 @@
     security.append(widgetContainer,status,retry);
     const submit=el("button","Confirmar entrada");
     submit.id="v47-waitlist-submit";submit.type="submit";submit.disabled=true;
-    form.append(nameLabel,idLabel,categoryLabel,groupLabel,accepted,security,submit);
+    form.append(help,nameLabel,idLabel,categoryLabel,groupLabel,accepted,security,submit);
     details.append(summary,warning,explanation,form);
     const receipt=el("div",undefined,"v47-waitlist-receipt");
     receipt.id="v47-waitlist-receipt";receipt.hidden=true;
