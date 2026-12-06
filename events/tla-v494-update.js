@@ -6,10 +6,15 @@
  "use strict";
  const build=document.querySelector('meta[name="tla-build-id"]')?.content||"";
  const version=document.querySelector('meta[name="tla-app-version"]')?.content||"";
- if(!build||build.startsWith("__TLA_"))return;
+ // Even pages served from an older/unbuilt HTML must be able to recover.
+ // A missing build identifier is not grounds to silently disable updates.
+ const currentBuild=build.startsWith("__TLA_")?"":build;
  const IS_ADMIN=document.body.classList.contains("admin-page");
  const INTERVAL_MS=300000;
- const lastGuardKey="tla-update-last-reload-v1";
+ const lastGuardKey="tla-update-last-reload-v2";
+ const deploymentProofTTL=30000;
+ let verified=null;
+ let lastCheckedAt=0;
  let checking=null;
  let available=null;
  let prompted=false;
@@ -61,6 +66,25 @@
    url.searchParams.set("tla_build",next.buildId);
    return url.href;
  }
+ // Confirm the target HTML has actually reached the edge before navigating.
+ // GitHub Pages may temporarily serve a new manifest with old cached HTML.
+ async function verifyHtml(next){
+   if(verified?.id===next.buildId&&Date.now()-verified.when<deploymentProofTTL)
+     return true;
+   const pageFile=location.pathname.endsWith("/")?"index.html":
+     (location.pathname.split("/").pop()||"index.html");
+   const url=new URL("./"+pageFile,location.href);
+   url.searchParams.set("tla_html_probe",next.buildId);
+   url.searchParams.set("at",Date.now().toString(36));
+   const response=await fetch(url.href,{cache:"no-store",redirect:"follow",
+     headers:{"Accept":"text/html"}});
+   if(!response.ok)throw Error("Nova página ainda não disponível");
+   const html=await response.text();
+   const match=html.match(/<meta\s+name=["']tla-build-id["']\s+content=["']([^"']+)/i);
+   if(match?.[1]!==next.buildId)return false;
+   verified={id:next.buildId,when:Date.now()};
+   return true;
+ }
  function navigate(next,force=false){
    if(refreshing)return;
    if(!force&&unsafe()){showPrompt();return;}
@@ -109,10 +133,20 @@
    box.hidden=false;
    prompted=true;
  }
- function maybeApply(){
+ async function maybeApply(){
    if(!available||refreshing)return;
    if(unsafe()||deferred){if(!deferred)showPrompt();return;}
    if(guardMatches(available.buildId)){showPrompt();return;}
+   try{
+     if(!await verifyHtml(available)){
+       setStatus("Nova versão detetada. A aguardar publicação completa.");
+       return;
+     }
+   }catch{
+     setStatus("Nova versão detetada. A verificar disponibilidade da página.");
+     return;
+   }
+   if(!available||unsafe()||deferred)return;
    navigate(available);
  }
  async function check(force=false){
@@ -127,16 +161,17 @@
          headers:{"Accept":"application/json"}
        });
        if(!response.ok)throw Error("Ficheiro de versão indisponível");
+       lastCheckedAt=Date.now();
        const next=await response.json();
        if(!next||typeof next.buildId!=="string"||
           typeof next.appVersion!=="string"||
           !/^[a-zA-Z0-9._-]+$/.test(next.buildId)){
          throw Error("Manifesto de versão inválido");
        }
-       if(next.buildId!==build){
+       if(next.buildId!==currentBuild){
          available=next;
          setStatus("Nova versão disponível.");
-         maybeApply();
+         await maybeApply();
        }else{
          available=null;
          deferred=false;
@@ -174,18 +209,22 @@
  }
  function init(){
    installAdmin();
-   check(true);
-   window.setInterval(()=>{if(!document.hidden)check();},INTERVAL_MS);
+   void check(true);
+   // One owner for polling across this page: no accumulated timers on return from background.
+   window.setInterval(()=>{if(!document.hidden)void check();},INTERVAL_MS);
    document.addEventListener("visibilitychange",()=>{
-     if(!document.hidden){check(true);if(!deferred)maybeApply();}
+     if(!document.hidden){void check(true);if(!deferred)void maybeApply();}
    });
-   window.addEventListener("online",()=>check(true));
-   window.addEventListener("focus",()=>{if(!deferred)maybeApply();});
+   window.addEventListener("online",()=>void check(true));
+   window.addEventListener("focus",()=>{
+     if(Date.now()-lastCheckedAt>15000)void check(true);
+     else if(!deferred)void maybeApply();
+   });
    document.addEventListener("reset",()=>queueMicrotask(()=>{
-     if(!deferred)maybeApply();
+     if(!deferred)void maybeApply();
    }),true);
    window.TLA_APP_UPDATES=Object.freeze({
-     check:()=>check(true),isDirty:unsafe,currentBuild:build,currentVersion:version
+     check:()=>check(true),isDirty:unsafe,currentBuild,currentVersion:version
    });
  }
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});
