@@ -56,6 +56,23 @@
   text-decoration:none;color:#181322;font-weight:800;font-size:12px;
 }
 #v411-workflow-link:hover{background:#e2c47f}
+/* Primary: immediately download the latest existing encrypted artifact.
+   Creating a fresh snapshot remains a separate, authenticated GitHub action. */
+#v411-recovery-panel #v416-download-latest{
+  display:inline-flex;align-items:center;justify-content:center;
+  padding:10px 13px;border-radius:8px;
+  min-height:44px;background:#d0ae67;
+  text-decoration:none;color:#181322;font-weight:800;font-size:12px;
+}
+#v411-recovery-panel #v416-download-latest[hidden]{display:none!important}
+#v411-recovery-panel #v416-download-latest:hover{background:#e2c47f}
+#v411-recovery-panel #v411-workflow-link{
+  background:#30243f;color:#edd7a8;border:1px solid #735b80;
+}
+#v411-recovery-panel #v411-workflow-link:hover{background:#443254}
+#v411-recovery-panel .v416-download-note{
+  font-size:11px;color:#c7bad2;line-height:1.55;margin:5px 0 12px;
+}
 #v411-recovery-panel .v411-recovery-actions button{padding:10px 13px;font-size:12px}
 .v411-file-check{margin-top:12px;border:1px solid #58476a;border-radius:9px;padding:11px}
 .v411-file-check legend{font-weight:750;color:#efd9a5;font-size:12px;padding:0 5px}
