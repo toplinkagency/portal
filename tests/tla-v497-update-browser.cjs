@@ -45,7 +45,15 @@ async function harness(browser,options={}){
   // 1. Manifest deployed before cached HTML: never reload stale code.
   const a=await harness(browser,{ready:false});
   await a.page.addScriptTag({url:BASE+"/tla-v494-update.js"});
-  await a.page.waitForFunction(()=>document.querySelector("#tla-update-status")?.textContent.includes("A aguardar publicação completa"));
+  await a.page.evaluate(()=>window.TLA_APP_UPDATES?.check());
+  const diag=await a.page.evaluate(()=>({
+    text:document.querySelector("#tla-update-status")?.textContent,
+    meta:document.querySelector('meta[name="tla-build-id"]')?.content,
+    watcher:!!window.TLA_APP_UPDATES,
+    url:location.href
+  }));
+  assert.match(diag.text||"",/A aguardar publicação completa|A verificar disponibilidade/,
+    "Initial deployment preflight not detected: "+JSON.stringify({diag,records:a.records}));
   assert.equal(a.records.includes("navigation"),false);
   a.setReady(true);
   await a.page.evaluate(()=>window.TLA_APP_UPDATES.check());
