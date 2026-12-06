@@ -201,7 +201,10 @@ function syncAreas(){
  for(const area of holder.children){
    if(!area.classList.contains("tla-ds-area"))continue;
    const panes=[...area.children].filter(e=>e.tagName==="DETAILS");
-   area.hidden=!panes.some(e=>!e.hidden);
+   const shouldHide=!panes.some(e=>!e.hidden);
+   // Do not write an unchanged observed attribute: otherwise the
+   // MutationObserver would reschedule itself indefinitely.
+   if(area.hidden!==shouldHide)area.hidden=shouldHide;
  }
  const accounts=$("accounts-list");
  const loadedCount=accounts?.querySelectorAll(":scope > .event-card[data-account-id]").length||0;
