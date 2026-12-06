@@ -56,7 +56,8 @@ async function harness(browser,options={}){
   // 2. Unsaved user input blocks auto update, explicit action requires confirmation.
   const b=await harness(browser,{form:true,manifest:"sha-old-build-33",ready:true});
   await b.page.addScriptTag({url:BASE+"/tla-v494-update.js"});
-  await b.page.waitForFunction(()=>!!window.TLA_APP_UPDATES);
+  await b.page.waitForFunction(()=>
+    document.querySelector("#tla-update-status")?.textContent.includes("atualizada"));
   await b.page.locator("#entry").fill("Texto que não pode desaparecer");
   b.setManifest(NEW);
   await b.page.evaluate(()=>window.TLA_APP_UPDATES.check());
