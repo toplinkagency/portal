@@ -70,7 +70,8 @@ async function checkEngine(name,engine){
    assert.equal(await page.locator("#target").inputValue(),"round-20");
    assert.equal(await page.locator("#transfer-form").evaluate(n=>n.checkValidity()),true);
    assert.equal(await page.evaluate(()=>window.__changes),1);
-   assert.equal(await dialog.isVisible(),false);
+   await dialog.waitFor({state:"hidden"});
+   await page.waitForFunction(()=>document.querySelector(".tla-picker-trigger")?.getAttribute("aria-expanded")==="false");
    assert.equal(await button.getAttribute("aria-expanded"),"false");
    assert.equal(await button.evaluate(n=>document.activeElement===n),true);
    await page.setViewportSize({width:1440,height:900});
