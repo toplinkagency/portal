@@ -25,8 +25,10 @@
     const label=(select.getAttribute("aria-label")||"")+
       " "+(select.closest("label")?.textContent?.slice(0,120)||"");
     const hasGroup=[...select.options].some(option=>GROUP_PATTERN.test(option.textContent||""));
-    return hasGroup && (/grupo|horário|horario|vaga|destino|preferência|preferencia/i.test(label)
-      || select.options.length>1);
+    // Some admin dialogs insert an empty select and populate it asynchronously.
+    // Label detection must not depend on options already being present.
+    return /grupo|horário|horario|vaga de destino|preferência de grupo/i.test(label)
+      || hasGroup;
   }
   function display(text){
     const raw=String(text||"").replace(/\s+/g," ").trim();
@@ -56,7 +58,7 @@
     // A native select nested inside <label> contributes the text of every
     // <option> to label.textContent. Keep only the actual label copy.
     const copy=label.cloneNode(true);
-    copy.querySelectorAll("select,option,button,input,textarea").forEach(node=>node.remove());
+    copy.querySelectorAll("select,option,button,input,textarea,.tla-picker-announcement").forEach(node=>node.remove());
     return copy.textContent?.replace(/\s+/g," ").trim().slice(0,100)||"Grupo e horário";
   }
   function ensureDialog(){
@@ -232,7 +234,11 @@
         if(!select.isConnected)return;
         const old=this.selected;
         const valid=[...select.options].some(o=>o.value===old&&!o.disabled);
-        if(old&&!valid&&!select.disabled){
+        if(old&&valid&&select.value!==old){
+          // Repeated API refreshes can rebuild <option> elements and reset the
+          // browser's selection even when the original slot remains available.
+          select.value=old;
+        }else if(old&&!valid&&!select.disabled){
           select.value="";
           message.textContent="A seleção anterior deixou de estar disponível. Escolha um novo grupo.";
         }
