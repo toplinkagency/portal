@@ -36,7 +36,7 @@ assert.match(admin,/tla_v47_update_payment/);
 assert.match(admin,/registration\.category==="public"/);
 assert.match(admin,/registration\.public_fee_coins_at_registration \?\?/);
 assert.match(admin,/registration\.current_public_fee_coins/);
-assert.match(admin,/status\.replaceWith\(payment\)/);
+assert.match(admin,/status\.after\(payment\)/);
 assert.match(config,/Configuração · Auditoria avançada/);
 assert.match(ctl,/Definições avançadas · Todos os grupos/);
 assert.doesNotMatch(ctl,/Gestão rápida · Todos os grupos/);
