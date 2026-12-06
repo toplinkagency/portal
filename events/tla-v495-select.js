@@ -50,12 +50,14 @@
   }
   function labelOf(select){
     const explicit=select.getAttribute("aria-label");
-    if(explicit)return explicit.trim();
-    if(select.labels?.length){
-      return select.labels[0].textContent?.trim().slice(0,100)||"Grupo e horário";
-    }
-    return select.closest("label")?.querySelector("span")?.textContent?.trim()||
-      "Grupo e horário";
+    if(explicit?.trim())return explicit.trim();
+    const label=select.labels?.[0]||select.closest("label");
+    if(!label)return "Grupo e horário";
+    // A native select nested inside <label> contributes the text of every
+    // <option> to label.textContent. Keep only the actual label copy.
+    const copy=label.cloneNode(true);
+    copy.querySelectorAll("select,option,button,input,textarea").forEach(node=>node.remove());
+    return copy.textContent?.replace(/\s+/g," ").trim().slice(0,100)||"Grupo e horário";
   }
   function ensureDialog(){
     if(dialog)return;
