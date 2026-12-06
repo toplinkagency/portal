@@ -25,17 +25,12 @@
  margin:0;
 }
 #admin-panel .event-card .v497-waitlist-admin[open]{
- display:grid;
- grid-template-columns:minmax(0,1fr) auto;
- grid-template-areas:"title exports" "priority exports" "feedback feedback" "entries entries";
- gap:4px 12px;
+ display:block;
  margin:8px 0 12px;
  width:100%;
  min-width:0;
 }
 #admin-panel .event-card .v497-waitlist-admin>summary.v481-waitlist-button{
- grid-area:title;
- justify-self:start;
  display:inline-flex;
  flex-wrap:wrap;
  align-items:center;
@@ -59,8 +54,16 @@
  background:#173d35;
  color:#a0f1d0;
 }
+#admin-panel .v497-wait-header{
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ flex-wrap:wrap;
+ gap:8px 12px;
+ margin:4px 0 8px;
+ min-width:0;
+}
 #admin-panel .v497-waitlist-admin .v47-waitlist-count{
- grid-area:priority;
  min-width:0;
  margin:1px 0 2px;
  font-size:12px;
@@ -68,11 +71,9 @@
  color:#beb4cd;
 }
 #admin-panel .v497-waitlist-admin .v471-waitlist-tools{
- grid-area:exports;
  display:flex;
  flex-wrap:nowrap;
  align-items:center;
- justify-self:end;
  gap:7px;
  margin:0;
  min-width:0;
@@ -84,10 +85,10 @@
  white-space:nowrap;
  font-size:12px;
 }
-#admin-panel .v497-waitlist-admin .v471-export-status{grid-area:feedback;margin:0}
+#admin-panel .v497-waitlist-admin .v471-export-status{margin:0}
 #admin-panel .v497-waitlist-admin .v471-export-status:empty{display:none}
 #admin-panel .v497-waitlist-admin .v47-waitlist-entries{
- grid-area:entries;display:grid;gap:7px;margin:6px 0 0;min-width:0
+ display:grid;gap:7px;margin:6px 0 0;min-width:0
 }
 #admin-panel .v497-wait-entry{
  display:grid;
@@ -460,10 +461,11 @@
  }
 }
 @media(max-width:760px){
- #admin-panel .event-card .v497-waitlist-admin[open]{
+ #admin-panel .v497-wait-header{
+  display:grid;
   grid-template-columns:minmax(0,1fr);
-  grid-template-areas:"title" "priority" "exports" "feedback" "entries";
-  gap:5px;
+  gap:6px;
+  margin:4px 0 9px;
  }
  #admin-panel .v497-waitlist-admin .v471-waitlist-tools{
   justify-self:stretch;
