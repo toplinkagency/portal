@@ -47,6 +47,8 @@ jobs:
         run: node tests/tla-v497-browser.cjs
       - name: V4.9.7 auto-update and cache regression QA
         run: node tests/tla-v497-update-browser.cjs
+      - name: V4.9.8 compact administration desktop/mobile QA
+        run: node tests/tla-v498-browser.cjs
       - name: Preserve visual QA screenshots
         uses: actions/upload-artifact@v4
         if: always()
