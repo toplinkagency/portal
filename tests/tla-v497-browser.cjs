@@ -6,7 +6,9 @@ const {chromium}=require("playwright");
 const BASE="http://127.0.0.1:8765";
 const OUT=path.resolve(__dirname,"../test-results");
 fs.mkdirSync(OUT,{recursive:true});
-const styles=["tla-v47.css","tla-v471.css","tla-v49.css","tla-v495-select.css","tla-v497-admin.css"]
+const styles=["tla-theme.css","tla-v45-premium.css","tla-v47.css",
+ "tla-v471.css","tla-v49.css","tla-v495-select.css",
+ "tla-v496-admin.css","tla-v497-admin.css"]
  .map(name=>'<link rel="stylesheet" href="'+BASE+'/'+name+'">').join("");
 const standard='<meta name="viewport" content="width=device-width,initial-scale=1">'+styles+
  '<style>body{background:#121027;color:#f6f3ff;font:14px system-ui;margin:0;padding:12px}'+
@@ -98,6 +100,10 @@ async function waitlistTest(browser){
    path:path.join(OUT,"v497-waitlist-"+width+".png"),fullPage:true
   });
  }
+ await page.setViewportSize({width:1440,height:900});
+ const waitHeight=await page.locator(".v497-wait-entry").first()
+   .evaluate(n=>n.getBoundingClientRect().height);
+ assert.ok(waitHeight<138,"Desktop waitlist card still too tall: "+waitHeight);
  await page.setViewportSize({width:390,height:844});
  const picker=page.locator(".v497-wait-entry").first().locator(".tla-picker-trigger");
  await picker.waitFor({state:"visible"});
@@ -202,6 +208,11 @@ async function participantTest(browser){
    path:path.join(OUT,"v497-participants-"+width+".png"),fullPage:true
   });
  }
+ await page.setViewportSize({width:1440,height:900});
+ const participantHeight=await page.locator(".v497-participant-row").first()
+   .evaluate(n=>n.getBoundingClientRect().height);
+ assert.ok(participantHeight<140,
+   "Desktop participant row still too tall: "+participantHeight);
  await page.setViewportSize({width:390,height:844});
  const filter=page.locator(".v497-filter-toggle");
  assert.equal(await filter.isVisible(),true);
