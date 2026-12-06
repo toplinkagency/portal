@@ -95,28 +95,18 @@ const fixture='<!doctype html><html lang="pt-PT"><head>'+
     "tla-v49-admin.js","tla-v410-capacity.js"]){
     await page.addScriptTag({url:BASE+"/"+name});
   }
-  await page.waitForTimeout(350);
-  console.log("V410 fixture diagnostic",await page.evaluate(()=>({
-    banner:!!document.querySelector(".v410-banner-body"),
-    groups:document.querySelectorAll(".v498-group-item").length,
-    capacity:document.querySelector("#v410-capacity-summary-state")?.textContent,
-    capacityText:document.querySelector("#v410-capacity-status")?.textContent,
-    role:document.querySelector("#admin-role")?.textContent,
-    hasApi:!!window.tlaV4Supabase
-  })));
   await page.waitForFunction(()=>document.querySelector(".v410-banner-body")&&
     document.querySelectorAll(".v498-group-item").length===4&&
-    document.querySelector("#v410-capacity-summary-state")?.textContent.includes("Normal"),
-    null,{timeout:4000});
+    document.querySelector("#v410-capacity-summary-state")?.textContent.includes("Normal"));
   await page.locator(".v49-admin-media").evaluate(n=>n.open=true);
-  await page.waitForFunction(()=>document.querySelector(".v49-media-message")?.textContent.includes("Ainda não existe"));
+  await page.waitForFunction(()=>document.querySelector(".v49-admin-media .v49-media-message")?.textContent.includes("Ainda não existe"));
   const count=await page.locator(".v498-bulk-block").count();
   assert.equal(count,5,"Expected all five quick action groups");
   assert.equal(await page.locator(".v410-banner-placeholder:visible").count(),1);
   assert.equal(await page.locator(".v410-banner-actions button").first().textContent(),"Publicar");
   const file=page.locator(".v410-file-native");
   await file.setInputFiles({name:"invalid.txt",mimeType:"text/plain",buffer:Buffer.from("invalid")});
-  await page.waitForFunction(()=>document.querySelector(".v49-media-message")?.textContent.includes("PNG, JPG ou WebP válido"));
+  await page.waitForFunction(()=>document.querySelector(".v49-admin-media .v49-media-message")?.textContent.includes("PNG, JPG ou WebP válido"));
   assert.equal(await page.locator(".v410-banner-actions button").first().isDisabled(),true);
   const bytes=await page.evaluate(async()=>{
     const canvas=document.createElement("canvas");
@@ -139,7 +129,7 @@ const fixture='<!doctype html><html lang="pt-PT"><head>'+
   await page.evaluate(()=>window.__failRemove=true);
   page.once("dialog",dialog=>dialog.accept());
   await page.locator(".v410-remove").click();
-  await page.waitForFunction(()=>document.querySelector(".v49-media-message")?.textContent.includes("Falha simulada"));
+  await page.waitForFunction(()=>document.querySelector(".v49-admin-media .v49-media-message")?.textContent.includes("Falha simulada"));
   assert.equal(await page.locator(".v492-banner-state").textContent(),"Publicado",
     "Failed remove must not clear published image");
   await page.evaluate(()=>window.__failRemove=false);
