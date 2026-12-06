@@ -104,7 +104,7 @@ async function waitlistTest(browser){
  await picker.click();
  const dialog=page.locator(".tla-choice-dialog");
  await dialog.waitFor({state:"visible"});
- await dialog.locator('[role="option"]').first().click();
+ await dialog.locator('[role="option"]').filter({hasText:"Grupo 1"}).first().click();
  await page.waitForFunction(()=>!document.querySelector(".v497-wait-entry .v471-assign-button").disabled);
  await page.locator(".v471-export-csv").click();
  assert.equal(await page.evaluate(()=>window.__csv),"CSV ESPERA");
