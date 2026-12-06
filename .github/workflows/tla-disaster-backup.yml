@@ -23,8 +23,6 @@ jobs:
       TLA_BACKUP_SERVICE_ROLE_KEY: ${{ secrets.TLA_BACKUP_SERVICE_ROLE_KEY }}
       TLA_BACKUP_PASSPHRASE: ${{ secrets.TLA_BACKUP_PASSPHRASE }}
       TLA_BACKUP_PROJECT_REF: zuhozwndujsnnxkrcopk
-      TLA_BACKUP_STAGE_DIR: ${{ runner.temp }}/tla-backup-source
-      TLA_BACKUP_OUTPUT_DIR: ${{ runner.temp }}/tla-backup-encrypted
 
     steps:
       - name: Checkout application and Supabase migrations
@@ -37,6 +35,12 @@ jobs:
         uses: actions/setup-node@v6
         with:
           node-version: "24"
+
+      - name: Initialize isolated runner paths
+        shell: bash
+        run: |
+          echo "TLA_BACKUP_STAGE_DIR=$RUNNER_TEMP/tla-backup-source" >> "$GITHUB_ENV"
+          echo "TLA_BACKUP_OUTPUT_DIR=$RUNNER_TEMP/tla-backup-encrypted" >> "$GITHUB_ENV"
 
       - name: Verify secret configuration without disclosing values
         id: preflight
