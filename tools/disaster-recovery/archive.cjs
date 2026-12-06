@@ -94,6 +94,14 @@ async function verifyArchive(encryptedSource, passphrase) {
     if (listing.length === 0 || !listing.every(safeRelative)) {
       throw new Error("Arquivo contém caminhos inválidos.");
     }
+    // Reject symbolic links, hard links and device nodes before extraction.
+    // Hash verification alone is insufficient against malicious tar entries.
+    const verbose = execFileSync("tar", ["-tvzf", compressed], {
+      encoding: "utf8", maxBuffer: 8 * 1024 * 1024, timeout: 600_000,
+    }).trim().split("\\n");
+    if (verbose.length !== listing.length || verbose.some(line => !line.startsWith("-"))) {
+      throw new Error("Tipos de entrada TAR não permitidos.");
+    }
     execFileSync("tar", ["-xzf", compressed, "--no-same-owner", "-C", unpacked],
       { stdio: "pipe", timeout: 600_000 });
     const parsed = JSON.parse(fs.readFileSync(path.join(unpacked, "manifest.json"), "utf8"));
