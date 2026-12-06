@@ -114,3 +114,23 @@ test("V4.15.1: legacy V4.9.8 account/event counters preserve the SVG summaries",
  // Regressão: não atribuir texto ao summary inteiro depois de montado V4.15.
  assert.ok(legacy.includes('if(accountLabel){'));
 });
+
+test("V4.15.2: Super Admin can directly download latest existing encrypted ZIP",()=>{
+ const html=read("events/admin.html");
+ const js=read("events/tla-v411-recovery.js");
+ const css=read("events/tla-v411-recovery.css");
+ assert.doesNotThrow(()=>new vm.Script(js));
+ assert.match(html,/id="v416-download-latest"[^>]+hidden/);
+ assert.match(html,/Descarregar último backup/);
+ assert.match(html,/Criar novo backup no GitHub/);
+ assert.ok(js.includes("function setLatestDownload(latest)"));
+ assert.ok(js.includes("Number.isSafeInteger(runId)"));
+ assert.ok(js.includes("Number.isSafeInteger(artifactId)"));
+ assert.ok(js.includes("latest.valid.expired===false"));
+ assert.ok(js.includes("link.hidden=true;link.removeAttribute(\"href\")"));
+ assert.ok(js.includes('"https://github.com/toplinkagency/portal/actions/runs/"'));
+ assert.ok(js.includes("setLatestDownload(latest)"));
+ assert.ok(css.includes('#v411-recovery-panel #v416-download-latest[hidden]'));
+ // Existing readonly GitHub metadata fetch, no privileged GitHub token in Pages.
+ assert.doesNotMatch(js,/Authorization\s*:|Bearer\s+|GITHUB_TOKEN|service_role/i);
+});
