@@ -13,7 +13,7 @@ test("V4.9.6: numeric vacancy values are centered as a single atomic label",()=>
  const responsive=read("events/tla-v494-responsive.css");
  assert.match(html,/const count = element\("div", "category-count", available\+"\/"\+total\)/);
  assert.doesNotMatch(html,/element\("span", "", " \/ " \+ total\)/);
- assert.match(css,/#content \.v45-group \.v49-ring \.category-count\{\s*width:100%;[\s\S]*?display:grid;[\s\S]*?place-items:center;[\s\S]*?text-align:center;/);
+ assert.match(css,/#content \.v45-group \.v49-ring \.category-count\{\s*position:absolute;[\s\S]*?inset:0;[\s\S]*?width:100%;[\s\S]*?height:100%;[\s\S]*?display:grid;[\s\S]*?place-items:center;[\s\S]*?text-align:center;/);
  assert.match(responsive,/category-count\{font-size:clamp\(16px,4\.6vw,19px\)\}/);
 });
 test("V4.9.6: permanent all/group category release requires the same explicit modal",()=>{
