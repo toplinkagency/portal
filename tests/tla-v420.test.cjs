@@ -17,8 +17,9 @@ test("V4.20: permanent deletion is super-only, exact and transactional",()=>{
   assert.ok(sql.includes("DELETE FROM public."+table+" WHERE event_id=p_event_id")||
    (table==="events"&&sql.includes("DELETE FROM public.events WHERE id=p_event_id")));
  assert.match(sql,/event_permanently_deleted/);
- assert.match(js,/if\(typed!==slug\)/);
- assert.match(js,/window\.confirm\("Última confirmação/);
+ assert.match(js,/typed\.trim\(\)!=="SIM"/);
+ assert.match(js,/p_confirm_slug:"SIM"/);
+ assert.doesNotMatch(js,/window\.confirm\("Última confirmação/);
  assert.match(js,/tla_v420_delete_event/);
  assert.doesNotThrow(()=>new vm.Script(js));
 });
