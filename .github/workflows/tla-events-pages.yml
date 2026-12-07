@@ -36,7 +36,7 @@ jobs:
       - name: Validate round capacity and frontend contracts
         run: |
           node tests/rounds-generator.test.cjs
-          node --test tests/tla-v49.test.cjs tests/tla-v492.test.cjs tests/tla-v493.test.cjs tests/tla-v494.test.cjs tests/tla-v495.test.cjs tests/tla-v496.test.cjs tests/tla-v497.test.cjs tests/tla-v499.test.cjs tests/tla-v410.test.cjs tests/tla-v411.test.cjs tests/tla-v412.test.cjs
+          node --test tests/tla-v49.test.cjs tests/tla-v492.test.cjs tests/tla-v493.test.cjs tests/tla-v494.test.cjs tests/tla-v495.test.cjs tests/tla-v496.test.cjs tests/tla-v497.test.cjs tests/tla-v499.test.cjs tests/tla-v410.test.cjs tests/tla-v411.test.cjs tests/tla-v412.test.cjs tests/tla-v417.test.cjs
       - name: Build content-addressed assets and version manifest
         run: node tools/build-events.cjs
       - name: Validate compiled HTML / resource hashes / rollback identifiers

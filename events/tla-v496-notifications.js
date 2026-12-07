@@ -1,202 +1,367 @@
-/* TLA Events V4.9.6 — Organizer lifecycle notifications, Super Admin only.
- * Information comes exclusively from the audited, server-side notification stream.
- * No table access or service keys in the browser.
+/* TLA Events V4.17 — unified, permission-aware notifications.
+ * Organizers only query the existing RLS-scoped pending-summary RPC.
+ * Durable audit notifications and GitHub monitoring remain Super Admin only.
+ * Pending work is not a read receipt and cannot be dismissed as resolved.
  */
-(() => {
- "use strict";
- const byId=id=>document.getElementById(id);
- const panel=byId("v496-notifications-panel");
- if(!panel)return;
- const list=byId("v496-notification-list");
- const status=byId("v496-notification-status");
- const badge=byId("v496-notifications-badge");
- const markAll=byId("v496-mark-all-read");
- const refreshButton=byId("v496-refresh-notifications");
- let request=null;
- let action=false;
- let lastUnread=-1;
- const active=()=>!byId("admin-panel")?.hidden &&
-  byId("admin-role")?.textContent?.trim()==="Super Administrador" &&
-  !panel.hidden;
- const client=()=>window.tlaV4Supabase;
- const node=(tag,cls,content)=>{
-   const n=document.createElement(tag);
-   if(cls)n.className=cls;
-   if(content!==undefined)n.textContent=content;
-   return n;
- };
- const timestamp=value=>{
-   try{
-     return new Intl.DateTimeFormat("pt-PT",{
-       dateStyle:"short",timeStyle:"short"
-     }).format(new Date(value));
-   }catch{return "Data indisponível";}
- };
- function paint(data){
-   const notifications=Array.isArray(data?.items)?data.items:[];
-   const unread=Number.isSafeInteger(Number(data?.unread_count))
-     ?Math.max(0,Number(data.unread_count)):0;
-   badge.hidden=unread===0;
-   badge.textContent=unread>99?"99+":String(unread);
-   badge.setAttribute("aria-label",unread+" notificações por ler");
-   panel.classList.toggle("v496-has-unread",unread>0);
-   markAll.disabled=!unread||action;
-   if(unread!==lastUnread){
-     status.textContent=unread
-       ?unread+" notificação"+(unread===1?" por ler.":"ões por ler.")
-       :"Todas as notificações estão lidas.";
-   }
-   lastUnread=unread;
-   list.replaceChildren();
-   if(!notifications.length){
-     const empty=node("p","v496-empty","Sem notificações pendentes.");
-     list.append(empty);
-     return;
-   }
-   for(const notice of notifications){
-     if(!notice||typeof notice.id!=="string")continue;
-     const unreadItem=!notice.read_at;
-     const item=node("article","v496-notification-item");
-     item.classList.toggle("v496-unread",unreadItem);
-     item.dataset.notificationId=notice.id;
-     const header=node("div","v496-notification-header");
-     const isGithub=notice.kind==="github_capacity";
-     const kind=isGithub?(notice.title||"GitHub — Alerta de capacidade"):
-       notice.kind==="event_archived"?"Evento arquivado":"Evento concluído";
-     const label=node("strong","v496-notification-title",kind);
-     const mark=window.TLA_V415_ADMIN_DESIGN?.icon?.(
-       isGithub?"alert-circle":notice.kind==="event_archived"?"archive":"check-circle"
-     );
-     if(mark)label.prepend(mark);
-     const when=node("time","v496-notification-time",timestamp(notice.created_at));
-     if(notice.created_at)when.dateTime=notice.created_at;
-     header.append(label,when);
-     const description=node("p","v496-notification-description",
-       isGithub?("Nível: "+(notice.level==="critical"?"crítico":
-          notice.level==="elevated"?"elevado":"atenção")+
-          ". Consulte Capacidade GitHub para ver os indicadores atuais."):
-       (notice.actor_name||"Administrador")+
-       (notice.kind==="event_archived"?" arquivou ":" concluiu ")+
-       "o evento “"+(notice.event_name||"Evento TLA")+"”.");
-     const actions=node("div","v496-notification-actions");
-     const locate=node("button","secondary",isGithub?"Ver capacidade":"Ver evento");
-     locate.type="button";
-     locate.addEventListener("click",async()=>{
-       await markRead(notice.id);
-       if(isGithub){
-         const destination=byId("v416-github-panel");
-         if(destination){destination.open=true;destination.scrollIntoView({block:"start"});}
-         return;
-       }
-       const cards=[...document.querySelectorAll(
-         "#admin-events .event-card,#archive-events .event-card")];
-       const card=cards.find(candidate=>candidate.dataset.eventId===notice.event_id);
-       if(!card){
-         status.textContent="Evento não encontrado nesta lista. Atualize os eventos.";
-         return;
-       }
-       const section=card.closest("#archive-section,#events-section");
-       if(section)section.open=true;
-       const toggle=card.querySelector(".v481-event-toggle");
-       if(toggle?.getAttribute("aria-expanded")==="false")toggle.click();
-       card.scrollIntoView({block:"start",behavior:"smooth"});
-       toggle?.focus({preventScroll:true});
-     });
-     actions.append(locate);
-     if(unreadItem){
-       const read=node("button","secondary v496-read-button","Marcar como lida");
-       read.type="button";
-       read.addEventListener("click",()=>markRead(notice.id));
-       actions.append(read);
-     }
-     item.append(header,description,actions);
-     list.append(item);
-   }
- }
- async function refresh(){
-   if(!active())return;
-   if(request)return request;
-   const api=client();
-   if(!api)return;
-   refreshButton.disabled=true;
-   request=(async()=>{
-     try{
-       const {data,error}=await api.rpc("tla_v496_notifications",{p_limit:40});
-       if(error)throw new Error(error.message);
-       if(!active())return;
-       // Merge independent, server-authorized Super Admin GitHub alerts.
-       // Failure of the optional monitor must never block event notifications.
-       let github={items:[],unread_count:0};
-       try{
-         const result=await api.functions.invoke("tla-github-capacity",{body:{action:"alerts"}});
-         if(!result.error&&result.data?.success===true)github=result.data;
-       }catch{ /* unavailable GitHub monitor: event feed remains usable */ }
-       const items=[...(Array.isArray(data?.items)?data.items:[]),
-         ...(Array.isArray(github.items)?github.items:[])];
-       items.sort((a,b)=>Date.parse(b.created_at||"")-Date.parse(a.created_at||""));
-       paint({items,unread_count:Number(data?.unread_count||0)+Number(github.unread_count||0)});
-     }catch(error){
-       if(active())status.textContent="Não foi possível consultar notificações: "+
-         (error?.message||"Falha de ligação.");
-     }finally{
-       refreshButton.disabled=false;
-       request=null;
-     }
-   })();
-   return request;
- }
- async function markRead(id=null){
-   if(!active()||action)return;
-   const api=client();
-   if(!api)return;
-   action=true;
-   markAll.disabled=true;
-   try{
-     if(id&&String(id).startsWith("github:")){
-       const {data,error}=await api.functions.invoke("tla-github-capacity",
-         {body:{action:"mark_read",id}});
-       if(error||data?.success!==true)throw new Error(error?.message||"Alerta não atualizado.");
-     }else{
-       const {data,error}=await api.rpc("tla_v496_mark_notifications_read",
-         {p_notification_id:id});
-       if(error||data?.success!==true)throw new Error(error?.message||"Alteração não confirmada.");
-       if(id===null){
-         const gh=await api.functions.invoke("tla-github-capacity",
-           {body:{action:"mark_read"}});
-         if(gh.error||gh.data?.success!==true)
-           throw new Error("Os alertas GitHub não foram atualizados.");
-       }
-     }
-     await refresh();
-   }catch(error){
-     status.textContent="Não foi possível marcar como lida: "+
-       (error?.message||"Erro.");
-   }finally{
-     action=false;
-     if(active())await refresh();
-   }
- }
- function show(isSuper){
-   panel.hidden=!isSuper;
-   panel.open=false;
-   if(isSuper){
-     void refresh();
-   }else{
-     list.replaceChildren();
-     badge.hidden=true;
-     lastUnread=-1;
-   }
- }
- refreshButton.addEventListener("click",()=>refresh());
- markAll.addEventListener("click",()=>markRead());
- document.addEventListener("visibilitychange",()=>{
-   if(!document.hidden)void refresh();
- });
- window.addEventListener("online",()=>refresh());
- window.setInterval(()=>{
-   if(!document.hidden)void refresh();
- },60000);
- document.addEventListener("tla:github-capacity-updated",()=>void refresh());
- window.TLA_V496_NOTIFICATIONS=Object.freeze({show,refresh});
- if(active())void refresh();
+(()=>{
+"use strict";
+const $=id=>document.getElementById(id);
+const panel=$("v496-notifications-panel");
+if(!panel)return;
+const list=$("v496-notification-list");
+const status=$("v496-notification-status");
+const badge=$("v496-notifications-badge");
+const quiet=$("v496-notifications-zero");
+const markAll=$("v496-mark-all-read");
+const refreshButton=$("v496-refresh-notifications");
+const more=$("v417-notifications-more");
+const api=()=>window.tlaV4Supabase;
+const node=(tag,cls="",value)=>{
+  const el=document.createElement(tag);
+  if(cls)el.className=cls;
+  if(value!==undefined)el.textContent=String(value);
+  return el;
+};
+const icon=name=>window.TLA_V415_ADMIN_DESIGN?.icon?.(name,"tla-ds-icon")||null;
+const countText=n=>n===1?"1 nova":n+" novas";
+const timestamp=value=>{
+  if(!value||Number.isNaN(Date.parse(value)))return "";
+  return new Intl.DateTimeFormat("pt-PT",{dateStyle:"short",timeStyle:"short"})
+    .format(new Date(value));
+};
+let role=null,epoch=0,request=null,actionBusy=false;
+let firstResult=false,pageSize=10,lastData=null;
+const active=()=>role!==null&&!panel.hidden&&!$("admin-panel")?.hidden&&
+  $("admin-role")?.textContent?.trim()===(role==="super"?"Super Administrador":"Administrador");
+const isDurable=n=>n.kind==="event_archived"||n.kind==="event_completed"||
+  (n.kind==="github_capacity"&&String(n.id||"").startsWith("github:"));
+function pendingNotices(rows){
+  if(!Array.isArray(rows))throw new Error("Resposta de gestão de eventos inválida.");
+  return rows.filter(r=>r&&typeof r.event_id==="string"&&
+    (Number(r.pending_count)>0||Number(r.flagged_count)>0)).map(r=>{
+    const pending=Math.max(0,Number(r.pending_count)||0);
+    const flagged=Math.max(0,Number(r.flagged_count)||0);
+    return {
+      id:"pending:"+r.event_id,event_id:r.event_id,
+      event_name:String(r.event_name||"Evento TLA"),kind:"pending_review",
+      pending_count:pending,flagged_count:flagged,read_at:null,created_at:null
+    };
+  });
+}
+function display(n){
+  const title=n.kind==="pending_review"
+    ?(n.pending_count>0?n.pending_count+" "+
+       (n.pending_count===1?"inscrição por aprovar":"inscrições por aprovar"):
+       n.flagged_count+" "+
+       (n.flagged_count===1?"inscrição sinalizada":"inscrições sinalizadas"))
+    :n.kind==="event_archived"?"Evento arquivado"
+    :n.kind==="event_completed"?"Evento concluído"
+    :n.kind==="github_capacity"?"Alerta de capacidade GitHub"
+    :"Notificação";
+  const detail=n.kind==="pending_review"
+    ?n.event_name+(n.flagged_count>0?" · "+n.flagged_count+
+       (n.flagged_count===1?" sinalizada para revisão":" sinalizadas para revisão"):"")
+    :n.kind==="github_capacity"
+      ?"Nível: "+(n.level==="critical"?"crítico":
+        n.level==="elevated"?"elevado":"atenção")+
+        ". Consulte a capacidade GitHub."
+      :(n.actor_name||"Administrador")+
+        (n.kind==="event_archived"?" arquivou ":" concluiu ")+
+        "o evento “"+(n.event_name||"Evento TLA")+"”.";
+  return {title,detail,icon:n.kind==="pending_review"?"clock":
+    n.kind==="event_archived"?"archive":
+    n.kind==="github_capacity"?"github":"check-circle"};
+}
+function updateButtons(data){
+  const unread=Math.max(0,Number(data.unread_count)||0);
+  badge.hidden=unread===0;
+  badge.textContent=unread?countText(unread):"";
+  badge.setAttribute("aria-label",unread+" notificações ou pendências por ler");
+  if(quiet)quiet.hidden=unread>0;
+  panel.classList.toggle("v496-has-unread",unread>0);
+  const markable=role==="super"&&data.durable_unread>0;
+  markAll.hidden=!markable;
+  markAll.disabled=!markable||actionBusy;
+  refreshButton.disabled=Boolean(request)||actionBusy;
+}
+function empty(){
+  const item=node("div","v417-notifications-empty");
+  const symbol=icon("bell-off");
+  if(symbol)item.append(symbol);
+  const copy=node("div","v417-empty-copy");
+  copy.append(node("strong","","Sem notificações"),
+    node("span","","Não existem novidades de momento."));
+  item.append(copy);
+  list.append(item);
+}
+function row(notice){
+  const meta=display(notice);
+  const unread=!notice.read_at;
+  const item=node("article","v496-notification-item");
+  item.classList.toggle("v496-unread",unread);
+  item.dataset.notificationId=String(notice.id||"");
+  const lead=node("div","v417-notification-leading");
+  const symbol=icon(meta.icon);
+  if(symbol)lead.append(symbol);
+  const body=node("div","v417-notification-body");
+  const title=node("strong","v496-notification-title",meta.title);
+  if(unread){
+    const dot=node("span","v417-unread-dot");
+    dot.setAttribute("aria-label","Pendente ou por ler");
+    title.prepend(dot);
+  }
+  body.append(title,node("p","v496-notification-description",meta.detail));
+  const when=timestamp(notice.created_at);
+  if(when){
+    const time=node("time","v496-notification-time",when);
+    time.dateTime=notice.created_at;
+    body.append(time);
+  }else if(notice.kind==="pending_review"){
+    body.append(node("span","v417-pending-state","Por resolver"));
+  }
+  const actions=node("div","v496-notification-actions");
+  const navigate=node("button","secondary v417-notification-link",
+    notice.kind==="pending_review"?"Rever inscrições":
+      notice.kind==="github_capacity"?"Ver capacidade":"Ver evento");
+  navigate.type="button";
+  navigate.addEventListener("click",()=>void navigateTo(notice));
+  actions.append(navigate);
+  if(role==="super"&&unread&&isDurable(notice)){
+    const read=node("button","secondary v496-read-button","Marcar como lida");
+    read.type="button";
+    read.addEventListener("click",()=>void markRead(notice.id));
+    actions.append(read);
+  }
+  item.append(lead,body,actions);
+  return item;
+}
+function paint(){
+  for(const [button,name] of [[refreshButton,"refresh-cw"],[markAll,"check-check"]]){
+    if(!button.querySelector(".tla-ds-icon")){
+      const svg=icon(name);
+      if(svg)button.prepend(svg);
+    }
+  }
+  if(!lastData||!active())return;
+  updateButtons(lastData);
+  const items=lastData.items;
+  list.replaceChildren();
+  if(!items.length){
+    if(!lastData.partial)empty();
+  }else{
+    for(const n of items.slice(0,pageSize))list.append(row(n));
+  }
+  more.hidden=items.length<=pageSize;
+  if(lastData.partial){
+    status.hidden=false;
+    status.textContent=lastData.partial;
+    status.classList.add("v417-notifications-error");
+  }else if(items.length>0&&lastData.unread_count===0){
+    status.hidden=false;
+    status.textContent="Tudo em dia";
+    status.classList.remove("v417-notifications-error");
+  }else{
+    status.hidden=true;
+    status.textContent="";
+    status.classList.remove("v417-notifications-error");
+  }
+}
+function findEvent(id){
+  return [...document.querySelectorAll(
+    "#admin-events .event-card[data-event-id],#archive-events .event-card[data-event-id]")]
+    .find(el=>el.dataset.eventId===String(id));
+}
+async function navigateTo(notice){
+  if(!active()||actionBusy)return;
+  if(notice.kind==="github_capacity"){
+    if(role!=="super")return;
+    const dest=$("v416-github-panel");
+    if(dest&&!dest.hidden){dest.open=true;dest.scrollIntoView({block:"start"});}
+    return;
+  }
+  // Never rebuild the management list implicitly: forms may contain unsaved edits.
+  const card=findEvent(notice.event_id);
+  if(!card){
+    status.hidden=false;
+    status.textContent="O evento não está disponível na sua gestão. Atualize os eventos.";
+    return;
+  }
+  const section=card.closest("#archive-section,#events-section");
+  if(section)section.open=true;
+  const toggle=card.querySelector(".v481-event-toggle");
+  if(toggle?.getAttribute("aria-expanded")==="false"||
+    card.dataset.v481Collapsed==="true")toggle?.click();
+  if(notice.kind==="pending_review"){
+    const participants=card.querySelector(".v481-participants-button");
+    if(participants?.textContent?.includes("Ver participantes"))participants.click();
+    if(notice.pending_count>0){
+      const selectPending=()=>{
+        const select=card.querySelector(
+          '.participant-toolbar select[aria-label="Filtrar por estado"]');
+        if(!select)return false;
+        select.value="pending";
+        select.dispatchEvent(new Event("change",{bubbles:true}));
+        return true;
+      };
+      if(!selectPending()){
+        const observer=new MutationObserver(()=>{
+          if(selectPending())observer.disconnect();
+        });
+        observer.observe(card,{subtree:true,childList:true});
+        window.setTimeout(()=>observer.disconnect(),10000);
+      }
+    }
+  }
+  card.scrollIntoView({block:"start",behavior:"smooth"});
+  toggle?.focus({preventScroll:true});
+}
+async function refresh(){
+  if(!active())return;
+  if(request)return request;
+  const current=epoch,client=api();
+  if(!client){
+    status.hidden=false;
+    status.classList.add("v417-notifications-error");
+    status.textContent="A ligação às notificações não está disponível. Tente novamente.";
+    return;
+  }
+  refreshButton.disabled=true;
+  if(!lastData){
+    status.hidden=false;
+    status.textContent="A carregar notificações...";
+  }
+  request=(async()=>{
+    try{
+      // This RPC enforces active account status and per-event can_manage.
+      const pendingResponse=await client.rpc("tla_v44_pending_summary");
+      if(pendingResponse.error)throw pendingResponse.error;
+      const pending=pendingNotices(pendingResponse.data);
+      let durable=[],durableUnread=0,partial="";
+      if(role==="super"){
+        const stream=await client.rpc("tla_v496_notifications",{p_limit:50});
+        if(stream.error)throw stream.error;
+        if(!Array.isArray(stream.data?.items))
+          throw new Error("Resposta de notificações inválida.");
+        durable=stream.data.items.filter(isDurable);
+        durableUnread=Math.max(0,Number(stream.data.unread_count)||0);
+        // Optional Super Admin integration. No GitHub API calls for organizers.
+        try{
+          const github=await client.functions.invoke("tla-github-capacity",
+            {body:{action:"alerts"}});
+          if(github.error||github.data?.success!==true)
+            throw github.error||new Error("Monitor GitHub indisponível.");
+          const gh=Array.isArray(github.data.items)?github.data.items.filter(isDurable):[];
+          durable.push(...gh);
+          durableUnread+=Math.max(0,Number(github.data.unread_count)||0);
+        }catch{
+          partial="Não foi possível atualizar os alertas GitHub. Os restantes dados estão disponíveis.";
+        }
+      }
+      if(!active()||epoch!==current)return;
+      durable.sort((a,b)=>Date.parse(b.created_at||0)-Date.parse(a.created_at||0));
+      // Active work remains first; all other records retain reverse chronology.
+      lastData={
+        items:[...pending,...durable],
+        unread_count:pending.length+durableUnread,durable_unread:durableUnread,partial
+      };
+      if(!firstResult){
+        firstResult=true;
+        if(role==="organizer")panel.open=pending.length>0;
+      }
+      paint();
+    }catch(error){
+      if(!active()||epoch!==current)return;
+      status.hidden=false;
+      status.classList.add("v417-notifications-error");
+      status.textContent="Não foi possível atualizar as notificações: "+
+        (error?.message||"Falha de ligação.")+" Tente novamente.";
+      if(!lastData){list.replaceChildren();more.hidden=true;}
+      // Last valid data is retained. Never misrepresent a network error as empty.
+    }finally{
+      if(epoch===current){
+        request=null;
+        refreshButton.disabled=false;
+      }
+    }
+  })();
+  return request;
+}
+async function markRead(id=null){
+  if(!active()||role!=="super"||actionBusy||request)return;
+  if(id!==null&&(!lastData||!lastData.items.some(
+    n=>n.id===id&&isDurable(n))))return;
+  const client=api();
+  if(!client)return;
+  actionBusy=true;
+  markAll.disabled=true;
+  refreshButton.disabled=true;
+  let errorMessage="";
+  try{
+    if(id!==null&&String(id).startsWith("github:")){
+      const result=await client.functions.invoke("tla-github-capacity",
+        {body:{action:"mark_read",id}});
+      if(result.error||result.data?.success!==true)
+        throw result.error||new Error("Alerta GitHub não atualizado.");
+    }else{
+      const response=await client.rpc("tla_v496_mark_notifications_read",
+        {p_notification_id:id});
+      if(response.error||response.data?.success!==true)
+        throw response.error||new Error("Leitura não confirmada.");
+      if(id===null){
+        const gh=await client.functions.invoke("tla-github-capacity",
+          {body:{action:"mark_read"}});
+        if(gh.error||gh.data?.success!==true)
+          throw gh.error||new Error("Alertas GitHub não atualizados.");
+      }
+    }
+  }catch(error){
+    errorMessage=error?.message||"Não foi possível marcar como lida.";
+  }finally{
+    actionBusy=false;
+    await refresh();
+    if(errorMessage&&active()){
+      status.hidden=false;
+      status.classList.add("v417-notifications-error");
+      status.textContent=errorMessage;
+    }
+  }
+}
+function show(isSuper){
+  epoch++;
+  role=isSuper===true?"super":"organizer";
+  panel.hidden=false;
+  panel.open=false;
+  firstResult=false;
+  lastData=null;
+  request=null;
+  pageSize=10;
+  list.replaceChildren();
+  badge.hidden=true;
+  if(quiet)quiet.hidden=true;
+  markAll.hidden=true;
+  more.hidden=true;
+  status.hidden=false;
+  status.textContent="A carregar notificações...";
+  void refresh();
+}
+refreshButton.addEventListener("click",()=>void refresh());
+markAll.addEventListener("click",()=>void markRead());
+more?.addEventListener("click",()=>{
+  pageSize+=10;
+  paint();
+});
+document.addEventListener("visibilitychange",()=>{
+  if(!document.hidden)void refresh();
+});
+window.addEventListener("online",()=>void refresh());
+window.setInterval(()=>{
+  if(!document.hidden)void refresh();
+},60000);
+document.addEventListener("tla:github-capacity-updated",()=>void refresh());
+window.TLA_V496_NOTIFICATIONS=Object.freeze({show,refresh});
+if(!$("admin-panel")?.hidden){
+  const currentRole=$("admin-role")?.textContent?.trim();
+  if(currentRole==="Super Administrador"||currentRole==="Administrador")
+    show(currentRole==="Super Administrador");
+}
 })();

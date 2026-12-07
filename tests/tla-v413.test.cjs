@@ -19,8 +19,8 @@ test("V4.13 lookup is mounted below registration, not dependent on registration 
  assert.ok(html.includes('data-poppo-help'));
  assert.ok(html.includes('window.TLA_V413_LOOKUP?.update(event);'));
  assert.ok(html.includes('window.TLA_V413_TIME = Object.freeze({formatDateOnlyInZone,formatTimeInZone})'));
- assert.ok(html.includes('tla-v413-lookup.css?v=4.16.0'));
- assert.ok(html.includes('tla-v413-lookup.js?v=4.16.0'));
+ assert.ok(html.includes('tla-v413-lookup.css?v=4.17.0'));
+ assert.ok(html.includes('tla-v413-lookup.js?v=4.17.0'));
 });
 test("V4.13 client request is current event only, text ID, read-only and no PII storage",()=>{
  const js=read("events/tla-v413-lookup.js");

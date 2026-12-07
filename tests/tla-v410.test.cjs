@@ -6,10 +6,10 @@ const path=require("node:path");
 const vm=require("node:vm");
 const root=path.resolve(__dirname,"..");
 const read=p=>fs.readFileSync(path.join(root,p),"utf8");
-test("V4.16.0: source and deployment manifests versioned consistently",()=>{
+test("V4.17.0: source and deployment manifests versioned consistently",()=>{
  const version=JSON.parse(read("events/app-version.json")).appVersion;
  const source=JSON.parse(read("events/version.json"));
- assert.equal(version,"4.16.0");
+ assert.equal(version,"4.17.0");
  assert.equal(source.buildId,"source-"+version);
  assert.equal(source.appVersion,version);
  for(const p of ["index.html","admin.html","reset-password.html"]){
@@ -21,7 +21,7 @@ test("V4.16.0: source and deployment manifests versioned consistently",()=>{
   assert.ok(scripts.every(match=>match[1]===version));
  }
 });
-test("V4.16.0: banner keeps existing storage constraints and two separate previews",()=>{
+test("V4.17.0: banner keeps existing storage constraints and two separate previews",()=>{
  const code=read("events/tla-v49-admin.js");
  assert.doesNotThrow(()=>new vm.Script(code));
  assert.ok(code.includes('"Banner do evento"'));
@@ -42,7 +42,7 @@ test("V4.16.0: banner keeps existing storage constraints and two separate previe
  assert.ok(code.includes("A imagem anterior foi mantida"));
  assert.ok(code.includes("Imagem removida do catálogo; evento preservado."));
 });
-test("V4.16.0: mobile admin repair does not replace existing management RPC logic",()=>{
+test("V4.17.0: mobile admin repair does not replace existing management RPC logic",()=>{
  const css=read("events/tla-v410-admin-layout.css");
  const code=read("events/tla-v410-admin-layout.js");
  const html=read("events/admin.html");
@@ -60,7 +60,7 @@ test("V4.16.0: mobile admin repair does not replace existing management RPC logi
  assert.ok(html.includes("tla-v410-admin-layout.js"));
  assert.ok(read("events/tla-v498-layout.js").includes("originalActions=new WeakMap"));
 });
-test("V4.16.0: collapsible sections are unified and overview has no redundant details button",()=>{
+test("V4.17.0: collapsible sections are unified and overview has no redundant details button",()=>{
  const admin=read("events/tla-v49-admin.js");
  const css=read("events/tla-v410-admin-layout.css");
  assert.ok(admin.includes('Resumo de ocupação'));
@@ -70,7 +70,7 @@ test("V4.16.0: collapsible sections are unified and overview has no redundant de
  assert.ok(css.includes('[open] > summary::after'));
  assert.ok(css.includes(':focus-visible'));
 });
-test("V4.16.0: capacity panel is Super Admin only and SQL checks server-side role",()=>{
+test("V4.17.0: capacity panel is Super Admin only and SQL checks server-side role",()=>{
  const html=read("events/admin.html");
  const ui=read("events/tla-v410-capacity.js");
  const migration=read("supabase/migrations/20261206121603_tla_v410_super_admin_capacity.sql");
