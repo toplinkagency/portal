@@ -124,7 +124,7 @@ function setup(){
     document.getElementById("archive-section").hidden=true;
     await loadAdminEvents();
   });
-  assert.equal(await page.locator("#admin-events .event-card").count(),0);
+  assert.equal(await page.locator("#admin-events .event-card").count(),1);
   assert.equal(await page.locator("#archive-events .event-card").count(),0);
   await page.evaluate(async()=>{
     document.getElementById("admin-role").textContent="Super Administrador";
