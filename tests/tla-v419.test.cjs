@@ -58,7 +58,7 @@ test("V4.19: release summary removes repetitive action labels but retains all gr
  const css=read("events/tla-v419-admin.css");
  assert.match(html,/label\.textContent="Grupo "\+group\.round_number/);
  assert.match(html,/"TLA "\+group\.tla_free\+" · Sponsor "\+group\.sponsor_free/);
- assert.match(html,/" · Livres público "\+group\.public_free/);
+ assert.match(html,/" · Público livre "\+group\.public_free/);
  assert.match(html,/releaseAll\.textContent="Liberar todas \("\+availableTotal\+"\)"/);
  assert.match(html,/\?"Liberar "\+count\+" "\+\(count===1\?"vaga":"vagas"\)/);
  assert.match(css,/#admin-panel \.v45-release-row/);
