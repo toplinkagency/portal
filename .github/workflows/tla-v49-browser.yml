@@ -99,6 +99,7 @@ jobs:
           name: tla-v49-browser-screenshots
           path: |
             test-results/v5-dashboard-*.png
+            test-results/pilar02-*.png
             test-results/v49*.png
             test-results/v496*.png
             test-results/v417*.png
