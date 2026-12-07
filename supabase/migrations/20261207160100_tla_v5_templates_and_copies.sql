@@ -130,7 +130,7 @@ BEGIN
  IF c.id IS NULL THEN RAISE EXCEPTION 'Pré-visualização indisponível'; END IF;
  IF c.source_event IS NOT NULL THEN PERFORM public.tla_v5_library('source',jsonb_build_object('event',c.source_event)); END IF;
  IF c.mode='template' AND role_name<>'super_admin' THEN RAISE EXCEPTION 'Apenas Super Admin'; END IF;
- IF c.source_template IS NOT NULL AND NOT EXISTS(SELECT FROM tla_automation.templates WHERE id=c.source_template AND version=c.source_version)
+ IF c.source_template IS NOT NULL AND NOT EXISTS(SELECT FROM tla_automation.templates t WHERE t.id=c.source_template AND t.version=c.source_version)
  THEN RAISE EXCEPTION 'O template mudou. Abra uma nova pré-visualização.'; END IF;
  IF c.created_at<now()-interval '1 hour' THEN RAISE EXCEPTION 'Pré-visualização expirada'; END IF;
  IF p_action='prepare' THEN RETURN jsonb_build_object('preview',c.config->'preview','config',c.config-'preview','from',c.asset_from,'to',c.asset_to,'id',c.target); END IF;
@@ -160,6 +160,16 @@ CREATE FUNCTION public.tla_v5_copy_destination(p_path text) RETURNS boolean LANG
  AND c.created_at>now()-interval '1 hour' AND tla_automation.role_for(c.actor) IS NOT NULL
  AND (c.source_event IS NULL OR tla_automation.can_manage(c.source_event,c.actor)) AND (c.mode='event' OR tla_automation.role_for(c.actor)='super_admin'))
 $$;
+CREATE FUNCTION public.tla_v5_copy_source(p_path text) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $
+ SELECT EXISTS(SELECT FROM tla_automation.copies c WHERE c.actor=auth.uid() AND c.asset_from=p_path AND NOT c.completed
+ AND c.created_at>now()-interval '1 hour' AND tla_automation.role_for(c.actor) IS NOT NULL AND
+ ((c.source_event IS NOT NULL AND tla_automation.can_manage(c.source_event,c.actor)) OR
+ EXISTS(SELECT FROM tla_automation.templates t WHERE t.id=c.source_template AND t.version=c.source_version)))
+$;
+REVOKE ALL ON FUNCTION public.tla_v5_copy_source(text) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.tla_v5_copy_source(text) TO authenticated;
+CREATE POLICY tla_v5_copy_banner_read ON storage.objects FOR SELECT TO authenticated
+ USING(bucket_id='tla-event-banners' AND public.tla_v5_copy_source(name));
 CREATE INDEX tla_copy_asset ON tla_automation.copies(asset_to) WHERE NOT completed;
 CREATE POLICY tla_v5_copy_banner_insert ON storage.objects FOR INSERT TO authenticated
  WITH CHECK(bucket_id='tla-event-banners' AND public.tla_v5_copy_destination(name));

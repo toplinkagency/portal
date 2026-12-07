@@ -1,4 +1,5 @@
 "use strict";
+const expectedRelease=require("./release-version.cjs");
 const test=require("node:test");
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
@@ -19,8 +20,8 @@ test("V4.13 lookup is mounted below registration, not dependent on registration 
  assert.ok(html.includes('data-poppo-help'));
  assert.ok(html.includes('window.TLA_V413_LOOKUP?.update(event);'));
  assert.ok(html.includes('window.TLA_V413_TIME = Object.freeze({formatDateOnlyInZone,formatTimeInZone})'));
- assert.ok(html.includes('tla-v413-lookup.css?v=5.0.0-alpha.1'));
- assert.ok(html.includes('tla-v413-lookup.js?v=5.0.0-alpha.1'));
+ assert.ok(html.includes('tla-v413-lookup.css?v='+expectedRelease+'"'));
+ assert.ok(html.includes('tla-v413-lookup.js?v='+expectedRelease+'"'));
 });
 test("V4.13 client request is current event only, text ID, read-only and no PII storage",()=>{
  const js=read("events/tla-v413-lookup.js");

@@ -8,7 +8,7 @@
   const cats = {all:"Gerais",tla:"TLA",sponsor:"Sponsor",public:"Público"};
   const states = {draft:"Por confirmar",scheduled:"Agendada",review:"Requer revisão",failed:"Falhou",done:"Executada",cancelled:"Cancelada"};
   const reason = {release_window_expired:"Passaram os 15 minutos. Reveja e reagende a libertação.",permission_revoked:"Permissão revogada",event_expired:"Prazo do evento terminado"};
-  let api, superUser=false, generation=0, reloadEvents, fetching=false, dialog, catalog=[];
+  let api, superUser=false, generation=0, reloadEvents, fetching=false, dialog, catalog=[], counts={};
   const stamp = date => date ? clock.format(new Date(date))+" BRT" : "—";
   const titleOf = o => kinds[o.kind]+(o.kind==="publish"?"":" · "+cats[o.category]);
   const asState = o => o.paused && o.state==="scheduled"?"Pausada":o.state==="done"&&o.affected===0?"Executada sem alterações":states[o.state];
@@ -17,7 +17,7 @@
     const b=el("button",label,"secondary");b.type="button";
     b.addEventListener("click",async()=>{if(b.disabled)return;b.disabled=true;try{await fn();}catch(e){issue(e);}finally{b.disabled=false;}});return b;
   }
-  function field(parent,label,input) {const l=el("label",label);l.append(input);parent.append(l);return input;}
+  function field(parent,label,input) {const l=el("label",label);input.setAttribute("aria-label",label);l.append(input);parent.append(l);return input;}
   function input(type,value="") {const e=el("input");e.type=type;e.value=value;return e;}
   function select(options,value) {const e=el("select");for(const [v,t] of Object.entries(options))e.add(new Option(t,v));if(value!==undefined)e.value=value;return e;}
   function message(parent,txt){const e=el("p",txt,"v5a-note");e.setAttribute("role","status");parent.append(e);return e;}
@@ -43,7 +43,8 @@
     if(!api||fetching||document.hidden)return;let token=generation;fetching=true;
     try{
       const data=await view();if(!data||!Array.isArray(data.top))throw Error("Resumo indisponível. Tente atualizar.");
-      if(Array.isArray(data.events))catalog=data.events;
+      if(Array.isArray(data.events))catalog=data.events;counts=data.event_counts||{};
+      for(const summary of document.querySelectorAll("summary[data-automation-event]"))summarize(summary);
       const box=byId("v5a-overview");box.replaceChildren();message(box,data.scheduled+" agendadas · "+data.done7+" executadas nos últimos 7 dias · "+data.failed+" por resolver");
       for(const op of data.top)row(box,op,()=>operation(op));
       if(!data.top.length)message(box,"Sem automatizações.");
@@ -98,6 +99,7 @@
     const body=modal(o?"Editar programação":"Agendar operação");const data=await view(id);if(!body.isConnected)return;
     const form=el("form");body.append(form);const kind=field(form,"Operação",select(kinds,o?.kind||"publish"));
     const category=field(form,"Categoria",select(cats));const when=field(form,"Data e hora de Brasília",input("datetime-local",o?localValue(o.due_at):""));when.required=true;
+    if(o?.suggested_at){message(form,"Horário recalculado pela regra do template: "+stamp(o.suggested_at));form.append(button("Usar horário recalculado",()=>{when.value=localValue(o.suggested_at);when.dispatchEvent(new Event("input",{bubbles:true}));}));}
     const note=message(form,"");
     function options(){category.replaceChildren();for(const [k,v] of Object.entries(cats))if(kind.value==="publish"?k==="all":kind.value==="release"?["sponsor","tla"].includes(k):true)category.add(new Option(v,k));
       if(o&&[...category.options].some(x=>x.value===o.category))category.value=o.category;explain();}
@@ -109,10 +111,11 @@
       entries.push([when.value,titleOf({kind:kind.value,category:category.value})]);entries.sort((a,b)=>a[0].localeCompare(b[0]));
       timeline.append(el("h3","Cronograma em BRT"));for(const [d,t] of entries)message(timeline,d.replace("T"," ")+" · "+t);
       timeline.append(button("Confirmar programação",async()=>{if(version!==revision)return;
-        await mutate(id,o?"edit":"create",{id:requestId,revision:o?.revision,kind:kind.value,category:category.value,local_at:when.value});
+        await mutate(id,o?"edit":"create",{id:requestId,revision:o?.revision,kind:kind.value,category:category.value,local_at:when.value,preserve_rule:!!o?.suggested_at&&when.value===localValue(o.suggested_at)});
         void refresh();await manager(id);}));};
   }
-  function mount(card,event){const panel=el("details",undefined,"v5a-event");const summary=el("summary","Automatizações do evento");panel.append(summary);
+  function summarize(summary){const x=counts[summary.dataset.automationEvent];summary.textContent="Automatizações do evento · "+(x?.paused?"Pausadas":x?.failed?x.failed+" por resolver":x?.scheduled?x.scheduled+" agendadas":"Sem automatizações");}
+  function mount(card,event){const panel=el("details",undefined,"v5a-event");const summary=el("summary","Automatizações do evento");summary.dataset.automationEvent=event.event_id;summarize(summary);panel.append(summary);
     const area=el("div");panel.append(area);card.append(panel);
     area.append(button("Duplicar evento",()=>copyWizard("event",{event:event.event_id})));
     if(superUser)area.append(button("Guardar como template",()=>copyWizard("template",{event:event.event_id})));
@@ -202,12 +205,23 @@
     }
     search.oninput=paint;sort.onchange=paint;paint();
   }
-  function stop(){generation++;api=null;superUser=false;reloadEvents=null;catalog=[];fetching=false;dialog?.close();
+  async function beforeManual(id){
+    if(!counts[id]?.scheduled)return;
+    const d=await view(id,{state:"scheduled"});if(!d.items.length)return;
+    const body=modal("Programações associadas");message(body,"Uma alteração manual pode colocar estas operações em revisão. Pode gerir o cronograma antes de continuar.");
+    for(const o of d.items)message(body,stamp(o.due_at)+" · "+titleOf(o));
+    const activeDialog=dialog;const proceed=await new Promise(resolve=>{
+      activeDialog.addEventListener("close",()=>resolve(false),{once:true});
+      body.append(button("Continuar e rever conflitos",()=>{resolve(true);activeDialog.close();}),
+        button("Gerir programações",()=>{resolve(false);return manager(id);}));
+    });if(!proceed)throw Error("Alteração manual interrompida.");
+  }
+  function stop(){generation++;api=null;superUser=false;reloadEvents=null;catalog=[];counts={};fetching=false;dialog?.close();
     for(const id of ["v5a-overview","v5a-engine","v5a-feedback","v5a-notices"])byId(id)?.replaceChildren();}
   function start(client,role,loader){stop();api=client;superUser=role;reloadEvents=loader;void refresh();}
   byId("v5a-all").onclick=()=>manager().catch(issue);byId("v5a-manage").onclick=()=>manager().catch(issue);
   byId("v5a-templates").onclick=()=>library().catch(issue);byId("v5a-update").onclick=()=>void refresh();
   window.addEventListener("online",()=>void refresh());document.addEventListener("visibilitychange",()=>{if(!document.hidden)void refresh();});
   window.setInterval(()=>{if(!document.hidden&&!byId("admin-panel").hidden)void refresh();},60000);
-  window.TLA_AUTOMATION=Object.freeze({start,stop,mount,manager,readNotice:async id=>{const notes=await rpc("tla_v5_automation_notices",{p_read:id});window.TLA_V496_NOTIFICATIONS?.automations?.(notes);},snapshot:events=>{catalog=events;}});
+  window.TLA_AUTOMATION=Object.freeze({start,stop,mount,manager,beforeManual,readNotice:async id=>{const notes=await rpc("tla_v5_automation_notices",{p_read:id});window.TLA_V496_NOTIFICATIONS?.automations?.(notes);},snapshot:events=>{catalog=events;}});
 })();

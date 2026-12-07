@@ -1,4 +1,5 @@
 "use strict";
+const expectedRelease=require("./release-version.cjs");
 const test=require("node:test");
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
@@ -34,8 +35,8 @@ test("V4.15: Super Admin backup feedback has exact short states and setup help",
  assert.match(html,/04:00 de Portugal/);
  assert.match(html,/Criar novo backup no GitHub/);
  assert.match(html,/settings\/secrets\/actions/);
- assert.match(html,/tla-v415-admin-design\.js\?v=5\.0\.0-alpha\.1/);
- assert.match(html,/tla-v415-admin-design\.css\?v=5\.0\.0-alpha\.1/);
+ assert.ok(html.includes('tla-v415-admin-design.js?v='+expectedRelease+'"'));
+ assert.ok(html.includes('tla-v415-admin-design.css?v='+expectedRelease+'"'));
  assert.match(html,/\$\("v411-recovery-panel"\)\.hidden = !isSuperAdmin/);
  assert.doesNotMatch(html,/\bSUPABASE_SERVICE_ROLE_KEY\s*=/);
 });

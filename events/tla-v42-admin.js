@@ -21,6 +21,7 @@
   };
   async function rpc(name,params) {
     if (!window.tlaV4Supabase) throw new Error("Sessão administrativa indisponível.");
+    if (["tla_v4_set_registration_enabled","tla_v42_bulk_group_status","tla_v42_bulk_category","tla_change_event_status"].includes(name)) await window.TLA_AUTOMATION?.beforeManual(params.p_event_id);
     const {data,error} = await window.tlaV4Supabase.rpc(name,params);
     if (error) throw new Error(error.message || "Falha na base de dados.");
     if (!data || data.success === false) throw new Error(data?.error || "Operação não confirmada.");

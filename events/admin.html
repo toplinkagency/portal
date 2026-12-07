@@ -2400,6 +2400,7 @@ async function loadAdminEvents() {
           feedback.textContent = "A atualizar evento...";
 
           try {
+            await window.TLA_AUTOMATION.beforeManual(event.event_id);
             const { data, error } = await supabase.rpc(
               "tla_change_event_status",
               {
@@ -2540,6 +2541,7 @@ if (event.event_status === "open") {
     roundButton.disabled = true;
 
     try {
+      await window.TLA_AUTOMATION.beforeManual(event.event_id);
       const { data: result, error } =
         await supabase.rpc(
           "tla_admin_set_round_status",

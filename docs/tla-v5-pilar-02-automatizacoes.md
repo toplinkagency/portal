@@ -17,7 +17,7 @@ Levantamento técnico de 7 de dezembro de 2026. A base é a versão `5.0.0-alpha
 
 ## Âmbito e critérios de teste
 
-As 27 funcionalidades estão distribuídas pelos seis módulos abaixo. O módulo B tem a transação de libertação e a janela temporal em desenvolvimento. A integração do agendador e da interface continua pendente.
+As 27 funcionalidades distribuem-se pelos seis módulos abaixo. As tabelas descrevem o levantamento inicial e as provas exigidas. A entrega integrada encontra-se no final deste documento.
 
 | Módulo | Funcionalidades aprovadas | Prova de aceitação prioritária |
 | --- | --- | --- |
@@ -59,3 +59,20 @@ Para uma libertação TLA ou Sponsor programada às 19h00 BRT, a janela inclui a
 O ramo de desenvolvimento contém a migração `20261207153000_tla_v5_reserved_release.sql`. A transação interna verifica a identidade da revisão e as permissões atuais, bloqueia as vagas elegíveis e verifica o relógio do servidor depois de adquirir os bloqueios. Se o prazo terminar durante a conversão, a transação desfaz o lote e a auditoria de vagas desse lote, guardando o resultado para revisão. Os fluxos manual e agendado reutilizam a mesma conversão de uma vaga. A libertação manual já existente conserva o seu contrato.
 
 A migração não agenda qualquer execução. O motor integrado deverá chamar a função interna com a revisão aprovada, depois de verificar a pausa do evento e as restantes condições do cronograma. A exposição no Centro de automatizações, as notificações, a ativação do cron e a publicação são etapas da entrega integrada. A validação está em `tests/scheduled_release.py` no workflow PostgreSQL 17 existente.
+
+## Entrega integrada · 5.0.0-alpha.2
+
+O Centro de automatizações integra o Dashboard Executivo, a gestão global e o acordeão de cada evento. As RPCs de leitura e alteração validam a conta e as permissões por evento. A revisão identifica cada aprovação e impede que um formulário antigo substitua uma edição mais recente. Uma falha continua pendente depois da leitura da notificação. O histórico conserva a ação e o responsável. A consulta detalhada apresenta 40 operações por página e o resumo apresenta até cinco. As execuções concluídas são contabilizadas nos últimos sete dias.
+
+As migrações `20261207153000`, `20261207160000` e `20261207160100` criam a transação de libertação, a fila de operações, histórico, notificações, controlo por evento, templates e pedidos de cópia. O motor processa até 20 operações por minuto. Usa um bloqueio global para evitar sobreposição e valida os bloqueios de evento, grupo e vaga antes de alterar dados. Um evento pausado ou com autorização revogada não abre inscrições. Os grupos históricos já fechados são preservados. Nos grupos novos, a abertura de categoria distingue o fecho inicial de um bloqueio manual. As tentativas transitórias são limitadas. Sem agendamentos, cada ciclo efetua uma consulta indexada e atualiza o sinal de funcionamento. A medição do custo real depende do volume em produção.
+
+A duplicação e os templates criam grupos e vagas numa transação com novo identificador. A cópia opcional do banner usa o Storage do próprio projeto, com um caminho independente reservado ao pedido. O rascunho fica privado até uma publicação explícita. Os horários usam dias de calendário de Brasília ou minutos a partir do primeiro grupo. As regras copiadas aguardam confirmação individual. O frontend apresenta a distribuição por grupo antes de confirmar. Quando a origem foi arquivada e o banner já foi removido, a opção de banner fica indisponível.
+
+### Operação e reversão
+
+1. Aplicar as três migrações por ordem após a validação isolada. A instalação deixa o motor desativado e cria zero programações para eventos existentes.
+2. Publicar a interface compatível e confirmar o manifesto servido. Executar `supabase/operations/enable_event_automation.sql` e verificar o job por nome, o instante de `last_tick` e a ausência de operações inesperadas.
+3. Para suspender, executar `supabase/operations/pause_event_automation.sql`. O bloqueio aguarda qualquer execução em curso. Antes de reativar, rever as operações suspensas e os resultados já confirmados. Uma eventual reversão da interface usa a versão anterior do Pages. Manter as estruturas aditivas para consulta e auditoria.
+4. As conversões já confirmadas exigem reconciliação com as inscrições atuais. O procedimento de reversão preserva as vagas e os pagamentos existentes.
+
+Os testes do motor em PostgreSQL 17 estão em `tests/event_automation.py` e `tests/scheduled_release.py`. A validação da interface em Chromium, Firefox e WebKit está em `tests/tla-v5-automation-browser.cjs`. Os testes de navegador usam nove larguras entre 320 e 1920 px, com capturas a 360 e 1440 px. Estes testes usam emulação. O piloto de 64 pessoas permanece fora dos ensaios automatizados.

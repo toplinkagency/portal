@@ -113,6 +113,39 @@ class Automation(unittest.TestCase):
         with self.assertRaises(psycopg.Error):
             self.rpc("tla_v5_automation_view",self.event,Jsonb({}))
 
+    def test_closed_group_provenance(self):
+        for index,force_closed in enumerate((True,False),2):
+            gid=uuid4()
+            self.db.execute("INSERT INTO event_rounds(id,event_id,capacity,status,round_number) VALUES(%s,%s,1,'closed',%s)",(gid,self.event,index))
+            self.db.execute("INSERT INTO event_slots(round_id,position,category,status) VALUES(%s,1,'tla','available')",(gid,))
+            self.db.execute("INSERT INTO round_category_access(round_id,category,is_open) VALUES(%s,'tla',false)",(gid,))
+            if force_closed:
+                self.rpc("tla_admin_set_round_status",gid,"closed")
+        op=self.schedule("open","tla")
+        self.command("now",id=op["id"],revision=op["revision"])
+        actual=self.db.execute("SELECT status FROM event_rounds WHERE event_id=%s ORDER BY round_number",(self.event,)).fetchall()
+        self.assertEqual(actual,[("open",),("closed",),("open",)])
+
+    def test_archived_source_and_banner_confirmation(self):
+        self.db.execute("UPDATE events SET archived_at=now() WHERE id=%s",(self.event,))
+        with self.assertRaises(psycopg.Error):
+            self.rpc("tla_v5_library","source",Jsonb({"event":str(self.event)}))
+        self.db.execute("UPDATE admin_users SET role='super_admin' WHERE user_id=%s",(self.actor,))
+        self.assertTrue(self.rpc("tla_v5_library","source",Jsonb({"event":str(self.event)})))
+        asset=str(self.event)+"/"+str(uuid4())+".webp"
+        self.db.execute("UPDATE events SET archived_at=NULL,event_banner_path=%s WHERE id=%s",(asset,self.event))
+        req=str(uuid4())
+        d=self.rpc("tla_v5_copy","prepare",Jsonb({"request":req,"event":str(self.event),"mode":"event","fields":["banner"],
+                                                   "day":str(clock(self.db).date()),"title":"Cópia com imagem"}))
+        self.assertNotEqual(d["to"],asset)
+        self.assertTrue(self.rpc("tla_v5_copy_destination",d["to"]))
+        with self.assertRaises(psycopg.Error):
+            self.rpc("tla_v5_copy","commit",Jsonb({"request":req,"confirmed":True}))
+        self.db.execute("INSERT INTO storage.objects VALUES('tla-event-banners',%s,%s)",(d["to"],Jsonb({"mimetype":"image/webp"})))
+        self.rpc("tla_v5_copy","commit",Jsonb({"request":req,"confirmed":True}))
+        self.assertEqual(self.db.execute("SELECT event_banner_path FROM events WHERE id=%s",(d["id"],)).fetchone()[0],d["to"])
+        self.assertFalse(self.rpc("tla_v5_copy_destination",d["to"]))
+
     def test_templates_copy_midnight_and_idempotency(self):
         self.db.execute("UPDATE admin_users SET role='super_admin' WHERE user_id=%s",(self.actor,))
         config={"groups":[{"time":"23:50","day":0,"tla":1,"sponsor":1,"public":0},

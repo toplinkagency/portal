@@ -48,7 +48,7 @@ async function exercise(browser,width,engine) {
     assert.equal(cmd.p_data.category,"sponsor");assert.equal(cmd.p_event,id);
     await page.keyboard.press("Escape");assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     assert.deepEqual(errors,[]);
-  }finally{await page.close();}
+  }catch(error){console.error(engine,width,await page.locator("dialog").allTextContents(),await page.locator("#v5a-feedback").textContent(),errors);throw error;}finally{await page.close();}
 }
 (async()=>{for(const [name,engine] of [["chromium",chromium],["firefox",firefox],["webkit",webkit]]){
   const browser=await engine.launch();try{for(const width of [320,360,393,430,768,1024,1280,1440,1920])await exercise(browser,width,name);}

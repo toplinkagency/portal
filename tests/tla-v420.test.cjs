@@ -1,4 +1,5 @@
 "use strict";
+const expectedRelease=require("./release-version.cjs");
 const test=require("node:test");
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
@@ -89,8 +90,8 @@ test("V4.20: static asset and manifest versions match",()=>{
  const admin=read("events/admin.html");
  const version=JSON.parse(read("events/app-version.json")).appVersion;
  const manifest=JSON.parse(read("events/version.json"));
- assert.equal(version,"5.0.0-alpha.1");
+ assert.equal(version,expectedRelease);
  assert.equal(manifest.appVersion,version);
- assert.match(admin,/tla-v420-lifecycle\.css\?v=5\.0\.0-alpha\.1/);
- assert.match(admin,/tla-v420-lifecycle\.js\?v=5\.0\.0-alpha\.1/);
+ assert.ok(admin.includes('tla-v420-lifecycle.css?v='+expectedRelease+'"'));
+ assert.ok(admin.includes('tla-v420-lifecycle.js?v='+expectedRelease+'"'));
 });
