@@ -69,6 +69,8 @@ jobs:
         run: node tests/tla-v498-browser.cjs
       - name: V4.18 Android Chrome/Firefox/WebKit mobile and focus QA
         run: node tests/tla-v418-browser.cjs
+      - name: V4.19 mobile release, archive review and fee selector QA
+        run: node tests/tla-v419-browser.cjs
       - name: V4.10.0 mobile, banner and Super Admin capacity QA
         run: node tests/tla-v410-browser.cjs
       - name: V4.10.1 public registration accordion and responsive QA
@@ -85,6 +87,7 @@ jobs:
             test-results/v496*.png
             test-results/v417*.png
             test-results/v418*.png
+            test-results/v419*.png
             test-results/v497*.png
             test-results/v498*.png
             test-results/v499*.png
