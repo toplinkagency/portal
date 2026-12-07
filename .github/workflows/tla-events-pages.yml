@@ -41,6 +41,8 @@ jobs:
         run: node tools/build-events.cjs
       - name: Validate compiled HTML / resource hashes / rollback identifiers
         run: node --test tests/tla-v494-build.test.cjs
+      - name: Confirm public manifest and matching PWA assets
+        run: node tests/tla-v51-assets.cjs
       - name: Upload Pages artifact
         if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v4
@@ -55,8 +57,19 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     permissions:
+      contents: read
       pages: write
       id-token: write
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Verify the version and public assets served by Pages
+        env:
+          PAGES_URL: ${{ steps.deployment.outputs.page_url }}
+        run: node tests/tla-v51-assets.cjs "$PAGES_URL"

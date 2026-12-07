@@ -56,6 +56,7 @@ async function measure(browser,site,label){
    if(!run&&label==="before"){await shot(page,"before-mobile");await page.setViewportSize({width:1440,height:900});await shot(page,"before-desktop");}
    await context.close();
  }
+ console.log("PUBLIC_LAB_"+label.toUpperCase()+" "+JSON.stringify(samples));
  return samples;
 }
 async function fits(page,label){
@@ -202,7 +203,10 @@ async function installedApp(){
    assert.equal(manifest.errors.length,0);assert.equal(JSON.parse(manifest.data).display,"standalone");
    for(const icon of JSON.parse(manifest.data).icons){const res=await ctx.request.get(new URL(icon.src,manifest.url).href);assert.ok(res.ok());}
    const root=ctx.browser()?await ctx.browser().newBrowserCDPSession():session;
-   const manifestId=site.url;
+   const manifestId=new URL(JSON.parse(manifest.data).id,new URL(site.url).origin).href;
+   assert.equal(manifestId,site.url,"Installed identity must match the Pages repository path");
+   const installability=await session.send("Page.getInstallabilityErrors");
+   console.log("PWA installability",JSON.stringify(installability));
    await root.send("PWA.install",{manifestId,installUrlOrBundleUrl:manifestId});
    await root.send("PWA.getOsAppState",{manifestId});
    await root.send("PWA.changeAppUserSettings",{manifestId,displayMode:"standalone"});
