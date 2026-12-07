@@ -2,8 +2,8 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta name="tla-build-id" content="source-4.16.0">
-  <meta name="tla-app-version" content="4.16.0">
+  <meta name="tla-build-id" content="source-4.17.0">
+  <meta name="tla-app-version" content="4.17.0">
   <meta charset="UTF-8">
   <meta name="viewport"
         content="width=device-width, initial-scale=1">
@@ -370,6 +370,7 @@
   <link rel="stylesheet" href="./tla-v414-ux.css?v=4.16.0">
   <link rel="stylesheet" href="./tla-v415-admin-design.css?v=4.16.0">
   <link rel="stylesheet" href="./tla-v416-github.css?v=4.16.0">
+  <link rel="stylesheet" href="./tla-v417-notifications.css?v=4.17.0">
 </head>
 
 
@@ -678,17 +679,17 @@
   </details>
 </section>
 
-<!-- NOTIFICAÇÕES — apenas Super Administrador; sempre acima das contas. -->
+<!-- NOTIFICAÇÕES — perfil completo Super Admin, pendências autorizadas para Administradores. -->
 <details id="v496-notifications-panel"
   class="panel v47-top-section v496-notifications-panel" hidden>
   <summary>
     <span>Notificações</span>
     <span id="v496-notifications-badge" class="v496-alert-count" hidden
       aria-label="Notificações por ler"></span>
+    <span id="v496-notifications-zero" hidden>Sem novidades</span>
   </summary>
   <div class="v47-section-inner">
     <div class="v496-notification-tools">
-      <p class="muted">Conclusões e arquivos efetuados pelos administradores.</p>
       <div class="actions">
         <button id="v496-refresh-notifications" class="secondary" type="button">Atualizar</button>
         <button id="v496-mark-all-read" class="secondary" type="button" disabled>
@@ -698,6 +699,7 @@
     </div>
     <p id="v496-notification-status" class="muted" role="status">A carregar notificações...</p>
     <div id="v496-notification-list" class="v496-notification-list"></div>
+    <button id="v417-notifications-more" class="secondary" type="button" hidden>Ver mais</button>
   </div>
 </details>
 
@@ -1152,7 +1154,7 @@ function showAdmin(user, admin) {
   $("accounts-panel").open = false;
   $("archive-section").hidden = !isSuperAdmin;
   $("archive-section").open = false;
-  $("v496-notifications-panel").hidden = !isSuperAdmin;
+  $("v496-notifications-panel").hidden = false;
   $("v496-notifications-panel").open = false;
 
   $("login-panel").hidden = true;
@@ -2085,62 +2087,14 @@ async function refreshPendingSummary() {
   const {data,error}=await supabase.rpc("tla_v44_pending_summary");
   if (error || !Array.isArray(data)) {
     // A falta de ligação nunca deve impedir a lista de eventos de carregar.
-    notice.hidden=false;
-    notice.textContent="Não foi possível verificar as aprovações pendentes. Clique em Atualizar eventos.";
+    notice.hidden=true;
+    notice.replaceChildren();
     return;
   }
-  const total=data.reduce((sum,row)=>sum+Number(row.pending_count||0),0);
-  const reviewEvents=data.filter(row=>Number(row.pending_count)>0);
+  // Pendências aparecem apenas na central unificada, não duplicadas
+  // dentro da Gestão de eventos. Os indicadores por evento mantêm-se.
   notice.replaceChildren();
-  notice.hidden=total===0;
-  if(total>0){
-    const title=document.createElement("strong");
-    title.textContent="⏳ "+total+" "+(total===1?"inscrição por aprovar":"inscrições por aprovar");
-    notice.append(title);
-    for(const entry of reviewEvents){
-      const row=document.createElement("div");
-      row.className="v498-review-row";
-      const label=document.createElement("span");
-      const count=Number(entry.pending_count)||0;
-      label.textContent=entry.event_name+" · "+count+" "+
-        (count===1?"inscrição por aprovar":"inscrições por aprovar");
-      const action=document.createElement("button");
-      action.type="button";
-      action.className="secondary";
-      action.textContent="Rever inscrições";
-      action.setAttribute("aria-label","Rever inscrições pendentes de "+entry.event_name);
-      action.addEventListener("click",()=>{
-        const card=[...$("admin-events").querySelectorAll(".event-card[data-event-id]")]
-          .find(item=>item.dataset.eventId===String(entry.event_id));
-        if(!card){
-          notice.textContent="Não foi possível encontrar o evento. Atualize a gestão de eventos.";
-          return;
-        }
-        if(card.dataset.v481Collapsed==="true")
-          card.querySelector(".v481-event-toggle")?.click();
-        const show=card.querySelector(".v481-participants-button");
-        if(show&&show.textContent.includes("Ver participantes"))show.click();
-        const selectPending=()=>{
-          const filter=card.querySelector('.participant-toolbar select[aria-label="Filtrar por estado"]');
-          if(!filter)return false;
-          filter.value="pending";
-          filter.dispatchEvent(new Event("change",{bubbles:true}));
-          filter.scrollIntoView({block:"center",behavior:"auto"});
-          filter.focus({preventScroll:true});
-          return true;
-        };
-        if(selectPending())return;
-        const watcher=new MutationObserver(()=>{
-          if(selectPending())watcher.disconnect();
-        });
-        watcher.observe(card,{subtree:true,childList:true});
-        window.setTimeout(()=>watcher.disconnect(),10000);
-        show?.scrollIntoView({block:"center",behavior:"auto"});
-      });
-      row.append(label,action);
-      notice.append(row);
-    }
-  }
+  notice.hidden=true;
 
   const counts=new Map(data.map(row=>[String(row.event_id),Number(row.pending_count)||0]));
   for(const card of $("admin-events").querySelectorAll(".event-card[data-event-id]")) {
@@ -3801,7 +3755,7 @@ initialize();
 <script src="./tla-v47-admin.js?v=4.16.0" defer></script>
 <script src="./tla-v49-admin.js?v=4.16.0" defer></script>
 <script src="./tla-v495-select.js?v=4.16.0" defer></script>
-<script src="./tla-v496-notifications.js?v=4.16.0" defer></script>
+<script src="./tla-v496-notifications.js?v=4.17.0" defer></script>
 <script src="./tla-v497-admin-ui.js?v=4.16.0" defer></script>
 <script src="./tla-v497-admin-sync.js?v=4.16.0" defer></script>
 <script src="./tla-v498-layout.js?v=4.16.0" defer></script>
@@ -3810,7 +3764,7 @@ initialize();
 <script src="./tla-v411-recovery.js?v=4.16.0" defer></script>
 <script src="./tla-v414-admin-views.js?v=4.16.0" defer></script>
 <script src="./tla-v494-update.js?v=4.16.0" defer></script>
-<script src="./tla-v415-admin-design.js?v=4.16.0" defer></script>
+<script src="./tla-v415-admin-design.js?v=4.17.0" defer></script>
 <script src="./tla-v416-github.js?v=4.16.0" defer></script>
 </body>
 </html>
