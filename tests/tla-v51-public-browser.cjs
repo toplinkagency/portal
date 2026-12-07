@@ -95,8 +95,14 @@ async function testEngine(engine,name){
        }
        if(view==="calendar"){
          assert.ok(await page.locator('.month-days .has-event .day-events').count()>0);
-         const fills=await page.locator(".month-days").evaluate(grid=>["button.has-event","button:not(.has-event)"].map(sel=>getComputedStyle(grid.querySelector(sel)).backgroundColor));
-         assert.notEqual(fills[0],fills[1],"An event must highlight the whole day cell");
+         // Group schedules can redraw the calendar while the catalog is open.
+         await page.waitForFunction(()=>{
+           const grid=document.querySelector("#event-calendar .month-days");
+           const marked=grid?.querySelector("button.has-event"),ordinary=grid?.querySelector("button:not(.has-event)");
+           if(!marked?.getClientRects().length || !ordinary?.getClientRects().length)return false;
+           const filled=getComputedStyle(marked).backgroundColor,plain=getComputedStyle(ordinary).backgroundColor;
+           return Boolean(filled && plain && filled!=="rgba(0, 0, 0, 0)" && filled!==plain);
+         },null,{timeout:7500});
          await page.locator('[data-day="'+day+'"]').click();
          await page.locator(".agenda-event").first().waitFor();
          await page.getByRole("button",{name:"Próximo mês"}).click();
