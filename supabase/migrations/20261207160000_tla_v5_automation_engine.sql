@@ -1,4 +1,5 @@
 BEGIN;
+SET LOCAL lock_timeout='3s';
 CREATE TABLE tla_automation.operations (
  id uuid PRIMARY KEY, event_id uuid NOT NULL REFERENCES public.events ON DELETE CASCADE,
  kind text NOT NULL CHECK(kind IN ('publish','open','close','release')),
@@ -437,7 +438,6 @@ CREATE FUNCTION tla_automation.is_full(p_event uuid) RETURNS boolean LANGUAGE sq
  LEFT JOIN public.registrations reg ON reg.slot_id=s.id AND reg.status IN ('pending','confirmed')
  WHERE r.event_id=p_event AND s.position<=r.capacity
 $$;
-INSERT INTO tla_automation.occupancy SELECT id,tla_automation.is_full(id) FROM public.events WHERE archived_at IS NULL;
 CREATE FUNCTION tla_automation.check_full() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE ev uuid; old_full boolean; new_full boolean;
 BEGIN
@@ -454,6 +454,9 @@ BEGIN
 END $$;
 CREATE CONSTRAINT TRIGGER tla_v5_registration_full AFTER INSERT OR UPDATE OF status,slot_id OR DELETE ON public.registrations
  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION tla_automation.check_full();
+-- CREATE TRIGGER now holds the write-conflicting table lock. This snapshot
+-- includes signups committed before installation; later ones use the trigger.
+INSERT INTO tla_automation.occupancy SELECT id,tla_automation.is_full(id) FROM public.events WHERE archived_at IS NULL;
 
 CREATE FUNCTION tla_automation.manual_change() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE ev uuid; item record; target text; why text;
