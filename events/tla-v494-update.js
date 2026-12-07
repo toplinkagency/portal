@@ -161,7 +161,7 @@
      const apply=document.createElement("button");
      apply.type="button";apply.textContent="Atualizar agora";
      apply.addEventListener("click",async()=>{
-       if(unsafe()&&!confirm("Existem alterações não guardadas ou uma operação em curso. "+
+       if(unsafe()&&!confirm("Há alterações que ainda não foram salvas ou uma operação em andamento. "+
          "Quer atualizar mesmo assim? Os dados introduzidos podem perder-se."))return;
        if(!available)return;
        apply.disabled=true;

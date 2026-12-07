@@ -154,7 +154,7 @@
     const security=el("div",undefined,"v47-waitlist-security");
     security.append(el("strong","Verificação de segurança"));
     const widgetContainer=el("div");widgetContainer.id="v47-waitlist-widget";
-    const status=el("p","A verificação de segurança inicia quando começar a preencher o formulário.");
+    const status=el("p","A verificação de segurança começa quando você preenche o formulário.");
     status.id="v47-waitlist-message";status.setAttribute("role","status");
     const retry=el("button","Tentar verificação novamente");
     retry.id="v47-waitlist-retry";retry.type="button";retry.className="secondary";
@@ -173,7 +173,7 @@
     details.addEventListener("toggle",()=>{
       if(!details.open){
         destroyWidget();
-        message("A verificação de segurança inicia quando começar a preencher o formulário.");
+        message("A verificação de segurança começa quando você preenche o formulário.");
       }
     });
     form.addEventListener("focusin",event=>{

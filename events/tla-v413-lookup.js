@@ -262,7 +262,7 @@ async function submit(event){
    status(type==="RATE_LIMITED"
      ?"Limite de consultas atingido. Aguarde alguns minutos antes de tentar novamente."
      :type==="EVENT_UNAVAILABLE"
-      ?"Este evento já não está disponível para consulta pública."
+      ?"Este evento não está mais disponível para consulta pública."
      :type==="CHALLENGE_FAILED"
       ?"Verificação de segurança rejeitada. Faça uma nova verificação e tente novamente."
      :type==="TEMPORARY_FAILURE"

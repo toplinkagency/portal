@@ -1865,7 +1865,7 @@ confirmButton.style.cursor = currentEvent?.registration_enabled ? "pointer" : "n
         } else if (error.includes("vagas")) {
           message = "A vaga já foi ocupada. Escolha outro grupo disponível.";
         } else {
-          message = "Este grupo já não aceita inscrições.";
+          message = "Este grupo não aceita mais inscrições.";
         }
 
       } else if (status === 403) {

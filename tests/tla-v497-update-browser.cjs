@@ -61,7 +61,7 @@ async function harness(browser,options={}){
     watcher:!!window.TLA_APP_UPDATES,
     url:location.href
   }));
-  assert.match(diag.text||"",/A aguardar publicação completa|A verificar disponibilidade/,
+  assert.match(diag.text||"",/Aguardando a conclusão da publicação|Verificando a disponibilidade da página/,
     "Initial deployment preflight not detected: "+JSON.stringify({diag,records:a.records}));
   assert.equal(a.records.includes("navigation"),false);
   a.setReady(true);
@@ -74,7 +74,7 @@ async function harness(browser,options={}){
   const b=await harness(browser,{form:true,manifest:"sha-old-build-33",ready:true});
   await b.page.addScriptTag({url:BASE+"/tla-v494-update.js"});
   await b.page.waitForFunction(()=>
-    document.querySelector("#tla-update-status")?.textContent.includes("atualizada"));
+    document.querySelector("#tla-update-status")?.textContent==="O portal está atualizado.");
   await b.page.locator("#entry").fill("Texto que não pode desaparecer");
   b.setManifest(NEW);
   await b.page.evaluate(()=>window.TLA_APP_UPDATES.check());
@@ -101,7 +101,7 @@ async function harness(browser,options={}){
   const d=await harness(browser,{form:true,manifest:"sha-old-build-33"});
   await d.page.addScriptTag({url:BASE+"/tla-v494-update.js"});
   await d.page.waitForFunction(()=>
-    document.querySelector("#tla-update-status")?.textContent.includes("atualizada"));
+    document.querySelector("#tla-update-status")?.textContent==="O portal está atualizado.");
   await d.page.locator("#entry").focus();
   assert.equal(await d.page.evaluate(()=>window.TLA_APP_UPDATES.isDirty()),false,
     "Input focus without changes must not block automatic updates");
@@ -114,7 +114,7 @@ async function harness(browser,options={}){
   const e=await harness(browser,{build:"source-4.9.9",manifest:"source-4.9.9"});
   await e.page.addScriptTag({url:BASE+"/tla-v494-update.js"});
   await e.page.waitForFunction(()=>
-    document.querySelector("#tla-update-status")?.textContent.includes("atualizada"));
+    document.querySelector("#tla-update-status")?.textContent==="O portal está atualizado.");
   assert.equal(e.records.includes("navigation"),false);
   assert.equal(await e.page.locator("#tla-update-header #tla-update-check").count(),1);
   assert.equal(await e.page.locator("#v47-account-tools #tla-update-check").count(),0);
