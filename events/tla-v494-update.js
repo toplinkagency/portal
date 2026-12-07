@@ -22,7 +22,7 @@
  let refreshing=false;
  const dirtyForms=new WeakMap();
  const submittingUntil=new WeakMap();
- let status="A aplicação está atualizada.";
+ let status="O portal está atualizado.";
  let manualFeedbackUntil=0;
  let manualFeedbackTimer=null;
  function visible(form){
@@ -91,8 +91,8 @@
    const node=document.getElementById("tla-update-status");
    if(!node)return;
    node.textContent=value;
-   const quiet=value==="A aplicação está atualizada." ||
-     value==="A verificar atualizações...";
+   const quiet=value==="O portal está atualizado." ||
+     value==="Verificando atualizações...";
    node.hidden=quiet&&Date.now()>manualFeedbackUntil;
    if(manualFeedbackTimer){clearTimeout(manualFeedbackTimer);manualFeedbackTimer=null;}
    if(quiet&&!node.hidden){
@@ -135,11 +135,11 @@
    if(refreshing)return;
    if(!force&&unsafe()){showPrompt();return;}
    if(guardMatches(next.buildId)&&!force){
-     setStatus("Nova versão disponível. O navegador ainda pode estar a atualizar os recursos.");
+     setStatus("Nova versão disponível. O navegador ainda pode estar atualizando os arquivos.");
      showPrompt();return;
    }
    refreshing=true;
-   setStatus("A atualizar...");
+   setStatus("Atualizando...");
    try{
      sessionStorage.setItem(lastGuardKey,
        JSON.stringify({id:next.buildId,when:Date.now()}));
@@ -167,7 +167,7 @@
        apply.disabled=true;
        try{
          if(!await verifyHtml(available)){
-           setStatus("A publicação ainda está a concluir. Volte a verificar a atualização.");
+           setStatus("A publicação ainda está em andamento. Verifique a atualização novamente.");
            return;
          }
          deferred=false;
@@ -195,11 +195,11 @@
    if(guardMatches(available.buildId)){showPrompt();return;}
    try{
      if(!await verifyHtml(available)){
-       setStatus("Nova versão detetada. A aguardar publicação completa.");
+       setStatus("Nova versão detectada. Aguardando a conclusão da publicação.");
        return;
      }
    }catch{
-     setStatus("Nova versão detetada. A verificar disponibilidade da página.");
+     setStatus("Nova versão detectada. Verificando a disponibilidade da página.");
      return;
    }
    if(!available||unsafe()||deferred)return;
@@ -208,7 +208,7 @@
  async function check(force=false){
    if(checking)return checking;
    if(!force&&document.hidden)return null;
-   setStatus("A verificar atualizações...");
+   setStatus("Verificando atualizações...");
    checking=(async()=>{
      try{
        const nonce=Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
@@ -216,7 +216,7 @@
          method:"GET",cache:"no-store",
          headers:{"Accept":"application/json"}
        });
-       if(!response.ok)throw Error("Ficheiro de versão indisponível");
+       if(!response.ok)throw Error("Arquivo de versão indisponível");
        lastCheckedAt=Date.now();
        const next=await response.json();
        if(!next||typeof next.buildId!=="string"||
@@ -231,7 +231,7 @@
        }else{
          available=null;
          deferred=false;
-         setStatus("A aplicação está atualizada.");
+         setStatus("O portal está atualizado.");
          document.getElementById("tla-update-prompt")?.setAttribute("hidden","");
        }
        return next;

@@ -46,7 +46,7 @@ const clone=x=>JSON.parse(JSON.stringify(x));
   await card.waitFor({state:"visible"});
   await page.waitForFunction(()=>document.querySelector("#v411-registration-status")?.textContent==="Inscrições abertas");
   assert.equal(await page.locator("#v411-registration-body").isHidden(),true);
-  assert.equal(await page.locator("#v411-registration-open").textContent(),"Quero inscrever agora!");
+  assert.equal(await page.locator("#v411-registration-open").textContent(),"Quero me inscrever");
   assert.equal(await page.locator("#v411-registration-open").isEnabled(),true);
   assert.equal(await page.locator("#registration-name").isVisible(),false);
   assert.equal(await page.locator("#v47-waitlist-section").isVisible(),true);
@@ -92,10 +92,10 @@ const clone=x=>JSON.parse(JSON.stringify(x));
   await page.locator("#v411-registration-close").click();
   assert.equal(await page.locator("#v411-registration-open").isDisabled(),true);
   for(const [changes,title] of [
-   [{status:"draft"},"Inscrições por abrir"],
+   [{status:"draft"},"Inscrições em breve"],
    [{status:"paused"},"Inscrições suspensas"],
    [{status:"closed"},"Inscrições encerradas"],
-   [{registration_enabled:false},"Inscrições por abrir"]
+   [{registration_enabled:false},"Inscrições em breve"]
   ]){
    await page.evaluate(e=>window.renderEvent(e),{...clone(OPEN),...changes});
    assert.equal(await page.locator("#v411-registration-status").textContent(),title);

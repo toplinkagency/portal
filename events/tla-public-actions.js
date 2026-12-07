@@ -67,7 +67,7 @@ function network(ok){
   fresh=Boolean(ok&&navigator.onLine);document.body.classList.toggle("public-stale",!fresh);
   if(!fresh)$("catalog-skeleton").hidden=true;
   const msg=$("public-network");msg.hidden=fresh;
-  msg.textContent=fresh?"":"Não foi possível atualizar as vagas. Verifique a ligação à internet e tente novamente.";
+  msg.textContent=fresh?"":"Não foi possível atualizar as vagas. Verifique a conexão com a internet e tente novamente.";
   const filter=$("event-filters").querySelector('[data-filter="open"]');if(filter){if(!fresh&&filter.getAttribute("aria-pressed")==="true")$("event-filters").querySelector('[data-filter="all"]').click();filter.disabled=!fresh;}
   syncDock();
 }
@@ -126,13 +126,13 @@ function saveCalendar(number,start,end){
   setTimeout(()=>URL.revokeObjectURL(handle),30000);if(dialog.open)dialog.close();
 }
 function confirmedCalendar(wrapper,number,start){
-  if(active&&Number.isFinite(Date.parse(start)))wrapper.append(button("Guardar horário confirmado",()=>saveCalendar(number,start),"calendar-days"));
+  if(active&&Number.isFinite(Date.parse(start)))wrapper.append(button("Salvar horário confirmado",()=>saveCalendar(number,start),"calendar-days"));
 }
 $("event-ics").addEventListener("click",()=>{
   if(!active)return;
-  const body=openDialog("Guardar no calendário"),rounds=(active.rounds||[]).filter(r=>Number.isFinite(Date.parse(r.start_time)));
-  if(!rounds.length){if(Number.isFinite(Date.parse(active.start_time)))body.append(button("Guardar horário do evento",()=>saveCalendar(null,active.start_time,active.end_time)));else body.append(el("p","O organizador ainda não publicou um horário."));return;}
-  body.append(el("p","Escolha o grupo que pretende guardar. Horários de Brasília."));
+  const body=openDialog("Salvar no calendário"),rounds=(active.rounds||[]).filter(r=>Number.isFinite(Date.parse(r.start_time)));
+  if(!rounds.length){if(Number.isFinite(Date.parse(active.start_time)))body.append(button("Salvar horário do evento",()=>saveCalendar(null,active.start_time,active.end_time)));else body.append(el("p","O organizador ainda não publicou um horário."));return;}
+  body.append(el("p","Escolha o grupo que deseja salvar. Horários de Brasília."));
   for(const round of rounds)body.append(button("Grupo "+round.number+" · "+official.format(new Date(round.start_time)),()=>saveCalendar(round.number,round.start_time,round.end_time),"clock"));
 });
 async function copyEvent(url){
@@ -155,7 +155,12 @@ window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();pro
 window.addEventListener("appinstalled",()=>{prompt=null;installState();});
 $("install-app").addEventListener("click",async()=>{
   if(prompt){const next=prompt;prompt=null;try{await next.prompt();await next.userChoice;}finally{installState();}}
-  else if(apple){const body=openDialog("Instalar TLA Events");body.append(el("p","No menu de partilha do navegador, escolha Adicionar ao ecrã principal e confirme em Adicionar."));}
+  else if(apple){const body=openDialog("Adicionar à Tela de Início");
+    const steps=el("ol",undefined,"install-steps");
+    for(const instruction of ["No Safari, toque em Compartilhar. Se o botão estiver oculto, abra o menu Mais e toque em Compartilhar.","Toque em Adicionar à Tela de Início. Se necessário, role a lista de ações.","Se aparecer a opção Abrir como App da Web, ative-a. Toque em Adicionar."]){
+      steps.append(el("li",instruction));
+    }
+    body.append(steps);}
 });
 installState();network(navigator.onLine);
 window.TLAPublicActions=Object.freeze({showEvent,network,protectUpdates,confirmedCalendar,prizesOpen:id=>prizeEvent===id&&prizeExpanded,savePrizes:(id,value)=>{prizeEvent=id;prizeExpanded=value;}});

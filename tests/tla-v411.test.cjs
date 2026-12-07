@@ -30,7 +30,7 @@ test("V4.21.0: original form and final confirmation remain inside disclosure",()
  const end=html.indexOf("<!-- /v411-registration-body -->");
  assert.ok(start>0&&start<form&&form<confirm&&confirm<success&&success<end);
  assert.ok(html.includes('id="v411-registration-open"'));
- assert.ok(html.includes("Quero inscrever agora!"));
+ assert.ok(html.includes("Quero me inscrever"));
  assert.ok(html.includes("Recolher formulário"));
  assert.ok(html.includes('available===1 ? " vaga livre" : " vagas livres"'));
  assert.ok(!html.includes("vaga(s) livres"));

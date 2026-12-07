@@ -62,7 +62,7 @@ test("V4.9.3: catalog distinguishes registration status from event lifecycle",()
  assert.match(sql,/'registration_enabled', x\.registration_enabled/);
  assert.match(page,/event\.registration_enabled===true/);
  assert.match(page,/Inscrições abertas/);
- assert.match(page,/Inscrições por abrir/);
+ assert.match(page,/Inscrições em breve/);
  assert.match(page,/Lista de espera aberta/);
  assert.doesNotMatch(page,/state\.textContent\s*=\s*event\.status === "open"\s*\?\s*"Evento aberto"/);
 });

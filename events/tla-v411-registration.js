@@ -15,14 +15,14 @@ function availability(event){
    Number(category.available)>0);
  const totalOpen=slots.reduce((count,{category})=>count+Math.max(0,Number(category.available)||0),0);
  const allowed=event?.status==="open"&&event.registration_enabled===true&&eligible;
- if(allowed)return {allowed:true,label:"Inscrições abertas",message:"Escolha o grupo e confirme a sua participação.",tone:"open"};
- if(event?.status==="paused")return {allowed:false,label:"Inscrições suspensas",message:"O evento está temporariamente suspenso. Não é possível efetuar novas inscrições.",tone:"closed"};
+ if(allowed)return {allowed:true,label:"Inscrições abertas",message:"Escolha o grupo e confirme sua participação.",tone:"open"};
+ if(event?.status==="paused")return {allowed:false,label:"Inscrições suspensas",message:"O evento está temporariamente suspenso. Não é possível fazer novas inscrições.",tone:"closed"};
  if(event?.status==="closed"||event?.status==="completed")return {allowed:false,label:"Inscrições encerradas",message:"Este evento não aceita novas inscrições.",tone:"closed"};
  if(event?.status!=="open"||event.registration_enabled!==true)
-   return {allowed:false,label:"Inscrições por abrir",message:"As inscrições ainda não estão disponíveis.",tone:"closed"};
+   return {allowed:false,label:"Inscrições em breve",message:"As inscrições ainda não estão disponíveis.",tone:"closed"};
  if(totalOpen===0)
    return {allowed:false,label:"Evento lotado",
-     message:event.waitlist_enabled===true?"Todas as vagas estão ocupadas. A Lista de espera encontra-se disponível acima.":"Todas as vagas estão ocupadas.",tone:"full"};
+     message:event.waitlist_enabled===true?"Todas as vagas estão ocupadas. A lista de espera está disponível acima.":"Todas as vagas estão ocupadas.",tone:"full"};
  return {allowed:false,label:"Grupos indisponíveis",message:"As vagas existem, mas as categorias ou os grupos ainda não estão abertos.",tone:"closed"};
 }
 function capture(event){
@@ -81,7 +81,7 @@ function render(event,snapshot){
  const protectedStep=done||confirming;
  opener.hidden=expanded||protectedStep;
  opener.disabled=!current.allowed;
- opener.textContent=current.allowed?"Quero inscrever agora!":current.label;
+ opener.textContent=current.allowed?"Quero me inscrever":current.label;
  opener.setAttribute("aria-expanded",String(expanded||protectedStep));
  closer.hidden=!expanded||protectedStep;
  closer.setAttribute("aria-expanded",String(expanded));
@@ -93,8 +93,8 @@ function render(event,snapshot){
  change.hidden=!(justClosed||invalidSelection);
  if(!change.hidden)
    change.textContent=justClosed?
-     "A disponibilidade mudou durante a sua inscrição. Os dados foram mantidos, mas não é possível prosseguir enquanto as inscrições estiverem indisponíveis.":
-     "O grupo escolhido deixou de estar disponível. Os restantes dados foram mantidos; selecione outro grupo.";
+     "A disponibilidade mudou durante sua inscrição. Os dados foram mantidos, mas não é possível prosseguir enquanto as inscrições estiverem indisponíveis.":
+     "O grupo escolhido ficou indisponível. Seus dados foram mantidos. Selecione outro grupo.";
  if(firstRender)change.hidden=true;
  previousAvailable=current.allowed;
  // A receipt must remain visible after its last remaining slot is occupied.

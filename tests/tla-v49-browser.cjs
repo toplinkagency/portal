@@ -146,7 +146,7 @@ async function testPublic(browser){
  assert.equal(await page.locator(".v493-showcase-play").count(),0);
  assert.match(await page.locator(".v493-showcase-link").getAttribute("href"),/slug=tla-v49-demo/);
  assert.equal(await page.locator(".catalog-card").first().locator(".badge").textContent(),"Inscrições abertas");
- assert.equal(await page.locator(".catalog-card").nth(1).locator(".badge").textContent(),"Inscrições por abrir");
+ assert.equal(await page.locator(".catalog-card").nth(1).locator(".badge").textContent(),"Inscrições em breve");
  assert.equal(await page.locator(".catalog-card").nth(2).locator(".v493-catalog-placeholder").count(),1);
  assert.equal(await page.locator(".catalog-card").first().locator(".catalog-date").textContent().then(s=>s.includes("Data:")),false);
  await page.waitForFunction(()=>

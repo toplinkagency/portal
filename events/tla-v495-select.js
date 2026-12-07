@@ -68,7 +68,7 @@
     const head=el("div","tla-choice-header");
     heading=el("h2","tla-choice-title","Escolha um grupo");
     heading.id="tla-choice-title";
-    hint=el("p","tla-choice-hint","Selecione uma opção. As vagas são confirmadas ao submeter.");
+    hint=el("p","tla-choice-hint","Selecione uma opção. As vagas são confirmadas ao enviar.");
     head.append(heading,hint);
     list=el("div","tla-choice-list");
     list.id="tla-choice-options";
@@ -209,7 +209,7 @@
     heading.textContent=labelOf(instance.select);
     hint.textContent=instance.select.id==="ev-fee-select"
       ?"A taxa será aplicada ao criar o evento."
-      :"Selecione uma opção. As vagas são confirmadas ao submeter.";
+      :"Selecione uma opção. As vagas são confirmadas ao enviar.";
     dialog.showModal();
     renderOptions(instance);
     list.focus({preventScroll:true});

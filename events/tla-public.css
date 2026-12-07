@@ -71,7 +71,7 @@ body.tla-public {
 .month-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:12px 0}
 .month-days .weekday{text-align:center;color:var(--muted);font-size:.8rem}
 .month-days button{min-width:0;min-height:40px;padding:4px;position:relative}
-.month-days .has-event::after{content:"";position:absolute;bottom:3px;width:5px;height:5px;background:var(--green);border-radius:50%}
+
 .month-days [aria-current=date]{border-bottom-color:var(--gold)}
 .agenda-day{border-top:1px solid var(--border);padding-top:12px}
 .agenda-event,.dialog-choice{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 4px;color:var(--text);overflow-wrap:anywhere}
@@ -184,3 +184,24 @@ body.tla-public .mobile-dock>:is(button,a){background:transparent!important;colo
 body.tla-public .mobile-dock>[aria-current]{color:var(--gold)!important}
 html.public-catalog-route body.tla-public .hero.v493-hero{padding-inline:clamp(16px,3vw,32px)!important}
 @media(max-width:720px){html.public-catalog-route body.tla-public .hero.v493-hero{padding-inline:12px!important}}
+
+/* Event days keep their fill when selected. The count also identifies them without color. */
+body.tla-public #event-calendar .month-days button.has-event{display:flex;flex-direction:column;justify-content:center;gap:0;background:#18473e!important;border-color:#509d88!important;color:#e5fff5!important}
+body.tla-public #event-calendar .month-days button[aria-pressed=true]{outline:2px solid var(--gold);outline-offset:-2px}
+.month-days .day-events{font:600 .66rem/1.2 system-ui;color:#b5eddb;white-space:nowrap}
+.install-steps{padding-inline-start:1.5rem;line-height:1.5}.install-steps li+li{margin-top:8px}
+body.tla-public #catalog[data-view=list] .catalog-date{white-space:nowrap;overflow-wrap:normal;justify-content:center;gap:3px;padding:3px 2px;font-size:.74rem;line-height:1.25}
+@media(max-width:720px){
+ body.tla-public .topbar-inner:has(#install-app:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;min-height:48px}
+ body.tla-public .topbar-inner:has(#install-app:not([hidden])) .header-label{display:none}
+ body.tla-public .topbar-inner:has(#install-app:not([hidden])) .tla-brand{min-width:0;gap:5px}
+ body.tla-public .topbar-inner:has(#install-app:not([hidden])) .tla-logo-window{flex-shrink:1;min-width:0}
+ body.tla-public #install-app{width:auto;margin:0;white-space:nowrap;font-size:.78rem;padding:6px 9px;min-height:40px}
+ body.tla-public #catalog[data-view=list] .catalog-card{grid-template-columns:clamp(80px,23vw,100px) minmax(0,1fr);align-content:start;row-gap:3px;padding:8px!important}
+ body.tla-public #catalog[data-view=list] .catalog-card h3{min-height:0!important;align-self:start;margin:0}
+ body.tla-public #catalog[data-view=list] .catalog-action{min-height:24px;justify-self:start}
+ body.tla-public #catalog .discovery{margin-bottom:12px;gap:7px}
+ body.tla-public #catalog .section-heading{margin-bottom:8px}
+ body.tla-public #event-calendar{padding:9px}
+ body.tla-public .month-days{gap:2px}.month-days .day-events{font-size:clamp(7px,2.2vw,10px)}
+}

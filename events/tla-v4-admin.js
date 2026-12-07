@@ -4,8 +4,8 @@
  */
 (() => {
   "use strict";
-  const list = document.getElementById("admin-events");
-  if (!list) return;
+  const lists = ["admin-events","archive-events"].map(id=>document.getElementById(id)).filter(Boolean);
+  if (!lists.length) return;
   const supabase = () => window.tlaV4Supabase;
   const el = (tag, text, cls = "") => {
     const node = document.createElement(tag);
@@ -45,12 +45,12 @@
     if (!eventId) return;
     card.dataset.v4Mounted = "1";
     const details = el("details");
-    details.style.cssText = "margin:18px 0;border:1px solid #30405b;border-radius:12px;padding:14px;";
+    details.className="v52-event-audit";
     details.append(el("summary", "Configuração · Auditoria avançada"));
     const area = el("div");
     area.style.cssText = "display:grid;gap:14px;padding-top:14px;";
     details.append(area);
-    card.append(details);
+    card.insertBefore(details,card.querySelector(":scope > .v420-lifecycle-actions"));
     details.addEventListener("toggle", () => { if (details.open) render(); });
 
     async function render() {
@@ -180,7 +180,7 @@
         area.append(edit);
       }
 
-      if (document.getElementById("admin-role")?.textContent === "Super Administrador") {
+      if (!config.archived && config.status !== "completed" && document.getElementById("admin-role")?.textContent === "Super Administrador") {
         const section = el("details");
         section.append(el("summary", "Autorizações dos organizadores"));
         const contents = el("div");
@@ -253,14 +253,15 @@
   let scheduled = false;
   function decorate() {
     scheduled = false;
-    for (const card of list.querySelectorAll(".event-card[data-event-id]")) {
-      mount(card);
+    for (const list of lists) {
+      for (const card of list.querySelectorAll(".event-card[data-event-id]")) mount(card);
     }
   }
-  new MutationObserver(() => {
+  const observer = new MutationObserver(() => {
     if (scheduled) return;
     scheduled = true;
     queueMicrotask(decorate);
-  }).observe(list, { childList: true });
+  });
+  for(const list of lists)observer.observe(list,{childList:true});
   decorate();
 })();

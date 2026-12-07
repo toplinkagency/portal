@@ -62,7 +62,7 @@ function drawCalendar(events){
   last.setUTCMonth(last.getUTCMonth()+1,0);
   const title=el("h3",monthFormatter.format(first));
   const controls=el("div",undefined,"month-tools");
-  for(const [label,action,glyph] of [["Mês anterior",()=>moveMonth(-1),"left"],["Mês atual",()=>selectDay(day(new Date()))],["Mês seguinte",()=>moveMonth(1),"right"]]){
+  for(const [label,action,glyph] of [["Mês anterior",()=>moveMonth(-1),"left"],["Mês atual",()=>selectDay(day(new Date()))],["Próximo mês",()=>moveMonth(1),"right"]]){
     const b=button(label,action,glyph);
     if(glyph){b.setAttribute("aria-label",label);b.replaceChildren(icon(glyph));}
     controls.append(b);
@@ -79,9 +79,14 @@ function drawCalendar(events){
   for(let i=1;i<=last.getUTCDate();i++){
     const key=month+"-"+String(i).padStart(2,"0"),num=dates.get(key)?.length||0;
     const b=button(String(i),()=>selectDay(key));b.dataset.day=key;
-    b.setAttribute("aria-label",longDate.format(dateFor(key))+" · "+num+" evento(s)");
+    b.setAttribute("aria-label",longDate.format(dateFor(key))+" · "+num+(num===1?" evento":" eventos"));
     b.setAttribute("aria-pressed",String(key===selected));
-    if(num)b.classList.add("has-event");if(key===day(new Date()))b.setAttribute("aria-current","date");
+    if(num){
+      b.classList.add("has-event");
+      const count=el("small",num+(num===1?" evento":" eventos"),"day-events");
+      count.setAttribute("aria-hidden","true");b.append(count);
+    }
+    if(key===day(new Date()))b.setAttribute("aria-current","date");
     grid.append(b);
   }
   const result=el("div",undefined,"agenda-day");
