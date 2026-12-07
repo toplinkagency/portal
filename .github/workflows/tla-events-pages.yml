@@ -21,8 +21,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: "tla-events-pages"
-  cancel-in-progress: false
+  group: tla-events-pages-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
