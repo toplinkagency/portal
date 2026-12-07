@@ -15,6 +15,8 @@ const quiet=$("v496-notifications-zero");
 const markAll=$("v496-mark-all-read");
 const refreshButton=$("v496-refresh-notifications");
 const more=$("v417-notifications-more");
+const historyButton=$("v419-notifications-history");
+const clearButton=$("v419-notifications-clear");
 const api=()=>window.tlaV4Supabase;
 const node=(tag,cls="",value)=>{
   const el=document.createElement(tag);
@@ -30,7 +32,7 @@ const timestamp=value=>{
     .format(new Date(value));
 };
 let role=null,epoch=0,request=null,actionBusy=false;
-let firstResult=false,pageSize=10,lastData=null;
+let firstResult=false,pageSize=10,lastData=null,historyOpen=false;
 const active=()=>role!==null&&!panel.hidden&&!$("admin-panel")?.hidden&&
   $("admin-role")?.textContent?.trim()===(role==="super"?"Super Administrador":"Administrador");
 const isDurable=n=>n.kind==="event_archived"||n.kind==="event_completed"||
@@ -80,17 +82,27 @@ function updateButtons(data){
   if(quiet)quiet.hidden=unread>0;
   panel.classList.toggle("v496-has-unread",unread>0);
   const markable=role==="super"&&data.durable_unread>0;
+  const readCount=role==="super"?data.items.filter(n=>isDurable(n)&&Boolean(n.read_at)).length:0;
+  if(historyButton){
+    historyButton.hidden=readCount===0;
+    historyButton.textContent="Histórico ("+readCount+")";
+    historyButton.setAttribute("aria-pressed",String(historyOpen));
+  }
+  if(clearButton){
+    clearButton.hidden=readCount===0;
+    clearButton.disabled=readCount===0||actionBusy;
+  }
   markAll.hidden=!markable;
   markAll.disabled=!markable||actionBusy;
   refreshButton.disabled=Boolean(request)||actionBusy;
 }
-function empty(){
+function empty(hasHistory=false){
   const item=node("div","v417-notifications-empty");
   const symbol=icon("bell-off");
   if(symbol)item.append(symbol);
   const copy=node("div","v417-empty-copy");
-  copy.append(node("strong","","Sem notificações"),
-    node("span","","Não existem novidades de momento."));
+  copy.append(node("strong","",hasHistory?"Tudo em dia":"Sem notificações"),
+    node("span","",hasHistory?"Não existem notificações por ler.":"Não existem novidades de momento."));
   item.append(copy);
   list.append(item);
 }
@@ -144,10 +156,14 @@ function paint(){
   }
   if(!lastData||!active())return;
   updateButtons(lastData);
-  const items=lastData.items;
+  // Read receipts leave the active inbox immediately, but the history remains
+  // accessible until Super Admin explicitly clears it on the server.
+  const history=role==="super"?lastData.items.filter(n=>isDurable(n)&&Boolean(n.read_at)):[];
+  const items=lastData.items.filter(n=>n.kind==="pending_review"||!n.read_at)
+    .concat(historyOpen?history:[]);
   list.replaceChildren();
   if(!items.length){
-    if(!lastData.partial)empty();
+    if(!lastData.partial)empty(history.length>0);
   }else{
     for(const n of items.slice(0,pageSize))list.append(row(n));
   }
@@ -326,6 +342,30 @@ async function markRead(id=null){
     }
   }
 }
+async function clearRead(){
+  if(!active()||role!=="super"||actionBusy||request)return;
+  const readCount=lastData?.items.filter(n=>isDurable(n)&&Boolean(n.read_at)).length||0;
+  if(!readCount)return;
+  if(!window.confirm("Limpar as notificações já lidas? Os eventos e a auditoria serão preservados."))return;
+  actionBusy=true;
+  clearButton.disabled=true;
+  refreshButton.disabled=true;
+  try{
+    const response=await api().rpc("tla_v419_clear_read_notifications");
+    if(response.error||response.data?.success!==true)
+      throw response.error||new Error("Limpeza não confirmada.");
+    historyOpen=false;
+    await refresh();
+  }catch(error){
+    status.hidden=false;
+    status.classList.add("v417-notifications-error");
+    status.textContent="Não foi possível limpar as notificações lidas: "+
+      (error?.message||"Falha de comunicação.");
+  }finally{
+    actionBusy=false;
+    if(lastData)paint();
+  }
+}
 function show(isSuper){
   epoch++;
   role=isSuper===true?"super":"organizer";
@@ -335,10 +375,13 @@ function show(isSuper){
   lastData=null;
   request=null;
   pageSize=10;
+  historyOpen=false;
   list.replaceChildren();
   badge.hidden=true;
   if(quiet)quiet.hidden=true;
   markAll.hidden=true;
+  if(historyButton)historyButton.hidden=true;
+  if(clearButton)clearButton.hidden=true;
   more.hidden=true;
   status.hidden=false;
   status.textContent="A carregar notificações...";
@@ -350,6 +393,13 @@ more?.addEventListener("click",()=>{
   pageSize+=10;
   paint();
 });
+historyButton?.addEventListener("click",()=>{
+  if(role!=="super")return;
+  historyOpen=!historyOpen;
+  pageSize=10;
+  paint();
+});
+clearButton?.addEventListener("click",()=>void clearRead());
 document.addEventListener("visibilitychange",()=>{
   if(!document.hidden)void refresh();
 });

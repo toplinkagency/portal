@@ -29,7 +29,9 @@ const fixture=[
 '<summary>Notificações <span id="v496-notifications-badge" class="v496-alert-count" hidden></span><span id="v496-notifications-zero" hidden>Sem novidades</span></summary>',
 '<div class="v47-section-inner"><div class="v496-notification-tools"><div class="actions">',
 '<button id="v496-refresh-notifications" class="secondary">Atualizar</button>',
-'<button id="v496-mark-all-read" class="secondary">Marcar todas como lidas</button></div></div>',
+'<button id="v496-mark-all-read" class="secondary">Marcar todas como lidas</button>',
+'<button id="v419-notifications-history" hidden>Histórico</button>',
+'<button id="v419-notifications-clear" hidden>Limpar lidas</button></div></div>',
 '<p id="v496-notification-status" role="status"></p><div id="v496-notification-list"></div>',
 '<button id="v417-notifications-more" class="secondary" hidden>Ver mais</button>',
 '</div></details>',
@@ -80,6 +82,11 @@ function setup(){
    if(name==="tla_v496_notifications")return {data:{
     items:window.__notes.map(e=>({...e})),
     unread_count:window.__notes.filter(e=>!e.read_at).length},error:null};
+   if(name==="tla_v419_clear_read_notifications"){
+    const old=window.__notes.length;
+    window.__notes=window.__notes.filter(n=>!n.read_at);
+    return {data:{success:true,cleared_events:old-window.__notes.length,cleared_github:0},error:null};
+   }
    if(name==="tla_v496_mark_notifications_read"){
     let changed=0;
     for(const n of window.__notes){
@@ -102,13 +109,28 @@ function setup(){
   await page.setContent(fixture,{waitUntil:"domcontentloaded"});
   await page.addScriptTag({content:"("+setup.toString()+")();\n"+production});
   await page.evaluate(()=>loadAdminEvents());
-  assert.equal(await page.locator("#admin-events .event-card").count(),1);
-  assert.equal(await page.locator("#archive-events .event-card").count(),1);
-  assert.equal(await page.locator("#archive-count").textContent(),"(1)");
+  assert.equal(await page.locator("#admin-events .event-card").count(),0);
+  assert.equal(await page.locator("#archive-events .event-card").count(),2);
+  assert.equal(await page.locator("#archive-count").textContent(),"(2)");
+  assert.match(await page.locator("#archive-events").textContent(),/A validar/);
   await page.screenshot({path:path.join(OUT,"v496-archive-desktop.png"),fullPage:true});
+  // Organizers retain read access to their completed events until Super Admin
+  // actually archives them, but cannot access the review/archive section.
+  await page.evaluate(async()=>{
+    document.getElementById("admin-role").textContent="Administrador";
+    document.getElementById("archive-section").hidden=true;
+    await loadAdminEvents();
+  });
+  assert.equal(await page.locator("#admin-events .event-card").count(),1);
+  assert.equal(await page.locator("#archive-events .event-card").count(),0);
+  await page.evaluate(async()=>{
+    document.getElementById("admin-role").textContent="Super Administrador";
+    document.getElementById("archive-section").hidden=false;
+    await loadAdminEvents();
+  });
   page.on("dialog",dialog=>dialog.accept());
-  await page.locator("#admin-events .v481-event-toggle").click();
-  await page.locator("#admin-events").getByRole("button",{name:"Arquivar evento"}).click();
+  await page.locator("#archive-events .v481-event-toggle").first().click();
+  await page.locator("#archive-events").getByRole("button",{name:"Validar e arquivar"}).click();
   await page.waitForFunction(()=>document.querySelectorAll("#admin-events .event-card").length===0
     &&document.querySelectorAll("#archive-events .event-card").length===2);
   await page.evaluate(async()=>{
@@ -116,6 +138,8 @@ function setup(){
     document.getElementById("archive-section").hidden=true;
     await loadAdminEvents();
   });
+  // This event was *already archived* by Super Admin above, so organizers
+  // must not regain access. Completed-but-not-archived remains consultable.
   assert.equal(await page.locator("#admin-events .event-card").count(),0);
   assert.equal(await page.locator("#archive-events .event-card").count(),0);
   await page.evaluate(async()=>{
@@ -147,6 +171,12 @@ function setup(){
   await page.waitForFunction(()=>document.getElementById("v496-notifications-badge").textContent==="2 novas");
   assert.equal(await page.locator(".v496-notification-item.v496-unread").count(),2);
   await page.locator("#v496-notifications-panel summary").click();
+  // Completion notices must open the concluded event in Super Admin's review/archive.
+  await page.locator(".v496-notification-item").filter({hasText:"Evento concluído"})
+    .getByRole("button",{name:"Ver evento"}).click();
+  assert.equal(await page.locator("#archive-section").evaluate(n=>n.open),true);
+  assert.equal(await page.locator("#archive-events .event-card").first()
+    .getAttribute("data-v481-collapsed"),"false");
   await page.screenshot({path:path.join(OUT,"v496-notifications-desktop.png"),fullPage:true});
   await page.setViewportSize({width:390,height:844});
   await page.locator("#v496-notifications-panel").screenshot({
@@ -155,6 +185,13 @@ function setup(){
   await page.locator("#v496-mark-all-read").click();
   await page.waitForFunction(()=>document.getElementById("v496-notifications-badge").hidden);
   assert.equal(await page.locator(".v496-notification-item.v496-unread").count(),0);
+  // Read notices leave the active inbox; history is explicit and clearable.
+  assert.equal(await page.locator(".v496-notification-item").count(),0);
+  await page.locator("#v419-notifications-history").click();
+  assert.equal(await page.locator(".v496-notification-item").count(),2);
+  await page.locator("#v419-notifications-clear").click();
+  await page.waitForFunction(()=>document.querySelector("#v419-notifications-history").hidden);
+  assert.equal(await page.locator(".v496-notification-item").count(),0);
   // Organizer only sees authorized pending work. The pane opens on initial load.
   await page.evaluate(()=>{
     document.getElementById("admin-role").textContent="Administrador";

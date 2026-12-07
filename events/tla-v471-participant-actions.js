@@ -75,7 +75,9 @@
     if(activePopup&&!activePopup.trigger.isConnected)closePopup(false);
   }).observe(document.body,{childList:true,subtree:true});
   function mount(item, registration, supabase, reload, notify, eventId) {
-    if (!["pending","confirmed"].includes(registration.status)) return;
+    // Pending requests must only expose approve/reject in the participant row.
+    // Transfers, replacements and removal become available after confirmation.
+    if (registration.status!=="confirmed") return;
     const actions = el("div", undefined, "v471-participant-actions");
     const remove = el("button", "Remover participante", "secondary v481-compact-action");
     const replace = el("button", "Substituir participante", "secondary v481-compact-action");

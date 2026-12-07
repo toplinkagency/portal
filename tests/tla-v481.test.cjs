@@ -86,7 +86,7 @@ test("event date edit is restricted to Super Admin and preserves local group tim
 test("bulk release uses an atomic backend operation",()=>{
   const admin=read("events/admin.html");
   const sql=read("supabase/migrations/20261205154000_tla_events_v481_admin_ux_and_event_date.sql");
-  assert.match(admin,/Liberar todas as/);
+  assert.match(admin,/Liberar todas \(/);
   assert.match(admin,/tla_v481_release_all_groups/);
   assert.match(sql,/tla_v45_release_group\(p_event_id,v_round\.id\)/);
   assert.match(sql,/all_groups_free_slots_released/);

@@ -7,10 +7,10 @@
   "use strict";
   const instances=new WeakMap();
   const enhanced=new Set();
-  const COMPLEX_IDS=new Set(["registration-round","v47-waitlist-group"]);
+  const COMPLEX_IDS=new Set(["registration-round","v47-waitlist-group","ev-fee-select"]);
   const GROUP_PATTERN=/\b(?:Grupo|G)\s*(\d{1,2})\b/i;
   const CATEGORY=/\b(TLA|Sponsor|Público|Publico)\b/i;
-  let dialog=null,heading=null,list=null,feedback=null,active=null;
+  let dialog=null,heading=null,hint=null,list=null,feedback=null,active=null;
   let sequence=0;
   let scheduleQueued=false;
   const el=(tag,cls,text)=>{
@@ -68,7 +68,7 @@
     const head=el("div","tla-choice-header");
     heading=el("h2","tla-choice-title","Escolha um grupo");
     heading.id="tla-choice-title";
-    const hint=el("p","tla-choice-hint","Selecione uma opção. As vagas são confirmadas ao submeter.");
+    hint=el("p","tla-choice-hint","Selecione uma opção. As vagas são confirmadas ao submeter.");
     head.append(heading,hint);
     list=el("div","tla-choice-list");
     list.id="tla-choice-options";
@@ -189,8 +189,11 @@
     }
     dialog.close();
     if(instance.select.value!==value){
+      // A deliberate selection (including the empty option) supersedes the
+      // stored value before input/change listeners run. Otherwise sync()
+      // restores the old non-empty selection during the change event.
+      instance.selected=value;
       instance.select.value=value;
-      instance.value=value;
       instance.select.dispatchEvent(new Event("input",{bubbles:true}));
       instance.select.dispatchEvent(new Event("change",{bubbles:true}));
     }
@@ -204,6 +207,9 @@
     instance.highlighted=-1;
     instance.button.setAttribute("aria-expanded","true");
     heading.textContent=labelOf(instance.select);
+    hint.textContent=instance.select.id==="ev-fee-select"
+      ?"A taxa será aplicada ao criar o evento."
+      :"Selecione uma opção. As vagas são confirmadas ao submeter.";
     dialog.showModal();
     renderOptions(instance);
     list.focus({preventScroll:true});

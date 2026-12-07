@@ -55,6 +55,10 @@
   else paid.append(node("span","v497-payment-empty","—"));
   const actions=cell("v497-operations-cell","Ações");
   if(tools)actions.append(tools);
+  else{
+    actions.hidden=true;
+    item.classList.add("v419-no-actions");
+  }
   item.replaceChildren(person,category,schedule,position,status,paid,actions,...dialogs);
  }
  function decorateTable(area){
