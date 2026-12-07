@@ -2958,6 +2958,12 @@ refreshRoundPanel = async () => {
     if(groupsButton && groupsPanel){
       participantsButton.after(groupsButton);
       groupsButton.after(groupsPanel);
+      // One shared row instead of two oversized, misaligned mobile actions.
+      // Move the existing buttons, preserving their handlers and permissions.
+      const shortcuts=document.createElement("div");
+      shortcuts.className="v418-event-shortcuts";
+      participantsButton.before(shortcuts);
+      shortcuts.append(participantsButton,groupsButton);
     }
 
 // The page link is created in the always-visible card toolbar above.
