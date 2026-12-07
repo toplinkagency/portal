@@ -31,7 +31,8 @@ test("V4.9.8: administration retains business rules and direct pending review",(
  assert.match(frontend,/Gestão de eventos \(/);
  assert.match(quick,/tla_v4_set_registration_enabled/);
  assert.match(quick,/tla_v42_bulk_category/);
- assert.match(quick,/tla_v42_delete_draft_event/);
+ assert.match(quick,/legacy draft-only delete action was retired/);
+ assert.match(html,/tla-v420-lifecycle\.js/);
 });
 test("V4.9.8: responsive schedule keeps Intl time conversions unchanged",()=>{
  const css=read("events/tla-v498-layout.css");
