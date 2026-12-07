@@ -346,6 +346,12 @@ jobs:
       - name: Smoke-test deployed V4.13 Edge endpoint (no participant data)
         run: node tests/tla-v413-edge-smoke.cjs
 
+      - name: Validate V4.16 GitHub capacity rules, backend access and privacy
+        run: |
+          node --check events/tla-v416-github.js
+          node --check supabase/functions/tla-github-capacity/metrics.mjs
+          node --test tests/tla-v416.test.mjs
+
       - name: Validate V4.15 admin design system and backup policy
         run: |
           node --check events/tla-v415-admin-design.js

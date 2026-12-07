@@ -34,8 +34,8 @@ test("V4.15: Super Admin backup feedback has exact short states and setup help",
  assert.match(html,/04:00 de Portugal/);
  assert.match(html,/Criar novo backup no GitHub/);
  assert.match(html,/settings\/secrets\/actions/);
- assert.match(html,/tla-v415-admin-design\.js\?v=4\.15\.2/);
- assert.match(html,/tla-v415-admin-design\.css\?v=4\.15\.2/);
+ assert.match(html,/tla-v415-admin-design\.js\?v=4\.16\.0/);
+ assert.match(html,/tla-v415-admin-design\.css\?v=4\.16\.0/);
  assert.match(html,/\$\("v411-recovery-panel"\)\.hidden = !isSuperAdmin/);
  assert.doesNotMatch(html,/\bSUPABASE_SERVICE_ROLE_KEY\s*=/);
 });
@@ -104,7 +104,7 @@ test("V4.15: app keeps operational permissions and native actions",()=>{
  }
 });
 
-test("V4.15.2: legacy V4.9.8 account/event counters preserve the SVG summaries",()=>{
+test("V4.16.0: legacy V4.9.8 account/event counters preserve the SVG summaries",()=>{
  const legacy=read("events/tla-v498-layout.js");
  assert.doesNotThrow(()=>new vm.Script(legacy));
  assert.ok(legacy.includes('accountSummary?.querySelector(":scope > .tla-ds-title")'));
@@ -115,7 +115,7 @@ test("V4.15.2: legacy V4.9.8 account/event counters preserve the SVG summaries",
  assert.ok(legacy.includes('if(accountLabel){'));
 });
 
-test("V4.15.2: Super Admin can directly download latest existing encrypted ZIP",()=>{
+test("V4.16.0: Super Admin can directly download latest existing encrypted ZIP",()=>{
  const html=read("events/admin.html");
  const js=read("events/tla-v411-recovery.js");
  const css=read("events/tla-v411-recovery.css");
