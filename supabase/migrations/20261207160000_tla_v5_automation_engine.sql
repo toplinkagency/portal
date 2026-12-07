@@ -16,12 +16,12 @@ CREATE INDEX tla_schedule_due ON tla_automation.operations(due_at,retry_at) WHER
 CREATE INDEX tla_schedule_event ON tla_automation.operations(event_id,due_at);
 -- Historical closed groups retain the conservative interpretation of an explicit closure.
 CREATE TABLE tla_automation.new_closed_groups(round_id uuid PRIMARY KEY REFERENCES public.event_rounds ON DELETE CASCADE);
-CREATE FUNCTION tla_automation.track_group_gate() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+CREATE FUNCTION tla_automation.track_group_gate() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 BEGIN
  IF TG_OP='INSERT' AND NEW.status='closed' THEN INSERT INTO tla_automation.new_closed_groups VALUES(NEW.id);
  ELSIF TG_OP='UPDATE' THEN DELETE FROM tla_automation.new_closed_groups WHERE round_id=NEW.id; END IF;
  RETURN NEW;
-END $;
+END $$;
 CREATE TRIGGER tla_v5_group_default AFTER INSERT OR UPDATE OF status ON public.event_rounds
  FOR EACH ROW EXECUTE FUNCTION tla_automation.track_group_gate();
 CREATE TABLE tla_automation.event_control(event_id uuid PRIMARY KEY REFERENCES public.events ON DELETE CASCADE,
@@ -87,6 +87,9 @@ BEGIN
  IF p_kind<>'publish' AND e.status='draft' AND NOT EXISTS(SELECT FROM tla_automation.operations
  WHERE event_id=p_event AND kind='publish' AND state='scheduled' AND due_at<=p_due AND id<>p_id)
  THEN RAISE EXCEPTION 'Agende primeiro a publicação do evento'; END IF;
+ IF p_kind='open' AND p_cat<>'all' AND (e.status='draft' OR NOT e.registration_enabled)
+ AND NOT EXISTS(SELECT FROM tla_automation.operations WHERE event_id=p_event AND state='scheduled' AND kind='open' AND category='all' AND due_at<=p_due AND id<>p_id)
+ THEN RAISE EXCEPTION 'Agende ou ative primeiro as inscrições gerais'; END IF;
  IF p_cat<>'all' AND NOT EXISTS(SELECT FROM public.event_slots s JOIN public.event_rounds r ON r.id=s.round_id
  WHERE r.event_id=p_event AND s.category=p_cat AND s.position<=r.capacity)
  THEN RAISE EXCEPTION 'Categoria sem vagas configuradas'; END IF;
@@ -255,7 +258,7 @@ BEGIN
  'overdue',(SELECT count(*) FROM scoped WHERE state='scheduled' AND NOT paused AND due_at<now()-interval '1 minute')) FROM tla_automation.engine) END,
  'history',coalesce((SELECT jsonb_agg(to_jsonb(h)) FROM (SELECT h.action,h.reason,h.at,h.operation_id FROM tla_automation.history h
  JOIN scoped sc ON sc.id=h.operation_id WHERE h.operation_id=(p_filters->>'history')::uuid ORDER BY h.id DESC LIMIT 100) h),'[]'),
- 'release_counts',CASE WHEN p_event IS NOT NULL THEN (SELECT jsonb_build_object('tla',count(*) FILTER(WHERE s.category='tla'),'sponsor',count(*) FILTER(WHERE s.category='sponsor'))
+ 'first_start',(SELECT min(start_time) FROM public.event_rounds WHERE event_id=p_event),'release_counts',CASE WHEN p_event IS NOT NULL THEN (SELECT jsonb_build_object('tla',count(*) FILTER(WHERE s.category='tla'),'sponsor',count(*) FILTER(WHERE s.category='sponsor'),'public',count(*) FILTER(WHERE s.category='public'))
  FROM public.event_slots s JOIN public.event_rounds r ON r.id=s.round_id WHERE r.event_id=p_event AND s.position<=r.capacity AND s.status='available'
  AND NOT EXISTS(SELECT FROM public.registrations reg WHERE reg.slot_id=s.id AND reg.status IN ('confirmed','pending'))) END)
  INTO result FROM scoped;
@@ -266,7 +269,7 @@ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE actor uuid:=auth.uid();
 BEGIN
  IF tla_automation.role_for(actor) IS NULL THEN RAISE EXCEPTION 'Sem acesso' USING ERRCODE='42501'; END IF;
- IF p_read IS NOT NULL THEN UPDATE tla_automation.notices SET read_at=now() WHERE recipient=actor AND id=p_read AND tla_automation.can_manage(event_id,actor); END IF;
+ IF p_read IS NOT NULL THEN UPDATE tla_automation.notices SET read_at=now() WHERE recipient=actor AND read_at IS NULL AND (id=p_read OR p_read=-1) AND tla_automation.can_manage(event_id,actor); END IF;
  RETURN (SELECT coalesce(jsonb_agg(to_jsonb(n)),'[]') FROM (SELECT a.id,e.id AS event_id,e.name AS event_name,a.kind,a.operation_id,a.at
  FROM tla_automation.notices a JOIN public.events e ON e.id=a.event_id WHERE a.recipient=actor AND a.read_at IS NULL
  AND tla_automation.can_manage(e.id,actor) ORDER BY a.id DESC LIMIT 50) n);

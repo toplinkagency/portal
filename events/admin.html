@@ -1167,7 +1167,7 @@ function setMessage(id, message, ok = false) {
 
 
 function showLogin(message = "") {
-  window.TLA_AUTOMATION.stop();
+  window.TLA_AUTOMATION?.stop();
   window.TLA_DASHBOARD.stop();
   $("admin-profile-menu").open = false;
   $("admin-profile-menu").hidden = true;
@@ -1220,7 +1220,7 @@ function showAdmin(user, admin) {
   if (isSuperAdmin) clearResetCredentials();
   window.TLA_V414_ADMIN_VIEWS?.initialize(user);
   window.TLA_V496_NOTIFICATIONS?.show(isSuperAdmin);
-  window.TLA_AUTOMATION.start(supabase,isSuperAdmin,loadAdminEvents);
+  window.TLA_AUTOMATION?.start(supabase,isSuperAdmin,loadAdminEvents);
   window.TLA_DASHBOARD.start(user.id, isSuperAdmin, supabase, async () => {
     if (isSuperAdmin) void loadAdminAccounts();
     await loadAdminEvents();
@@ -1234,7 +1234,7 @@ function showAdmin(user, admin) {
 
 
 function showFirstPassword() {
-  window.TLA_AUTOMATION.stop();
+  window.TLA_AUTOMATION?.stop();
   window.TLA_DASHBOARD.stop();
   clearResetCredentials();
   $("login-panel").hidden = true;
@@ -2242,7 +2242,7 @@ async function loadAdminEvents() {
   const events = Array.isArray(data) ? data : [];
   window.TLA_V497_ADMIN_SYNC?.snapshot(events);
   window.TLA_V414_ADMIN_VIEWS?.snapshot(events);
-  window.TLA_AUTOMATION.snapshot(events);
+  window.TLA_AUTOMATION?.snapshot(events);
   const isSuperAdmin=$("admin-role").textContent==="Super Administrador";
   // Completed events enter Super Admin's review/archive area immediately.
   // This is a presentation grouping only: do not auto-archive or delete records.
@@ -2400,7 +2400,7 @@ async function loadAdminEvents() {
           feedback.textContent = "A atualizar evento...";
 
           try {
-            await window.TLA_AUTOMATION.beforeManual(event.event_id);
+            await window.TLA_AUTOMATION?.beforeManual(event.event_id);
             const { data, error } = await supabase.rpc(
               "tla_change_event_status",
               {
@@ -2541,7 +2541,7 @@ if (event.event_status === "open") {
     roundButton.disabled = true;
 
     try {
-      await window.TLA_AUTOMATION.beforeManual(event.event_id);
+      await window.TLA_AUTOMATION?.beforeManual(event.event_id);
       const { data: result, error } =
         await supabase.rpc(
           "tla_admin_set_round_status",
@@ -3260,7 +3260,7 @@ refreshRoundPanel = async () => {
       card.append(finalOperations);
     }
 
-    window.TLA_AUTOMATION.mount(card,event);
+    window.TLA_AUTOMATION?.mount(card,event);
     (isSuperAdmin&&(event.archived||pendingReview(event))?archiveList:list).append(card);
   }
   if(!activeEvents.length){

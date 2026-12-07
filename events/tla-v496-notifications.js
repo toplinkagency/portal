@@ -83,7 +83,7 @@ function updateButtons(data){
   badge.setAttribute("aria-label",unread+" notificações ou pendências por ler");
   if(quiet)quiet.hidden=unread>0;
   panel.classList.toggle("v496-has-unread",unread>0);
-  const markable=role==="super"&&data.durable_unread>0;
+  const markable=role==="super"&&(data.durable_unread+autoNotices.length)>0;
   const readCount=role==="super"?data.items.filter(n=>isDurable(n)&&Boolean(n.read_at)).length:0;
   if(historyButton){
     historyButton.hidden=readCount===0;
@@ -317,6 +317,7 @@ async function markRead(id=null){
   refreshButton.disabled=true;
   let errorMessage="";
   try{
+    if(id===null&&autoNotices.length)await window.TLA_AUTOMATION.readNotice(-1);
     if(id!==null&&String(id).startsWith("github:")){
       const result=await client.functions.invoke("tla-github-capacity",
         {body:{action:"mark_read",id}});

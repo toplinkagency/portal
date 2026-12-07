@@ -72,6 +72,7 @@
       if(ev.value){list.append(button("Agendar operação",()=>schedule(ev.value)),button(d.paused?"Retomar automatizações":"Pausar automatizações",async()=>{
         if(!confirm(d.paused?"Retomar? As operações vencidas ficam para revisão.":"Pausar as automatizações deste evento?"))return;
         await mutate(ev.value,d.paused?"resume":"pause",{});await paint();void refresh();}));}
+      if(d.first_start)message(list,"Início do evento · "+stamp(d.first_start));
       if(!d.items.length)message(list,"Sem operações para os filtros selecionados.");
       for(const op of d.items)row(list,op,()=>operation(op));
       if(page>0)list.append(button("Anterior",()=>{page--;return paint();}));if((page+1)*40<d.total)list.append(button("Seguinte",()=>{page++;return paint();}));
@@ -103,7 +104,7 @@
     const note=message(form,"");
     function options(){category.replaceChildren();for(const [k,v] of Object.entries(cats))if(kind.value==="publish"?k==="all":kind.value==="release"?["sponsor","tla"].includes(k):true)category.add(new Option(v,k));
       if(o&&[...category.options].some(x=>x.value===o.category))category.value=o.category;explain();}
-    function explain(){note.textContent=kind.value==="release"?(data.release_counts?.[category.value]??0)+" vagas livres elegíveis agora. A quantidade é recalculada na execução. A libertação é irreversível e admite até 15 minutos de atraso.":"";}
+    function explain(){note.textContent=kind.value==="release"?(data.release_counts?.[category.value]??0)+" vagas livres elegíveis agora. Público: "+(data.release_counts?.public??0)+" → "+((data.release_counts?.public??0)+(data.release_counts?.[category.value]??0))+" vagas livres estimadas. A quantidade é recalculada na execução. A libertação é irreversível e admite até 15 minutos de atraso.":"";}
     kind.onchange=options;category.onchange=explain;options();const timeline=el("div");form.append(timeline);
     const submit=el("button","Rever cronograma");submit.type="submit";form.append(submit);let revision=0,requestId=o?.id||crypto.randomUUID();
     form.oninput=()=>{revision++;timeline.replaceChildren();};
@@ -188,8 +189,13 @@
           if(card.dataset.v481Collapsed==="true")card.querySelector(".v481-event-toggle")?.click();card.scrollIntoView({block:"start"});}}));void refresh();}));
     }catch(e){issue(e);}finally{ok.disabled=false;}};
   }
+  async function cleanUnusedBanners(){
+    const paths=await rpc("tla_v5_asset_cleanup",{});if(!Array.isArray(paths)||!paths.length)return;
+    const {error}=await api.storage.from("tla-event-banners").remove(paths);if(error)throw error;
+  }
   async function library(){
     const body=modal("Templates de eventos");const data=await rpc("tla_v5_library",{p_action:"list",p_data:{}});if(!body.isConnected)return;
+    if(superUser)void cleanUnusedBanners().catch(issue);
     if(superUser)body.append(button("Novo template",()=>copyWizard("template")));
     const search=field(body,"Pesquisar por nome",input("search")),sort=field(body,"Ordenar",select({name:"Nome",recent:"Atualização recente"}));
     const grid=el("div",undefined,"v5a-library");body.append(grid);

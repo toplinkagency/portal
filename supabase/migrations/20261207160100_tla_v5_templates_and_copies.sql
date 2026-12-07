@@ -160,16 +160,43 @@ CREATE FUNCTION public.tla_v5_copy_destination(p_path text) RETURNS boolean LANG
  AND c.created_at>now()-interval '1 hour' AND tla_automation.role_for(c.actor) IS NOT NULL
  AND (c.source_event IS NULL OR tla_automation.can_manage(c.source_event,c.actor)) AND (c.mode='event' OR tla_automation.role_for(c.actor)='super_admin'))
 $$;
-CREATE FUNCTION public.tla_v5_copy_source(p_path text) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $
+CREATE FUNCTION public.tla_v5_copy_source(p_path text) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
  SELECT EXISTS(SELECT FROM tla_automation.copies c WHERE c.actor=auth.uid() AND c.asset_from=p_path AND NOT c.completed
  AND c.created_at>now()-interval '1 hour' AND tla_automation.role_for(c.actor) IS NOT NULL AND
  ((c.source_event IS NOT NULL AND tla_automation.can_manage(c.source_event,c.actor)) OR
  EXISTS(SELECT FROM tla_automation.templates t WHERE t.id=c.source_template AND t.version=c.source_version)))
-$;
+$$;
 REVOKE ALL ON FUNCTION public.tla_v5_copy_source(text) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.tla_v5_copy_source(text) TO authenticated;
 CREATE POLICY tla_v5_copy_banner_read ON storage.objects FOR SELECT TO authenticated
  USING(bucket_id='tla-event-banners' AND public.tla_v5_copy_source(name));
+-- Reclaim only independently staged objects without live event, template or in-flight source references.
+CREATE FUNCTION public.tla_v5_retired_banner(p_path text) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+ SELECT tla_automation.role_for(auth.uid()) IS NOT NULL AND EXISTS(
+ SELECT FROM tla_automation.copies c WHERE c.asset_to=p_path
+ AND (c.actor=auth.uid() OR tla_automation.role_for(auth.uid())='super_admin')
+ AND ((NOT c.completed AND c.created_at<now()-interval '1 hour') OR (c.completed AND c.mode='template'
+ AND NOT EXISTS(SELECT FROM tla_automation.templates t WHERE t.id=c.target))))
+ AND NOT EXISTS(SELECT FROM public.events WHERE event_banner_path=p_path)
+ AND NOT EXISTS(SELECT FROM tla_automation.templates WHERE config->>'banner'=p_path)
+ AND NOT EXISTS(SELECT FROM tla_automation.copies WHERE NOT completed AND created_at>=now()-interval '1 hour' AND asset_from=p_path)
+$$;
+CREATE FUNCTION public.tla_v5_asset_cleanup() RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE paths jsonb;
+BEGIN
+ IF tla_automation.role_for(auth.uid()) IS NULL THEN RAISE EXCEPTION 'Sem acesso' USING ERRCODE='42501'; END IF;
+ UPDATE tla_automation.copies c SET asset_to=NULL WHERE c.asset_to IS NOT NULL AND public.tla_v5_retired_banner(c.asset_to)
+ AND NOT EXISTS(SELECT FROM storage.objects s WHERE s.bucket_id='tla-event-banners' AND s.name=c.asset_to);
+ SELECT coalesce(jsonb_agg(x.asset_to),'[]') INTO paths FROM (SELECT c.asset_to FROM tla_automation.copies c
+ WHERE c.asset_to IS NOT NULL AND public.tla_v5_retired_banner(c.asset_to) ORDER BY c.created_at LIMIT 10) x;
+ RETURN paths;
+END $$;
+CREATE POLICY tla_v5_retired_banner_read ON storage.objects FOR SELECT TO authenticated
+ USING(bucket_id='tla-event-banners' AND public.tla_v5_retired_banner(name));
+CREATE POLICY tla_v5_retired_banner_delete ON storage.objects FOR DELETE TO authenticated
+ USING(bucket_id='tla-event-banners' AND public.tla_v5_retired_banner(name));
+REVOKE ALL ON FUNCTION public.tla_v5_retired_banner(text),public.tla_v5_asset_cleanup() FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.tla_v5_retired_banner(text),public.tla_v5_asset_cleanup() TO authenticated;
 CREATE INDEX tla_copy_asset ON tla_automation.copies(asset_to) WHERE NOT completed;
 CREATE POLICY tla_v5_copy_banner_insert ON storage.objects FOR INSERT TO authenticated
  WITH CHECK(bucket_id='tla-event-banners' AND public.tla_v5_copy_destination(name));
