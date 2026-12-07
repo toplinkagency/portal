@@ -1,4 +1,5 @@
 "use strict";
+const expectedRelease=require("./release-version.cjs");
 const test=require("node:test");
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
@@ -9,7 +10,7 @@ const root=path.resolve(__dirname,"..");
 const read=p=>fs.readFileSync(path.join(root,p),"utf8");
 test("V4.21.0: version and cache-busted assets are coherent",()=>{
  const version=JSON.parse(read("events/app-version.json")).appVersion;
- assert.equal(version,"5.0.0-alpha.1");
+ assert.equal(version,expectedRelease);
  const v=JSON.parse(read("events/version.json"));
  assert.equal(v.appVersion,version);
  assert.equal(v.buildId,"source-"+version);

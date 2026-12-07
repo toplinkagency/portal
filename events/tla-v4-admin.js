@@ -33,6 +33,7 @@
   async function rpc(name, params) {
     const client = supabase();
     if (!client) throw new Error("Sessão administrativa indisponível.");
+    if (name==="tla_v481_update_event_details" || name==="tla_v45_update_event") await window.TLA_AUTOMATION?.beforeManual(params.p_event_id);
     const { data, error } = await client.rpc(name, params);
     if (error) throw new Error(error.message || "Falha na base de dados.");
     if (data?.success === false) throw new Error(data.error || "A operação não foi confirmada.");

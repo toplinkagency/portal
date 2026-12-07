@@ -1,4 +1,5 @@
 "use strict";
+const expectedRelease=require("./release-version.cjs");
 const test=require("node:test");
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
@@ -9,7 +10,7 @@ const read=name=>fs.readFileSync(path.join(root,name),"utf8");
 test("V4.21.0: version and asset urls are synchronized",()=>{
  const app=JSON.parse(read("events/app-version.json")).appVersion;
  const source=JSON.parse(read("events/version.json"));
- assert.equal(app,"5.0.0-alpha.1");
+ assert.equal(app,expectedRelease);
  assert.equal(source.buildId,"source-"+app);
  assert.equal(source.appVersion,app);
  for(const page of ["admin.html","index.html","reset-password.html"]){

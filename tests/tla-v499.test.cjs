@@ -1,4 +1,5 @@
 "use strict";
+const expectedRelease=require("./release-version.cjs");
 const test=require("node:test");
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
@@ -9,7 +10,7 @@ const read=p=>fs.readFileSync(path.join(root,p),"utf8");
 test("V4.9.9: source-branch HTML and manifest identify the same release",()=>{
  const app=JSON.parse(read("events/app-version.json")).appVersion;
  const source=JSON.parse(read("events/version.json"));
- assert.equal(app,"5.0.0-alpha.1");
+ assert.equal(app,expectedRelease);
  assert.equal(source.appVersion,app);
  assert.equal(source.buildId,"source-"+app);
  for(const name of ["index.html","admin.html","reset-password.html"]){

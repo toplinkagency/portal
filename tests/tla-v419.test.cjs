@@ -1,4 +1,5 @@
 "use strict";
+const expectedRelease=require("./release-version.cjs");
 const test=require("node:test");
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
@@ -78,8 +79,8 @@ test("V4.19 release: assets and manifests match",()=>{
  const html=read("events/admin.html");
  const version=JSON.parse(read("events/app-version.json")).appVersion;
  const current=JSON.parse(read("events/version.json"));
- assert.equal(version,"5.0.0-alpha.1");
+ assert.equal(version,expectedRelease);
  assert.equal(current.appVersion,version);
- assert.match(html,/tla-v419-admin\.css\?v=5\.0\.0-alpha\.1/);
+ assert.ok(html.includes('tla-v419-admin.css?v='+expectedRelease+'"'));
  assert.ok(html.lastIndexOf("tla-v419-admin.css")>html.lastIndexOf("tla-v418-mobile.css"));
 });
