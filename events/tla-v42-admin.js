@@ -180,39 +180,10 @@
         // not at the start of the bulk actions row.
         if (queueToggle) buttons.append(queueToggle);
 
-        if (!currentSettings.archived && currentSettings.status!=="completed" && isSuperAdmin) {
-          const del = button("Excluir evento",async () => {
-            if (!slug) {
-              state.textContent="Não foi possível identificar o evento para exclusão.";
-              return;
-            }
-            const typed=prompt("EXCLUSÃO DEFINITIVA: evento "+title+
-              "\n\nSó é possível excluir se não houver nenhuma inscrição, nem mesmo rejeitada."+
-              "\n\nDigite exatamente o identificador:\n"+slug);
-            if(typed===null) return;
-            if(typed!==slug) {
-              state.textContent="Identificador incorreto. Exclusão cancelada.";
-              return;
-            }
-            if(!confirm("Última confirmação: excluir DEFINITIVAMENTE o evento "+title+
-              "?\n\nEsta ação não pode ser desfeita.")) return;
-            del.disabled=true;
-            try {
-              await rpc("tla_v42_delete_draft_event",{
-                p_event_id:eventId,p_confirm_slug:typed
-              });
-              card.remove();
-              state.textContent="Evento excluído.";
-              const refreshEvents=$("reload-events");
-              refreshEvents?.click();
-            } catch(error) {
-              state.textContent=error.message;
-              del.disabled=false;
-            }
-          },true);
-          del.classList.add("tla-danger");
-          buttons.append(del);
-        }
+        // V4.20: the legacy draft-only delete action was retired.
+        // Permanent deletion now lives in the Super Admin lifecycle panel;
+        // every event follows the same audited, retryable Storage path.
+
       } catch(error) {state.textContent=error.message;}
     }
     const expandable=el("details");
