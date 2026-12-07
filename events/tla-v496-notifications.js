@@ -79,7 +79,7 @@ function updateButtons(data){
   badge.setAttribute("aria-label",unread+" notificações ou pendências por ler");
   if(quiet)quiet.hidden=unread>0;
   panel.classList.toggle("v496-has-unread",unread>0);
-  const markable=role==="super"&&data.items.some(n=>isDurable(n)&&!n.read_at);
+  const markable=role==="super"&&data.durable_unread>0;
   markAll.hidden=!markable;
   markAll.disabled=!markable||actionBusy;
   refreshButton.disabled=Boolean(request)||actionBusy;
@@ -179,11 +179,8 @@ async function navigateTo(notice){
     if(dest&&!dest.hidden){dest.open=true;dest.scrollIntoView({block:"start"});}
     return;
   }
-  let card=findEvent(notice.event_id);
-  if(!card&&typeof window.loadAdminEvents==="function"){
-    await window.loadAdminEvents();
-    card=findEvent(notice.event_id);
-  }
+  // Never rebuild the management list implicitly: forms may contain unsaved edits.
+  const card=findEvent(notice.event_id);
   if(!card){
     status.hidden=false;
     status.textContent="O evento não está disponível na sua gestão. Atualize os eventos.";
@@ -222,7 +219,12 @@ async function refresh(){
   if(!active())return;
   if(request)return request;
   const current=epoch,client=api();
-  if(!client)return;
+  if(!client){
+    status.hidden=false;
+    status.classList.add("v417-notifications-error");
+    status.textContent="A ligação às notificações não está disponível. Tente novamente.";
+    return;
+  }
   refreshButton.disabled=true;
   if(!lastData){
     status.hidden=false;
@@ -260,7 +262,7 @@ async function refresh(){
       // Active work remains first; all other records retain reverse chronology.
       lastData={
         items:[...pending,...durable],
-        unread_count:pending.length+durableUnread,partial
+        unread_count:pending.length+durableUnread,durable_unread:durableUnread,partial
       };
       if(!firstResult){
         firstResult=true;
@@ -357,4 +359,9 @@ window.setInterval(()=>{
 },60000);
 document.addEventListener("tla:github-capacity-updated",()=>void refresh());
 window.TLA_V496_NOTIFICATIONS=Object.freeze({show,refresh});
+if(!$("admin-panel")?.hidden){
+  const currentRole=$("admin-role")?.textContent?.trim();
+  if(currentRole==="Super Administrador"||currentRole==="Administrador")
+    show(currentRole==="Super Administrador");
+}
 })();
