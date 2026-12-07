@@ -96,13 +96,13 @@ async function testPublic(browser){
     headers:{"access-control-allow-origin":"*"},
     body:JSON.stringify({events:[
      {name:"TLA · Com banner",slug:"tla-v49-demo",description:"Square publicado",
-       event_date:"2026-12-09",status:"open",public_available:20,
+       event_date:"2026-12-09",status:"open",public_available:20,free_total:20,open_free:20,
        rounds_count:3,banner_path:BANNER,waitlist_enabled:false,registration_enabled:true},
      {name:"TLA · Inscrições fechadas",slug:"tla-v49-second",description:"Sem inscrição",
-       event_date:"2026-12-10",status:"open",public_available:0,
+       event_date:"2026-12-10",status:"open",public_available:0,free_total:0,open_free:0,
        rounds_count:1,banner_path:BANNER2,waitlist_enabled:false,registration_enabled:false},
      {name:"TLA · Sem banner",slug:"tla-v49-third",description:"Ainda sem cartaz",
-       event_date:"2026-12-11",status:"open",public_available:8,
+       event_date:"2026-12-11",status:"open",public_available:8,free_total:8,open_free:8,
        rounds_count:1,banner_path:thirdBanner?BANNER3:null,waitlist_enabled:false,registration_enabled:true}
     ]})});
   }
