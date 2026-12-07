@@ -189,8 +189,11 @@
     }
     dialog.close();
     if(instance.select.value!==value){
+      // A deliberate selection (including the empty option) supersedes the
+      // stored value before input/change listeners run. Otherwise sync()
+      // restores the old non-empty selection during the change event.
+      instance.selected=value;
       instance.select.value=value;
-      instance.value=value;
       instance.select.dispatchEvent(new Event("input",{bubbles:true}));
       instance.select.dispatchEvent(new Event("change",{bubbles:true}));
     }
