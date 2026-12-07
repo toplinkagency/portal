@@ -26,7 +26,7 @@ const manifest=Object.freeze({
 fs.rmSync(target,{force:true,recursive:true});
 fs.mkdirSync(eventsTarget,{recursive:true});
 fs.writeFileSync(path.join(target,".nojekyll"),"");
-const assetExtensions=new Set([".js",".css",".png",".jpg",".jpeg",".webp",".svg"]);
+const assetExtensions=new Set([".js",".css",".png",".jpg",".jpeg",".webp",".svg",".ico"]);
 const files=fs.readdirSync(source,{withFileTypes:true}).filter(x=>x.isFile())
  .map(x=>x.name);
 const sources=new Map(files.map(name=>[name,fs.readFileSync(path.join(source,name))]));
@@ -34,7 +34,7 @@ const emitted=new Map();
 const inProgress=new Set();
 function hash(buf){return crypto.createHash("sha256").update(buf).digest("hex").slice(0,14)}
 function rewrite(txt){
- return txt.replace(/\.\/([a-zA-Z0-9._-]+\.(?:js|css|png|jpe?g|webp|svg))/gi,
+ return txt.replace(/\.\/([a-zA-Z0-9._-]+\.(?:js|css|png|jpe?g|webp|svg|ico))/gi,
   (match,name)=>sources.has(name)&&assetExtensions.has(path.extname(name).toLowerCase())
     ? "./"+emit(name) : match
  );
@@ -59,6 +59,8 @@ for(const name of files){
  const ext=path.extname(name).toLowerCase();
  if(assetExtensions.has(ext))emit(name);
 }
+// The stable manifest URL references immutable icons for each deployment.
+fs.writeFileSync(path.join(eventsTarget,"site.webmanifest"),rewrite(sources.get("site.webmanifest").toString("utf8")));
 for(const name of files.filter(x=>x.endsWith(".html"))){
  let html=rewrite(sources.get(name).toString("utf8"));
  // Source HTML also works with Pages branch publishing. The Actions build

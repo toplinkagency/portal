@@ -196,6 +196,7 @@ function displayResult(data){
  }
  if(EVENTS[data.event_status])
    wrapper.append(item("p",EVENTS[data.event_status],"v413-event-note"));
+ if(state==="confirmed"&&data.start_time)window.TLAPublicActions?.confirmedCalendar(wrapper,data.group_number,data.start_time);
  output.replaceChildren(wrapper);
  output.hidden=false;
 }
@@ -284,7 +285,7 @@ function update(event){
  if(lastEventFingerprint&&lastEventFingerprint!==fingerprint){
    invalidateQuery();setResultMode(false);
    $("v413-lookup-details").open=false;
-   $("v413-lookup-form")?.reset();
+   if(eventData?.id!==event?.id)$("v413-lookup-form")?.reset();
    removeWidget();
  }
  lastEventFingerprint=fingerprint;
@@ -304,7 +305,6 @@ function init(){
    else{
      invalidateQuery();
      removeWidget();
-     $("v413-lookup-form").reset();
      setResultMode(false);
      status("");
    }

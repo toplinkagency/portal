@@ -44,6 +44,14 @@ jobs:
             if curl -fsS http://127.0.0.1:8765/ >/dev/null; then break; fi
             sleep 1
           done
+      - name: Start immutable baseline for public portal comparison
+        run: |
+          git fetch --no-tags --depth=1 origin 89bd0485a056893068e027145d0525b22a3dcb54
+          mkdir -p "$RUNNER_TEMP/tla-before"
+          git archive 89bd0485a056893068e027145d0525b22a3dcb54 events | tar -x -C "$RUNNER_TEMP/tla-before"
+          python3 -m http.server 8766 --bind 127.0.0.1 --directory "$RUNNER_TEMP/tla-before/events" > /tmp/tla-baseline-http.log 2>&1 &
+      - name: Public portal, calendar, PWA, layouts and comparative timings
+        run: xvfb-run -a node tests/tla-v51-public-browser.cjs
       - name: Executive dashboard layouts, roles and navigation
         run: node tests/tla-v5-dashboard-browser.cjs
       - name: Pilar 02 automation confirmation in 27 browser configurations
@@ -98,6 +106,7 @@ jobs:
         with:
           name: tla-v49-browser-screenshots
           path: |
+            test-results/v51-*
             test-results/v5-dashboard-*.png
             test-results/pilar02-*.png
             test-results/v49*.png

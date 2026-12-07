@@ -60,7 +60,7 @@ async function catalogTest(browser){
  assert.match(await card.textContent(),/Vagas totais livres: 64/);
  assert.doesNotMatch(await card.textContent(),/Categorias com vagas:|TLA: 64/);
  assert.doesNotMatch(await card.textContent(),/Vagas públicas esgotadas/);
- assert.match(await card.textContent(),/Ver evento e grupos/);
+ assert.match(await card.textContent(),/Ver evento/);
  for(const width of [320,390,1440,1920])await overflow(page,width);
  await page.screenshot({path:path.join(OUT,"v412-catalog-tla-390.png"),animations:"disabled"});
  await page.close();
@@ -71,7 +71,8 @@ async function helpTest(browser){
  await page.goto(BASE+"/?slug=v412-tla-only",{waitUntil:"domcontentloaded"});
  await page.locator("#v411-registration-open:enabled").waitFor();
  assert.equal(await page.locator("#available-slots").textContent(),"64");
- assert.match(await page.locator("#available-categories").textContent(),/TLA: 64/);
+ assert.equal(await page.locator("#available-categories").isVisible(),false);
+ assert.equal(await page.locator(".v45-cat-tla .v49-ring").first().isVisible(),true);
  await page.locator("#v411-registration-open").click();
  await page.locator("#registration-name").fill("Nome escolhido 🔗");
  await page.locator("#registration-poppo").fill("12345678");
