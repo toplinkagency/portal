@@ -2202,7 +2202,7 @@ async function loadCatalog({silent=false}={}) {
 
   if(!silent){
     loading.textContent = "A carregar próximos eventos...";
-    loading.hidden = false;
+    loading.hidden = Boolean(lastCatalogSignature);
     errorBox.hidden = true;
   }
 

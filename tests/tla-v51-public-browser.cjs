@@ -7,7 +7,7 @@ const { chromium,firefox,webkit }=require("playwright");
 const out=path.resolve(__dirname,"../test-results");
 fs.mkdirSync(out,{recursive:true});
 const origin="http://127.0.0.1:8765",baseline="http://127.0.0.1:8766";
-const day=new Date().toISOString().slice(0,10);
+const day=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 const tomorrow=new Date(Date.parse(day)+86400000).toISOString().slice(0,10);
 const id="a1234567-0000-4000-8000-000000000001";
 const banner=id+"/a1234567-0000-4000-8000-000000000002.png";
@@ -44,7 +44,7 @@ async function measure(browser,site,label){
    await page.addInitScript(()=>{
      window.lab={lcp:null,cls:0,interaction:null,shifts:[]};
      for(const [type,apply] of [["largest-contentful-paint",e=>window.lab.lcp=e.startTime],
-       ["layout-shift",e=>{if(!e.hadRecentInput){window.lab.cls+=e.value;window.lab.shifts.push([Math.round(e.value*1000)/1000,(e.sources||[]).map(s=>s.node?.id||s.node?.className||s.node?.nodeName).slice(0,4)]);}}],
+       ["layout-shift",e=>{if(!e.hadRecentInput){window.lab.cls+=e.value;window.lab.shifts.push([Math.round(e.value*1000)/1000,(e.sources||[]).map(s=>[s.node?.id||s.node?.className||s.node?.nodeName, Math.round(s.previousRect.y), Math.round(s.currentRect.y)]).slice(0,4)]);}}],
        ["event",e=>{if(e.interactionId)window.lab.interaction=Math.max(window.lab.interaction||0,e.duration);}]])
        if(PerformanceObserver.supportedEntryTypes.includes(type))new PerformanceObserver(list=>list.getEntries().forEach(apply)).observe({type,buffered:true,durationThreshold:16});
    });
@@ -104,7 +104,17 @@ async function testEngine(engine,name){
    assert.equal(await page.evaluate(()=>localStorage.getItem("tla.events.public.view")),"calendar");
    await page.setViewportSize({width:390,height:844});await page.locator("#mobile-lookup").click();
    await page.locator("#public-dialog .dialog-choice").first().click();await page.locator("#v413-lookup-details[open]").waitFor();
-   await page.goto(origin+"/?slug=musica");await page.locator(".v45-group").first().waitFor();
+   await page.addInitScript(()=>{
+     Object.defineProperty(navigator,"share",{configurable:true,value:undefined});
+     Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async text=>{window.qaClipboard=text;}}});
+   });
+   await page.goto(origin+"/?slug=musica&internal=only-for-qa#discard");await page.locator(".v45-group").first().waitFor();
+   await page.locator("#share-event").click();
+   assert.equal(await page.evaluate(()=>window.qaClipboard),origin+"/?slug=musica");
+   await page.evaluate(()=>Object.defineProperty(navigator,"share",{configurable:true,value:async data=>{window.qaShare=data;}}));
+   await page.locator("#share-event").click();
+   assert.deepEqual(await page.evaluate(()=>window.qaShare),{title:detail.name,url:origin+"/?slug=musica"});
+   assert.equal(await page.locator("#registration-form").isVisible(),false);
    assert.deepEqual(await page.locator(".v45-group").evaluateAll(nodes=>nodes.map(n=>n.querySelectorAll(".v49-ring").length)),[1,2,3]);
    assert.equal(await page.locator(".v49-catalog-banner").count(),0);
    await page.locator("#event-prizes summary").click();assert.match(await page.locator("#event-prizes .detail-content").innerText(),/🏆 Prêmio especial\nBônus da final/);
@@ -114,6 +124,7 @@ async function testEngine(engine,name){
      if(name==="chromium"&&[390,1440].includes(width)){await page.evaluate(()=>scrollTo(0,0));await shot(page,"event-"+width);}
    }
    await page.locator("#event-ics").click();
+   assert.equal(await page.locator("#fixed-registration").isVisible(),false);
    const downloadPromise=page.waitForEvent("download");
    await page.locator("#public-dialog-body").getByRole("button",{name:/Grupo 2/}).click();
    const download=await downloadPromise;const cal=fs.readFileSync(await download.path(),"utf8");
@@ -215,7 +226,7 @@ async function installedApp(){
    const manifest=await tab.call("Page.getAppManifest");assert.equal(manifest.errors.length,0);
    const parsed=JSON.parse(manifest.data),manifestId=new URL(parsed.id,new URL(site.url).origin).href;
    assert.equal(manifestId,site.url);assert.equal(parsed.display,"standalone");
-   for(const icon of parsed.icons){const res=await fetch(new URL(icon.src,manifest.url));assert.ok(res.ok());}
+   for(const icon of parsed.icons){const res=await fetch(new URL(icon.src,manifest.url));assert.ok(res.ok);}
    const installability=await tab.call("Page.getInstallabilityErrors");assert.deepEqual(installability.installabilityErrors,[]);
    await browser.send("PWA.install",{manifestId,installUrlOrBundleUrl:manifestId});
    await browser.send("PWA.getOsAppState",{manifestId});

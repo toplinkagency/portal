@@ -163,3 +163,10 @@ html.public-catalog-route #catalog:has(#catalog-skeleton:not([hidden]))~#loading
 @media(max-width:720px){html.public-catalog-route body.tla-public .hero.v493-hero{grid-template-columns:minmax(0,1fr) minmax(82px,.55fr) minmax(40px,.28fr)!important;min-height:clamp(154px,32vw,200px)!important}
  html.public-catalog-route #catalog-skeleton{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
 @media(max-width:359px){html.public-catalog-route #catalog-skeleton{grid-template-columns:minmax(0,1fr)}}
+
+html.public-catalog-route body.tla-public .hero .status-line{display:none!important}
+html.public-catalog-route body.tla-public .hero.v493-hero .v493-hero-copy{grid-area:1/1}
+html.public-catalog-route body.tla-public .hero.v493-hero .tla-neo-crop--hero{width:100%!important;max-width:145px!important}
+@media(max-width:720px){
+  html.public-catalog-route body.tla-public .hero.v493-hero .tla-neo-crop--hero{max-width:min(100%,80px)!important}
+}
