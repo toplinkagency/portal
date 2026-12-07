@@ -41,10 +41,11 @@ test("V4.21: archived banner metadata is cleared before final archive",()=>{
 });
 test("V4.21: post-delete card disappears even if Storage cleanup fails",()=>{
  const js=read("events/tla-v420-lifecycle.js");
- assert.match(js,/await rpc\("tla_v420_delete_event"/);
+ const erase=js.slice(js.indexOf("async function erase(event)"),js.indexOf("let pendingBusy=false;"));
+ assert.match(erase,/await rpc\("tla_v420_delete_event"/);
  assert.match(js,/document\.querySelectorAll\("\.event-card\[data-event-id\]"\)/);
- assert.ok(js.indexOf('document.querySelectorAll(".event-card[data-event-id]")')<
-  js.indexOf('try{await cleanup(event.event_id);}'));
+ assert.ok(erase.indexOf('document.querySelectorAll(".event-card[data-event-id]")')<
+  erase.indexOf('try{await cleanup(event.event_id);}'));
  assert.match(js,/await window\.loadAdminEvents\?\.\(\)/);
  assert.match(js,/A limpeza dos banners está pendente/);
 });
