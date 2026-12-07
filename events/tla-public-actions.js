@@ -22,14 +22,15 @@ function openDialog(title){
 $("close-public-dialog").append(icon("x"));$("close-public-dialog").addEventListener("click",()=>dialog.close());
 dialog.addEventListener("close",()=>{returnFocus?.focus?.({preventScroll:true});syncDock();});
 function scrollToElement(node){node?.scrollIntoView({behavior:motion.matches?"instant":"smooth",block:"start"});}
+let lookupRequested=location.hash==="#minha-inscricao";
 function openLookup(){
   const item=$("v413-lookup-details");
   if(!active||!item||$("v413-lookup-section").hidden)return;
-  item.open=true;scrollToElement(item);item.querySelector("summary")?.focus({preventScroll:true});
+  lookupRequested=false;item.open=true;scrollToElement(item);item.querySelector("summary")?.focus({preventScroll:true});
   $("mobile-lookup").setAttribute("aria-current","location");
 }
 $("mobile-lookup").addEventListener("click",()=>{
-  if(slug){openLookup();return;}
+  if(slug){lookupRequested=true;openLookup();return;}
   const body=openDialog("Consultar minha inscrição");
   const events=window.TLAPublicCatalog.events();
   if(!events.length){body.append(el("p","Nenhum evento disponível para consulta."));return;}
@@ -66,6 +67,7 @@ function network(ok){
   fresh=Boolean(ok&&navigator.onLine);document.body.classList.toggle("public-stale",!fresh);
   const msg=$("public-network");msg.hidden=fresh;
   msg.textContent=fresh?"":"Não foi possível atualizar as vagas. Verifique a ligação à internet e tente novamente.";
+  const filter=$("event-filters").querySelector('[data-filter="open"]');if(filter){if(!fresh&&filter.getAttribute("aria-pressed")==="true")$("event-filters").querySelector('[data-filter="all"]').click();filter.disabled=!fresh;}
   syncDock();
 }
 window.addEventListener("offline",()=>network(false));
@@ -93,9 +95,13 @@ document.addEventListener("focusout",()=>requestAnimationFrame(syncDock));
 window.addEventListener("scroll",syncDock,{passive:true});window.addEventListener("resize",syncDock);
 window.visualViewport?.addEventListener("resize",syncDock);
 function showEvent(event,allowed){
-  const first=!active;active=event;available=allowed;network(true);
-  if(first&&location.hash==="#minha-inscricao")requestAnimationFrame(openLookup);
+  active=event;available=allowed;network(true);
+  if(lookupRequested)requestAnimationFrame(openLookup);
 }
+document.addEventListener("tla:lookup-ready",()=>{
+  if(active)window.TLA_V413_LOOKUP.update(active);
+  if(lookupRequested)requestAnimationFrame(openLookup);
+});
 const escapeText=text=>String(text).replace(/\\/g,"\\\\").replace(/\r\n|\r|\n/g,"\\n").replace(/;/g,"\\;").replace(/,/g,"\\,");
 function folded(line){
   const encoder=new TextEncoder();let current="",length=0;const lines=[];
@@ -138,6 +144,9 @@ $("share-event").addEventListener("click",async()=>{
   await copyEvent(url);
 });
 if(!navigator.share)$("share-event").replaceChildren(icon("share"),document.createTextNode("Copiar link do evento"));
+for(const [selector,glyph] of [[".v411-registration-icon","ticket"],[".v413-lookup-icon","search"],[".v414-lookup-chevron","chevron-down"]]){
+  document.querySelector(selector)?.replaceChildren(icon(glyph));
+}
 function standalone(){return matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;}
 const apple=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1;
 function installState(){$("install-app").hidden=standalone()||(!prompt&&!apple);}

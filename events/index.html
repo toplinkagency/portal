@@ -633,7 +633,7 @@
         <button id="motion-toggle" type="button" aria-label="Pausar slideshow" aria-pressed="false" hidden></button>
       </section>
       <div class="tla-neo-crop tla-neo-crop--hero" aria-hidden="true">
-        <img src="./tla-neo-grid.png" width="500" height="500" alt="">
+        <img src="./tla-neo-hero.png" width="200" height="285" alt="">
       </div>
     </section>
 
@@ -1072,7 +1072,7 @@ cursor: not-allowed;
 <!-- TLA V4.14 · Consulta pública compacta e acessível -->
 <section id="v413-lookup-section" aria-labelledby="v413-lookup-title" hidden>
   <h2 id="v413-lookup-title" class="v413-lookup-heading">
-    <span class="v413-lookup-icon" aria-hidden="true">⌕</span>
+    <span class="v413-lookup-icon" aria-hidden="true"></span>
     Já se inscreveu?
   </h2>
   <p class="v413-lookup-description">Consulte seu grupo, horário e estado da inscrição.</p>
@@ -1080,7 +1080,7 @@ cursor: not-allowed;
     <summary id="v413-lookup-trigger" aria-controls="v413-lookup-view"
       aria-label="Expandir ou recolher consulta de inscrição">
       <span>Consultar minha inscrição</span>
-      <span class="v414-lookup-chevron" aria-hidden="true">⌄</span>
+      <span class="v414-lookup-chevron" aria-hidden="true"></span>
     </summary>
     <div id="v413-lookup-view">
       <form id="v413-lookup-form" autocomplete="off">
@@ -2214,6 +2214,7 @@ async function loadCatalog({silent=false}={}) {
       : [];
     const signature=JSON.stringify(events);
     // Background refresh keeps existing cards visible unless data really changed.
+    errorBox.hidden=true;
     window.TLAPublicActions.network(true);
     if(silent&&signature===lastCatalogSignature)return;
     lastCatalogSignature=signature;

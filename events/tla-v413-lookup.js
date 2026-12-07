@@ -334,6 +334,7 @@ function init(){
    else void initWidget();
  });
  window.TLA_V413_LOOKUP=Object.freeze({update});
+ document.dispatchEvent(new Event("tla:lookup-ready"));
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});
 else init();
