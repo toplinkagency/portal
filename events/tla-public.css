@@ -150,3 +150,16 @@ body.tla-public .hero.v493-hero .tla-neo-crop--hero:not(.tla-v49-mascot) img{pos
 #catalog:not([hidden]):has(.catalog-grid:empty)~#loading:not([hidden])::after,
 body.v494-event-view #loading:not([hidden])::after{content:"";display:block;width:min(100%,560px);height:40px;margin-top:8px;
  border-radius:6px;background:linear-gradient(90deg,#40334c 0 22%,transparent 22% 25%,#40334c 25% 60%,transparent 60% 63%,#40334c 63% 90%,transparent 90%)}
+
+/* Set the route and reserve the eventual catalog geometry before the first paint. */
+html.public-detail-route body.tla-public .hero{display:none!important}
+html.public-catalog-route body.tla-public #catalog[hidden]{display:block!important}
+html.public-catalog-route body.tla-public .hero.v493-hero{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,.82fr) minmax(0,.55fr)!important;align-items:center;min-height:clamp(210px,26vw,326px)!important}
+html.public-catalog-route body.tla-public .hero.v493-hero .tla-neo-crop--hero{grid-area:1/3!important}
+html.public-catalog-route #catalog-skeleton{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,245px),1fr));gap:16px}
+#catalog-skeleton i{display:block;min-height:220px;aspect-ratio:1;border-radius:12px;background:var(--panel)}
+#catalog-skeleton[hidden]{display:none!important}
+html.public-catalog-route #catalog:has(#catalog-skeleton:not([hidden]))~#loading{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;min-height:0;padding:0}
+@media(max-width:720px){html.public-catalog-route body.tla-public .hero.v493-hero{grid-template-columns:minmax(0,1fr) minmax(82px,.55fr) minmax(40px,.28fr)!important;min-height:clamp(154px,32vw,200px)!important}
+ html.public-catalog-route #catalog-skeleton{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
+@media(max-width:359px){html.public-catalog-route #catalog-skeleton{grid-template-columns:minmax(0,1fr)}}

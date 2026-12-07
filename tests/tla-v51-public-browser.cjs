@@ -42,9 +42,9 @@ async function measure(browser,site,label){
    const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:"reduce"});
    await fixture(context);const page=await context.newPage();
    await page.addInitScript(()=>{
-     window.lab={lcp:null,cls:0,interaction:null};
+     window.lab={lcp:null,cls:0,interaction:null,shifts:[]};
      for(const [type,apply] of [["largest-contentful-paint",e=>window.lab.lcp=e.startTime],
-       ["layout-shift",e=>{if(!e.hadRecentInput)window.lab.cls+=e.value;}],
+       ["layout-shift",e=>{if(!e.hadRecentInput){window.lab.cls+=e.value;window.lab.shifts.push([Math.round(e.value*1000)/1000,(e.sources||[]).map(s=>s.node?.id||s.node?.className||s.node?.nodeName).slice(0,4)]);}}],
        ["event",e=>{if(e.interactionId)window.lab.interaction=Math.max(window.lab.interaction||0,e.duration);}]])
        if(PerformanceObserver.supportedEntryTypes.includes(type))new PerformanceObserver(list=>list.getEntries().forEach(apply)).observe({type,buffered:true,durationThreshold:16});
    });
@@ -162,67 +162,76 @@ async function deployment(){
  await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
  return {url:"http://127.0.0.1:"+server.address().port+basePath,initial:current,publish:id=>{current=id;},close:()=>server.close()};
 }
-async function appSession(root,targetId){
- const {sessionId}=await root.send("Target.attachToTarget",{targetId,flatten:false});
+// An installed PWA creates its own target. Talk to that target by its returned
+// CDP session ID, independently of Playwright's browser-tab discovery.
+async function desktopChrome(){
+ const profile=fs.mkdtempSync(path.join(os.tmpdir(),"tla-pwa-"));
+ const client=require("node:child_process").spawn(chromium.executablePath(),[
+   "--no-sandbox","--no-first-run","--disable-default-apps","--disable-background-networking",
+   "--remote-debugging-port=0","--user-data-dir="+profile,
+   "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1","about:blank"
+ ],{stdio:"ignore"});
+ const portFile=path.join(profile,"DevToolsActivePort");
+ for(let i=0;i<100&&!fs.existsSync(portFile);i++)await new Promise(r=>setTimeout(r,100));
+ if(!fs.existsSync(portFile)){client.kill();throw Error("Chromium debug port unavailable");}
+ const [port,wsPath]=fs.readFileSync(portFile,"utf8").trim().split(/\r?\n/);
+ const socket=new WebSocket("ws://127.0.0.1:"+port+wsPath);
+ await new Promise((ok,no)=>{socket.onopen=ok;socket.onerror=no;});
  const pending=new Map();let seq=0;
- root.on("Target.receivedMessageFromTarget",event=>{
-   if(event.sessionId!==sessionId)return;
-   const response=JSON.parse(event.message),entry=pending.get(response.id);
-   if(!entry)return;pending.delete(response.id);clearTimeout(entry.timeout);
-   if(response.error)entry.reject(Error(response.error.message));else entry.resolve(response.result);
- });
- function send(method,params={}){
-   const id=++seq;
-   return new Promise((resolve,reject)=>{
-     const timeout=setTimeout(()=>{pending.delete(id);reject(Error("No CDP reply for "+method));},6000);
-     pending.set(id,{resolve,reject,timeout});
-     root.send("Target.sendMessageToTarget",{sessionId,message:JSON.stringify({id,method,params})}).catch(reject);
+ socket.onmessage=event=>{const message=JSON.parse(event.data),entry=pending.get(message.id);if(!entry)return;
+   pending.delete(message.id);clearTimeout(entry.timeout);
+   if(message.error)entry.reject(Error(message.error.message));else entry.resolve(message.result);
+ };
+ function send(method,params={},sessionId){
+   const id=++seq;return new Promise((resolve,reject)=>{
+     const timeout=setTimeout(()=>{pending.delete(id);reject(Error("CDP timeout: "+method));},15000);
+     pending.set(id,{resolve,reject,timeout});socket.send(JSON.stringify({id,method,params,sessionId}));
    });
  }
- async function state(){
-   const value=await send("Runtime.evaluate",{expression:'JSON.stringify({url:location.href,standalone:matchMedia("(display-mode: standalone)").matches,build:window.TLA_APP_UPDATES?.currentBuild,cards:document.querySelectorAll(".catalog-card").length})',returnByValue:true});
-   return JSON.parse(value.result.value);
- }
- async function waitFor(build){
-   let last;
-   for(let i=0;i<80;i++){
-     try{last=await state();if(last.standalone&&last.build===build&&last.cards)return last;}catch{}
-     await new Promise(resolve=>setTimeout(resolve,150));
+ async function page(targetId){
+   const {sessionId}=await send("Target.attachToTarget",{targetId,flatten:true});
+   const call=(method,params)=>send(method,params,sessionId);
+   async function state(){
+     const v=await call("Runtime.evaluate",{expression:'JSON.stringify({url:location.href,standalone:matchMedia("(display-mode: standalone)").matches,build:window.TLA_APP_UPDATES?.currentBuild,cards:document.querySelectorAll(".catalog-card").length})',returnByValue:true});
+     return JSON.parse(v.result.value);
    }
-   throw Error("Installed app did not show "+build+": "+JSON.stringify(last));
+   async function waitFor(build,standalone){
+     let last;
+     for(let i=0;i<90;i++){
+       try{last=await state();if((!standalone||last.standalone)&&last.build===build&&last.cards)return last;}catch(e){last=e.message;}
+       await new Promise(r=>setTimeout(r,150));
+     }
+     throw Error("PWA state for "+build+" "+JSON.stringify(last));
+   }
+   return {call,waitFor};
  }
- return {waitFor,send};
+ return {send,page,close:async()=>{try{await send("Browser.close");}finally{socket.close();client.kill();}}};
 }
 async function installedApp(){
- const site=await deployment();
- const profile=fs.mkdtempSync(path.join(os.tmpdir(),"tla-pwa-"));
- const ctx=await chromium.launchPersistentContext(profile,{channel:"chromium",headless:false,args:["--no-sandbox","--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1"]});
+ const site=await deployment(),browser=await desktopChrome();
  try{
-   const tab=ctx.pages()[0],session=await ctx.newCDPSession(tab);
-   await tab.goto(site.url);const manifest=await session.send("Page.getAppManifest");
-   assert.equal(manifest.errors.length,0);assert.equal(JSON.parse(manifest.data).display,"standalone");
-   for(const icon of JSON.parse(manifest.data).icons){const res=await ctx.request.get(new URL(icon.src,manifest.url).href);assert.ok(res.ok());}
-   const root=ctx.browser()?await ctx.browser().newBrowserCDPSession():session;
-   const manifestId=new URL(JSON.parse(manifest.data).id,new URL(site.url).origin).href;
-   assert.equal(manifestId,site.url,"Installed identity must match the Pages repository path");
-   const installability=await session.send("Page.getInstallabilityErrors");
-   console.log("PWA installability",JSON.stringify(installability));
-   await root.send("PWA.install",{manifestId,installUrlOrBundleUrl:manifestId});
-   await root.send("PWA.getOsAppState",{manifestId});
-   await root.send("PWA.changeAppUserSettings",{manifestId,displayMode:"standalone"});
-   const {targetId}=await root.send("PWA.launch",{manifestId});
-   const app=await appSession(root,targetId);
-   await app.waitFor(site.initial);
-   const screenshot=await app.send("Page.captureScreenshot",{format:"png"});
-   fs.writeFileSync(path.join(out,"v51-installed.png"),Buffer.from(screenshot.data,"base64"));
+   const first=await browser.send("Target.createTarget",{url:site.url}),tab=await browser.page(first.targetId);
+   await tab.waitFor(site.initial,false);
+   const manifest=await tab.call("Page.getAppManifest");assert.equal(manifest.errors.length,0);
+   const parsed=JSON.parse(manifest.data),manifestId=new URL(parsed.id,new URL(site.url).origin).href;
+   assert.equal(manifestId,site.url);assert.equal(parsed.display,"standalone");
+   for(const icon of parsed.icons){const res=await fetch(new URL(icon.src,manifest.url));assert.ok(res.ok());}
+   const installability=await tab.call("Page.getInstallabilityErrors");assert.deepEqual(installability.installabilityErrors,[]);
+   await browser.send("PWA.install",{manifestId,installUrlOrBundleUrl:manifestId});
+   await browser.send("PWA.getOsAppState",{manifestId});
+   await browser.send("PWA.changeAppUserSettings",{manifestId,displayMode:"standalone"});
+   const {targetId}=await browser.send("PWA.launch",{manifestId});
+   const app=await browser.page(targetId);await app.waitFor(site.initial,true);
+   const image=await app.call("Page.captureScreenshot",{format:"png"});
+   fs.writeFileSync(path.join(out,"v51-installed.png"),Buffer.from(image.data,"base64"));
    for(const next of ["qa-next-build",site.initial]){
      site.publish(next);
-     await app.send("Runtime.evaluate",{expression:"void window.TLA_APP_UPDATES.check()"});
-     const state=await app.waitFor(next);assert.equal(new URL(state.url).searchParams.get("tla_build"),next);
+     await app.call("Runtime.evaluate",{expression:"void window.TLA_APP_UPDATES.check()"});
+     const state=await app.waitFor(next,true);assert.equal(new URL(state.url).searchParams.get("tla_build"),next);
    }
    report.pwa="Installed, launched standalone, upgraded and rolled back in Chromium";
-   await root.send("PWA.uninstall",{manifestId});await root.detach();
- }finally{await ctx.close();site.close();}
+   await browser.send("PWA.uninstall",{manifestId});
+ }finally{await browser.close();site.close();}
 }
 (async()=>{
  if(process.env.TLA_WINDOWS_CHANNELS){await testEngine(chromium,"windows-chrome");await testEngine(chromium,"windows-edge");return;}

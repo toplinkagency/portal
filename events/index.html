@@ -2,6 +2,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
+  <script>document.documentElement.classList.add(new URLSearchParams(location.search).has("slug") ? "public-detail-route" : "public-catalog-route");</script>
   <meta name="tla-build-id" content="source-5.1.0">
   <meta name="tla-app-version" content="5.1.0">
   <meta charset="UTF-8">
@@ -650,11 +651,21 @@
 
   <div class="discovery" id="discovery">
     <div class="discovery-search"><label for="event-search">Pesquisar eventos</label><input id="event-search" type="search" placeholder="Pesquisar por nome" autocomplete="off"><button type="button" id="clear-search" aria-label="Limpar pesquisa" hidden></button></div>
-    <div id="view-switch" role="group" aria-label="Vista dos eventos"></div>
-    <div id="event-filters" role="group" aria-label="Filtrar eventos"></div>
+    <div id="view-switch" role="group" aria-label="Vista dos eventos">
+      <button type="button" class="public-tool" data-view="grid" aria-pressed="true"><svg class="public-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./tla-public-icons.svg#grid"></use></svg>Grelha</button>
+      <button type="button" class="public-tool" data-view="list" aria-pressed="false"><svg class="public-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./tla-public-icons.svg#list"></use></svg>Lista</button>
+      <button type="button" class="public-tool" data-view="calendar" aria-pressed="false"><svg class="public-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./tla-public-icons.svg#calendar-days"></use></svg>Calendário</button>
+    </div>
+    <div id="event-filters" role="group" aria-label="Filtrar eventos">
+      <button type="button" class="public-tool" data-filter="all" aria-pressed="true">Todos</button>
+      <button type="button" class="public-tool" data-filter="open" aria-pressed="false">Inscrições abertas</button>
+      <button type="button" class="public-tool" data-filter="soon" aria-pressed="false">Em breve</button>
+      <button type="button" class="public-tool" data-filter="wait" aria-pressed="false">Lista de espera</button>
+    </div>
   </div>
   <div id="catalog-result" role="status" aria-live="polite"></div>
   <section id="event-calendar" aria-label="Calendário de eventos" hidden></section>
+  <div id="catalog-skeleton" aria-hidden="true"><i></i><i></i><i></i></div>
   <div
     id="catalog-cards"
     class="catalog-grid"

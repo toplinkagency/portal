@@ -34,8 +34,7 @@ function canRegister(event){
   return event.status==="open" && event.registration_enabled===true &&
     openCount!=null && Number(openCount)>0;
 }
-const views={grid:["Grelha","grid"],list:["Lista","list"],calendar:["Calendário","calendar-days"]};
-const filters={all:"Todos",open:"Inscrições abertas",soon:"Em breve",wait:"Lista de espera"};
+const views=new Set(["grid","list","calendar"]);
 const viewKey="tla.events.public.view";
 let view="grid",filter="all",items=[],makeCard,detailUrl,loaded=false;
 let selected=day(new Date()),month=selected.slice(0,7),controller=null,unavailable=false;
@@ -131,7 +130,7 @@ function render(){
   if(!calendar)$("mobile-home").setAttribute("aria-current","page");
 }
 function setView(value,save=true){
-  if(!Object.hasOwn(views,value))return;
+  if(!views.has(value))return;
   view=value;
   if(save){try{localStorage.setItem(viewKey,value);}catch{}}
   if(view!=="calendar"){controller?.abort();controller=null;}
@@ -140,19 +139,19 @@ function setView(value,save=true){
 function update(events){
   controller?.abort();controller=null;daysByEvent.clear();unavailable=false;
   items=events.filter(e=>typeof e?.slug==="string"&&e.slug&&e.archived_at==null&&!["draft","archived","deleted"].includes(e.status));
-  loaded=true;
+  loaded=true;$("catalog-skeleton").hidden=true;
   render();if(view==="calendar")void loadGroupDays();
 }
 function connect(card,api){
   makeCard=card;detailUrl=api;
   if(new URLSearchParams(location.search).has("slug"))return;
-  for(const [key,[label,glyph]] of Object.entries(views)){const b=button(label,()=>setView(key),glyph);b.dataset.view=key;$("view-switch").append(b);}
-  for(const [key,label] of Object.entries(filters)){const b=button(label,()=>{filter=key;render();});b.dataset.filter=key;$("event-filters").append(b);}
+  for(const b of $("view-switch").children)b.addEventListener("click",()=>setView(b.dataset.view));
+  for(const b of $("event-filters").children)b.addEventListener("click",()=>{filter=b.dataset.filter;render();});
   $("event-search").addEventListener("input",render);
   $("clear-search").append(icon("x"));$("clear-search").addEventListener("click",()=>{$("event-search").value="";render();$("event-search").focus();});
   $("mobile-agenda").addEventListener("click",e=>{e.preventDefault();setView("calendar");$("catalog").scrollIntoView();});
   $("mobile-home").addEventListener("click",e=>{e.preventDefault();setView("grid");window.scrollTo(0,0);});
-  setView(location.hash==="#agenda"?"calendar":(Object.hasOwn(views,readView())?readView():"grid"),false);
+  setView(location.hash==="#agenda"?"calendar":(views.has(readView())?readView():"grid"),false);
 }
 window.TLAPublicCatalog=Object.freeze({icon,el,button,canRegister,connect,update,events:()=>items.slice()});
 })();

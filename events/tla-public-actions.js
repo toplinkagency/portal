@@ -65,6 +65,7 @@ function syncDock(){
 }
 function network(ok){
   fresh=Boolean(ok&&navigator.onLine);document.body.classList.toggle("public-stale",!fresh);
+  if(!fresh)$("catalog-skeleton").hidden=true;
   const msg=$("public-network");msg.hidden=fresh;
   msg.textContent=fresh?"":"Não foi possível atualizar as vagas. Verifique a ligação à internet e tente novamente.";
   const filter=$("event-filters").querySelector('[data-filter="open"]');if(filter){if(!fresh&&filter.getAttribute("aria-pressed")==="true")$("event-filters").querySelector('[data-filter="all"]').click();filter.disabled=!fresh;}
