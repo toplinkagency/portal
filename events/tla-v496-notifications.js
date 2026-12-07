@@ -70,7 +70,7 @@ function display(n){
         "o evento “"+(n.event_name||"Evento TLA")+"”.";
   return {title,detail,icon:n.kind==="pending_review"?"clock":
     n.kind==="event_archived"?"archive":
-    n.kind==="github_capacity"?"alert-circle":"check-circle"};
+    n.kind==="github_capacity"?"github":"check-circle"};
 }
 function updateButtons(data){
   const unread=Math.max(0,Number(data.unread_count)||0);
@@ -136,6 +136,12 @@ function row(notice){
   return item;
 }
 function paint(){
+  for(const [button,name] of [[refreshButton,"refresh-cw"],[markAll,"check-check"]]){
+    if(!button.querySelector(".tla-ds-icon")){
+      const svg=icon(name);
+      if(svg)button.prepend(svg);
+    }
+  }
   if(!lastData||!active())return;
   updateButtons(lastData);
   const items=lastData.items;
