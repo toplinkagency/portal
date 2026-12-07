@@ -20,8 +20,8 @@ test("V4.19: completed events go to Super Admin review, not automatic archive",(
  const source=read("events/admin.html");
  assert.match(source,/const pendingReview=event=>!event\.archived&&event\.event_status==="completed"/);
  assert.match(source,/const archivedEvents=isSuperAdmin\?events\.filter\(event=>event\.archived\|\|pendingReview\(event\)\):\[\]/);
- assert.match(source,/\(event\.archived\|\|pendingReview\(event\)\?archiveList:list\)\.append\(card\)/);
- assert.match(source,/if\(\(event\.archived\|\|event\.event_status==="completed"\)&&!isSuperAdmin\)continue/);
+ assert.match(source,/\(isSuperAdmin&&\(event\.archived\|\|pendingReview\(event\)\)\?archiveList:list\)\.append\(card\)/);
+ assert.match(source,/if\(event\.archived&&!isSuperAdmin\)continue/);
  assert.match(source,/Validar e arquivar/);
  assert.match(source,/v419-review-tag/);
  assert.match(source,/p_operation: operation/);
