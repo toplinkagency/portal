@@ -16,6 +16,8 @@
   const brt = value => value ? new Intl.DateTimeFormat("pt-PT", {
     timeZone:"America/Sao_Paulo", hour:"2-digit",minute:"2-digit",hourCycle:"h23"
   }).format(new Date(value)) + " BRT" : "";
+  const eventStates = {draft:"Rascunho",open:"Aberto",paused:"Pausado",closed:"Fechado",completed:"Concluído"};
+  const iconNames = {events:"calendar-days",confirmed:"users-round",occupancy:"check-circle",pending:"clock"};
   const filterOptions = new Set([...period.options].map(option => option.value));
   const kpis = [
     ["events","Eventos no período"], ["confirmed","Inscrições confirmadas"],
@@ -59,10 +61,11 @@
   const visible = () => user && !panel.hidden && panel.dataset.v5View === "overview" && !document.hidden;
   function setView(view) {
     if (!user) return;
+    const returningFromManagement = panel.dataset.v5View === "management";
     panel.dataset.v5View = view;
     for (const b of byId("v5-nav").querySelectorAll("button"))
       b.setAttribute("aria-pressed",String(b.dataset.view === view));
-    if (view === "overview") void refresh();
+    if (view === "overview") void refresh(returningFromManagement);
     else if (!management) management = Promise.resolve(loadManagement()).catch(() => {
       management = null;
       byId("events-status").textContent = "Não foi possível carregar a gestão. Tente atualizar.";
@@ -155,17 +158,23 @@
         });
         card.className = "v5-kpi"; card.dataset.metric = id;
         card.setAttribute("aria-controls","v5-detail");
-        card.append(element("span",label),element("strong"));
+        const title = element("span",label,"v5-kpi-label");
+        const icon = window.TLA_V415_ADMIN_DESIGN?.icon(iconNames[id]);
+        if (icon) title.prepend(icon);
+        card.append(title,element("strong"));
+        if (id === "occupancy") card.append(element("small",undefined,"v5-kpi-caption"));
         cards.append(card);
       }
       card.querySelector("strong").textContent = values[id];
-      if (id === "occupancy") card.title = t.reserved + " vagas reservadas de " + t.capacity;
+      if (id === "occupancy") card.querySelector("small").textContent = t.capacity ?
+        fmt.format(t.reserved) + " de " + fmt.format(t.capacity) + " vagas" : "Sem vagas configuradas";
+      if (id === "pending") card.classList.toggle("v5-attention",t.pending > 0);
     }
     renderDetails(); renderWork();
     const agenda = byId("v5-agenda");
     agenda.replaceChildren();
     for (const e of latest.agenda)
-      row(agenda,e.name,[date(e.day),brt(e.first_time)].filter(Boolean).join(" · "),button("Abrir",() => void openEvent(e)));
+      row(agenda,e.name,[date(e.day),brt(e.first_time),eventStates[e.status]].filter(Boolean).join(" · "),button("Abrir",() => void openEvent(e)));
     if (!latest.agenda.length) note(agenda,"Sem próximos eventos agendados.");
     const stats = byId("v5-stats");
     stats.replaceChildren();
