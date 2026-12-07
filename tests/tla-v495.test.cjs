@@ -57,7 +57,7 @@ test("V4.9.5: complex picker integrated in public and admin, others native",()=>
    assert.match(html,/tla-v495-select\.css/);
  }
  const js=read("events/tla-v495-select.js");
- assert.match(js,/const COMPLEX_IDS=new Set\(\["registration-round","v47-waitlist-group"\]\)/);
+ assert.match(js,/const COMPLEX_IDS=new Set\(\["registration-round","v47-waitlist-group","ev-fee-select"\]\)/);
  assert.match(js,/if\(instances\.has\(select\)\|\|!groupOption\(select\)\)return/);
  assert.match(js,/if\(old&&!valid&&!select\.disabled\)/);
  assert.match(js,/A seleção anterior deixou de estar disponível/);
