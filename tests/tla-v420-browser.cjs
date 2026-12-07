@@ -28,8 +28,11 @@ function setup(){
   ["11111111-1111-4111-8111-111111111111/banner.webp"]};
  window.__jobs={};
  window.__updates=0;
- window.prompt=()=> "chair-test";
- window.confirm=()=>true;
+ window.__promptCalls=0;
+ window.__confirmCalls=0;
+ window.__typed="SIM";
+ window.prompt=()=>{window.__promptCalls++;return window.__typed;};
+ window.confirm=()=>{window.__confirmCalls++;return true;};
  window.loadAdminEvents=async()=>{window.__updates++};
  const record=(name,args)=>window.__calls.push({name,args});
  window.tlaV4Supabase={
@@ -93,16 +96,43 @@ function setup(){
     await page.evaluate(()=>window.__failStorage=false);
     await page.locator("#v420-asset-cleanup").getByRole("button",{name:"Retomar limpeza"}).click();
     await page.waitForFunction(()=>document.querySelector("#v420-asset-cleanup").hidden);
+    // An archived event's card disappears immediately even when Storage is down.
     await page.evaluate(async e=>{
+     const card=document.createElement("article");
+     card.className="event-card";
+     card.dataset.eventId=e.event_id;
+     card.textContent=e.event_name;
+     document.getElementById("archive-section").append(card);
      window.__files[e.event_id]=[e.event_id+"/another.webp"];
-     await window.TLA_V420_LIFECYCLE.erase(e);
+     window.__failStorage=true;
+     await window.TLA_V420_LIFECYCLE.erase({...e,archived:true});
     },event);
+    assert.equal(await page.locator('.event-card[data-event-id]').count(),0);
+    assert.match(await page.locator("#v420-lifecycle-message").textContent(),/Evento eliminado definitivamente e removido do painel/);
+    assert.match(await page.locator("#v420-lifecycle-message").textContent(),/pendente/);
+    const confirms=await page.evaluate(()=>({prompts:window.__promptCalls,confirm:window.__confirmCalls}));
+    assert.equal(confirms.prompts,1,"only one SIM prompt");
+    assert.equal(confirms.confirm,0,"no second confirmation");
+    assert.deepEqual(await page.evaluate(()=>window.__calls.findLast(x=>x.name==="tla_v420_delete_event").args),
+      {p_event_id:event.event_id,p_confirm_slug:"SIM"});
+    // Retry an archived event's orphan files without repeating the DB deletion.
+    await page.evaluate(async()=>{
+      window.__failStorage=false;
+      await window.TLA_V420_LIFECYCLE.renderPending();
+    });
+    await page.locator("#v420-asset-cleanup").getByRole("button",{name:"Retomar limpeza"}).click();
+    await page.waitForFunction(()=>document.querySelector("#v420-asset-cleanup").hidden);
     const calls=await page.evaluate(()=>window.__calls.map(x=>x.name));
     assert.ok(calls.includes("tla_v420_archive_event"));
     assert.ok(calls.includes("tla_v420_delete_event"));
     assert.ok(calls.includes("storage.remove"));
     assert.ok(calls.includes("tla_v420_finish_cleanup"));
     assert.ok(calls.indexOf("tla_v420_delete_event")<calls.lastIndexOf("storage.remove"));
+    // Invalid text never invokes the irreversible RPC.
+    await page.evaluate(()=>window.__typed="NAO");
+    const callsBefore=await page.evaluate(()=>window.__calls.length);
+    await page.evaluate(async e=>window.TLA_V420_LIFECYCLE.erase(e),event);
+    assert.equal(await page.evaluate(()=>window.__calls.length),callsBefore);
     await page.evaluate(()=>document.getElementById("admin-role").textContent="Administrador");
     const countBefore=await page.evaluate(()=>window.__calls.length);
     await page.evaluate(async e=>window.TLA_V420_LIFECYCLE.erase(e),event);
@@ -113,5 +143,5 @@ function setup(){
    }
   }finally{await browser.close();}
  }
- console.log("TLA V4.20 lifecycle archive/deletion/retry Chromium+WebKit QA PASS");
+ console.log("TLA V4.21 archived deletion, single SIM confirmation and Storage retry Chromium+WebKit QA PASS");
 })().catch(err=>{console.error(err);process.exitCode=1;});
