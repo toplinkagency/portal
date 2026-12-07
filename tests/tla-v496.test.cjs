@@ -35,10 +35,10 @@ test("V4.9.6: archived event cards are absent from management and super-only Arc
  assert.match(admin,/id="archive-events"/);
  assert.match(admin,/id="reload-archive"/);
  assert.match(admin,/const pendingReview=event=>!event\.archived&&event\.event_status==="completed"/);
- assert.match(admin,/const activeEvents=events\.filter\(event=>!event\.archived&&!pendingReview\(event\)\)/);
+ assert.match(admin,/const activeEvents=events\.filter\(event=>!event\.archived&&\(!isSuperAdmin\|\|!pendingReview\(event\)\)\)/);
  assert.match(admin,/const archivedEvents=isSuperAdmin\?events\.filter\(event=>event\.archived\|\|pendingReview\(event\)\):\[\]/);
- assert.match(admin,/if\(\(event\.archived\|\|event\.event_status==="completed"\)&&!isSuperAdmin\)continue/);
- assert.match(admin,/\(event\.archived\|\|pendingReview\(event\)\?archiveList:list\)\.append\(card\)/);
+ assert.match(admin,/if\(event\.archived&&!isSuperAdmin\)continue/);
+ assert.match(admin,/\(isSuperAdmin&&\(event\.archived\|\|pendingReview\(event\)\)\?archiveList:list\)\.append\(card\)/);
  assert.match(admin,/\$\("archive-section"\)\.hidden = !isSuperAdmin/);
  assert.match(sql,/e\.archived_at IS NULL\s+AND EXISTS/);
  assert.match(sql,/v_role = 'super_admin'/);
