@@ -20,8 +20,10 @@ test("V4.9.8: administration retains business rules and direct pending review",(
  const quick=read("events/tla-v42-admin.js");
  const frontend=read("events/tla-v498-layout.js");
  assert.doesNotThrow(()=>new vm.Script(frontend));
- assert.match(html,/Rever inscrições/);
- assert.match(html,/filter\.value="pending"/);
+ const notifications=read("events/tla-v496-notifications.js");
+ assert.match(notifications,/Rever inscrições/);
+ assert.match(notifications,/select\.value="pending"/);
+ assert.doesNotMatch(html,/⏳ "\+total/);
  assert.match(frontend,/Gestão rápida de inscrições e vagas/);
  assert.match(frontend,/originalActions=new WeakMap/);
  assert.match(frontend,/v498-menu-trigger/);
