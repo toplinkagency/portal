@@ -221,7 +221,7 @@ async function desktopChrome(){
      }
      throw Error("PWA state for "+build+" "+JSON.stringify(last));
    }
-   return {call,waitFor};
+   return {call,waitFor,state};
  }
  return {send,page,close:async()=>{try{await send("Browser.close");}finally{client.kill();}}};
 }
@@ -239,7 +239,24 @@ async function installedApp(){
    await browser.send("PWA.getOsAppState",{manifestId});
    await browser.send("PWA.changeAppUserSettings",{manifestId,displayMode:"standalone"});
    const {targetId}=await browser.send("PWA.launch",{manifestId});
-   const app=await browser.page(targetId);await app.waitFor(site.initial,true);
+   // Chrome may return a tab container, while Runtime/Page belong to its
+   // page target. Select the launched window by its actual display mode.
+   const attached=new Map();let app,observed=[];
+   for(let poll=0;poll<60&&!app;poll++){
+     const {targetInfos}=await browser.send("Target.getTargets",{filter:[{type:"page"}]});
+     observed=[];
+     for(const info of targetInfos.filter(info=>info.type==="page"&&info.url.startsWith(site.url))){
+       try{
+         if(!attached.has(info.targetId))attached.set(info.targetId,await browser.page(info.targetId));
+         const candidate=attached.get(info.targetId),state=await candidate.state();
+         observed.push([info.targetId,state.standalone,state.build]);
+         if(state.standalone&&state.build===site.initial){app=candidate;break;}
+       }catch(e){observed.push([info.targetId,e.message]);}
+     }
+     if(!app)await new Promise(r=>setTimeout(r,200));
+   }
+   assert.ok(app,"Installed page target missing: "+JSON.stringify({targetId,observed}));
+   await app.waitFor(site.initial,true);
    const image=await app.call("Page.captureScreenshot",{format:"png"});
    fs.writeFileSync(path.join(out,"v51-installed.png"),Buffer.from(image.data,"base64"));
    for(const next of ["qa-next-build",site.initial]){

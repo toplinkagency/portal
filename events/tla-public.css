@@ -170,3 +170,17 @@ html.public-catalog-route body.tla-public .hero.v493-hero .tla-neo-crop--hero{wi
 @media(max-width:720px){
   html.public-catalog-route body.tla-public .hero.v493-hero .tla-neo-crop--hero{max-width:min(100%,80px)!important}
 }
+
+/* Scope participant controls above the earlier site-wide gold button theme. */
+body.tla-public :is(#view-switch,#event-filters,.month-tools,.month-days) button.public-tool{
+  background:var(--panel)!important;color:var(--text)!important;border:1px solid var(--border)!important;box-shadow:none
+}
+body.tla-public :is(#view-switch,#event-filters,.month-days) button[aria-pressed=true]{
+  background:var(--panel-2)!important;color:#fff!important;border-color:#bc8ace!important
+}
+body.tla-public :is(#view-switch,#event-filters,.month-tools,.month-days) button:hover,
+body.tla-public .month-days button[aria-current=date]{border-color:var(--gold)!important}
+body.tla-public .mobile-dock>:is(button,a){background:transparent!important;color:var(--muted)!important;border:0!important;box-shadow:none}
+body.tla-public .mobile-dock>[aria-current]{color:var(--gold)!important}
+html.public-catalog-route body.tla-public .hero.v493-hero{padding-inline:clamp(16px,3vw,32px)!important}
+@media(max-width:720px){html.public-catalog-route body.tla-public .hero.v493-hero{padding-inline:12px!important}}
