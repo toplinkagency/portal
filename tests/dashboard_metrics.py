@@ -27,8 +27,27 @@ class Dashboard(unittest.TestCase):
                 CREATE TABLE admin_users(user_id uuid,role text,is_active bool,account_status text,must_change_password bool);
                 CREATE TABLE events(id uuid PRIMARY KEY,name text,event_date date,status text,archived_at timestamptz);
                 CREATE TABLE event_permissions(event_id uuid,user_id uuid,can_manage bool);
-                CREATE FUNCTION tla_can_manage_event(uuid) RETURNS boolean LANGUAGE sql STABLE AS
-                  $$ SELECT EXISTS(SELECT 1 FROM event_permissions WHERE event_id=$1 AND user_id=auth.uid() AND can_manage) $$;
+                CREATE OR REPLACE FUNCTION public.tla_can_manage_event(p_event_id uuid)
+                 RETURNS boolean
+                 LANGUAGE sql
+                 STABLE SECURITY DEFINER
+                 SET search_path TO ''
+                AS $function$
+                 SELECT EXISTS (
+                   SELECT 1 FROM public.admin_users a
+                   WHERE a.user_id=auth.uid() AND a.is_active=true
+                     AND a.account_status='active'
+                     AND a.must_change_password=false
+                     AND (
+                       a.role='super_admin' OR
+                       (a.role='organizer' AND EXISTS (
+                         SELECT 1 FROM public.event_permissions ep
+                         WHERE ep.event_id=p_event_id AND ep.user_id=a.user_id AND ep.can_manage=true
+                       ))
+                     )
+                 );
+                $function$
+                ;
                 CREATE TABLE registrations(event_id uuid,status text,category text,reviewed_at timestamptz,created_at timestamptz);
                 CREATE TABLE event_rounds(event_id uuid,capacity int,start_time timestamptz);
                 CREATE TABLE event_waitlist(event_id uuid,status text);
