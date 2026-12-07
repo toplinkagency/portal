@@ -228,10 +228,10 @@ async function installedApp(){
    assert.equal(manifestId,site.url);assert.equal(parsed.display,"standalone");
    for(const icon of parsed.icons){const res=await fetch(new URL(icon.src,manifest.url));assert.ok(res.ok);}
    const installability=await tab.call("Page.getInstallabilityErrors");assert.deepEqual(installability.installabilityErrors,[]);
-   await browser.send("PWA.install",{manifestId,installUrlOrBundleUrl:manifestId});
-   await browser.send("PWA.getOsAppState",{manifestId});
-   await browser.send("PWA.changeAppUserSettings",{manifestId,displayMode:"standalone"});
-   const {targetId}=await browser.send("PWA.launch",{manifestId});
+   await tab.call("PWA.install",{manifestId,installUrlOrBundleUrl:manifestId});
+   await tab.call("PWA.getOsAppState",{manifestId});
+   await tab.call("PWA.changeAppUserSettings",{manifestId,displayMode:"standalone"});
+   const {targetId}=await tab.call("PWA.launch",{manifestId});
    const app=await browser.page(targetId);await app.waitFor(site.initial,true);
    const image=await app.call("Page.captureScreenshot",{format:"png"});
    fs.writeFileSync(path.join(out,"v51-installed.png"),Buffer.from(image.data,"base64"));
@@ -241,7 +241,7 @@ async function installedApp(){
      const state=await app.waitFor(next,true);assert.equal(new URL(state.url).searchParams.get("tla_build"),next);
    }
    report.pwa="Installed, launched standalone, upgraded and rolled back in Chromium";
-   await browser.send("PWA.uninstall",{manifestId});
+   await tab.call("PWA.uninstall",{manifestId});
  }finally{await browser.close();site.close();}
 }
 (async()=>{

@@ -75,7 +75,7 @@ window.addEventListener("offline",()=>network(false));
 window.addEventListener("online",()=>{if(slug){if(active)void refreshLiveAvailability({reconnect:true});else void loadEvent();}else void loadCatalog();});
 document.addEventListener("submit",e=>{if(!fresh&&e.target.closest("#content")){e.preventDefault();e.stopImmediatePropagation();network(false);}},true);
 $("confirmation-submit").addEventListener("click",e=>{if(!fresh){e.preventDefault();e.stopImmediatePropagation();network(false);}},true);
-for(const [id,glyph] of [["mobile-home","home"],["mobile-agenda","calendar-days"],["mobile-lookup","ticket"],["install-app","download"],["event-ics","calendar-days"],["share-event","share"],["back-catalog","left"],["refresh","refresh-cw"],["catalog-refresh","refresh-cw"],["fixed-registration","ticket"],["back-to-top","up"]]){
+for(const [id,glyph] of [["mobile-home","home"],["mobile-agenda","calendar-days"],["mobile-lookup","ticket"],["install-app","download"],["event-ics","calendar-days"],["share-event","share"],["back-catalog","left"],["refresh","refresh-cw"],["fixed-registration","ticket"],["back-to-top","up"]]){
   $(id).prepend(icon(glyph));
 }
 $("fixed-registration").addEventListener("click",()=>{
