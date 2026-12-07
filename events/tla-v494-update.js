@@ -162,7 +162,7 @@
      apply.type="button";apply.textContent="Atualizar agora";
      apply.addEventListener("click",async()=>{
        if(unsafe()&&!confirm("Há alterações que ainda não foram salvas ou uma operação em andamento. "+
-         "Quer atualizar mesmo assim? Os dados introduzidos podem perder-se."))return;
+         "Quer atualizar mesmo assim? Você pode perder os dados preenchidos."))return;
        if(!available)return;
        apply.disabled=true;
        try{
@@ -250,7 +250,7 @@
    const versionDisplay=document.createElement("span");
    versionDisplay.className="tla-update-version";
    versionDisplay.textContent=/^\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?$/.test(version)?
-     "v"+version:"Versão por verificar";
+     "v"+version:"Versão ainda não verificada";
    const state=document.createElement("span");
    state.id="tla-update-status";
    state.textContent=status;
