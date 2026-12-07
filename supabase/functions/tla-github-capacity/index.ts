@@ -195,7 +195,8 @@ async function refresh(force=false){
   const collected=await collect(prev?.snapshot);
   if(!collected.hasMain){
    await client.rpc("tla_github_capacity_commit",{
-    p_snapshot:null,p_levels:null,p_error:"GitHub API indisponível ou rate limit"
+    p_snapshot:null,p_levels:{github_unavailable:"attention"},
+    p_error:"GitHub API indisponível ou rate limit"
    });
    return {state:await state(),updated:false};
   }
@@ -206,7 +207,7 @@ async function refresh(force=false){
   return {state:await state(),updated:true};
  }catch(error){
   await client.rpc("tla_github_capacity_commit",{
-   p_snapshot:null,p_levels:null,p_error:"Falha temporária de recolha"
+   p_snapshot:null,p_levels:{github_unavailable:"attention"},p_error:"Falha temporária de recolha"
   });
   return {state:await state(),updated:false};
  }
