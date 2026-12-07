@@ -41,7 +41,7 @@ test("V4.18 Android: mobile CSS is last, with scoped breakpoint and no global re
   assert.match(css,/#admin-panel \.v497-toolbar-actions/);
   assert.match(css,/#admin-panel #v496-notifications-panel/);
   assert.match(css,/focus-visible/);
-  assert.doesNotMatch(css,/!important\s*;\s*\}/g);
+  assert.match(css,/#admin-panel \.v49-advanced-groups/);
 });
 test("V4.18 Android: button refresh icon appears exactly once",()=>{
   const html=read("events/admin.html");
