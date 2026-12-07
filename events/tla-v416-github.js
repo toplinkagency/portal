@@ -5,7 +5,7 @@
 "use strict";
 const $=id=>document.getElementById(id);
 const LEVELS={normal:"Normal",attention:"Atenção",elevated:"Elevada",
- critical:"Crítica",unavailable:"Indisponível",stale:"Desatualizada"};
+ critical:"Crítica",unavailable:"Indisponível",stale:"Desatualizada",informational:"Informativo"};
 const METRICS=[
  ["repository","Repositório","Tamanho do repositório, referência recomendada 1 GB."],
  ["pagesSite","Website publicado","Ficheiros efetivamente publicados no GitHub Pages."],
@@ -39,7 +39,9 @@ const panel=()=> $("v416-github-panel");
 let pending=null,lastSnapshot=null,lastRefresh=0;
 function card(key,title,description,m){
  const root=info("article","v416-github-card");
- const status=m?.status==="stale"?"stale":m?.level||"unavailable";
+ const status=m?.status==="stale"?"stale":
+   m?.status==="available"&&m?.percent===null?"informational":
+   m?.level||"unavailable";
  root.dataset.level=status;
  const header=info("div","v416-github-card-header");
  header.append(info("h3","",title));
