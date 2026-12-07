@@ -3,8 +3,8 @@
 <html lang="pt-BR">
 <head>
   <script>document.documentElement.classList.add(new URLSearchParams(location.search).has("slug") ? "public-detail-route" : "public-catalog-route");</script>
-  <meta name="tla-build-id" content="source-5.1.0">
-  <meta name="tla-app-version" content="5.1.0">
+  <meta name="tla-build-id" content="source-5.2.0">
+  <meta name="tla-app-version" content="5.2.0">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#110D1C">
@@ -563,31 +563,31 @@
 
   </style>
 
-<link rel="stylesheet" href="./tla-theme.css?v=5.1.0">
-<link rel="stylesheet" href="./tla-v22.css?v=5.1.0">
+<link rel="stylesheet" href="./tla-theme.css?v=5.2.0">
+<link rel="stylesheet" href="./tla-v22.css?v=5.2.0">
 
 
-<link rel="stylesheet" href="./tla-v2-1.css?v=5.1.0">
-        <link rel="stylesheet" href="./tla-v42-compact.css?v=5.1.0">
-  <link rel="stylesheet" href="./tla-v45-premium.css?v=5.1.0">
-  <link rel="stylesheet" href="./tla-v47.css?v=5.1.0">
-  <link rel="stylesheet" href="./tla-v471.css?v=5.1.0">
-  <link rel="stylesheet" href="./tla-v49.css?v=5.1.0">
-  <link rel="stylesheet" href="./tla-v494-responsive.css?v=5.1.0">
-  <link rel="stylesheet" href="./tla-v494-update.css?v=5.1.0">
-  <link rel="stylesheet" href="./tla-v495-select.css?v=5.1.0">
-  <link rel="stylesheet" href="./tla-v498-layout.css?v=5.1.0">
-  <link rel="stylesheet" href="./tla-v411-registration.css?v=5.1.0">
-  <link rel="stylesheet" href="./tla-v412-guide-date.css?v=5.1.0">
-  <link rel="stylesheet" href="./tla-v413-lookup.css?v=5.1.0">
-  <link rel="stylesheet" href="./tla-v414-ux.css?v=5.1.0">
+<link rel="stylesheet" href="./tla-v2-1.css?v=5.2.0">
+        <link rel="stylesheet" href="./tla-v42-compact.css?v=5.2.0">
+  <link rel="stylesheet" href="./tla-v45-premium.css?v=5.2.0">
+  <link rel="stylesheet" href="./tla-v47.css?v=5.2.0">
+  <link rel="stylesheet" href="./tla-v471.css?v=5.2.0">
+  <link rel="stylesheet" href="./tla-v49.css?v=5.2.0">
+  <link rel="stylesheet" href="./tla-v494-responsive.css?v=5.2.0">
+  <link rel="stylesheet" href="./tla-v494-update.css?v=5.2.0">
+  <link rel="stylesheet" href="./tla-v495-select.css?v=5.2.0">
+  <link rel="stylesheet" href="./tla-v498-layout.css?v=5.2.0">
+  <link rel="stylesheet" href="./tla-v411-registration.css?v=5.2.0">
+  <link rel="stylesheet" href="./tla-v412-guide-date.css?v=5.2.0">
+  <link rel="stylesheet" href="./tla-v413-lookup.css?v=5.2.0">
+  <link rel="stylesheet" href="./tla-v414-ux.css?v=5.2.0">
   <link rel="manifest" href="./site.webmanifest">
   <link rel="icon" sizes="any" href="./favicon.ico">
   <link rel="icon" type="image/png" sizes="16x16" href="./tla-calendar-16.png">
   <link rel="icon" type="image/png" sizes="32x32" href="./tla-calendar-32.png">
   <link rel="icon" type="image/svg+xml" href="./tla-calendar.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="./tla-calendar-180.png">
-  <link rel="stylesheet" href="./tla-public.css?v=5.1.0">
+  <link rel="stylesheet" href="./tla-public.css?v=5.2.0">
 </head>
 <body class="tla-public">
  
@@ -609,7 +609,7 @@
     <div class="header-label">
       Portal Oficial de Eventos
     </div>
-    <button id="install-app" type="button" class="public-tool" hidden>Instalar TLA Events</button>
+    <button id="install-app" type="button" class="public-tool" aria-label="Instalar TLA Events" hidden>Instalar</button>
   </div>
 </header>
 
@@ -622,7 +622,7 @@
         <h1>O PALCO É SEU! ALÉM DAS LIVES</h1>
         <p>Escolha o seu evento, confira os horários e garanta sua vaga!</p>
         <div class="status-line">
-          <span id="event-status" class="badge neutral">A carregar...</span>
+          <span id="event-status" class="badge neutral">Carregando...</span>
           <span class="v494-promo-only"></span>
         </div>
       </div>
@@ -651,8 +651,8 @@
 
   <div class="discovery" id="discovery">
     <div class="discovery-search"><label for="event-search">Pesquisar eventos</label><input id="event-search" type="search" placeholder="Pesquisar por nome" autocomplete="off"><button type="button" id="clear-search" aria-label="Limpar pesquisa" hidden></button></div>
-    <div id="view-switch" role="group" aria-label="Vista dos eventos">
-      <button type="button" class="public-tool" data-view="grid" aria-pressed="true"><svg class="public-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./tla-public-icons.svg#grid"></use></svg>Grelha</button>
+    <div id="view-switch" role="group" aria-label="Visualização dos eventos">
+      <button type="button" class="public-tool" data-view="grid" aria-pressed="true"><svg class="public-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./tla-public-icons.svg#grid"></use></svg>Grade</button>
       <button type="button" class="public-tool" data-view="list" aria-pressed="false"><svg class="public-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./tla-public-icons.svg#list"></use></svg>Lista</button>
       <button type="button" class="public-tool" data-view="calendar" aria-pressed="false"><svg class="public-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./tla-public-icons.svg#calendar-days"></use></svg>Calendário</button>
     </div>
@@ -678,7 +678,7 @@
 </nav>
 
     <div id="loading" class="loading" role="status">
-      A carregar informações do evento...
+      Carregando informações do evento...
     </div>
 
     <p id="public-network" role="status" hidden></p>
@@ -687,7 +687,7 @@
     <div id="content" hidden>
 
       <section class="card">
-        <span id="v494-event-registration-status" class="badge neutral" role="status">A verificar inscrições</span>
+        <span id="v494-event-registration-status" class="badge neutral" role="status">Verificando inscrições</span>
         <h2 class="event-title" id="event-name"></h2>
         <p class="event-description" id="event-description"></p>
 
@@ -706,7 +706,7 @@
             <div class="small-label" id="event-host-poppo">ID Poppo não informado</div>
           </div>
         </div>
-        <div class="event-actions"><button class="public-tool" id="share-event" type="button">Partilhar evento</button><button class="public-tool" id="event-ics" type="button">Guardar no calendário</button></div>
+        <div class="event-actions"><button class="public-tool" id="share-event" type="button">Compartilhar evento</button><button class="public-tool" id="event-ics" type="button">Salvar no calendário</button></div>
       </section>
 
       <section class="stats v494-stats" aria-label="Resumo das vagas">
@@ -753,11 +753,11 @@
   aria-labelledby="v411-registration-title">
   <div class="section-heading v411-registration-heading">
     <h2 id="v411-registration-title"><span class="v411-registration-icon" aria-hidden="true"></span> Inscrição no evento</h2>
-    <span id="v411-registration-status" role="status" aria-live="polite">A verificar inscrições</span>
+    <span id="v411-registration-status" role="status" aria-live="polite">Verificando inscrições</span>
   </div>
   <p id="v411-registration-description">Consulte as vagas disponíveis antes de se inscrever.</p>
   <button id="v411-registration-open" class="v411-registration-cta" type="button"
-    aria-controls="v411-registration-body" aria-expanded="false" disabled>Quero inscrever agora!</button>
+    aria-controls="v411-registration-body" aria-expanded="false" disabled>Quero me inscrever</button>
   <div id="v411-registration-body" hidden>
     <button id="v411-registration-close" type="button"
       aria-controls="v411-registration-body" aria-expanded="true">Recolher formulário</button>
@@ -1086,7 +1086,7 @@ cursor: not-allowed;
     <span class="v413-lookup-icon" aria-hidden="true"></span>
     Já se inscreveu?
   </h2>
-  <p class="v413-lookup-description">Consulte seu grupo, horário e estado da inscrição.</p>
+  <p class="v413-lookup-description">Consulte seu grupo, horário e situação da inscrição.</p>
   <details id="v413-lookup-details">
     <summary id="v413-lookup-trigger" aria-controls="v413-lookup-view"
       aria-label="Expandir ou recolher consulta de inscrição">
@@ -1132,24 +1132,24 @@ cursor: not-allowed;
     </div>
   </footer>
 
-  <script src="./tla-v42-public.js?v=5.1.0"></script>
+  <script src="./tla-v42-public.js?v=5.2.0"></script>
   <nav class="mobile-dock" aria-label="Navegação mobile">
     <a href="./" id="mobile-home">Início</a><a href="./#agenda" id="mobile-agenda">Agenda</a><button type="button" id="mobile-lookup">Minha inscrição</button>
   </nav>
-  <button type="button" id="fixed-registration" hidden>Quero inscrever agora!</button>
+  <button type="button" id="fixed-registration" hidden>Quero me inscrever</button>
   <button type="button" id="back-to-top" hidden aria-label="Voltar ao topo"></button>
   <dialog id="public-dialog" aria-labelledby="public-dialog-title"><div class="dialog-heading"><h2 id="public-dialog-title"></h2><button type="button" id="close-public-dialog" aria-label="Fechar"></button></div><div id="public-dialog-body"></div></dialog>
   <p id="public-feedback" class="public-feedback" role="status"></p>
-  <script src="./tla-public-catalog.js?v=5.1.0"></script>
-  <script src="./tla-public-actions.js?v=5.1.0"></script>
-  <script src="./tla-v411-registration.js?v=5.1.0"></script>
-  <script src="./tla-v412-guide-date.js?v=5.1.0" defer></script>
-  <script src="./tla-v413-lookup.js?v=5.1.0" defer></script>
-  <script src="./tla-v47-waitlist.js?v=5.1.0"></script>
-  <script src="./tla-turnstile.js?v=5.1.0" defer></script>
-  <script src="./tla-v49-neo.js?v=5.1.0" defer></script>
-  <script src="./tla-v493-showcase.js?v=5.1.0" defer></script>
-  <script src="./tla-v498-layout.js?v=5.1.0" defer></script>
+  <script src="./tla-public-catalog.js?v=5.2.0"></script>
+  <script src="./tla-public-actions.js?v=5.2.0"></script>
+  <script src="./tla-v411-registration.js?v=5.2.0"></script>
+  <script src="./tla-v412-guide-date.js?v=5.2.0" defer></script>
+  <script src="./tla-v413-lookup.js?v=5.2.0" defer></script>
+  <script src="./tla-v47-waitlist.js?v=5.2.0"></script>
+  <script src="./tla-turnstile.js?v=5.2.0" defer></script>
+  <script src="./tla-v49-neo.js?v=5.2.0" defer></script>
+  <script src="./tla-v493-showcase.js?v=5.2.0" defer></script>
+  <script src="./tla-v498-layout.js?v=5.2.0" defer></script>
   <script>
     "use strict";
 
@@ -1510,7 +1510,7 @@ function updateRegistrationCategories(event) {
         event.status==="paused"?"Evento pausado":
         event.waitlist_enabled===true&&event.status==="open"?"Lista de espera aberta":
         event.status==="closed"||event.status==="completed"?"Inscrições encerradas":
-        "Inscrições por abrir";
+        "Inscrições em breve";
       registrationStatus.className="badge "+(active?"open":"closed");
       $("event-description").textContent =
         event.description || "Evento oficial Top Link Agency";
@@ -1865,7 +1865,7 @@ confirmButton.style.cursor = currentEvent?.registration_enabled ? "pointer" : "n
         } else if (error.includes("vagas")) {
           message = "A vaga já foi ocupada. Escolha outro grupo disponível.";
         } else {
-          message = "Este grupo já não aceita inscrições.";
+          message = "Este grupo não aceita mais inscrições.";
         }
 
       } else if (status === 403) {
@@ -1880,7 +1880,7 @@ confirmButton.style.cursor = currentEvent?.registration_enabled ? "pointer" : "n
         message = "O serviço de segurança está temporariamente indisponível. Tente novamente.";
 
       } else if (status === 429) {
-        message = "Demasiadas tentativas. Aguarde alguns minutos.";
+        message = "Muitas tentativas. Aguarde alguns minutos.";
 
       } else if (
         status === 503 &&
@@ -2002,7 +2002,7 @@ confirmButton.style.cursor = currentEvent?.registration_enabled ? "pointer" : "n
             category === "public" ? "Inscrição confirmada!" : "Inscrição enviada para aprovação!";
           const successText = $("registration-success").querySelector("h3 + p");
           if (successText) successText.textContent = category === "public"
-            ? "A sua inscrição foi confirmada com sucesso."
+            ? "Sua inscrição foi confirmada com sucesso."
             : "A vaga ficou reservada provisoriamente, enquanto aguarda a decisão do organizador.";
           $("success-category").textContent = categoryNames[category] || category;
           $("success-name").textContent = name;
@@ -2104,7 +2104,7 @@ function catalogCard(event) {
         :event.status==="paused"?"Evento pausado"
         :event.status==="closed"||event.status==="completed"?"Inscrições encerradas"
         :event.waitlist_enabled===true?"Lista de espera aberta"
-        :event.registration_enabled===true&&Number(event.free_total)===0?"Vagas esgotadas":"Inscrições por abrir";
+        :event.registration_enabled===true&&Number(event.free_total)===0?"Vagas esgotadas":"Inscrições em breve";
 
       const title = document.createElement("h3");
       title.textContent = event.name;
@@ -2201,7 +2201,7 @@ async function loadCatalog({silent=false}={}) {
   const errorBox = $("error");
 
   if(!silent){
-    loading.textContent = "A carregar próximos eventos...";
+    loading.textContent = "Carregando os próximos eventos...";
     loading.hidden = Boolean(lastCatalogSignature);
     errorBox.hidden = true;
   }
@@ -2291,7 +2291,7 @@ if (slug) {
 
   </script>
 
-<script src="./tla-v495-select.js?v=5.1.0" defer></script>
-<script src="./tla-v494-update.js?v=5.1.0" defer></script>
+<script src="./tla-v495-select.js?v=5.2.0" defer></script>
+<script src="./tla-v494-update.js?v=5.2.0" defer></script>
 </body>
 </html>

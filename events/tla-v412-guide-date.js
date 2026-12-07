@@ -66,7 +66,7 @@ function makeModal(){
      '<li><strong>Nome Poppo</strong> — o nome visível no perfil.</li>',
      '<li><strong>ID Poppo</strong> — o número apresentado junto ao texto «ID».</li>',
     '</ul>',
-    '<p id="v412-poppo-help-note">Preencha estes dados exatamente como aparecem na aplicação Poppo.</p>',
+    '<p id="v412-poppo-help-note">Preencha estes dados exatamente como aparecem no aplicativo Poppo.</p>',
    '</div>',
   '</div>'
  ].join("");
@@ -75,7 +75,7 @@ function makeModal(){
  modal.querySelector(".v412-help-zoom").addEventListener("click",e=>{
    const active=modal.classList.toggle("v412-help-zoomed");
    e.currentTarget.setAttribute("aria-pressed",String(active));
-   e.currentTarget.textContent=active?"Ajustar ao ecrã":"Ampliar imagem";
+   e.currentTarget.textContent=active?"Ajustar à tela":"Ampliar imagem";
  });
  modal.addEventListener("click",e=>{
    if(e.target!==modal)return;

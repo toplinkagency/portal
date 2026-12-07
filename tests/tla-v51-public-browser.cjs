@@ -3,7 +3,7 @@ const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const path=require("node:path");
 const os=require("node:os");
-const { chromium,firefox,webkit }=require("playwright");
+const { chromium,firefox,webkit,devices }=require("playwright");
 const out=path.resolve(__dirname,"../test-results");
 fs.mkdirSync(out,{recursive:true});
 const origin="http://127.0.0.1:8765",baseline="http://127.0.0.1:8766";
@@ -89,10 +89,23 @@ async function testEngine(engine,name){
      await page.setViewportSize({width,height:width===390?844:900});
      for(const view of ["grid","list","calendar"]){
        await page.locator('#view-switch [data-view="'+view+'"]').click();
+       if(view==="list"){
+         const dates=await page.locator(".catalog-date").evaluateAll(nodes=>nodes.every(el=>getComputedStyle(el).whiteSpace==="nowrap"&&el.scrollWidth<=el.clientWidth+1));
+         assert.ok(dates,"Date must fit on a single line");
+       }
        if(view==="calendar"){
+         assert.ok(await page.locator('.month-days .has-event .day-events').count()>0);
+         // Group schedules can redraw the calendar while the catalog is open.
+         await page.waitForFunction(()=>{
+           const grid=document.querySelector("#event-calendar .month-days");
+           const marked=grid?.querySelector("button.has-event"),ordinary=grid?.querySelector("button:not(.has-event)");
+           if(!marked?.getClientRects().length || !ordinary?.getClientRects().length)return false;
+           const filled=getComputedStyle(marked).backgroundColor,plain=getComputedStyle(ordinary).backgroundColor;
+           return Boolean(filled && plain && filled!=="rgba(0, 0, 0, 0)" && filled!==plain);
+         },null,{timeout:7500});
          await page.locator('[data-day="'+day+'"]').click();
          await page.locator(".agenda-event").first().waitFor();
-         await page.getByRole("button",{name:"Mês seguinte"}).click();
+         await page.getByRole("button",{name:"Próximo mês"}).click();
          await page.getByRole("button",{name:"Mês atual"}).click();
        }
        if(name==="chromium")await shot(page,view+"-"+width);
@@ -138,6 +151,20 @@ async function testEngine(engine,name){
    assert.equal(await page.locator("#registration-name").inputValue(),"Nome fictício");
    assert.equal(counters.writes,0);assert.deepEqual(errors,[]);
    if(name==="chromium"){report.before=await measure(browser,baseline,"before");report.after=await measure(browser,origin,"after");}
+   if(name==="webkit"){
+     const iphone=await browser.newContext({...devices["iPhone 13"],locale:"pt-BR"});
+     try{
+       await fixture(iphone);
+       const safari=await iphone.newPage();
+       await safari.goto(origin+"/");
+       await safari.locator("#install-app").click();
+       const dialog=safari.locator("#public-dialog");
+       assert.equal(await dialog.locator(".install-steps li").count(),3);
+       assert.match(await dialog.innerText(),/Compartilhar/);
+       assert.match(await dialog.innerText(),/Adicionar à Tela de Início/);
+       assert.ok(await safari.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+     }finally{await iphone.close();}
+   }
    await ctx.close();console.log(name+" — 10 catalog/detail widths and public workflows passed");
  }finally{await browser.close();}
 }

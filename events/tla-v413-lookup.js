@@ -108,7 +108,7 @@ async function initWidget(){
      },
      "expired-callback":()=>{
        token="";tokenAt=0;updateSubmit();
-       if(!resultMode)captchaIssue("A verificação expirou. Repita-a para consultar.");
+       if(!resultMode)captchaIssue("A verificação expirou. Faça a verificação novamente.");
      },
      "error-callback":()=>{
        token="";tokenAt=0;updateSubmit();
@@ -121,7 +121,7 @@ async function initWidget(){
      }
    });
  }catch{
-   if(!resultMode)captchaIssue("Verificação de segurança indisponível. Verifique a ligação e tente novamente.");
+   if(!resultMode)captchaIssue("Verificação de segurança indisponível. Verifique a conexão e tente novamente.");
  }
 }
 function item(tag,text,className){
@@ -226,7 +226,7 @@ async function submit(event){
  abort?.abort();
  abort=new AbortController();
  busy=true;updateSubmit();clearResult();
- status("A consultar a sua inscrição...","loading");
+ status("Consultando sua inscrição...","loading");
  const sentToken=token;
  token="";tokenAt=0;
  try{
@@ -262,12 +262,12 @@ async function submit(event){
    status(type==="RATE_LIMITED"
      ?"Limite de consultas atingido. Aguarde alguns minutos antes de tentar novamente."
      :type==="EVENT_UNAVAILABLE"
-      ?"Este evento já não está disponível para consulta pública."
+      ?"Este evento não está mais disponível para consulta pública."
      :type==="CHALLENGE_FAILED"
       ?"Verificação de segurança rejeitada. Faça uma nova verificação e tente novamente."
      :type==="TEMPORARY_FAILURE"
       ?"Não foi possível consultar a inscrição neste momento. Tente novamente mais tarde."
-      :"Falha de comunicação com o backend. Verifique a sua ligação e tente novamente.",
+      :"Não foi possível acessar o serviço. Verifique sua conexão e tente novamente.",
      "error");
  }finally{
    if(requestId===sequence){

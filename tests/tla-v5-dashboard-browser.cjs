@@ -16,7 +16,7 @@ async function scenario(browser, width, superAdmin) {
     events:[ev],operations:[{...ev,kind:"pending"}],agenda:[ev],trend:{current:37,previous:27}};
   await page.addInitScript(({superAdmin,result}) => {
     const uid = superAdmin ? "super-qa" : "organizer-qa";
-    window.qaCalls = []; window.qaMode = "ok";
+    window.qaCalls = []; window.qaMode = "ok";window.qaManual=[];
     window.qaClient = {
       auth:{getUser:async()=>({data:{user:{id:uid}}}),onAuthStateChange:()=>({data:{subscription:{}}}),
         getSession:async()=>({data:{session:null}}),signOut:async()=>({})},
@@ -31,6 +31,8 @@ async function scenario(browser, width, superAdmin) {
           if(window.qaMode==="empty")return {data:{...result,agenda:[],operations:[],events:[],totals:{...result.totals,events:0}}};
           return {data:result};
         }
+        if(name==="tla_v471_admin_available_slots")return {data:[{round_id:"00000000-0000-4000-8000-000000000002",round_number:1,category:"tla",available:1,start_time:"2026-12-09T22:00:00Z"}]};
+        if(name==="tla_admin_add_participant"){window.qaManual.push(args);return {data:args.p_request_id};}
         if(name==="tla_admin_list_events")return {data:[{event_id:result.events[0].id,event_name:"Chair Challenge",
           event_status:"open",event_slug:"chair-qa",event_date:"2026-12-09",archived:false,rounds_count:8,registrations_count:41}]};
         return {data:[]};
@@ -59,6 +61,25 @@ async function scenario(browser, width, superAdmin) {
   await page.locator("#v5-agenda button").first().click();
   await page.waitForFunction(()=>document.querySelector("#events-section")?.open);
   assert.equal(await page.locator("#v5-data").isVisible(),false);
+  const card=page.locator("#admin-events .event-card").first();
+  const toggle=card.locator(".v481-event-toggle");
+  if(await toggle.getAttribute("aria-expanded")==="false")await toggle.click();
+  const people=card.locator(".v52-event-people");
+  await people.locator(":scope > summary").click();
+  assert.equal(await people.locator(".v481-participants-button,.v481-manage-groups,.v47-waitlist-admin").count(),3);
+  const audit=card.locator(".v52-event-audit");
+  await audit.waitFor({state:"attached"});
+  assert.equal(await card.locator(".v420-lifecycle-actions").count(),superAdmin?1:0);
+  if(superAdmin)assert.ok(await audit.evaluate(el=>el.nextElementSibling?.classList.contains("v420-lifecycle-actions")));
+  await people.locator(".v481-participants-button").click();
+  await people.getByRole("button",{name:"Adicionar participante",exact:true}).click();
+  const form=page.locator(".v52-manual-dialog");
+  await form.getByLabel("Nome na Poppo Live").fill("Participante de teste");
+  await form.getByLabel("ID Poppo").fill("800011");
+  await form.getByRole("button",{name:"Adicionar participante",exact:true}).click();
+  await form.waitFor({state:"detached"});
+  assert.equal(await page.evaluate(()=>window.qaManual[0].p_category),"tla");
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   await page.locator('#v5-nav [data-view="overview"]').click();
   await page.locator("#v5-period").selectOption("last30");
   await page.waitForFunction(()=>window.qaCalls.at(-1)?.p_period==="last30");

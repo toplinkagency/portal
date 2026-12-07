@@ -87,7 +87,7 @@ async function run(engine,name){
     await page.waitForFunction(()=> {
       const result=document.querySelector("#v413-lookup-result");
       const message=document.querySelector("#v413-lookup-message")?.textContent||"";
-      return (result&&!result.hidden)||/Limite de consultas|já não está disponível/.test(message);
+      return (result&&!result.hidden)||/Limite de consultas|não está mais disponível/.test(message);
     },null,{timeout:8000});
   }
   const title=page.locator(".v413-result-title");
@@ -141,7 +141,7 @@ async function run(engine,name){
   assert.equal(await page.locator("#v413-lookup-poppo").inputValue(),"00012345678");
   state.status=404;state.data={code:"EVENT_UNAVAILABLE"};
   await lookup("00012345678");
-  assert.match(await page.locator("#v413-lookup-message").textContent(),/já não está disponível/);
+  assert.match(await page.locator("#v413-lookup-message").textContent(),/não está mais disponível/);
   state.status=200;state.data=clone(active);
   await lookup("00012345678");
   await page.locator("#v414-lookup-new").click();

@@ -76,7 +76,7 @@
     const anyOpen = categories.some(x=>x.group.status==="open" &&
       x.category.registration_open===true && Number(x.category.available)>0);
     const allowed = event.status==="open" && event.registration_enabled===true && anyOpen;
-    let heading = "Inscrições abertas", body = "Escolha a categoria e o grupo pretendidos para participar.";
+    let heading = "Inscrições abertas", body = "Escolha uma categoria e um grupo para participar.";
     if (event.status!=="open") {
       heading="Inscrições indisponíveis";
       body="Este evento ainda não está aberto para inscrições.";

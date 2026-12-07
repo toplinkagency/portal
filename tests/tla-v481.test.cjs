@@ -101,7 +101,9 @@ test("event toolbar and counters satisfy collapsed/expanded states",()=>{
   assert.match(admin,/v481-event-toolbar/);
   assert.match(admin,/card\.insertBefore\(toolbar,details\)/);
   assert.match(admin,/\.v481-manage-groups/);
-  assert.match(admin,/participantsButton\.after\(groupsButton\)/);
+  assert.match(admin,/shortcuts\.append\(participantsButton\)/);
+  assert.match(admin,/shortcuts\.append\(groupsButton\)/);
+  assert.match(admin,/people\.append\(groupsPanel\)/);
   assert.match(admin,/button\.dataset\.pending=String\(count\)/);
   assert.match(waiting,/v481-waitlist-button/);
   assert.match(waiting,/setCount\(data\.length\)/);

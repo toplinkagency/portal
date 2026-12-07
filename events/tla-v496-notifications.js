@@ -212,6 +212,8 @@ async function navigateTo(notice){
   if(toggle?.getAttribute("aria-expanded")==="false"||
     card.dataset.v481Collapsed==="true")toggle?.click();
   if(notice.kind==="pending_review"){
+    const people=card.querySelector(".v52-event-people");
+    if(people)people.open=true;
     const participants=card.querySelector(".v481-participants-button");
     if(participants?.textContent?.includes("Ver participantes"))participants.click();
     if(notice.pending_count>0){

@@ -58,7 +58,7 @@
     captchaStarting=true;
     invalidate();
     destroyWidget();
-    message("A carregar a verificação de segurança...");
+    message("Carregando a verificação de segurança...");
     try{
       const cf=await loadCaptcha();
       const container=$("v47-waitlist-widget");
@@ -74,7 +74,7 @@
           invalidate();message("A verificação expirou. Tente novamente.","error");
         },
         "error-callback":()=>{
-          invalidate();message("Erro de segurança. Verifique a ligação e tente novamente.","error");
+          invalidate();message("Erro de segurança. Verifique a conexão e tente novamente.","error");
           return true;
         },
         "timeout-callback":()=>{
@@ -154,7 +154,7 @@
     const security=el("div",undefined,"v47-waitlist-security");
     security.append(el("strong","Verificação de segurança"));
     const widgetContainer=el("div");widgetContainer.id="v47-waitlist-widget";
-    const status=el("p","A verificação de segurança inicia quando começar a preencher o formulário.");
+    const status=el("p","A verificação de segurança começa quando você preenche o formulário.");
     status.id="v47-waitlist-message";status.setAttribute("role","status");
     const retry=el("button","Tentar verificação novamente");
     retry.id="v47-waitlist-retry";retry.type="button";retry.className="secondary";
@@ -173,7 +173,7 @@
     details.addEventListener("toggle",()=>{
       if(!details.open){
         destroyWidget();
-        message("A verificação de segurança inicia quando começar a preencher o formulário.");
+        message("A verificação de segurança começa quando você preenche o formulário.");
       }
     });
     form.addEventListener("focusin",event=>{
@@ -195,7 +195,7 @@
         turnstile_token:token
       };
       submit.disabled=true;
-      message("A confirmar a posição na lista de espera...");
+      message("Confirmando a posição na lista de espera...");
       try {
         const response=await fetch(API,{
           method:"POST",headers:{"Content-Type":"application/json"},
@@ -208,7 +208,7 @@
               ?"Este ID Poppo já está inscrito ou está na lista de espera."
               :"Lista de espera indisponível. Atualize o evento.");
           if(response.status===403)throw new Error("Verificação de segurança rejeitada. Tente novamente.");
-          if(response.status===429)throw new Error("Demasiadas tentativas. Tente novamente mais tarde.");
+          if(response.status===429)throw new Error("Muitas tentativas. Tente novamente mais tarde.");
           throw new Error("Não foi possível entrar na lista de espera. Tente novamente.");
         }
         receiptEvent=eventData.id;
