@@ -58,8 +58,15 @@ async function measure(browser,site,label){
  }
  return samples;
 }
+async function fits(page,label){
+ const size=await page.evaluate(()=>({viewport:innerWidth,scroll:document.documentElement.scrollWidth,
+   elements:[...document.querySelectorAll("body *")].filter(n=>n.getBoundingClientRect().right>innerWidth+1&&n.getBoundingClientRect().width>0)
+     .slice(0,18).map(n=>[n.tagName,n.id,String(n.className),Math.round(n.getBoundingClientRect().right)])}));
+ if(size.scroll>size.viewport+1)await shot(page,"overflow-"+label.replace(/\s+/g,"-"));
+ assert.ok(size.scroll<=size.viewport+1,label+" "+JSON.stringify(size));
+}
 async function testEngine(engine,name){
- const browser=await engine.launch();try{
+ const browser=await engine.launch(name==="windows-edge"?{channel:"msedge"}:name==="windows-chrome"?{channel:"chrome"}:{});try{
    const ctx=await browser.newContext({viewport:{width:390,height:844},timezoneId:"Europe/Lisbon",reducedMotion:"reduce"});
    const counters=await fixture(ctx),page=await ctx.newPage(),errors=[];
    page.on("pageerror",error=>errors.push(error.message));page.setDefaultTimeout(7500);
@@ -75,7 +82,7 @@ async function testEngine(engine,name){
    await page.locator('[data-filter="all"]').click();
    for(const width of [320,360,375,390,412,430,768,1024,1440,1920]){
      await page.setViewportSize({width,height:900});
-     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),name+" catalog "+width);
+     await fits(page,name+" catalog "+width);
    }
    for(const width of [390,1440]){
      await page.setViewportSize({width,height:width===390?844:900});
@@ -91,6 +98,7 @@ async function testEngine(engine,name){
        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),name+" "+view+" "+width);
      }
    }
+   if(name.startsWith("windows-"))await shot(page,name+"-calendar");
    await page.reload();await page.locator("#event-calendar").waitFor();
    assert.equal(await page.evaluate(()=>localStorage.getItem("tla.events.public.view")),"calendar");
    await page.setViewportSize({width:390,height:844});await page.locator("#mobile-lookup").click();
@@ -101,7 +109,7 @@ async function testEngine(engine,name){
    await page.locator("#event-prizes summary").click();assert.match(await page.locator("#event-prizes .detail-content").innerText(),/🏆 Prêmio especial\nBônus da final/);
    for(const width of [320,360,375,390,412,430,768,1024,1440,1920]){
      await page.setViewportSize({width,height:900});
-     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),name+" detail "+width);
+     await fits(page,name+" detail "+width);
      if(name==="chromium"&&[390,1440].includes(width)){await page.evaluate(()=>scrollTo(0,0));await shot(page,"event-"+width);}
    }
    await page.locator("#event-ics").click();
@@ -151,6 +159,7 @@ async function installedApp(){
  }finally{await ctx.close();}
 }
 (async()=>{
+ if(process.env.TLA_WINDOWS_CHANNELS){await testEngine(chromium,"windows-chrome");await testEngine(chromium,"windows-edge");return;}
  for(const [name,engine] of Object.entries({chromium,firefox,webkit}))await testEngine(engine,name);
  await installedApp();console.log(JSON.stringify(report));
 })().catch(err=>{console.error(err);process.exitCode=1;}).finally(()=>{

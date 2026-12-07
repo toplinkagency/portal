@@ -131,3 +131,15 @@ body.tla-public {
 @media(prefers-reduced-motion:reduce){.tla-public *, .tla-public *::before,.tla-public *::after{scroll-behavior:auto!important;animation-duration:0s!important;transition-duration:0s!important}}
 
 @media(min-width:360px) and (max-width:720px){.tla-public #catalog[data-view=grid] #catalog-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
+
+/* The legacy hero positioned the mascot in the second column on small screens.
+   Give each desktop and mobile track a single owner and constrain painted media. */
+body.tla-public .hero.v493-hero.v493-has-showcase .v493-showcase{grid-area:1/2!important;width:100%!important;max-width:min(100%,260px)!important}
+body.tla-public .hero.v493-hero.v493-has-showcase .tla-neo-crop--hero{grid-area:1/3!important;width:100%!important;max-width:145px!important}
+body.tla-public .discovery>*{min-width:0}
+body.tla-public .topbar-inner{width:min(1160px,calc(100% - 24px));flex-wrap:wrap}
+@media(min-width:360px) and (max-width:720px){body.tla-public #catalog[data-view=grid] #catalog-cards:has(>.catalog-card:only-child){grid-template-columns:minmax(0,1fr)}}
+@media(max-width:720px){body.tla-public .hero.v493-hero.v493-has-showcase .v493-showcase{max-width:min(100%,156px)!important}
+ body.tla-public .hero.v493-hero.v493-has-showcase .tla-neo-crop--hero{max-width:min(100%,80px)!important}
+ body.tla-public #catalog .section-heading>*{min-width:0}
+ body.tla-public #catalog-refresh{white-space:normal}}

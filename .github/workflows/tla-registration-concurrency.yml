@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - "supabase/**"
+      - "events/index.html"
+      - "events/tla-public-*.js"
       - "tests/registration_concurrency.py"
       - "tests/dashboard_metrics.py"
       - "tests/scheduled_release.py"

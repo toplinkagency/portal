@@ -127,3 +127,32 @@ jobs:
             test-results/v416*.png
           retention-days: 7
           if-no-files-found: ignore
+
+  public-windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.65.2
+      - name: Test installed Chrome and Edge for Windows
+        shell: pwsh
+        env:
+          TLA_WINDOWS_CHANNELS: '1'
+        run: |
+          $httpServer = Start-Process python -ArgumentList '-m','http.server','8765','--bind','127.0.0.1','--directory','events' -WindowStyle Hidden -PassThru
+          try {
+            for ($attempt=0; $attempt -lt 20; $attempt++) {
+              try { Invoke-WebRequest http://127.0.0.1:8765/ -TimeoutSec 2 | Out-Null; break } catch { Start-Sleep -Seconds 1 }
+            }
+            node tests/tla-v51-public-browser.cjs
+            exit $LASTEXITCODE
+          } finally { Stop-Process -Id $httpServer.Id -ErrorAction SilentlyContinue }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tla-public-windows
+          path: test-results/v51-*.png
+          retention-days: 7

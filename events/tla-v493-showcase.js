@@ -21,6 +21,9 @@
  let signature="";
  let loading=false;
  let paused=false;
+ let pointerHeld=false;
+ anchor.addEventListener("pointerdown",()=>{pointerHeld=true;});
+ for(const name of ["pointerup","pointercancel"])window.addEventListener(name,()=>{pointerHeld=false;});
  const toggle=document.getElementById("motion-toggle");
  function paintMotion(){
    toggle.hidden=items.length<2||reduced.matches;
@@ -41,6 +44,7 @@
      // Preloading the next file avoids flashing a blank image on transition.
      const finish=()=>{
        if(current!==generation)return;
+       if(pointerHeld && image.hasAttribute("src")){image.classList.remove("v494-slide-fade");loading=false;return;}
        image.src=candidate.src;
        image.alt="Cartaz oficial de "+item.name;
        anchor.href="./?slug="+encodeURIComponent(item.slug);
@@ -105,7 +109,7 @@
  if(Array.isArray(window.TLA_V493_CATALOG))update(window.TLA_V493_CATALOG);
  // One autoplay timer, independent of the catalog refresh cycle.
  window.setInterval(()=>{
-   if(items.length<2||loading||paused||document.hidden||reduced.matches||
+   if(items.length<2||loading||paused||pointerHeld||document.hidden||reduced.matches||
       (hoverCapable.matches&&gallery.matches(":hover"))||
       gallery.contains(document.activeElement))return;
    show(index+1);
