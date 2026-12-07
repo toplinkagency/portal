@@ -218,7 +218,8 @@ jobs:
           assert.match(publicScript,/panel.hidden = !allowed/);
           assert.match(publicScript,/Evento lotado/);
           assert.match(adminScript,/tla_v42_bulk_category/);
-          assert.match(adminScript,/tla_v42_delete_draft_event/);
+          assert.match(adminScript,/legacy draft-only delete action was retired/);
+          assert.match(admin,/tla-v420-lifecycle\.js/);
           assert.doesNotMatch(frontend,/>Ronda</);
           console.log("TLA V4.2 consent, gate, and management contracts: PASS");
           NODE
@@ -358,6 +359,7 @@ jobs:
           node --test tests/tla-v417.test.cjs
           node --test tests/tla-v418.test.cjs
           node --test tests/tla-v419.test.cjs
+          node --test tests/tla-v420.test.cjs
 
       - name: Validate V4.15 admin design system and backup policy
         run: |
