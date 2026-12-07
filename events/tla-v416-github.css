@@ -76,6 +76,9 @@
 #v416-github-panel .v416-github-help p{
  color:#d4c7df;font-size:11px;line-height:1.55;margin:8px 0;
 }
+#v416-github-panel .v416-github-deployment{
+ color:#d5c6e0;font-size:12px;line-height:1.55;margin:10px 0 3px;
+}
 #v416-github-panel .v416-github-workflow{
  display:flex;justify-content:space-between;align-items:center;
  gap:10px;padding:9px 0;border-bottom:1px solid #332744;
