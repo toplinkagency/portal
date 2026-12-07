@@ -49,6 +49,10 @@ function resultNote(message,ok=false){
  box.textContent=message;
  box.classList.toggle("success",ok);
  box.classList.toggle("v420-error",!ok);
+ if(!ok){
+  const archive=$("archive-section");
+  if(archive&&!archive.hidden)archive.open=true;
+ }
 }
 async function run(id,operation,perform){
  if(!activeSuper())throw new Error("Acesso exclusivo ao Super Admin.");
