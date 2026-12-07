@@ -351,6 +351,7 @@ jobs:
           node --check events/tla-v416-github.js
           node --check supabase/functions/tla-github-capacity/metrics.mjs
           node --test tests/tla-v416.test.mjs
+          node --test tests/tla-v417.test.cjs
 
       - name: Validate V4.15 admin design system and backup policy
         run: |
