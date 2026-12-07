@@ -408,7 +408,7 @@ window.setInterval(()=>{
   if(!document.hidden)void refresh();
 },60000);
 document.addEventListener("tla:github-capacity-updated",()=>void refresh());
-window.TLA_V496_NOTIFICATIONS=Object.freeze({show,refresh});
+window.TLA_V496_NOTIFICATIONS=Object.freeze({show,refresh,openEvent:navigateTo});
 if(!$("admin-panel")?.hidden){
   const currentRole=$("admin-role")?.textContent?.trim();
   if(currentRole==="Super Administrador"||currentRole==="Administrador")

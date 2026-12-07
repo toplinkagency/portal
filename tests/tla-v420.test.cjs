@@ -89,8 +89,8 @@ test("V4.20: static asset and manifest versions match",()=>{
  const admin=read("events/admin.html");
  const version=JSON.parse(read("events/app-version.json")).appVersion;
  const manifest=JSON.parse(read("events/version.json"));
- assert.equal(version,"4.21.0");
+ assert.equal(version,"5.0.0-alpha.1");
  assert.equal(manifest.appVersion,version);
- assert.match(admin,/tla-v420-lifecycle\.css\?v=4\.21\.0/);
- assert.match(admin,/tla-v420-lifecycle\.js\?v=4\.21\.0/);
+ assert.match(admin,/tla-v420-lifecycle\.css\?v=5\.0\.0-alpha\.1/);
+ assert.match(admin,/tla-v420-lifecycle\.js\?v=5\.0\.0-alpha\.1/);
 });

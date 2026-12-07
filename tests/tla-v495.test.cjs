@@ -64,5 +64,5 @@ test("V4.9.5: complex picker integrated in public and admin, others native",()=>
 });
 test("V4.9.5: central functional app version uses valid numeric SemVer",()=>{
  const v=JSON.parse(read("events/app-version.json"));
- assert.match(v.appVersion,/^\d+\.\d+\.\d+$/);
+ assert.match(v.appVersion,/^\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?$/);
 });

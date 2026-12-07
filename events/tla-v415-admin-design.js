@@ -194,7 +194,8 @@ function syncAreas(){
    holder=document.createElement("div");
    holder.id="tla-ds-sections";
    for(const [key,label] of areas)holder.append(makeArea(key,label));
-   root.prepend(holder);
+   const overview=$("v5-overview");
+   if(overview)overview.after(holder);else root.prepend(holder);
  }
  for(const entry of SECTIONS){
    const node=panel(entry);

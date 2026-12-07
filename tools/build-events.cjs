@@ -13,7 +13,7 @@ const source=path.join(root,"events");
 const target=path.resolve(root,process.env.TLA_DIST_DIR||".site");
 const eventsTarget=path.join(target,"events");
 const meta=JSON.parse(fs.readFileSync(path.join(source,"app-version.json"),"utf8"));
-if(!/^\d+\.\d+\.\d+$/.test(meta.appVersion))throw Error("Invalid central appVersion");
+if(!/^\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?$/.test(meta.appVersion))throw Error("Invalid central appVersion");
 const sha=(process.env.GITHUB_SHA||process.env.TLA_TEST_SHA||"local-build").trim();
 const run=(process.env.GITHUB_RUN_ID||"local").trim();
 const attempt=(process.env.GITHUB_RUN_ATTEMPT||"1").trim();
