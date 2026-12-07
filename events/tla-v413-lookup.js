@@ -298,7 +298,9 @@ function init(){
  const details=$("v413-lookup-details");
  const input=$("v413-lookup-poppo");
  details.addEventListener("toggle",()=>{
-   if(details.open){void initWidget();input.focus({preventScroll:true});}
+   // Rendering CAPTCHA must not autofocus the Poppo ID field:
+   // on Android this summons the soft keyboard before any input is tapped.
+   if(details.open){void initWidget();}
    else{
      invalidateQuery();
      removeWidget();
@@ -323,7 +325,7 @@ function init(){
    removeWidget();
    status("");
    void initWidget();
-   input.focus({preventScroll:true});
+   // A new consultation only reveals the form; keyboard opens on field tap.
  });
  $("v413-lookup-retry-captcha").addEventListener("click",()=>{
    $("v413-lookup-retry-captcha").hidden=true;

@@ -16,6 +16,7 @@
   };
   let eventData=null, widgetId=null, token="",verifiedAt=0,scriptTask=null;
   let receiptEvent=null, lastWaitlistEventId=null;
+  let captchaStarting=false;
   const peopleInQueue=count=>count+" "+(count===1?"pessoa na fila":"pessoas na fila");
   const widget=()=>window.turnstile;
   function message(text,kind="neutral"){
@@ -53,6 +54,8 @@
     invalidate();
   }
   async function initCaptcha(){
+    if(captchaStarting)return;
+    captchaStarting=true;
     invalidate();
     destroyWidget();
     message("A carregar a verificação de segurança...");
@@ -81,6 +84,8 @@
     }catch(error){
       invalidate();
       message("A verificação não carregou. Verifique a conexão ou desative bloqueadores e tente novamente.","error");
+    }finally{
+      captchaStarting=false;
     }
   }
   function install(){
@@ -149,7 +154,7 @@
     const security=el("div",undefined,"v47-waitlist-security");
     security.append(el("strong","Verificação de segurança"));
     const widgetContainer=el("div");widgetContainer.id="v47-waitlist-widget";
-    const status=el("p","A verificação será iniciada ao abrir o formulário.");
+    const status=el("p","A verificação de segurança inicia quando começar a preencher o formulário.");
     status.id="v47-waitlist-message";status.setAttribute("role","status");
     const retry=el("button","Tentar verificação novamente");
     retry.id="v47-waitlist-retry";retry.type="button";retry.className="secondary";
@@ -162,8 +167,19 @@
     const receipt=el("div",undefined,"v47-waitlist-receipt");
     receipt.id="v47-waitlist-receipt";receipt.hidden=true;
     anchor.append(title,state,details,receipt);
+    // Opening the disclosure never focuses a text field or starts a
+    // third-party CAPTCHA iframe. The iframe is loaded on the first deliberate
+    // interaction with a field, so it cannot steal focus on Android.
     details.addEventListener("toggle",()=>{
-      if(details.open)initCaptcha();else destroyWidget();
+      if(!details.open){
+        destroyWidget();
+        message("A verificação de segurança inicia quando começar a preencher o formulário.");
+      }
+    });
+    form.addEventListener("focusin",event=>{
+      if(!details.open||widgetId!==null||captchaStarting)return;
+      if(event.target.matches('input:not([type="checkbox"]),select,textarea'))
+        void initCaptcha();
     });
     form.addEventListener("submit",async e=>{
       e.preventDefault();
