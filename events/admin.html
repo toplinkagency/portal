@@ -696,6 +696,10 @@
         <button id="v496-mark-all-read" class="secondary" type="button" disabled>
           Marcar todas como lidas
         </button>
+        <button id="v419-notifications-history" class="secondary" type="button"
+          aria-pressed="false" hidden>Histórico</button>
+        <button id="v419-notifications-clear" class="secondary" type="button"
+          hidden>Limpar lidas</button>
       </div>
     </div>
     <p id="v496-notification-status" class="muted" role="status">A carregar notificações...</p>
@@ -2217,6 +2221,12 @@ async function loadAdminEvents() {
 
     const title = document.createElement("h3");
     title.textContent = event.event_name;
+    if(pendingReview(event)){
+      const tag=document.createElement("span");
+      tag.className="v419-review-tag";
+      tag.textContent="A validar";
+      title.append(" ",tag);
+    }
 
     const details = document.createElement("p");
     details.textContent =
