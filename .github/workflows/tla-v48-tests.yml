@@ -69,3 +69,4 @@ jobs:
         run: |
           node tools/build-events.cjs
           node --test tests/tla-v494-build.test.cjs
+          node --test tests/tla-v420.test.cjs
