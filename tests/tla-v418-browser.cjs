@@ -75,6 +75,7 @@ const fixture=[
 '<section class="v498-bulk-block" data-block="danger"><h4>Zona de risco</h4>',
 '<div class="v498-block-actions"><button>Excluir evento</button></div></section>',
 '</div></div></details>',
+'<div class="v418-event-shortcuts"><button class="v481-participants-button">Ocultar participantes</button><button class="v481-manage-groups">Gerir grupos</button></div>',
 '<div class="participant-toolbar v497-participant-toolbar">',
 '<input type="search" placeholder="Pesquisar nome ou Poppo ID">',
 '<button class="v497-filter-toggle">Filtros</button><div class="v497-filter-grid"></div>',
@@ -101,7 +102,7 @@ async function inspectLayout(browser,engine,width){
   const dimensions=await page.evaluate(()=>{
    const sels=["header","#v496-notifications-panel",".v496-notification-tools",
       "#v414-view-save","#v414-view-reset","#v498-event-filters",
-      ".v49-advanced-groups",".v498-group-item",".v497-toolbar-actions",
+      ".v49-advanced-groups",".v498-group-item",".v418-event-shortcuts",".v497-toolbar-actions",
       ".v497-participant-row"];
    return {viewport:innerWidth,scrollWidth:document.documentElement.scrollWidth,
     header:document.querySelector("header").getBoundingClientRect().height,
@@ -122,6 +123,12 @@ async function inspectLayout(browser,engine,width){
      .evaluateAll(nodes=>nodes.map(el=>el.getBoundingClientRect().height));
    assert.ok(buttonHeights.every(h=>h>=43),
      engine+" "+width+" small touch buttons "+buttonHeights);
+   const shortcuts=await page.locator(".v418-event-shortcuts>button").evaluateAll(nodes=>
+     nodes.map(el=>{const r=el.getBoundingClientRect();return {width:r.width,height:r.height,top:r.top}}));
+   assert.ok(shortcuts.length===2&&shortcuts.every(s=>s.height>=43),
+     engine+" "+width+" shortcut targets "+JSON.stringify(shortcuts));
+   assert.ok(Math.abs(shortcuts[0].top-shortcuts[1].top)<2,
+     engine+" "+width+" participant/group buttons not on one row");
   }
   if(engine==="chromium"&&[360,393,768,1440].includes(width)){
    await page.screenshot({path:path.join(OUT,"v418-mobile-"+width+".png"),fullPage:true});
