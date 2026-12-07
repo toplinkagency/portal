@@ -7,6 +7,7 @@ on:
       - "tests/registration_concurrency.py"
       - "tests/dashboard_metrics.py"
       - "tests/scheduled_release.py"
+      - "tests/event_automation.py"
       - "tests/fixtures/registration-contract.sql"
       - ".github/workflows/tla-registration-concurrency.yml"
   workflow_dispatch:
@@ -47,5 +48,9 @@ jobs:
           TLA_TEST_POSTGRES_PORT: ${{ job.services.postgres.ports[5432] }}
       - name: Validate the 15-minute window and concurrent reserved-seat releases
         run: python tests/scheduled_release.py
+        env:
+          TLA_TEST_POSTGRES_PORT: ${{ job.services.postgres.ports[5432] }}
+      - name: Validate integrated scheduling, templates, notifications and isolated drafts
+        run: python tests/event_automation.py
         env:
           TLA_TEST_POSTGRES_PORT: ${{ job.services.postgres.ports[5432] }}

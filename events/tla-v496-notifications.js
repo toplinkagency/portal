@@ -32,6 +32,7 @@ const timestamp=value=>{
     .format(new Date(value));
 };
 let role=null,epoch=0,request=null,actionBusy=false;
+let autoNotices=[];
 let firstResult=false,pageSize=10,lastData=null,historyOpen=false;
 const active=()=>role!==null&&!panel.hidden&&!$("admin-panel")?.hidden&&
   $("admin-role")?.textContent?.trim()===(role==="super"?"Super Administrador":"Administrador");
@@ -51,6 +52,7 @@ function pendingNotices(rows){
   });
 }
 function display(n){
+  if(n.automation)return {title:n.kind==="full"?"Evento lotado":"Falha na automatização",detail:n.event_name,icon:n.kind==="full"?"users-round":"alert-circle"};
   const title=n.kind==="pending_review"
     ?(n.pending_count>0?n.pending_count+" "+
        (n.pending_count===1?"inscrição por aprovar":"inscrições por aprovar"):
@@ -75,7 +77,7 @@ function display(n){
     n.kind==="github_capacity"?"github":"check-circle"};
 }
 function updateButtons(data){
-  const unread=Math.max(0,Number(data.unread_count)||0);
+  const unread=Math.max(0,Number(data.unread_count)+autoNotices.length||0);
   badge.hidden=unread===0;
   badge.textContent=unread?countText(unread):"";
   badge.setAttribute("aria-label",unread+" notificações ou pendências por ler");
@@ -138,6 +140,7 @@ function row(notice){
   navigate.type="button";
   navigate.addEventListener("click",()=>void navigateTo(notice));
   actions.append(navigate);
+  if(notice.automation){const b=node("button","secondary","Marcar como lida");b.type="button";b.onclick=()=>window.TLA_AUTOMATION.readNotice(notice.noticeId).catch(e=>{status.hidden=false;status.textContent=e.message;});actions.append(b);}
   if(role==="super"&&unread&&isDurable(notice)){
     const read=node("button","secondary v496-read-button","Marcar como lida");
     read.type="button";
@@ -159,8 +162,8 @@ function paint(){
   // Read receipts leave the active inbox immediately, but the history remains
   // accessible until Super Admin explicitly clears it on the server.
   const history=role==="super"?lastData.items.filter(n=>isDurable(n)&&Boolean(n.read_at)):[];
-  const items=lastData.items.filter(n=>n.kind==="pending_review"||!n.read_at)
-    .concat(historyOpen?history:[]);
+  const items=autoNotices.concat(lastData.items.filter(n=>n.kind==="pending_review"||!n.read_at)
+    .concat(historyOpen?history:[]));
   list.replaceChildren();
   if(!items.length){
     if(!lastData.partial)empty(history.length>0);
@@ -189,6 +192,7 @@ function findEvent(id){
 }
 async function navigateTo(notice){
   if(!active()||actionBusy)return;
+  if(notice.automation){await window.TLA_AUTOMATION.manager(notice.event_id,notice.event_name,notice.operation_id);return;}
   if(notice.kind==="github_capacity"){
     if(role!=="super")return;
     const dest=$("v416-github-panel");
@@ -368,6 +372,7 @@ async function clearRead(){
 }
 function show(isSuper){
   epoch++;
+  autoNotices=[];
   role=isSuper===true?"super":"organizer";
   panel.hidden=false;
   panel.open=false;
@@ -408,7 +413,7 @@ window.setInterval(()=>{
   if(!document.hidden)void refresh();
 },60000);
 document.addEventListener("tla:github-capacity-updated",()=>void refresh());
-window.TLA_V496_NOTIFICATIONS=Object.freeze({show,refresh,openEvent:navigateTo});
+window.TLA_V496_NOTIFICATIONS=Object.freeze({show,refresh,openEvent:navigateTo,automations(rows){autoNotices=rows.map(n=>({...n,automation:true,noticeId:n.id,id:"auto:"+n.id,created_at:n.at}));if(active()&&lastData)paint();}});
 if(!$("admin-panel")?.hidden){
   const currentRole=$("admin-role")?.textContent?.trim();
   if(currentRole==="Super Administrador"||currentRole==="Administrador")
