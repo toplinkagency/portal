@@ -113,6 +113,9 @@
   margin:0!important;
   white-space:nowrap;
 }
+#admin-panel .v497-participant-row.v419-no-actions>.v497-operations-cell{
+  display:none!important;
+}
 #admin-panel #event-form-panel #ev-fee-select.tla-picker-native{
   display:none!important;
 }
@@ -149,6 +152,11 @@
     max-width:128px!important;
     width:100%!important;
     padding:7px 8px!important;
+  }
+  #admin-panel .v497-participant-row.v419-no-actions,
+  #admin-panel .v497-participant-table:not(.v497-has-fees) .v497-participant-row.v419-no-actions{
+    grid-template-columns:minmax(0,1fr) auto!important;
+    grid-template-areas:"person category" "schedule position" "status payment"!important;
   }
   #admin-panel #archive-events .event-card[data-v481-collapsed="true"]{
     grid-template-columns:minmax(0,1fr) auto!important;
