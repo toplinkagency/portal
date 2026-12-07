@@ -179,24 +179,31 @@ async function desktopChrome(){
  const profile=fs.mkdtempSync(path.join(os.tmpdir(),"tla-pwa-"));
  const client=require("node:child_process").spawn(chromium.executablePath(),[
    "--no-sandbox","--no-first-run","--disable-default-apps","--disable-background-networking",
-   "--remote-debugging-port=0","--user-data-dir="+profile,
+   "--remote-debugging-pipe","--user-data-dir="+profile,
    "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1","about:blank"
- ],{stdio:"ignore"});
- const portFile=path.join(profile,"DevToolsActivePort");
- for(let i=0;i<100&&!fs.existsSync(portFile);i++)await new Promise(r=>setTimeout(r,100));
- if(!fs.existsSync(portFile)){client.kill();throw Error("Chromium debug port unavailable");}
- const [port,wsPath]=fs.readFileSync(portFile,"utf8").trim().split(/\r?\n/);
- const socket=new WebSocket("ws://127.0.0.1:"+port+wsPath);
- await new Promise((ok,no)=>{socket.onopen=ok;socket.onerror=no;});
- const pending=new Map();let seq=0;
- socket.onmessage=event=>{const message=JSON.parse(event.data),entry=pending.get(message.id);if(!entry)return;
-   pending.delete(message.id);clearTimeout(entry.timeout);
-   if(message.error)entry.reject(Error(message.error.message));else entry.resolve(message.result);
- };
+ ],{stdio:["ignore","ignore","ignore","pipe","pipe"],windowsHide:true});
+ const input=client.stdio[3],output=client.stdio[4];
+ const pending=new Map();let seq=0,buffer="";
+ // Chromium's private process pipes carry NUL-delimited JSON. Unlike a TCP
+ // debugging endpoint, these are scoped to this isolated test browser.
+ output.setEncoding("utf8");
+ output.on("data",chunk=>{
+   buffer+=chunk;
+   for(let end;(end=buffer.indexOf("\0"))!==-1;){
+     const packet=buffer.slice(0,end);buffer=buffer.slice(end+1);
+     if(!packet)continue;
+     const message=JSON.parse(packet),entry=pending.get(message.id);if(!entry)continue;
+     pending.delete(message.id);clearTimeout(entry.timeout);
+     if(message.error)entry.reject(Error(message.error.message));else entry.resolve(message.result);
+   }
+ });
+ function abort(err){for(const entry of pending.values()){clearTimeout(entry.timeout);entry.reject(err);}pending.clear();}
+ client.on("error",abort);client.on("exit",()=>abort(Error("Chromium exited")));
+ input.on("error",abort);output.on("error",abort);
  function send(method,params={},sessionId){
    const id=++seq;return new Promise((resolve,reject)=>{
      const timeout=setTimeout(()=>{pending.delete(id);reject(Error("CDP timeout: "+method));},15000);
-     pending.set(id,{resolve,reject,timeout});socket.send(JSON.stringify({id,method,params,sessionId}));
+     pending.set(id,{resolve,reject,timeout});input.write(JSON.stringify({id,method,params,sessionId})+"\0");
    });
  }
  async function page(targetId){
@@ -216,7 +223,7 @@ async function desktopChrome(){
    }
    return {call,waitFor};
  }
- return {send,page,close:async()=>{try{await send("Browser.close");}finally{socket.close();client.kill();}}};
+ return {send,page,close:async()=>{try{await send("Browser.close");}finally{client.kill();}}};
 }
 async function installedApp(){
  const site=await deployment(),browser=await desktopChrome();
@@ -228,10 +235,10 @@ async function installedApp(){
    assert.equal(manifestId,site.url);assert.equal(parsed.display,"standalone");
    for(const icon of parsed.icons){const res=await fetch(new URL(icon.src,manifest.url));assert.ok(res.ok);}
    const installability=await tab.call("Page.getInstallabilityErrors");assert.deepEqual(installability.installabilityErrors,[]);
-   await tab.call("PWA.install",{manifestId,installUrlOrBundleUrl:manifestId});
-   await tab.call("PWA.getOsAppState",{manifestId});
-   await tab.call("PWA.changeAppUserSettings",{manifestId,displayMode:"standalone"});
-   const {targetId}=await tab.call("PWA.launch",{manifestId});
+   await browser.send("PWA.install",{manifestId,installUrlOrBundleUrl:manifestId});
+   await browser.send("PWA.getOsAppState",{manifestId});
+   await browser.send("PWA.changeAppUserSettings",{manifestId,displayMode:"standalone"});
+   const {targetId}=await browser.send("PWA.launch",{manifestId});
    const app=await browser.page(targetId);await app.waitFor(site.initial,true);
    const image=await app.call("Page.captureScreenshot",{format:"png"});
    fs.writeFileSync(path.join(out,"v51-installed.png"),Buffer.from(image.data,"base64"));
@@ -241,7 +248,7 @@ async function installedApp(){
      const state=await app.waitFor(next,true);assert.equal(new URL(state.url).searchParams.get("tla_build"),next);
    }
    report.pwa="Installed, launched standalone, upgraded and rolled back in Chromium";
-   await tab.call("PWA.uninstall",{manifestId});
+   await browser.send("PWA.uninstall",{manifestId});
  }finally{await browser.close();site.close();}
 }
 (async()=>{
