@@ -4,7 +4,7 @@ CREATE TABLE tla_automation.templates(
  version uuid NOT NULL DEFAULT gen_random_uuid(), updated_at timestamptz NOT NULL DEFAULT now());
 CREATE TABLE tla_automation.copies(
  id uuid PRIMARY KEY, actor uuid NOT NULL, target uuid NOT NULL UNIQUE DEFAULT gen_random_uuid(),
- mode text NOT NULL CHECK(mode IN ('event','template')), source_event uuid, source_template uuid, source_version uuid,
+ mode text NOT NULL CHECK(mode IN ('event','template')), source_event uuid, source_template uuid, source_version uuid, editing uuid,
  config jsonb NOT NULL, title text NOT NULL, event_day date, asset_from text,asset_to text,
  created_at timestamptz NOT NULL DEFAULT now(), completed boolean NOT NULL DEFAULT false);
 CREATE INDEX tla_copies_actor ON tla_automation.copies(actor,created_at);
@@ -99,13 +99,13 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE actor uuid:=auth.uid(); role_name text:=tla_automation.role_for(actor); req uuid:=(p_data->>'request')::uuid;
  c tla_automation.copies; src uuid:=(p_data->>'event')::uuid; tmpl uuid:=(p_data->>'template')::uuid;
  cfg jsonb; preview jsonb; fields jsonb:=p_data->'fields'; title text:=btrim(p_data->>'title');
- d date:=(p_data->>'day')::date; mode text:=p_data->>'mode'; asset text; target uuid:=gen_random_uuid(); a jsonb; version uuid;
+ d date:=(p_data->>'day')::date; mode text:=p_data->>'mode'; asset text; upload_ext text; editing_id uuid:=(p_data->>'editing')::uuid; target uuid:=gen_random_uuid(); a jsonb; version uuid;
 BEGIN
  IF role_name IS NULL OR req IS NULL THEN RAISE EXCEPTION 'Acesso indisponível' USING ERRCODE='42501'; END IF;
  PERFORM pg_advisory_xact_lock(hashtextextended(req::text,2));
  SELECT * INTO c FROM tla_automation.copies WHERE id=req;
  IF FOUND AND c.actor<>actor THEN RAISE EXCEPTION 'Pedido indisponível' USING ERRCODE='42501'; END IF;
- IF c.completed THEN RETURN jsonb_build_object('complete',true,'id',c.target,'mode',c.mode); END IF;
+ IF c.completed THEN RETURN jsonb_build_object('complete',true,'id',coalesce(c.editing,c.target),'mode',c.mode); END IF;
  IF p_action='prepare' AND c.id IS NULL THEN
   IF coalesce(mode,'') NOT IN ('template','event') OR (mode='template' AND role_name<>'super_admin')
   OR d IS NULL OR title IS NULL OR length(title) NOT BETWEEN 3 AND (CASE WHEN mode='template' THEN 100 ELSE 150 END)
@@ -115,17 +115,20 @@ BEGIN
    cfg:='{}';
   ELSE cfg:=public.tla_v5_library('source',jsonb_build_object('event',src,'template',tmpl)); END IF;
   version:=(cfg->>'version')::uuid;
+  IF editing_id IS NOT NULL AND (mode<>'template' OR editing_id IS DISTINCT FROM tmpl OR version IS DISTINCT FROM (p_data->>'version')::uuid) THEN RAISE EXCEPTION 'A versão do template mudou'; END IF;
+  upload_ext:=nullif(p_data->>'upload','');
+  IF upload_ext IS NOT NULL AND (mode<>'template' OR upload_ext NOT IN ('png','jpg','webp') OR NOT (fields ? 'banner')) THEN RAISE EXCEPTION 'Tipo de banner inválido'; END IF;
   -- Assets can originate only from the authorized source. Editable fields are allowlisted.
-  asset:=CASE WHEN fields ? 'banner' THEN cfg->>'banner' END;
+  asset:=CASE WHEN fields ? 'banner' AND editing_id IS NULL AND upload_ext IS NULL THEN cfg->>'banner' END;
   cfg:=cfg||coalesce(p_data->'settings','{}');
-  cfg:=jsonb_build_object('base',left(coalesce(cfg->>'base',title),150),'description',CASE WHEN fields ? 'description' THEN left(cfg->>'description',16000) END,
+  cfg:=jsonb_build_object('keep_banner',editing_id IS NOT NULL AND (fields ? 'banner') AND upload_ext IS NULL,'base',left(coalesce(cfg->>'base',title),150),'description',CASE WHEN fields ? 'description' THEN left(cfg->>'description',16000) END,
   'rules',CASE WHEN fields ? 'rules' THEN left(cfg->>'rules',32000) END,'prize',CASE WHEN fields ? 'prize' THEN left(cfg->>'prize',8000) END,
   'fee',CASE WHEN fields ? 'fee' THEN (cfg->>'fee')::int END,'waiting',fields ? 'waiting' AND coalesce((cfg->>'waiting')::boolean,false),
   'groups',CASE WHEN fields ? 'groups' THEN coalesce(cfg->'groups','[]') ELSE '[]' END,'automations',CASE WHEN fields ? 'automations' THEN coalesce(cfg->'automations','[]') ELSE '[]' END);
   preview:=tla_automation.build_preview(cfg,d,(p_data->>'first_time')::time);
-  INSERT INTO tla_automation.copies(id,actor,target,mode,source_event,source_template,source_version,config,title,event_day,asset_from,asset_to)
-  VALUES(req,actor,target,mode,src,tmpl,version,cfg||jsonb_build_object('preview',preview),title,d,asset,
-  CASE WHEN asset IS NOT NULL THEN target::text||'/'||gen_random_uuid()::text||'.'||substring(asset from '\.([[:alnum:]]+)$') END) RETURNING * INTO c;
+  INSERT INTO tla_automation.copies(id,actor,target,mode,source_event,source_template,source_version,editing,config,title,event_day,asset_from,asset_to)
+  VALUES(req,actor,target,mode,src,tmpl,version,editing_id,cfg||jsonb_build_object('preview',preview),title,d,asset,
+  CASE WHEN asset IS NOT NULL OR upload_ext IS NOT NULL THEN target::text||'/'||gen_random_uuid()::text||'.'||coalesce(upload_ext,substring(asset from '\.([[:alnum:]]+)$')) END) RETURNING * INTO c;
  END IF;
  IF c.id IS NULL THEN RAISE EXCEPTION 'Pré-visualização indisponível'; END IF;
  IF c.source_event IS NOT NULL THEN PERFORM public.tla_v5_library('source',jsonb_build_object('event',c.source_event)); END IF;
@@ -136,10 +139,19 @@ BEGIN
  IF p_action='prepare' THEN RETURN jsonb_build_object('preview',c.config->'preview','config',c.config-'preview','from',c.asset_from,'to',c.asset_to,'id',c.target); END IF;
  IF p_action<>'commit' OR (p_data->>'confirmed')::boolean IS DISTINCT FROM true THEN RAISE EXCEPTION 'Reveja e confirme a cópia'; END IF;
  IF c.asset_to IS NOT NULL AND NOT EXISTS(SELECT FROM storage.objects WHERE bucket_id='tla-event-banners' AND name=c.asset_to
- AND metadata->>'mimetype' IN ('image/png','image/jpeg','image/webp')) THEN RAISE EXCEPTION 'A cópia do banner ainda não foi confirmada'; END IF;
+ AND metadata->>'mimetype' IN ('image/png','image/jpeg','image/webp') AND (metadata->>'size')::bigint BETWEEN 1 AND 15728640) THEN RAISE EXCEPTION 'A cópia do banner ainda não foi confirmada'; END IF;
  cfg:=c.config; target:=c.target;
  IF c.mode='template' THEN
-  INSERT INTO tla_automation.templates(id,title,config) VALUES(target,c.title,(cfg-'preview')||jsonb_build_object('banner',c.asset_to));
+  cfg:=jsonb_set(cfg,'{groups}',(SELECT coalesce(jsonb_agg(jsonb_build_object('time',to_char((g->>'local_start')::timestamp,'HH24:MI'),
+  'day',(g->>'local_start')::timestamp::date-c.event_day,'tla',g->'tla','sponsor',g->'sponsor','public',g->'public') ORDER BY ord),'[]') FROM jsonb_array_elements(cfg#>'{preview,groups}') WITH ORDINALITY AS x(g,ord)));
+  IF c.editing IS NULL THEN
+   INSERT INTO tla_automation.templates(id,title,config) VALUES(target,c.title,(cfg-ARRAY['preview','keep_banner'])||jsonb_build_object('banner',c.asset_to));
+  ELSE
+   UPDATE tla_automation.templates t SET title=c.title,config=(cfg-ARRAY['preview','keep_banner'])||jsonb_build_object('banner',
+    CASE WHEN (cfg->>'keep_banner')::boolean THEN t.config->>'banner' ELSE c.asset_to END),version=gen_random_uuid(),updated_at=now()
+   WHERE t.id=c.editing AND t.version=c.source_version;
+   IF NOT FOUND THEN RAISE EXCEPTION 'O template foi alterado'; END IF;
+  END IF;
  ELSE
   INSERT INTO public.events(id,name,slug,event_date,timezone_name,status,registration_enabled,created_by,description,rules,prize_description,registration_fee_coins,waitlist_enabled,event_banner_path)
   VALUES(target,c.title,'evento-'||target,c.event_day,'America/Sao_Paulo','draft',false,actor,cfg->>'description',cfg->>'rules',cfg->>'prize',(cfg->>'fee')::int,(cfg->>'waiting')::boolean,c.asset_to);
@@ -151,9 +163,9 @@ BEGIN
   END LOOP;
  END IF;
  INSERT INTO public.audit_logs(event_id,actor_user_id,action,entity_type,entity_id,details)
- VALUES(CASE WHEN c.mode='event' THEN target END,actor,'automation_copy_created',c.mode,target,jsonb_build_object('source_event',c.source_event,'source_template',c.source_template));
+ VALUES(CASE WHEN c.mode='event' THEN target END,actor,CASE WHEN c.editing IS NULL THEN 'automation_copy_created' ELSE 'template_edit' END,c.mode,coalesce(c.editing,target),jsonb_build_object('source_event',c.source_event,'source_template',c.source_template));
  UPDATE tla_automation.copies SET completed=true,config='{}' WHERE id=req;
- RETURN jsonb_build_object('complete',true,'id',target,'mode',c.mode);
+ RETURN jsonb_build_object('complete',true,'id',coalesce(c.editing,target),'mode',c.mode);
 END $$;
 CREATE FUNCTION public.tla_v5_copy_destination(p_path text) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
  SELECT EXISTS(SELECT FROM tla_automation.copies c WHERE c.actor=auth.uid() AND c.asset_to=p_path AND NOT c.completed
@@ -176,7 +188,7 @@ CREATE FUNCTION public.tla_v5_retired_banner(p_path text) RETURNS boolean LANGUA
  SELECT FROM tla_automation.copies c WHERE c.asset_to=p_path
  AND (c.actor=auth.uid() OR tla_automation.role_for(auth.uid())='super_admin')
  AND ((NOT c.completed AND c.created_at<now()-interval '1 hour') OR (c.completed AND c.mode='template'
- AND NOT EXISTS(SELECT FROM tla_automation.templates t WHERE t.id=c.target))))
+ )))
  AND NOT EXISTS(SELECT FROM public.events WHERE event_banner_path=p_path)
  AND NOT EXISTS(SELECT FROM tla_automation.templates WHERE config->>'banner'=p_path)
  AND NOT EXISTS(SELECT FROM tla_automation.copies WHERE NOT completed AND created_at>=now()-interval '1 hour' AND asset_from=p_path)
@@ -200,6 +212,8 @@ GRANT EXECUTE ON FUNCTION public.tla_v5_retired_banner(text),public.tla_v5_asset
 CREATE INDEX tla_copy_asset ON tla_automation.copies(asset_to) WHERE NOT completed;
 CREATE POLICY tla_v5_copy_banner_insert ON storage.objects FOR INSERT TO authenticated
  WITH CHECK(bucket_id='tla-event-banners' AND public.tla_v5_copy_destination(name));
+ALTER TABLE tla_automation.templates ENABLE ROW LEVEL SECURITY;
+ALTER TABLE tla_automation.copies ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON ALL TABLES IN SCHEMA tla_automation FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA tla_automation FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON FUNCTION public.tla_v5_library(text,jsonb), public.tla_v5_copy(text,jsonb), public.tla_v5_copy_destination(text) FROM PUBLIC,anon;

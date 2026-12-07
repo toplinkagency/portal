@@ -28,7 +28,7 @@ CREATE TABLE tla_automation.event_control(event_id uuid PRIMARY KEY REFERENCES p
  paused boolean NOT NULL DEFAULT false);
 CREATE TABLE tla_automation.history(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
  operation_id uuid NOT NULL REFERENCES tla_automation.operations ON DELETE CASCADE,
- revision uuid NOT NULL, actor uuid, action text NOT NULL, reason text,
+ revision uuid NOT NULL, actor uuid, action text NOT NULL, reason text, details jsonb NOT NULL DEFAULT '{}',
  at timestamptz NOT NULL DEFAULT clock_timestamp());
 CREATE INDEX tla_history_operation ON tla_automation.history(operation_id,id DESC);
 CREATE TABLE tla_automation.engine(singleton boolean PRIMARY KEY DEFAULT true CHECK(singleton),
@@ -52,8 +52,12 @@ CREATE FUNCTION tla_automation.can_manage(p_event uuid,p_actor uuid) RETURNS boo
 $$;
 CREATE FUNCTION tla_automation.log_operation(p_id uuid,p_actor uuid,p_action text,p_reason text DEFAULT NULL)
 RETURNS void LANGUAGE sql SET search_path='' AS $$
- INSERT INTO tla_automation.history(operation_id,revision,actor,action,reason)
- SELECT id,revision,p_actor,p_action,p_reason FROM tla_automation.operations WHERE id=p_id
+ INSERT INTO tla_automation.history(operation_id,revision,actor,action,reason,details)
+ SELECT o.id,o.revision,p_actor,p_action,p_reason,jsonb_build_object('kind',o.kind,'category',o.category,
+ 'scheduled_at',o.due_at,'state',o.state,'affected',o.affected,'attempts',o.attempts,
+ 'previous_state',prev.details->>'state','previous_time',prev.details->>'scheduled_at')
+ FROM tla_automation.operations o LEFT JOIN LATERAL (SELECT h.details FROM tla_automation.history h
+ WHERE h.operation_id=o.id ORDER BY h.id DESC LIMIT 1) prev ON true WHERE o.id=p_id
 $$;
 CREATE FUNCTION tla_automation.notify_event(p_event uuid,p_kind text,p_key uuid,p_op uuid DEFAULT NULL)
 RETURNS void LANGUAGE sql SET search_path='' AS $$
@@ -174,7 +178,7 @@ BEGIN
    PERFORM tla_automation.execute_op(job.id); n:=n+1;
   EXCEPTION WHEN lock_not_available OR deadlock_detected OR serialization_failure THEN
    IF job.attempts>=3 THEN PERFORM tla_automation.flag(job.id,'Conflito de execução repetido','failed');
-   ELSE UPDATE tla_automation.operations SET attempts=attempts+1,retry_at=clock_timestamp()+interval '1 minute'*(1+job.attempts) WHERE id=job.id AND state='scheduled'; END IF;
+   ELSE UPDATE tla_automation.operations SET attempts=attempts+1,retry_at=clock_timestamp()+interval '1 minute'*(1+job.attempts) WHERE id=job.id AND state='scheduled'; PERFORM tla_automation.log_operation(job.id,NULL,'transient_retry','Conflito temporário'); END IF;
   WHEN OTHERS THEN PERFORM tla_automation.flag(job.id,'Falha de execução ('||SQLSTATE||')','failed');
   END;
  END LOOP;
@@ -195,6 +199,8 @@ BEGIN
    LOOP PERFORM tla_automation.flag(item.id,'Vencida durante a pausa'); END LOOP;
   END IF;
   INSERT INTO tla_automation.event_control VALUES(p_event,is_paused) ON CONFLICT(event_id) DO UPDATE SET paused=excluded.paused;
+  FOR item IN SELECT id FROM tla_automation.operations WHERE event_id=p_event AND state IN ('scheduled','review') LOOP
+   PERFORM tla_automation.log_operation(item.id,actor,p_action); END LOOP;
   INSERT INTO public.audit_logs(event_id,actor_user_id,action,entity_type,entity_id,details)
   VALUES(p_event,actor,'automation_'||p_action,'event',p_event,'{}');
   RETURN jsonb_build_object('paused',is_paused);
@@ -256,7 +262,7 @@ BEGIN
  'paused',coalesce((SELECT paused FROM tla_automation.event_control WHERE event_id=p_event),false),
  'engine',CASE WHEN role_name='super_admin' THEN (SELECT jsonb_build_object('enabled',enabled,'last',last_tick,
  'overdue',(SELECT count(*) FROM scoped WHERE state='scheduled' AND NOT paused AND due_at<now()-interval '1 minute')) FROM tla_automation.engine) END,
- 'history',coalesce((SELECT jsonb_agg(to_jsonb(h)) FROM (SELECT h.action,h.reason,h.at,h.operation_id FROM tla_automation.history h
+ 'history',coalesce((SELECT jsonb_agg(to_jsonb(h)) FROM (SELECT h.action,h.reason,h.at,h.operation_id,h.details,CASE WHEN h.actor IS NOT NULL THEN coalesce(to_jsonb(a)->>'display_name','Administrador') END AS actor_name FROM tla_automation.history h LEFT JOIN public.admin_users a ON a.user_id=h.actor
  JOIN scoped sc ON sc.id=h.operation_id WHERE h.operation_id=(p_filters->>'history')::uuid ORDER BY h.id DESC LIMIT 100) h),'[]'),
  'first_start',(SELECT min(start_time) FROM public.event_rounds WHERE event_id=p_event),'release_counts',CASE WHEN p_event IS NOT NULL THEN (SELECT jsonb_build_object('tla',count(*) FILTER(WHERE s.category='tla'),'sponsor',count(*) FILTER(WHERE s.category='sponsor'),'public',count(*) FILTER(WHERE s.category='public'))
  FROM public.event_slots s JOIN public.event_rounds r ON r.id=s.round_id WHERE r.event_id=p_event AND s.position<=r.capacity AND s.status='available'
@@ -474,6 +480,13 @@ CREATE TRIGGER tla_v5_manual_event AFTER UPDATE OF event_date,status,registratio
  FOR EACH ROW EXECUTE FUNCTION tla_automation.manual_change();
 CREATE TRIGGER tla_v5_manual_round AFTER UPDATE OF start_time,status ON public.event_rounds FOR EACH ROW EXECUTE FUNCTION tla_automation.manual_change();
 CREATE TRIGGER tla_v5_manual_category AFTER UPDATE OF is_open ON public.round_category_access FOR EACH ROW EXECUTE FUNCTION tla_automation.manual_change();
+ALTER TABLE tla_automation.operations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE tla_automation.new_closed_groups ENABLE ROW LEVEL SECURITY;
+ALTER TABLE tla_automation.event_control ENABLE ROW LEVEL SECURITY;
+ALTER TABLE tla_automation.history ENABLE ROW LEVEL SECURITY;
+ALTER TABLE tla_automation.engine ENABLE ROW LEVEL SECURITY;
+ALTER TABLE tla_automation.notices ENABLE ROW LEVEL SECURITY;
+ALTER TABLE tla_automation.occupancy ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON ALL TABLES IN SCHEMA tla_automation FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA tla_automation FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON FUNCTION public.tla_v5_automation_command(uuid,text,jsonb), public.tla_v5_automation_view(uuid,jsonb),public.tla_v5_automation_notices(bigint) FROM PUBLIC,anon;

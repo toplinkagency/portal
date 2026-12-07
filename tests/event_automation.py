@@ -141,10 +141,29 @@ class Automation(unittest.TestCase):
         self.assertTrue(self.rpc("tla_v5_copy_destination",d["to"]))
         with self.assertRaises(psycopg.Error):
             self.rpc("tla_v5_copy","commit",Jsonb({"request":req,"confirmed":True}))
-        self.db.execute("INSERT INTO storage.objects VALUES('tla-event-banners',%s,%s)",(d["to"],Jsonb({"mimetype":"image/webp"})))
+        self.db.execute("INSERT INTO storage.objects VALUES('tla-event-banners',%s,%s)",(d["to"],Jsonb({"mimetype":"image/webp","size":800})))
         self.rpc("tla_v5_copy","commit",Jsonb({"request":req,"confirmed":True}))
         self.assertEqual(self.db.execute("SELECT event_banner_path FROM events WHERE id=%s",(d["id"],)).fetchone()[0],d["to"])
         self.assertFalse(self.rpc("tla_v5_copy_destination",d["to"]))
+
+    def test_template_image_replacement_and_independent_copy(self):
+        self.db.execute("UPDATE admin_users SET role='super_admin' WHERE user_id=%s",(self.actor,))
+        def copy(action,data): return self.rpc("tla_v5_copy",action,Jsonb(data))
+        args={"day":str(clock(self.db).date()),"title":"Template com banner","fields":["banner"],"mode":"template"}
+        req=str(uuid4()); stage=copy("prepare",dict(args,request=req,upload="webp"))
+        self.db.execute("INSERT INTO storage.objects VALUES('tla-event-banners',%s,%s)",(stage["to"],Jsonb({"mimetype":"image/webp","size":800})))
+        tid=copy("commit",{"request":req,"confirmed":True})["id"]
+        version=self.rpc("tla_v5_library","source",Jsonb({"template":tid}))["version"]
+        req=str(uuid4()); duplicate=copy("prepare",dict(args,template=tid,request=req,mode="event"))
+        self.assertTrue(self.rpc("tla_v5_copy_source",stage["to"]))
+        self.db.execute("INSERT INTO storage.objects VALUES('tla-event-banners',%s,%s)",(duplicate["to"],Jsonb({"mimetype":"image/webp","size":800})))
+        event=copy("commit",{"request":req,"confirmed":True})["id"]
+        req=str(uuid4()); edit=copy("prepare",dict(args,template=tid,editing=tid,version=version,request=req,fields=[]))
+        self.assertIsNone(edit["to"])
+        self.assertEqual(copy("commit",{"request":req,"confirmed":True})["id"],tid)
+        self.assertIn(stage["to"],self.rpc("tla_v5_asset_cleanup"))
+        self.assertFalse(self.rpc("tla_v5_retired_banner",duplicate["to"]))
+        self.assertEqual(self.db.execute("SELECT event_banner_path FROM events WHERE id=%s",(event,)).fetchone()[0],duplicate["to"])
 
     def test_templates_copy_midnight_and_idempotency(self):
         self.db.execute("UPDATE admin_users SET role='super_admin' WHERE user_id=%s",(self.actor,))

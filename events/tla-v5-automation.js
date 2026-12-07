@@ -26,7 +26,8 @@
     const token=generation,client=api;if(!client)throw Error("Sessão terminada");
     const {data,error}=await client.rpc(name,args);
     if(token!==generation)throw Error("Sessão alterada");
-    if(error)throw Error(error.message);return data;
+    if(error){if(error.code==="42501"||error.code==="PGRST301"){dialog?.close();catalog=[];counts={};byId("v5a-overview").replaceChildren();window.TLA_V496_NOTIFICATIONS?.automations?.([]);}const friendly=error.code==="P0001"?error.message:error.code==="23505"?"Já existe uma programação equivalente.":error.code==="42501"?"Sem permissão para esta operação.":"Não foi possível concluir o pedido. Atualize e tente novamente.";
+      throw Error(friendly);}return data;
   }
   function modal(title) {
     dialog?.close();const d=el("dialog",undefined,"v5a-dialog");const h=el("h2",title);h.id="v5a-dialog-title";d.setAttribute("aria-labelledby",h.id);
@@ -89,12 +90,13 @@
       for(const [action,label] of [["cancel","Cancelar programação"],...(o.state==="scheduled"?[["now","Executar agora"]]:["failed","review"].includes(o.state)?[["retry","Tentar novamente"]]:[])]){
         body.append(button(label,async()=>{if(!confirm(label+"? "+o.event_name+" · "+titleOf(o)+" · "+stamp(o.due_at)+
           (o.kind==="release"&&action!=="cancel"?" · A conversão de vagas livres é irreversível.":"")))return;
+          if(action==="now"||action==="retry")message(body,"Em execução…");
           const result=await mutate(o.event_id,action,{id:o.id,revision:o.revision});void refresh();await operation({...result,event_name:o.event_name});}));
       }
     }
     const hist=await view(o.event_id,{history:o.id});if(!body.isConnected)return;
-    const actions={create:"Agendada",edit:"Alterada",cancel:"Cancelada",now:"Execução antecipada",retry:"Nova tentativa",done:"Executada",review:"Enviada para revisão",failed:"Falhou",manual_execution:"Execução manual",scheduled_execution:"Execução agendada"};
-    body.append(el("h3","Histórico"));for(const h of hist.history)message(body,stamp(h.at)+" · "+(actions[h.action]||h.action)+(h.reason?" · "+(reason[h.reason]||h.reason):""));
+    const actions={pause:"Pausa",resume:"Retoma",transient_retry:"Nova tentativa automática",create:"Agendada",edit:"Alterada",cancel:"Cancelada",now:"Execução antecipada",retry:"Nova tentativa",done:"Executada",review:"Enviada para revisão",failed:"Falhou",manual_execution:"Execução manual",scheduled_execution:"Execução agendada"};
+    body.append(el("h3","Histórico"));for(const h of hist.history)message(body,stamp(h.at)+" · "+(actions[h.action]||h.action)+(h.actor_name?" · "+h.actor_name:"")+(h.reason?" · "+(reason[h.reason]||h.reason):"")+(h.details?.scheduled_at?" · Prevista para "+stamp(h.details.scheduled_at):""));
   }
   async function schedule(id,o=null){
     const body=modal(o?"Editar programação":"Agendar operação");const data=await view(id);if(!body.isConnected)return;
@@ -158,17 +160,22 @@
     const first=field(form,"Ajustar hora inicial (opcional, BRT)",input("time"));const editable=el("details");
     editable.append(el("summary","Configuração de grupos, prémios e regras"));form.append(editable);
     const getSettings=configEditor(editable,c);const boxes={};
-    if(!edit){const set=el("fieldset",undefined,"v5a-checks");set.append(el("legend","Informações a copiar"));
+    {const set=el("fieldset",undefined,"v5a-checks");set.append(el("legend","Informações a copiar"));
       for(const [key,text] of Object.entries({description:"Descrição",rules:"Regulamento",prize:"Prémios",groups:"Grupos, horários, capacidade e categorias",fee:"Taxa",waiting:"Configuração da lista de espera",banner:"Banner independente",automations:"Regras de automatização inativas"})){
         const box=field(set,text,input("checkbox"));box.checked=key==="banner"?!!c.banner:true;if(key==="banner"&&!c.banner)box.disabled=true;boxes[key]=box;
       }form.append(set);}
-    const stage=el("div");const ok=el("button",edit?"Guardar alterações":"Pré-visualizar");ok.type="submit";form.append(ok,stage);
+    let upload;
+    if(mode==="template"){upload=field(form,"Novo banner quadrado (opcional, até 15 MB)",input("file"));upload.accept="image/png,image/jpeg,image/webp";
+      upload.onchange=()=>{boxes.banner.disabled=!c.banner&&!upload.files.length;boxes.banner.checked=!!upload.files.length||!!c.banner;};}
+    const stage=el("div");const ok=el("button","Pré-visualizar");ok.type="submit";form.append(ok,stage);
     let intent=null;const reset=()=>{intent=null;stage.replaceChildren();};form.addEventListener("input",reset);
     form.onsubmit=async ev=>{ev.preventDefault();ok.disabled=true;try{
       const config=getSettings();
-      if(edit){if(!confirm("Guardar as alterações? Os eventos já criados conservam a sua configuração."))return;
-        await rpc("tla_v5_library",{p_action:"edit",p_data:{...source,confirmed:true,title:name.value,version:c.version,config}});await library();return;}
-      intent=crypto.randomUUID();const request=intent;const d=await rpc("tla_v5_copy",{p_action:"prepare",p_data:{...source,request,mode,title:name.value,
+      const file=boxes.banner.checked?upload?.files[0]:null;let ext=null;
+      if(file){ext=({"image/png":"png","image/jpeg":"jpg","image/webp":"webp"})[file.type];
+        if(!ext||file.size<1||file.size>15728640)throw Error("Escolha um PNG, JPEG ou WebP até 15 MB.");
+        const image=new Image(),url=URL.createObjectURL(file);try{image.src=url;await image.decode();if(image.naturalWidth!==image.naturalHeight)throw Error("O banner deve ser quadrado.");}finally{URL.revokeObjectURL(url);}}
+      intent=crypto.randomUUID();const request=intent;const d=await rpc("tla_v5_copy",{p_action:"prepare",p_data:{...source,request,mode,title:name.value,editing:edit?source.template:null,version:edit?c.version:null,upload:ext,
         day:day.value,first_time:first.value||null,fields:Object.keys(boxes).filter(k=>boxes[k].checked),settings:config}});
       if(intent!==request||!body.isConnected)return;stage.replaceChildren();stage.append(el("h3",name.value+" · "+day.value));
       message(stage,"Confirme a distribuição estrutural das vagas. As categorias originais recuperáveis do histórico estão incluídas.");
@@ -178,7 +185,8 @@
       let assetCopied=false;
       stage.append(button(mode==="template"?"Confirmar e guardar template":"Confirmar e criar rascunho",async()=>{
         if(intent!==request)return;
-        if(d.from&&!assetCopied){const bucket=api.storage.from("tla-event-banners");const {data:blob,error}=await bucket.download(d.from);if(error)throw error;
+        if(d.to&&!assetCopied){const bucket=api.storage.from("tla-event-banners");let blob=file;
+          if(!blob){const sourceBlob=await bucket.download(d.from);if(sourceBlob.error)throw sourceBlob.error;blob=sourceBlob.data;}
           const saved=await bucket.upload(d.to,blob,{contentType:blob.type,upsert:false});
           if(saved.error&&String(saved.error.statusCode)!=="409"&&!/already exists/i.test(saved.error.message))throw saved.error;assetCopied=true;}
         const result=await rpc("tla_v5_copy",{p_action:"commit",p_data:{request,confirmed:true}});

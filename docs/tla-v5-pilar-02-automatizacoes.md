@@ -76,3 +76,22 @@ A duplicação e os templates criam grupos e vagas numa transação com novo ide
 4. As conversões já confirmadas exigem reconciliação com as inscrições atuais. O procedimento de reversão preserva as vagas e os pagamentos existentes.
 
 Os testes do motor em PostgreSQL 17 estão em `tests/event_automation.py` e `tests/scheduled_release.py`. A validação da interface em Chromium, Firefox e WebKit está em `tests/tla-v5-automation-browser.cjs`. Os testes de navegador usam nove larguras entre 320 e 1920 px, com capturas a 360 e 1440 px. Estes testes usam emulação. O piloto de 64 pessoas permanece fora dos ensaios automatizados.
+
+### Checklist funcional
+
+| Nº | Função | Validação |
+| --- | --- | --- |
+| 1–4 | Abrir e encerrar inscrições gerais ou da categoria selecionada | A mesma transação valida o evento, a condição geral, o grupo e a categoria. O cronograma deteta horários contraditórios. |
+| 5–6 | Libertar TLA ou Sponsor para Público | Última vaga, inscrição pendente, concorrência, revisão repetida e janela inclusiva de 15 minutos. |
+| 7 | Notificar lotação | Transição para cheio, aprovação de pendente sem duplicação e nova lotação após libertar capacidade. |
+| 8–11 | Duplicar, escolher campos, recalcular horários e copiar de arquivados | Rascunho privado e independente, viragem da meia-noite, validação do banner e autorização de arquivo. |
+| 12–14 | Biblioteca, gestão de templates pelo Super Admin e conversão de evento | Configurações estruturais permitidas e edição com verificação da versão do template. |
+| 15–17 | Utilização por organizadores, prémios/taxas/categorias e regras relativas | Cópias independentes, grupos fechados e instantes calculados. Apenas Super Admin altera a biblioteca. |
+| 18 | Publicação programada | Publicação de rascunho com grupos válidos. A condição geral de inscrição fica fechada. |
+| 19–21 | Resumo do Dashboard, consulta e edição/cancelamento | Âmbito de acesso por evento, filtros, ordenação, paginação e rejeição de edição desatualizada. |
+| 22–24 | Pausa por evento, cronograma e histórico | Retoma com revisão de operações vencidas. Histórico da revisão, hora prevista e efetiva, estado e quantidade. |
+| 25–27 | Falhas, reexecução e execução antecipada | Notificações individuais, revisão independente da leitura, confirmação manual e reaplicação das permissões atuais. |
+
+O ADMIN usa o Dashboard, a grelha de cartões, ícones e painel de notificações já existentes. As novas interfaces são o Centro, o acordeão do evento e os diálogos de pré-visualização e confirmação. O fluxo de participantes e o formulário público conservam as suas regras. Os únicos ficheiros públicos atualizados nesta versão acompanham o manifesto de cache.
+
+Os banners copiados possuem identificadores independentes. A limpeza de uma preparação expirada ou de uma imagem de template substituída exige ausência de referência de um evento, template ou cópia ainda em curso. A operação usa a API de Storage e fica disponível para repetição na biblioteca de templates. As capturas e os resultados de navegador ficam nos artefactos do workflow Browser Layout QA do PR #49.
