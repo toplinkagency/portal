@@ -114,6 +114,20 @@ function setup(){
   assert.equal(await page.locator("#archive-count").textContent(),"(2)");
   assert.match(await page.locator("#archive-events").textContent(),/A validar/);
   await page.screenshot({path:path.join(OUT,"v496-archive-desktop.png"),fullPage:true});
+  // Organizers retain read access to their completed events until Super Admin
+  // actually archives them, but cannot access the review/archive section.
+  await page.evaluate(async()=>{
+    document.getElementById("admin-role").textContent="Administrador";
+    document.getElementById("archive-section").hidden=true;
+    await loadAdminEvents();
+  });
+  assert.equal(await page.locator("#admin-events .event-card").count(),1);
+  assert.equal(await page.locator("#archive-events .event-card").count(),0);
+  await page.evaluate(async()=>{
+    document.getElementById("admin-role").textContent="Super Administrador";
+    document.getElementById("archive-section").hidden=false;
+    await loadAdminEvents();
+  });
   page.on("dialog",dialog=>dialog.accept());
   await page.locator("#archive-events .v481-event-toggle").first().click();
   await page.locator("#archive-events").getByRole("button",{name:"Validar e arquivar"}).click();
