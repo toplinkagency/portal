@@ -7,6 +7,9 @@
 const $=id=>document.getElementById(id);
 const NS="http://www.w3.org/2000/svg";
 const I={
+ "bell-off":[["path",{d:"M8.94 3.06A6 6 0 0 1 18 8c0 7 3 7 3 9H7M3 3l18 18M10 21h4"}]],
+ "clock":[["circle",{cx:12,cy:12,r:10}],["path",{d:"M12 6v6l4 2"}]],
+ "check-check":[["path",{d:"m18 6-7 7-4-4M22 10l-7 7-4-4M2 12l4 4"}]],
  "bell":[["path",{d:"M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"}],["path",{d:"M10 21h4"}]],
  "calendar-days":[["rect",{x:3,y:5,width:18,height:16,rx:2}],["path",{d:"M16 3v4M8 3v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"}]],
  "users-round":[["path",{d:"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M16 3.13a4 4 0 0 1 0 7.75M22 21v-2a4 4 0 0 0-3-3.87"}],["circle",{cx:9,cy:7,r:4}]],
@@ -82,7 +85,7 @@ function decorate(entry,node){
  if(sum.dataset.tlaDsReady==="true")return;
  // Existing IDs are moved, never cloned, so JS notification/capacity updates
  // continue to own the exact same elements.
- const stats=[...sum.querySelectorAll("#v496-notifications-badge, #archive-count, #v410-capacity-summary-state, #v416-github-summary, #v411-recovery-state")];
+ const stats=[...sum.querySelectorAll("#v496-notifications-badge, #v496-notifications-zero, #archive-count, #v410-capacity-summary-state, #v416-github-summary, #v411-recovery-state")];
  let heading;
  if(entry.id==="events-section"){
    const previous=sum.textContent?.match(/\((\d+)\)/);
