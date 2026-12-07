@@ -1,0 +1,166 @@
+/* TLA Events V4.19 — visual refinements; keep shared dark TLA theme. */
+#admin-panel #v496-notifications-panel .v496-notification-tools .actions button[hidden]{
+  display:none!important;
+}
+#admin-panel #v419-notifications-history[aria-pressed="true"]{
+  border-color:#c49d64;
+  color:#f1d8a6;
+}
+#admin-panel #v419-notifications-clear{
+  color:#d5c6e4;
+  border-color:#655270;
+  background:transparent;
+}
+#admin-panel #v496-notifications-panel .v496-notification-tools .actions{
+  justify-content:flex-start;
+}
+#admin-panel .v419-review-tag{
+  display:inline-flex;vertical-align:middle;align-items:center;
+  border:1px solid #ac8b54;color:#f1d19a;background:#34263b;
+  border-radius:999px;padding:2px 7px;
+  margin-left:6px;min-height:20px;
+  font-size:10px;font-weight:750;line-height:1.2;
+  white-space:nowrap;
+}
+/* Final-layer release section: replace nested, oversized gold cards with
+   one readable data row + contextual action per group. */
+#admin-panel .v45-release-section .v45-release-groups{
+  display:grid;gap:0;min-width:0;
+  padding:7px 10px 11px!important;
+}
+#admin-panel .v45-release-groups>.muted{
+  margin:2px 0 7px!important;line-height:1.4;
+  font-size:12px;color:#cabed6;
+}
+#admin-panel .v45-release-groups>.v481-release-all{
+  justify-self:start;
+  width:auto!important;max-width:100%;
+  min-height:40px!important;
+  margin:0 0 8px!important;
+  padding:8px 13px!important;
+  font-size:12px!important;
+  border-radius:9px!important;
+}
+#admin-panel .v45-release-row{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr) max-content!important;
+  align-items:center!important;
+  gap:8px 12px!important;
+  margin:0!important;
+  padding:8px 0!important;
+  border:0!important;
+  border-top:1px solid #463856!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  min-width:0;
+}
+#admin-panel .v45-release-row>div{
+  min-width:0;font-size:12px;line-height:1.3;
+  color:#dcd0e6;overflow-wrap:anywhere;
+}
+#admin-panel .v45-release-row>button{
+  display:inline-flex;
+  justify-content:center;
+  align-items:center;
+  width:auto!important;max-width:100%;
+  min-width:108px;
+  min-height:40px!important;
+  margin:0!important;
+  padding:7px 10px!important;
+  line-height:1.25;
+  font-size:11px!important;
+  font-weight:750;
+  border-radius:8px!important;
+  white-space:normal;
+  text-align:center;
+}
+#admin-panel .v45-release-row>button:focus-visible,
+#admin-panel .v45-release-groups>.v481-release-all:focus-visible{
+  outline:3px solid #f1ca83;outline-offset:2px;
+}
+/* Archived and completed-to-review cards are metadata-focused, rather than
+   another giant mobile form. Existing edit/validation controls remain intact. */
+#admin-panel #archive-events .event-card[data-v481-collapsed="true"]{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr) auto!important;
+  grid-template-areas:"name actions"!important;
+  gap:10px!important;
+  align-items:center!important;
+  min-width:0!important;
+  padding:10px 12px!important;
+  margin:0 0 7px!important;
+}
+#admin-panel #archive-events .event-card[data-v481-collapsed="true"]>h3{
+  grid-area:name;
+  min-width:0;margin:0;
+  font-size:13px;
+  line-height:1.35;
+  overflow-wrap:anywhere;
+}
+#admin-panel #archive-events .event-card[data-v481-collapsed="true"]>.v481-event-toolbar{
+  grid-area:actions;
+  display:flex!important;
+  align-items:center;
+  justify-content:flex-end;
+  min-width:0;
+  margin:0;
+}
+#admin-panel #archive-events .event-card[data-v481-collapsed="true"] .v481-event-toggle{
+  min-height:40px!important;
+  padding:7px 10px!important;
+  font-size:11px!important;
+  margin:0!important;
+  white-space:nowrap;
+}
+#admin-panel #event-form-panel #ev-fee-select.tla-picker-native{
+  display:none!important;
+}
+#admin-panel #event-form-panel #ev-fee-select+.tla-picker-trigger{
+  min-width:0;width:100%;text-align:left;
+  min-height:44px;box-sizing:border-box;
+}
+@media(max-width:760px){
+  #admin-panel #v496-notifications-panel .v496-notification-tools .actions{
+    display:flex!important;
+    flex-wrap:wrap!important;
+    justify-content:flex-start!important;
+    align-items:center!important;
+    gap:6px!important;
+  }
+  #admin-panel #v496-notifications-panel .v496-notification-tools .actions button{
+    width:auto!important;
+    max-width:100%;
+    flex:0 1 auto;
+    min-height:44px!important;
+    padding:8px 10px!important;
+    font-size:11px!important;
+  }
+  #admin-panel #v496-notifications-panel .v496-notification-item{
+    padding:8px 3px!important;
+  }
+  #admin-panel .v45-release-row{
+    grid-template-columns:minmax(0,1fr) minmax(110px,max-content)!important;
+    gap:6px 8px!important;
+  }
+  #admin-panel .v45-release-row>button{
+    min-height:44px!important;
+    min-width:0!important;
+    max-width:128px!important;
+    width:100%!important;
+    padding:7px 8px!important;
+  }
+  #admin-panel #archive-events .event-card[data-v481-collapsed="true"]{
+    grid-template-columns:minmax(0,1fr) auto!important;
+  }
+}
+@media(max-width:350px){
+  #admin-panel #v496-notifications-panel .v496-notification-tools .actions button{
+    flex:1 1 calc(50% - 6px);
+  }
+  #admin-panel .v45-release-row>div{font-size:11px}
+  #admin-panel .v45-release-row>button{font-size:10px!important}
+  #admin-panel #archive-events .event-card[data-v481-collapsed="true"] .v481-event-toggle{
+    font-size:10px!important;padding:7px 8px!important;
+  }
+}
