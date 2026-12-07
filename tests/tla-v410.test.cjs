@@ -9,7 +9,7 @@ const read=p=>fs.readFileSync(path.join(root,p),"utf8");
 test("V4.21.0: source and deployment manifests versioned consistently",()=>{
  const version=JSON.parse(read("events/app-version.json")).appVersion;
  const source=JSON.parse(read("events/version.json"));
- assert.equal(version,"4.21.0");
+ assert.equal(version,"5.0.0-alpha.1");
  assert.equal(source.buildId,"source-"+version);
  assert.equal(source.appVersion,version);
  for(const p of ["index.html","admin.html","reset-password.html"]){

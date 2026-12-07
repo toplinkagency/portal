@@ -44,6 +44,8 @@ jobs:
             if curl -fsS http://127.0.0.1:8765/ >/dev/null; then break; fi
             sleep 1
           done
+      - name: Executive dashboard layouts, roles and navigation
+        run: node tests/tla-v5-dashboard-browser.cjs
       - name: V4.16 GitHub capacity Super Admin, 320–1920px Chromium/Firefox/WebKit QA
         run: node tests/tla-v416-browser.cjs
 
@@ -86,12 +88,15 @@ jobs:
         run: node tests/tla-v411-browser.cjs
       - name: V4.10.2 global vacancies, date and Poppo guide QA
         run: node tests/tla-v412-browser.cjs
+      - name: Public event times and automatic updates on Android and iPhone profiles
+        run: node tests/tla-v423-public-mobile.cjs
       - name: Preserve visual QA screenshots
         uses: actions/upload-artifact@v4
         if: always()
         with:
           name: tla-v49-browser-screenshots
           path: |
+            test-results/v5-dashboard-*.png
             test-results/v49*.png
             test-results/v496*.png
             test-results/v417*.png

@@ -68,7 +68,7 @@ test("V4.9: catalog square banner is isolated from the event detail view",()=>{
   assert.match(bannerCode,/event\.banner_path/);
   assert.match(bannerCode,/v49-catalog-banner/);
   assert.match(read("events/tla-v49.css"),/aspect-ratio:1\/1/);
-  assert.match(page,/href="\.\/tla-v49\.css(?:\?v=[0-9.]+)?"/);
+  assert.match(page,/href="\.\/tla-v49\.css(?:\?v=[0-9.]+(?:-(?:alpha|beta|rc)\.\d+)?)?"/);
   assert.match(sql,/'banner_path', x\.banner_path/);
   assert.match(sql,/ALTER TABLE public\.events ADD COLUMN IF NOT EXISTS event_banner_path/);
   assert.doesNotMatch(page.slice(page.indexOf("function renderEvent"),page.indexOf("async function loadEvent")) ,/v49-catalog-banner/);

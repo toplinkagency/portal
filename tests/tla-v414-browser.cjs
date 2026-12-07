@@ -6,8 +6,9 @@ const {chromium,webkit,firefox}=require("playwright");
 const BASE="http://127.0.0.1:8765";
 const OUT=path.resolve(__dirname,"../test-results");
 fs.mkdirSync(OUT,{recursive:true});
-const isoDays=delta=>new Date(Date.now()+delta*86400000).toISOString().slice(0,10);
-const stamp=delta=>new Date(Date.now()+delta*86400000).toISOString();
+const fixtureTime=Date.now();
+const stamp=delta=>new Date(fixtureTime+delta*86400000).toISOString();
+const isoDays=delta=>stamp(delta).slice(0,10);
 const ID=index=>("00000000-0000-4000-8000-"+String(index).padStart(12,"0"));
 const events=[
  {event_id:ID(1),event_name:"Zeta (primeiro)",event_status:"open",event_date:isoDays(6),rounds_count:1,archived:false},

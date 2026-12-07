@@ -81,5 +81,5 @@ test("V4.9.6: all admin resources are linked and functional version is bumped",(
    assert.ok(html.includes("./"+asset),"Missing resource "+asset);
  }
  const version=JSON.parse(read("events/app-version.json"));
- assert.match(version.appVersion,/^\d+\.\d+\.\d+$/);
+ assert.match(version.appVersion,/^\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?$/);
 });

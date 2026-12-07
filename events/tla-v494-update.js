@@ -248,7 +248,7 @@
    target.classList.add("tla-update-header");
    const versionDisplay=document.createElement("span");
    versionDisplay.className="tla-update-version";
-   versionDisplay.textContent=/^\d+\.\d+\.\d+$/.test(version)?
+   versionDisplay.textContent=/^\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?$/.test(version)?
      "v"+version:"Versão por verificar";
    const state=document.createElement("span");
    state.id="tla-update-status";
