@@ -67,8 +67,16 @@ function card(key,title,description,m){
  }else if(key==="pagesTraffic"){
   root.append(info("p","v416-github-details","100 GB/mês · limite flexível"));
  }
+ if(key==="cache"&&Number.isInteger(m?.count))
+  root.append(info("p","v416-github-details",m.count+" entradas de cache."));
  if(key==="artifacts"&&Number.isInteger(m?.retentionDays))
   root.append(info("p","v416-github-details","Retenção do workflow de backup: "+m.retentionDays+" dias."));
+ if(m?.status==="available"&&["attention","elevated","critical"].includes(m.level)){
+  const recommendation=key==="repository"?"Rever ficheiros grandes e histórico Git.":
+   key==="pagesSite"?"Otimizar imagens e outros recursos publicados.":
+   key==="cache"?"Rever a cache e a capacidade configurada.":null;
+  if(recommendation)root.append(info("p","v416-github-details",recommendation));
+ }
  if(m?.note)root.append(info("p","v416-github-details",m.note));
  else if(used===null&&description)root.append(info("p","v416-github-details",description));
  return root;
@@ -96,6 +104,13 @@ function render(snapshot,stale){
  if(snapshot.partial)infoText.push("Monitorização parcial; algumas métricas não estão acessíveis.");
  if(stale)infoText.push("Dados anteriores, atualização desatualizada.");
  $("v416-github-message").textContent=infoText.join(" ");
+ const deployment=snapshot.deployment;
+ const deployLabel=deployment?.conclusion==="success"?"Publicado":
+   deployment?.conclusion==="failure"?"Falha na publicação":
+   deployment?.status==="in_progress"?"A publicar":"Indisponível";
+ const deployNode=$("v416-github-deployment");
+ if(deployNode)deployNode.textContent="Último deployment: "+deployLabel+
+   (deployment?.runAt?" · "+fmtDate(deployment.runAt):"");
  const list=$("v416-github-workflow-list");
  list.replaceChildren();
  const runs=Array.isArray(snapshot.workflowRuns)?snapshot.workflowRuns:[];
