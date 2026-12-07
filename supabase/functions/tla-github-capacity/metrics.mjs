@@ -41,10 +41,12 @@ export function summary(metrics,checkedAt){
   total++;
   if(LEVEL_RANK[m.level]>LEVEL_RANK[highest])highest=m.level;
  }
- const anyAvailable=Object.values(metrics).some(m=>m?.status==="available");
+ const all=Object.values(metrics);
+ const anyAvailable=all.some(m=>m?.status==="available");
+ const anyUnknown=all.some(m=>!m||m.status!=="available");
  return {
   level:total?highest:"unavailable",
-  monitoring:!anyAvailable?"unavailable":unavailable?"partial":"complete",
+  monitoring:!anyAvailable?"unavailable":unavailable||anyUnknown?"partial":"complete",
   unavailableCount:unavailable,checkedAt
  };
 }
