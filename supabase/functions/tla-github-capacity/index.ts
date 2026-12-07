@@ -153,7 +153,9 @@ async function collect(previous=null){
   }catch{ /* not supplied */ }
  }
  if(artifacts.status==="available")artifacts.retentionDays=retentionDays;
- const pagesStatus=pages.ok?String(pages.data?.status||"unknown"):"unavailable";
+ const pagesStatus=pages.ok?String(pages.data?.status||"unknown"):
+   website.ok?"Publicado · site acessível":
+   deployment?.conclusion==="success"?"Deployment concluído":"unavailable";
  const traffic=missing("O GitHub não disponibiliza o tráfego mensal real de Pages nesta API.",
    LIMITS.pagesMonthlyBandwidthSoft,"soft");
  const billing=missing("Consumo faturável agregado indisponível sem permissões de faturação.");
