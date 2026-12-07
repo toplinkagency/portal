@@ -6,6 +6,7 @@ on:
       - "supabase/**"
       - "tests/registration_concurrency.py"
       - "tests/dashboard_metrics.py"
+      - "tests/scheduled_release.py"
       - "tests/fixtures/registration-contract.sql"
       - ".github/workflows/tla-registration-concurrency.yml"
   workflow_dispatch:
@@ -42,5 +43,9 @@ jobs:
           TLA_TEST_POSTGRES_PORT: ${{ job.services.postgres.ports[5432] }}
       - name: Validate dashboard permissions and archive metrics
         run: python tests/dashboard_metrics.py
+        env:
+          TLA_TEST_POSTGRES_PORT: ${{ job.services.postgres.ports[5432] }}
+      - name: Validate the 15-minute window and concurrent reserved-seat releases
+        run: python tests/scheduled_release.py
         env:
           TLA_TEST_POSTGRES_PORT: ${{ job.services.postgres.ports[5432] }}

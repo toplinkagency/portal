@@ -17,7 +17,7 @@ Levantamento técnico de 7 de dezembro de 2026. A base é a versão `5.0.0-alpha
 
 ## Âmbito e critérios de teste
 
-As 27 funcionalidades estão distribuídas pelos seis módulos abaixo. O estado inicial de todos é **por implementar e validar**.
+As 27 funcionalidades estão distribuídas pelos seis módulos abaixo. O módulo B tem a transação de libertação e a janela temporal em desenvolvimento. A integração do agendador e da interface continua pendente.
 
 | Módulo | Funcionalidades aprovadas | Prova de aceitação prioritária |
 | --- | --- | --- |
@@ -32,7 +32,7 @@ As 27 funcionalidades estão distribuídas pelos seis módulos abaixo. O estado 
 
 1. Registar intenção de forma tipada no PostgreSQL, com escopo de evento, instante de execução, versão da programação, autor e estado. A grelha administrativa apresenta BRT. A versão da programação impede que uma edição antiga confirme uma operação entretanto alterada.
 2. Um único job procura pequenos lotes vencidos através de um índice. A execução manual e a agendada usam o mesmo núcleo. Dentro da transação, obter o bloqueio do evento, verificar revisão, permissões, conflitos e validade temporal. Guardar alteração, resultado e auditoria atomicamente. Uma tentativa repetida deve devolver o resultado já confirmado.
-3. Reavaliar as operações vencidas por tipo. Encerramentos ainda necessários podem proteger o evento após uma interrupção. Publicações e aberturas dependem da janela útil e dos encerramentos seguintes. Uma libertação irreversível fora da margem aprovada segue para revisão no ADMIN. Uma expiração nunca move vagas por si só.
+3. Reavaliar as operações vencidas por tipo. Encerramentos ainda necessários podem proteger o evento após uma interrupção. Publicações e aberturas dependem da janela útil e dos encerramentos seguintes. Uma libertação irreversível TLA/Sponsor pode executar entre a hora agendada e 15 minutos depois, inclusive. Acima desse limite fica pendente de revisão no ADMIN. O atraso conta desde o horário original aprovado, incluindo espera por bloqueios e tentativas repetidas. Uma expiração nunca move vagas por si só.
 4. Duplicação e templates criam rascunhos com grupos, categorias e inscrições fechados. Reservar uma identidade independente para o banner, tratar falhas de Storage e permitir repetir a operação sem criar uma segunda cópia. Preservar a visualização de bloqueio/progresso já usada pelo ADMIN.
 5. Confirmar a precedência de ações manuais, mudanças de data, pausa, arquivo e revogação de acesso no backend. Tornar o estado e a recuperação visíveis ao Super Admin sem expor eventos alheios ao organizador.
 
@@ -51,3 +51,11 @@ As 27 funcionalidades estão distribuídas pelos seis módulos abaixo. O estado 
 - [Publicação validada da versão de base](https://github.com/toplinkagency/portal/actions/runs/47841698701)
 - [Execução do backup cifrado](https://github.com/toplinkagency/portal/actions/runs/47843199852)
 - [Documentação do Supabase Cron](https://supabase.com/docs/guides/cron)
+
+## Decisão operacional de 07/12/2026 · tolerância de 15 minutos
+
+Para uma libertação TLA ou Sponsor programada às 19h00 BRT, a janela inclui as 19h15m00s exatas. Antes das 19h00 o pedido aguarda. A partir de 19h15m00,000001s, a programação segue para revisão e preserva as categorias atuais. O responsável deverá confirmar uma nova revisão no ADMIN para voltar a autorizar a operação. Repetir a mesma tentativa não renova o prazo.
+
+O ramo de desenvolvimento contém a migração `20261207153000_tla_v5_reserved_release.sql`. A transação interna verifica a identidade da revisão e as permissões atuais, bloqueia as vagas elegíveis e verifica o relógio do servidor depois de adquirir os bloqueios. Se o prazo terminar durante a conversão, a transação desfaz o lote e a auditoria de vagas desse lote, guardando o resultado para revisão. Os fluxos manual e agendado reutilizam a mesma conversão de uma vaga. A libertação manual já existente conserva o seu contrato.
+
+A migração não agenda qualquer execução. O motor integrado deverá chamar a função interna com a revisão aprovada, depois de verificar a pausa do evento e as restantes condições do cronograma. A exposição no Centro de automatizações, as notificações, a ativação do cron e a publicação são etapas da entrega integrada. A validação está em `tests/scheduled_release.py` no workflow PostgreSQL 17 existente.
