@@ -155,6 +155,12 @@ function setup(){
   await page.waitForFunction(()=>document.getElementById("v496-notifications-badge").textContent==="2 novas");
   assert.equal(await page.locator(".v496-notification-item.v496-unread").count(),2);
   await page.locator("#v496-notifications-panel summary").click();
+  // Completion notices must open the concluded event in Super Admin's review/archive.
+  await page.locator(".v496-notification-item").filter({hasText:"Evento concluído"})
+    .getByRole("button",{name:"Ver evento"}).click();
+  assert.equal(await page.locator("#archive-section").evaluate(n=>n.open),true);
+  assert.equal(await page.locator("#archive-events .event-card").first()
+    .getAttribute("data-v481-collapsed"),"false");
   await page.screenshot({path:path.join(OUT,"v496-notifications-desktop.png"),fullPage:true});
   await page.setViewportSize({width:390,height:844});
   await page.locator("#v496-notifications-panel").screenshot({
