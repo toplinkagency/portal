@@ -1,0 +1,56 @@
+/* TLA Events V4.20 — restrained, keyboard-accessible lifecycle controls. */
+#admin-panel .v420-lifecycle-actions {
+ display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+ margin:7px 0 0;padding:0;
+}
+#admin-panel .v420-lifecycle-actions button {
+ flex:0 1 auto;min-height:42px;padding:8px 12px;
+ font-size:12px;line-height:1.3;margin:0;
+ border-radius:9px;
+}
+#admin-panel .v420-danger {
+ background:#34202c!important;color:#ffc1cd!important;
+ border:1px solid #995468!important;box-shadow:none!important;
+}
+#admin-panel .v420-danger:hover:not(:disabled) {
+ background:#4d2638!important;border-color:#da7d94!important;
+}
+#admin-panel .v420-danger:focus-visible,
+#admin-panel #v420-asset-cleanup button:focus-visible {
+ outline:3px solid #edcd93;outline-offset:3px;
+}
+#admin-panel #v420-asset-cleanup {
+ margin:8px 0 12px;padding:11px 12px;
+ border:1px solid #865f6a;border-radius:10px;
+ background:#251b2f;min-width:0;
+}
+#admin-panel #v420-asset-cleanup[hidden]{display:none}
+#admin-panel .v420-cleanup-title{font-size:13px;color:#f5d69f}
+#admin-panel #v420-asset-cleanup .muted{margin:4px 0 8px;font-size:12px;line-height:1.4}
+#admin-panel .v420-cleanup-row {
+ display:flex;align-items:center;justify-content:space-between;
+ flex-wrap:wrap;gap:8px;border-top:1px solid #55435d;
+ padding:8px 0;min-width:0;
+}
+#admin-panel .v420-cleanup-row>span{
+ min-width:0;overflow-wrap:anywhere;font-size:12px;
+}
+#admin-panel .v420-cleanup-row>button {
+ padding:7px 11px;margin:0;min-height:42px;font-size:12px;
+}
+#admin-panel #v420-lifecycle-message {
+ margin:5px 0 11px;padding:8px 10px;
+ border:1px solid #406d59;border-radius:8px;
+ font-size:12px;line-height:1.4;
+}
+#admin-panel #v420-lifecycle-message.v420-error{
+ border-color:#975873;color:#ffd2da;background:#332135;
+}
+@media(max-width:430px){
+ #admin-panel .v420-lifecycle-actions button{
+  width:100%;min-height:44px!important;margin:0!important;
+ }
+ #admin-panel .v420-cleanup-row>button{
+  flex:0 1 auto;min-height:44px!important;
+ }
+}
