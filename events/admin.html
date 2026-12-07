@@ -2193,7 +2193,7 @@ async function loadAdminEvents() {
   // Completed events enter Super Admin's review/archive area immediately.
   // This is a presentation grouping only: do not auto-archive or delete records.
   const pendingReview=event=>!event.archived&&event.event_status==="completed";
-  const activeEvents=events.filter(event=>!event.archived&&!pendingReview(event));
+  const activeEvents=events.filter(event=>!event.archived&&(!isSuperAdmin||!pendingReview(event)));
   const archivedEvents=isSuperAdmin?events.filter(event=>event.archived||pendingReview(event)):[];
 
   $("events-status").textContent = "";
@@ -2210,7 +2210,7 @@ async function loadAdminEvents() {
   };
 
   for (const event of events) {
-    if((event.archived||event.event_status==="completed")&&!isSuperAdmin)continue;
+    if(event.archived&&!isSuperAdmin)continue;
     const card = document.createElement("article");
     card.className = "event-card";
     // Required by the V4/V4.2 event-management extensions.
@@ -3058,7 +3058,8 @@ refreshRoundPanel = async () => {
 
     if (
       !event.archived &&
-      event.event_status === "completed"
+      event.event_status === "completed" &&
+      isSuperAdmin
     ) {
       finalOperations.append(
         createOperationButton(
@@ -3193,7 +3194,7 @@ refreshRoundPanel = async () => {
       card.append(finalOperations);
     }
 
-    (event.archived||pendingReview(event)?archiveList:list).append(card);
+    (isSuperAdmin&&(event.archived||pendingReview(event))?archiveList:list).append(card);
   }
   if(!activeEvents.length){
     const empty=document.createElement("p");
