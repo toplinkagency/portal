@@ -78,8 +78,8 @@ test("V4.14: recovered backup panel is after capacity and Super Admin only",()=>
  assert.ok(html.indexOf('id="v411-recovery-panel"')>html.indexOf('id="v410-capacity-panel"'));
  assert.ok(html.indexOf('id="v411-recovery-panel"')<html.indexOf('id="accounts-panel"'));
  assert.ok(html.includes('$("v411-recovery-panel").hidden = !isSuperAdmin;'));
- assert.ok(html.includes('tla-v411-recovery.js?v=4.19.0'));
- assert.ok(html.includes('tla-v411-recovery.css?v=4.19.0'));
+ assert.ok(html.includes('tla-v411-recovery.js?v=4.20.0'));
+ assert.ok(html.includes('tla-v411-recovery.css?v=4.20.0'));
  assert.ok(recovery.includes('if(!allowed()'));
  assert.ok(recovery.includes('SHA-256'));
  assert.ok(workflow.includes('workflow_dispatch:'));

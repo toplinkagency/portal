@@ -6,10 +6,10 @@ const path=require("node:path");
 const vm=require("node:vm");
 const root=path.resolve(__dirname,"..");
 const read=name=>fs.readFileSync(path.join(root,name),"utf8");
-test("V4.19.0: version and asset urls are synchronized",()=>{
+test("V4.20.0: version and asset urls are synchronized",()=>{
  const app=JSON.parse(read("events/app-version.json")).appVersion;
  const source=JSON.parse(read("events/version.json"));
- assert.equal(app,"4.19.0");
+ assert.equal(app,"4.20.0");
  assert.equal(source.buildId,"source-"+app);
  assert.equal(source.appVersion,app);
  for(const page of ["admin.html","index.html","reset-password.html"]){
@@ -20,7 +20,7 @@ test("V4.19.0: version and asset urls are synchronized",()=>{
   assert.ok(scripts.length>0&&scripts.every(m=>m[1]===app));
  }
 });
-test("V4.19.0: original form and final confirmation remain inside disclosure",()=>{
+test("V4.20.0: original form and final confirmation remain inside disclosure",()=>{
  const html=read("events/index.html");
  const start=html.indexOf('id="v411-registration-body" hidden');
  const form=html.indexOf('id="registration-form"');
@@ -39,7 +39,7 @@ test("V4.19.0: original form and final confirmation remain inside disclosure",()
  assert.ok(html.includes('tla-v411-registration.js'));
  assert.ok(html.includes('tla-v411-registration.css'));
 });
-test("V4.19.0: form state restored without modifying the server-owned validations",()=>{
+test("V4.20.0: form state restored without modifying the server-owned validations",()=>{
  const js=read("events/tla-v411-registration.js");
  assert.doesNotThrow(()=>new vm.Script(js));
  assert.ok(js.includes("function capture(event)"));
@@ -54,7 +54,7 @@ test("V4.19.0: form state restored without modifying the server-owned validation
  assert.ok(read("events/index.html").includes('window.TLA_TURNSTILE.prepare()'));
  assert.ok(read("events/index.html").includes('TLA_V42_PUBLIC.consentValid()'));
 });
-test("V4.19.0: waitlist singular/plural and open state survive refresh",()=>{
+test("V4.20.0: waitlist singular/plural and open state survive refresh",()=>{
  const js=read("events/tla-v47-waitlist.js");
  assert.doesNotThrow(()=>new vm.Script(js));
  assert.ok(js.includes('count===1?"pessoa na fila":"pessoas na fila"'));
@@ -64,7 +64,7 @@ test("V4.19.0: waitlist singular/plural and open state survive refresh",()=>{
  const publicModule=read("events/tla-v42-public.js");
  assert.ok(publicModule.includes("if(anchor&&node&&anchor.nextElementSibling!==node)"));
 });
-test("V4.19.0: premium compact responsive design respects keyboard and reduced motion",()=>{
+test("V4.20.0: premium compact responsive design respects keyboard and reduced motion",()=>{
  const css=read("events/tla-v411-registration.css");
  assert.ok(css.includes("#registration-panel.v411-registration-card"));
  assert.ok(css.includes("border:2px solid #e6b961"));
