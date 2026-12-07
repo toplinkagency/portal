@@ -2,18 +2,27 @@ name: TLA Events V4.8 Security & Regression
 
 on:
   push:
-    branches:
-      - main
-      - feature/tla-events-v471-security-audit
+    branches: [main]
+    paths:
+      - "events/**"
+      - "supabase/**"
+      - "tests/**"
+      - ".github/workflows/tla-v48-tests.yml"
   pull_request:
+    branches: [main]
+    paths:
+      - "events/**"
+      - "supabase/**"
+      - "tests/**"
+      - ".github/workflows/tla-v48-tests.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: tla-v48-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: tla-v48-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   security-regression:
@@ -60,3 +69,4 @@ jobs:
         run: |
           node tools/build-events.cjs
           node --test tests/tla-v494-build.test.cjs
+          node --test tests/tla-v420.test.cjs

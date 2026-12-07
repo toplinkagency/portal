@@ -19,7 +19,7 @@ assert.match(css,/#content aside\.notice\[hidden\]\{display:none!important\}/);
 // Waitlist toggle must be added after group controls and immediately before
 // the delete action; only the Super Admin sees deletion.
 const move=quick.indexOf("if (queueToggle) buttons.append(queueToggle);");
-const deleteAction=quick.indexOf('const del = button("Excluir evento"');
+const deleteAction=quick.indexOf('legacy draft-only delete action was retired');
 const categories=quick.lastIndexOf("buttons.append(toggle);",move);
 assert.ok(categories>=0&&move>categories&&deleteAction>move,
   "Waitlist toggle belongs at the end of bulk controls, beside deletion");

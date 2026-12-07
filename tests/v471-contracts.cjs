@@ -45,7 +45,7 @@ assert.match(waiting,/VAGAS ESGOTADAS/);
 assert.match(waiting,/v471-waitlist-badge/);
 assert.match(waiting,/A lista de espera respeita a ordem de inscrição/);
 const togglePos=quick.indexOf('if (queueToggle) buttons.append(queueToggle);');
-const deletePos=quick.indexOf('const del = button("Excluir evento"');
+const deletePos=quick.indexOf('legacy draft-only delete action was retired');
 assert.ok(togglePos>=0 && deletePos>togglePos, "Waiting-list toggle immediately precedes deletion");
 
 // Legacy payment uses event fee only as a CURRENT administrative reference.

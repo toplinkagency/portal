@@ -24,7 +24,7 @@ test("V4.19: completed events go to Super Admin review, not automatic archive",(
  assert.match(source,/if\(event\.archived&&!isSuperAdmin\)continue/);
  assert.match(source,/Validar e arquivar/);
  assert.match(source,/v419-review-tag/);
- assert.match(source,/p_operation: operation/);
+ assert.match(source,/lifecycle\.archive\(event\)/);
  assert.doesNotMatch(source,/event\.archived\s*=\s*pendingReview\(event\)/);
 });
 test("V4.19: read notifications leave inbox while history is kept and explicitly clearable",()=>{
@@ -78,8 +78,8 @@ test("V4.19 release: assets and manifests match",()=>{
  const html=read("events/admin.html");
  const version=JSON.parse(read("events/app-version.json")).appVersion;
  const current=JSON.parse(read("events/version.json"));
- assert.equal(version,"4.19.0");
+ assert.equal(version,"4.20.0");
  assert.equal(current.appVersion,version);
- assert.match(html,/tla-v419-admin\.css\?v=4\.19\.0/);
+ assert.match(html,/tla-v419-admin\.css\?v=4\.20\.0/);
  assert.ok(html.lastIndexOf("tla-v419-admin.css")>html.lastIndexOf("tla-v418-mobile.css"));
 });

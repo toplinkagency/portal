@@ -101,6 +101,22 @@ function setup(){
  window.supabase.functions={invoke:async()=>({data:{
    success:true,items:[],unread_count:0},error:null})};
  window.tlaV4Supabase=window.supabase;
+ // V4.20 lifecycle delegates to existing archive operation in this fixture;
+ // real production cleanup is separately covered by tla-v420-browser.cjs.
+ window.TLA_V420_LIFECYCLE={
+  archive:async event=>{
+   await window.supabase.rpc("tla_admin_operate",
+     {p_event_id:event.event_id,p_operation:"archive"});
+   await window.loadAdminEvents();
+  },
+  recover:async event=>{
+   await window.supabase.rpc("tla_admin_operate",
+     {p_event_id:event.event_id,p_operation:"unarchive"});
+   await window.loadAdminEvents();
+  },
+  erase:async()=>{},
+  renderPending:async()=>{}
+ };
 }
 (async()=>{
  const browser=await chromium.launch({headless:true});
