@@ -11,7 +11,8 @@ test("V4.20: permanent deletion is super-only, exact and transactional",()=>{
  const sql=read("supabase/migrations/20261207123000_tla_v420_event_lifecycle.sql");
  const js=read("events/tla-v420-lifecycle.js");
  assert.match(sql,/CREATE OR REPLACE FUNCTION public\.tla_v420_delete_event/);
- assert.match(sql,/p_confirm_slug IS DISTINCT FROM v_slug/);
+ const hotfix=read("supabase/migrations/20261207143000_tla_v421_archived_permanent_delete_guard.sql");
+ assert.match(hotfix,/p_confirm_slug IS DISTINCT FROM 'SIM'/);
  assert.match(sql,/NOT public\.tla_v49_is_super_admin\(\)/);
  for(const table of ["tla_event_notifications","event_waitlist","registrations","audit_logs","events"])
   assert.ok(sql.includes("DELETE FROM public."+table+" WHERE event_id=p_event_id")||
@@ -88,8 +89,8 @@ test("V4.20: static asset and manifest versions match",()=>{
  const admin=read("events/admin.html");
  const version=JSON.parse(read("events/app-version.json")).appVersion;
  const manifest=JSON.parse(read("events/version.json"));
- assert.equal(version,"4.20.0");
+ assert.equal(version,"4.21.0");
  assert.equal(manifest.appVersion,version);
- assert.match(admin,/tla-v420-lifecycle\.css\?v=4\.20\.0/);
- assert.match(admin,/tla-v420-lifecycle\.js\?v=4\.20\.0/);
+ assert.match(admin,/tla-v420-lifecycle\.css\?v=4\.21\.0/);
+ assert.match(admin,/tla-v420-lifecycle\.js\?v=4\.21\.0/);
 });
