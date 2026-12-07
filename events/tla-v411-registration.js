@@ -112,10 +112,11 @@ function setExpanded(value){
  opener.setAttribute("aria-expanded",String(value));
  closer.hidden=!value;
  closer.setAttribute("aria-expanded",String(value));
- const form=$("registration-form");
- if(value&&form&&!form.hidden){
-   (form.querySelector("#registration-name")||form.querySelector("input"))?.focus({preventScroll:true});
- }else if(!value){opener.focus({preventScroll:true});}
+ // Opening the disclosure is not a request to type. In particular Android
+ // Chrome opens the virtual keyboard if a text field receives programmatic focus.
+ // Keep focus on the activating button (it becomes hidden); only focus the
+ // visible close button for keyboard-only navigation, never an input.
+ if(!value)opener.focus({preventScroll:true});
 }
 function init(){
  const opener=$("v411-registration-open"),closer=$("v411-registration-close");
