@@ -86,33 +86,47 @@ async function recover(event){
 }
 async function erase(event){
  if(!activeSuper())return;
- const slug=String(event.event_slug||"");
- if(!slug){resultNote("Não foi possível identificar o evento.");return;}
- const typed=window.prompt("ELIMINAÇÃO DEFINITIVA\n\nEvento: "+event.event_name+
-   "\nIdentificador: "+slug+
-   "\n\nTodos os grupos, inscrições, lista de espera, métricas e ficheiros serão removidos."+
-   "\nA ação não pode ser desfeita.\n\nEscreva exatamente o identificador:");
+ // One confirmation only. The user never has to find or type an event slug.
+ const typed=window.prompt(
+   "Tem a certeza que quer ELIMINAR DEFINITIVAMENTE o evento “"+
+   event.event_name+"”?"+
+   "\n\nTodos os grupos, inscrições, estatísticas e banners serão eliminados."+
+   "\nEsta ação é irreversível.\n\nEscreva SIM para confirmar:"
+ );
  if(typed===null)return;
- if(typed!==slug){resultNote("Identificador incorreto. A eliminação foi cancelada.");return;}
- if(!window.confirm("Última confirmação: ELIMINAR DEFINITIVAMENTE “"+
-    event.event_name+"”?\n\nNão poderá recuperar as inscrições nem as estatísticas."))return;
+ if(typed.trim()!=="SIM"){
+   resultNote("Eliminação cancelada. Escreva exatamente SIM para confirmar.");
+   return;
+ }
  try{
   await run(event.event_id,"delete",async()=>{
    const result=await rpc("tla_v420_delete_event",{
-    p_event_id:event.event_id,p_confirm_slug:typed
+    p_event_id:event.event_id,p_confirm_slug:"SIM"
    });
-   let cleaned=true;
+   // The DB deletion succeeded. Remove every rendering of the event NOW,
+   // before an unrelated Storage failure could leave a stale card on screen.
+   document.querySelectorAll(".event-card[data-event-id]").forEach(card=>{
+     if(card.dataset.eventId===event.event_id)card.remove();
+   });
+   let refreshError=null;
+   try{await window.loadAdminEvents?.();}
+   catch(error){refreshError=error;}
+   let storageError=null;
    try{await cleanup(event.event_id);}
-   catch(error){
-    cleaned=false;
-    resultNote("Evento e inscrições apagados da base de dados. "+
-      "Ficheiros ainda pendentes: "+error.message);
+   catch(error){storageError=error;}
+   if(storageError){
+     resultNote("Evento eliminado definitivamente e removido do painel. "+
+       "A limpeza dos banners está pendente: "+storageError.message);
+     void renderPending();
+   }else if(refreshError){
+     resultNote("Evento eliminado definitivamente. "+
+       "A atualização da lista falhou; use Atualizar para sincronizar.");
+   }else{
+     resultNote("Evento eliminado definitivamente e removido do painel. "+
+       result.registrations_deleted+" inscrições eliminadas.",true);
    }
-   await window.loadAdminEvents?.();
-   if(cleaned)resultNote("Evento eliminado definitivamente e ficheiros removidos. "+
-     result.registrations_deleted+" inscrições excluídas.",true);
   });
- }catch(error){resultNote(error.message);}
+ }catch(error){resultNote(error.message||"Não foi possível eliminar o evento.");}
 }
 let pendingBusy=false;
 async function renderPending(){
