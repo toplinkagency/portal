@@ -27,7 +27,7 @@ const event={
  waitlist_enabled:false,event_date:"2026-12-09",timezone:"America/Sao_Paulo",
  host_name:"TLA",host_poppo_id:"70007",registration_fee_coins:null,
  rules:"Respeitar as regras do evento",prizes:"1.º lugar: 2 milhões de moedas",rounds:[
-  round(1,"2026-12-09T22:00:00Z",[[0,3],[0,0],[5,5]]),
+  round(1,"2026-12-09T22:00:00Z",[[0,3],[0,2],[5,5]]),
   round(2,"2026-12-09T22:20:00Z",[[0,0],[0,0],[8,8]]),
   round(3,"2026-12-09T22:40:00Z",[[0,0],[0,1],[7,7]])
  ]
@@ -96,13 +96,13 @@ async function testPublic(browser){
     headers:{"access-control-allow-origin":"*"},
     body:JSON.stringify({events:[
      {name:"TLA · Com banner",slug:"tla-v49-demo",description:"Square publicado",
-       event_date:"2026-12-09",status:"open",public_available:20,
+       event_date:"2026-12-09",status:"open",public_available:20,free_total:20,open_free:20,
        rounds_count:3,banner_path:BANNER,waitlist_enabled:false,registration_enabled:true},
      {name:"TLA · Inscrições fechadas",slug:"tla-v49-second",description:"Sem inscrição",
-       event_date:"2026-12-10",status:"open",public_available:0,
+       event_date:"2026-12-10",status:"open",public_available:0,free_total:0,open_free:0,
        rounds_count:1,banner_path:BANNER2,waitlist_enabled:false,registration_enabled:false},
      {name:"TLA · Sem banner",slug:"tla-v49-third",description:"Ainda sem cartaz",
-       event_date:"2026-12-11",status:"open",public_available:8,
+       event_date:"2026-12-11",status:"open",public_available:8,free_total:8,open_free:8,
        rounds_count:1,banner_path:thirdBanner?BANNER3:null,waitlist_enabled:false,registration_enabled:true}
     ]})});
   }
@@ -186,6 +186,8 @@ async function testPublic(browser){
      .evaluate(n=>parseFloat(getComputedStyle(n).fontSize));
    assert.ok(font>=22,"Group schedule should be readable at "+width+"px: "+font);
  }
+ assert.equal(await page.locator("#event-prizes details").getAttribute("open"),null);
+ await page.locator("#event-prizes summary").click();
  await page.locator("#event-prizes .detail-content").waitFor({state:"visible"});
  assert.equal(await page.locator(".event-title").evaluate(n=>getComputedStyle(n).textAlign),"left");
  assert.equal(await page.locator("#event-prizes .detail-content").evaluate(n=>getComputedStyle(n).textAlign),"left");
@@ -195,17 +197,18 @@ async function testPublic(browser){
  assert.equal(await page.locator(".v494-availability-legend").count(),3);
  assert.equal(await page.locator(".v45-group .category-caption").count(),0);
  assert.equal(await page.locator("#v494-event-registration-status").textContent(),"Inscrições abertas");
- assert.equal(await page.locator(".v49-ring").count(),9);
+ assert.equal(await page.locator(".v49-ring").count(),6);
  const group1Rings=page.locator(".v45-group").first().locator(".v49-ring");
  assert.equal(await group1Rings.nth(0).evaluate(n=>n.style.getPropertyValue("--v49-free")),"0%");
  assert.equal(await group1Rings.nth(1).evaluate(n=>n.style.getPropertyValue("--v49-free")),"0%");
  assert.equal(await group1Rings.nth(2).evaluate(n=>n.style.getPropertyValue("--v49-free")),"100%",
    "Fully available public category must have a fully colored ring");
  assert.equal(await page.locator(".v45-group").nth(2)
-   .locator(".v49-ring").nth(1).evaluate(n=>n.style.getPropertyValue("--v49-free")),"0%",
+   .locator(".v45-cat-sponsor .v49-ring").evaluate(n=>n.style.getPropertyValue("--v49-free")),"0%",
    "Sponsor 0/1 must have an empty ring");
  assert.equal(await page.locator(".v49-catalog-banner").count(),0);
- assert.ok(await page.locator(".v49-unconfigured-state").count()>=3);
+ assert.equal(await page.locator(".v49-unconfigured-state").count(),0);
+ assert.equal(await page.locator(".v45-group").nth(1).locator(".v49-ring").count(),1);
  assert.match(await page.locator(".v49-ring").first()
    .evaluate(n=>getComputedStyle(n).backgroundImage),/conic-gradient/);
  for(const width of [320,360,375,390,412,430,768,1024,1440,1920]){

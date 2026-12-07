@@ -10,7 +10,6 @@
  const hero=gallery.closest(".hero");
  const anchor=gallery.querySelector(".v493-showcase-link");
  const image=gallery.querySelector(".v493-showcase-image");
- const API="https://zuhozwndujsnnxkrcopk.supabase.co/functions/v1/t-la-public-catalog";
  const STORAGE="https://zuhozwndujsnnxkrcopk.supabase.co/storage/v1/object/public/tla-event-banners/";
  const VALID=/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.(png|jpe?g|webp)$/i;
  const reduced=window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -21,7 +20,19 @@
  let index=0;
  let signature="";
  let loading=false;
- let refreshing=false;
+ let paused=false;
+ let pointerHeld=false;
+ anchor.addEventListener("pointerdown",()=>{pointerHeld=true;});
+ for(const name of ["pointerup","pointercancel"])window.addEventListener(name,()=>{pointerHeld=false;});
+ const toggle=document.getElementById("motion-toggle");
+ function paintMotion(){
+   toggle.hidden=items.length<2||reduced.matches;
+   toggle.setAttribute("aria-label",paused?"Retomar slideshow":"Pausar slideshow");
+   toggle.setAttribute("aria-pressed",String(paused));
+   toggle.replaceChildren(window.TLAPublicCatalog.icon(paused?"play":"pause"));
+ }
+ toggle.addEventListener("click",()=>{paused=!paused;paintMotion();});
+ reduced.addEventListener("change",paintMotion);
  let generation=0;
  const source=(item)=>STORAGE+item.banner_path;
  function publish(item){
@@ -33,6 +44,7 @@
      // Preloading the next file avoids flashing a blank image on transition.
      const finish=()=>{
        if(current!==generation)return;
+       if(pointerHeld && image.hasAttribute("src")){image.classList.remove("v494-slide-fade");loading=false;return;}
        image.src=candidate.src;
        image.alt="Cartaz oficial de "+item.name;
        anchor.href="./?slug="+encodeURIComponent(item.slug);
@@ -80,6 +92,7 @@
    if(nextSignature===signature)return;
    const previousSlug=items[index]?.slug;
    items=entries;
+   paintMotion();
    signature=nextSignature;
    index=Math.max(0,items.findIndex(event=>event.slug===previousSlug));
    gallery.hidden=items.length===0;
@@ -96,26 +109,13 @@
  if(Array.isArray(window.TLA_V493_CATALOG))update(window.TLA_V493_CATALOG);
  // One autoplay timer, independent of the catalog refresh cycle.
  window.setInterval(()=>{
-   if(items.length<2||loading||document.hidden||reduced.matches||
+   if(items.length<2||loading||paused||pointerHeld||document.hidden||reduced.matches||
       (hoverCapable.matches&&gallery.matches(":hover"))||
       gallery.contains(document.activeElement))return;
    show(index+1);
  },INTERVAL_MS);
- async function refresh(){
-   if(isDetail||refreshing||document.hidden)return;
-   refreshing=true;
-   try{
-     const response=await fetch(API,{method:"GET",cache:"no-store"});
-     if(!response.ok)throw new Error("Catálogo indisponível");
-     const result=await response.json();
-     update(result.events);
-   }catch{
-     // Retain already published slides when temporarily offline.
-   }finally{refreshing=false;}
+ function refresh(){
+   if(!isDetail && !document.hidden)return loadCatalog({silent:true});
  }
- window.setInterval(refresh,120000);
- document.addEventListener("visibilitychange",()=>{
-   if(!document.hidden)refresh();
- });
  window.TLA_V493_SHOWCASE=Object.freeze({update,refresh});
 })();

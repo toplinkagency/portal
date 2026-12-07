@@ -94,8 +94,9 @@ test("V4.9.3: banner slideshow is accessible, clickable and periodically refresh
  assert.doesNotMatch(page,/class="v493-showcase-play"/);
  assert.match(showcase,/const INTERVAL_MS=5000/);
  assert.match(showcase,/encodeURIComponent\(item\.slug\)/);
- assert.match(showcase,/window\.setInterval\(refresh,120000\)/);
- assert.match(showcase,/document\.addEventListener\("visibilitychange"/);
+ assert.match(showcase,/return loadCatalog\(\{silent:true\}\)/);
+ assert.doesNotMatch(showcase,/fetch\(/);
+ assert.match(page,/document\.addEventListener\("visibilitychange"/);
  assert.match(showcase,/document\.hidden\|\|reduced\.matches/);
  assert.match(showcase,/prefers-reduced-motion: reduce/);
  assert.match(showcase,/const INTERVAL_MS=5000/);

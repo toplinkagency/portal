@@ -71,7 +71,9 @@ test("V4.21.0: catalog counts physical free slots across all categories",()=>{
  assert.ok(!html.includes("Vagas públicas esgotadas"));
  assert.ok(html.includes('Number(event.free_total)'));
  assert.ok(!html.includes('event.free_by_category||{}'));
- assert.ok(html.includes('Number(event.open_free)===0'));
+ const catalog=read("events/tla-public-catalog.js");
+ assert.ok(catalog.includes('const openCount=event.open_free;'));
+ assert.ok(catalog.includes('Number(openCount)>0'));
  assert.ok(migration.includes("'free_total', x.free_total"));
  assert.ok(migration.includes("'free_by_category', jsonb_build_object"));
  assert.ok(migration.includes("'open_free', x.open_free"));

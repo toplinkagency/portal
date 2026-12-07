@@ -64,7 +64,7 @@ test("V4.9: circular availability keeps category, free/total and text status",()
 test("V4.9: catalog square banner is isolated from the event detail view",()=>{
   const page=read("events/index.html");
   const sql=read("supabase/migrations/20261205180000_tla_events_v49_media_occupancy.sql");
-  const bannerCode=page.slice(page.indexOf("async function loadCatalog("));
+  const bannerCode=page.slice(page.indexOf("function catalogCard("),page.indexOf("async function loadCatalog("));
   assert.match(bannerCode,/event\.banner_path/);
   assert.match(bannerCode,/v49-catalog-banner/);
   assert.match(read("events/tla-v49.css"),/aspect-ratio:1\/1/);

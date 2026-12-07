@@ -2,11 +2,12 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta name="tla-build-id" content="source-5.0.0-alpha.2">
-  <meta name="tla-app-version" content="5.0.0-alpha.2">
+  <script>document.documentElement.classList.add(new URLSearchParams(location.search).has("slug") ? "public-detail-route" : "public-catalog-route");</script>
+  <meta name="tla-build-id" content="source-5.1.0">
+  <meta name="tla-app-version" content="5.1.0">
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#080d19">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#110D1C">
   <meta name="description" content="TLA Events — Eventos oficiais da Top Link Agency. Consulte grupos, horários e vagas disponíveis.">
   <title>TLA Events | Top Link Agency</title>
 
@@ -562,26 +563,33 @@
 
   </style>
 
-<link rel="stylesheet" href="./tla-theme.css?v=5.0.0-alpha.2">
-<link rel="stylesheet" href="./tla-v22.css?v=5.0.0-alpha.2">
+<link rel="stylesheet" href="./tla-theme.css?v=5.1.0">
+<link rel="stylesheet" href="./tla-v22.css?v=5.1.0">
 
 
-<link rel="stylesheet" href="./tla-v2-1.css?v=5.0.0-alpha.2">
-        <link rel="stylesheet" href="./tla-v42-compact.css?v=5.0.0-alpha.2">
-  <link rel="stylesheet" href="./tla-v45-premium.css?v=5.0.0-alpha.2">
-  <link rel="stylesheet" href="./tla-v47.css?v=5.0.0-alpha.2">
-  <link rel="stylesheet" href="./tla-v471.css?v=5.0.0-alpha.2">
-  <link rel="stylesheet" href="./tla-v49.css?v=5.0.0-alpha.2">
-  <link rel="stylesheet" href="./tla-v494-responsive.css?v=5.0.0-alpha.2">
-  <link rel="stylesheet" href="./tla-v494-update.css?v=5.0.0-alpha.2">
-  <link rel="stylesheet" href="./tla-v495-select.css?v=5.0.0-alpha.2">
-  <link rel="stylesheet" href="./tla-v498-layout.css?v=5.0.0-alpha.2">
-  <link rel="stylesheet" href="./tla-v411-registration.css?v=5.0.0-alpha.2">
-  <link rel="stylesheet" href="./tla-v412-guide-date.css?v=5.0.0-alpha.2">
-  <link rel="stylesheet" href="./tla-v413-lookup.css?v=5.0.0-alpha.2">
-  <link rel="stylesheet" href="./tla-v414-ux.css?v=5.0.0-alpha.2">
+<link rel="stylesheet" href="./tla-v2-1.css?v=5.1.0">
+        <link rel="stylesheet" href="./tla-v42-compact.css?v=5.1.0">
+  <link rel="stylesheet" href="./tla-v45-premium.css?v=5.1.0">
+  <link rel="stylesheet" href="./tla-v47.css?v=5.1.0">
+  <link rel="stylesheet" href="./tla-v471.css?v=5.1.0">
+  <link rel="stylesheet" href="./tla-v49.css?v=5.1.0">
+  <link rel="stylesheet" href="./tla-v494-responsive.css?v=5.1.0">
+  <link rel="stylesheet" href="./tla-v494-update.css?v=5.1.0">
+  <link rel="stylesheet" href="./tla-v495-select.css?v=5.1.0">
+  <link rel="stylesheet" href="./tla-v498-layout.css?v=5.1.0">
+  <link rel="stylesheet" href="./tla-v411-registration.css?v=5.1.0">
+  <link rel="stylesheet" href="./tla-v412-guide-date.css?v=5.1.0">
+  <link rel="stylesheet" href="./tla-v413-lookup.css?v=5.1.0">
+  <link rel="stylesheet" href="./tla-v414-ux.css?v=5.1.0">
+  <link rel="manifest" href="./site.webmanifest">
+  <link rel="icon" sizes="any" href="./favicon.ico">
+  <link rel="icon" type="image/png" sizes="16x16" href="./tla-calendar-16.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="./tla-calendar-32.png">
+  <link rel="icon" type="image/svg+xml" href="./tla-calendar.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="./tla-calendar-180.png">
+  <link rel="stylesheet" href="./tla-public.css?v=5.1.0">
 </head>
-<body>
+<body class="tla-public">
  
 
 <header class="topbar">
@@ -590,7 +598,7 @@
       <span class="tla-logo-window">
         <img
           src="./tla-logo.png"
-          alt="Top Link 70007"
+          alt="Top Link 70007" width="160" height="90"
         >
       </span>
       <span class="tla-wordmark">
@@ -601,6 +609,7 @@
     <div class="header-label">
       Portal Oficial de Eventos
     </div>
+    <button id="install-app" type="button" class="public-tool" hidden>Instalar TLA Events</button>
   </div>
 </header>
 
@@ -620,12 +629,12 @@
       <section id="v493-showcase" class="v493-showcase"
         aria-label="Banners dos próximos eventos" aria-roledescription="carrossel" hidden>
         <a class="v493-showcase-link" href="./">
-          <img class="v493-showcase-image" alt="" decoding="async">
+          <img class="v493-showcase-image" alt="" width="360" height="360" fetchpriority="high" decoding="async">
         </a>
-
+        <button id="motion-toggle" type="button" aria-label="Pausar slideshow" aria-pressed="false" hidden></button>
       </section>
       <div class="tla-neo-crop tla-neo-crop--hero" aria-hidden="true">
-        <img src="./tla-neo-grid.png" alt="">
+        <img src="./tla-neo-hero.png" width="200" height="285" alt="">
       </div>
     </section>
 
@@ -637,9 +646,26 @@
   <div class="section-heading v493-catalog-heading">
     <h2>Próximos eventos TLA</h2>
     <button id="catalog-refresh" class="refresh v45-catalog-refresh"
-      type="button">↻ Atualizar eventos</button>
+      type="button"><svg class="public-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./tla-public-icons.svg#refresh-cw"></use></svg>Atualizar eventos</button>
   </div>
 
+  <div class="discovery" id="discovery">
+    <div class="discovery-search"><label for="event-search">Pesquisar eventos</label><input id="event-search" type="search" placeholder="Pesquisar por nome" autocomplete="off"><button type="button" id="clear-search" aria-label="Limpar pesquisa" hidden></button></div>
+    <div id="view-switch" role="group" aria-label="Vista dos eventos">
+      <button type="button" class="public-tool" data-view="grid" aria-pressed="true"><svg class="public-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./tla-public-icons.svg#grid"></use></svg>Grelha</button>
+      <button type="button" class="public-tool" data-view="list" aria-pressed="false"><svg class="public-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./tla-public-icons.svg#list"></use></svg>Lista</button>
+      <button type="button" class="public-tool" data-view="calendar" aria-pressed="false"><svg class="public-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./tla-public-icons.svg#calendar-days"></use></svg>Calendário</button>
+    </div>
+    <div id="event-filters" role="group" aria-label="Filtrar eventos">
+      <button type="button" class="public-tool" data-filter="all" aria-pressed="true">Todos</button>
+      <button type="button" class="public-tool" data-filter="open" aria-pressed="false">Inscrições abertas</button>
+      <button type="button" class="public-tool" data-filter="soon" aria-pressed="false">Em breve</button>
+      <button type="button" class="public-tool" data-filter="wait" aria-pressed="false">Lista de espera</button>
+    </div>
+  </div>
+  <div id="catalog-result" role="status" aria-live="polite"></div>
+  <section id="event-calendar" aria-label="Calendário de eventos" hidden></section>
+  <div id="catalog-skeleton" aria-hidden="true"><i></i><i></i><i></i></div>
   <div
     id="catalog-cards"
     class="catalog-grid"
@@ -647,14 +673,15 @@
 </section>
 
 <nav id="v494-event-nav" class="v494-event-nav" aria-label="Navegação do evento" hidden>
-  <a id="back-catalog" href="./" class="catalog-back">← Todos os eventos</a>
-  <button id="refresh" class="refresh" type="button">↻ Atualizar vagas</button>
+  <a id="back-catalog" href="./" class="catalog-back">Todos os eventos</a>
+  <button id="refresh" class="refresh" type="button">Atualizar vagas</button>
 </nav>
 
     <div id="loading" class="loading" role="status">
       A carregar informações do evento...
     </div>
 
+    <p id="public-network" role="status" hidden></p>
     <div id="error" class="error" role="alert" hidden></div>
 
     <div id="content" hidden>
@@ -666,19 +693,20 @@
 
         <div class="event-meta">
           <div class="meta-cell v494-meta-date">
-            <span class="small-label">🗓 Data do evento</span>
+            <span class="small-label">Data do evento</span>
             <div class="meta-value" id="event-date">—</div>
           </div>
           <div class="meta-cell v494-meta-timezone">
-            <span class="small-label">◷ Fuso horário oficial</span>
+            <span class="small-label">Fuso horário oficial</span>
             <div class="meta-value" id="event-timezone">—</div>
           </div>
           <div class="meta-cell v494-meta-host">
-            <span class="small-label">♙ Organizador / Host</span>
+            <span class="small-label">Organizador / Host</span>
             <div class="meta-value" id="event-host">Top Link Agency</div>
             <div class="small-label" id="event-host-poppo">ID Poppo não informado</div>
           </div>
         </div>
+        <div class="event-actions"><button class="public-tool" id="share-event" type="button">Partilhar evento</button><button class="public-tool" id="event-ics" type="button">Guardar no calendário</button></div>
       </section>
 
       <section class="stats v494-stats" aria-label="Resumo das vagas">
@@ -724,7 +752,7 @@
 <section id="registration-panel" class="card v411-registration-card"
   aria-labelledby="v411-registration-title">
   <div class="section-heading v411-registration-heading">
-    <h2 id="v411-registration-title"><span class="v411-registration-icon" aria-hidden="true">✦</span> Inscrição no evento</h2>
+    <h2 id="v411-registration-title"><span class="v411-registration-icon" aria-hidden="true"></span> Inscrição no evento</h2>
     <span id="v411-registration-status" role="status" aria-live="polite">A verificar inscrições</span>
   </div>
   <p id="v411-registration-description">Consulte as vagas disponíveis antes de se inscrever.</p>
@@ -1055,7 +1083,7 @@ cursor: not-allowed;
 <!-- TLA V4.14 · Consulta pública compacta e acessível -->
 <section id="v413-lookup-section" aria-labelledby="v413-lookup-title" hidden>
   <h2 id="v413-lookup-title" class="v413-lookup-heading">
-    <span class="v413-lookup-icon" aria-hidden="true">⌕</span>
+    <span class="v413-lookup-icon" aria-hidden="true"></span>
     Já se inscreveu?
   </h2>
   <p class="v413-lookup-description">Consulte seu grupo, horário e estado da inscrição.</p>
@@ -1063,7 +1091,7 @@ cursor: not-allowed;
     <summary id="v413-lookup-trigger" aria-controls="v413-lookup-view"
       aria-label="Expandir ou recolher consulta de inscrição">
       <span>Consultar minha inscrição</span>
-      <span class="v414-lookup-chevron" aria-hidden="true">⌄</span>
+      <span class="v414-lookup-chevron" aria-hidden="true"></span>
     </summary>
     <div id="v413-lookup-view">
       <form id="v413-lookup-form" autocomplete="off">
@@ -1104,15 +1132,24 @@ cursor: not-allowed;
     </div>
   </footer>
 
-  <script src="./tla-v42-public.js?v=5.0.0-alpha.2"></script>
-  <script src="./tla-v411-registration.js?v=5.0.0-alpha.2"></script>
-  <script src="./tla-v412-guide-date.js?v=5.0.0-alpha.2" defer></script>
-  <script src="./tla-v413-lookup.js?v=5.0.0-alpha.2" defer></script>
-  <script src="./tla-v47-waitlist.js?v=5.0.0-alpha.2"></script>
-  <script src="./tla-turnstile.js?v=5.0.0-alpha.2" defer></script>
-  <script src="./tla-v49-neo.js?v=5.0.0-alpha.2" defer></script>
-  <script src="./tla-v493-showcase.js?v=5.0.0-alpha.2" defer></script>
-  <script src="./tla-v498-layout.js?v=5.0.0-alpha.2" defer></script>
+  <script src="./tla-v42-public.js?v=5.1.0"></script>
+  <nav class="mobile-dock" aria-label="Navegação mobile">
+    <a href="./" id="mobile-home">Início</a><a href="./#agenda" id="mobile-agenda">Agenda</a><button type="button" id="mobile-lookup">Minha inscrição</button>
+  </nav>
+  <button type="button" id="fixed-registration" hidden>Quero inscrever agora!</button>
+  <button type="button" id="back-to-top" hidden aria-label="Voltar ao topo"></button>
+  <dialog id="public-dialog" aria-labelledby="public-dialog-title"><div class="dialog-heading"><h2 id="public-dialog-title"></h2><button type="button" id="close-public-dialog" aria-label="Fechar"></button></div><div id="public-dialog-body"></div></dialog>
+  <p id="public-feedback" class="public-feedback" role="status"></p>
+  <script src="./tla-public-catalog.js?v=5.1.0"></script>
+  <script src="./tla-public-actions.js?v=5.1.0"></script>
+  <script src="./tla-v411-registration.js?v=5.1.0"></script>
+  <script src="./tla-v412-guide-date.js?v=5.1.0" defer></script>
+  <script src="./tla-v413-lookup.js?v=5.1.0" defer></script>
+  <script src="./tla-v47-waitlist.js?v=5.1.0"></script>
+  <script src="./tla-turnstile.js?v=5.1.0" defer></script>
+  <script src="./tla-v49-neo.js?v=5.1.0" defer></script>
+  <script src="./tla-v493-showcase.js?v=5.1.0" defer></script>
+  <script src="./tla-v498-layout.js?v=5.1.0" defer></script>
   <script>
     "use strict";
 
@@ -1289,8 +1326,7 @@ const CATALOG_API_URL =
         label
       );
 
-      const icon = element("span","v45-category-icon",
-        category.category==="tla"?"♛":category.category==="sponsor"?"◇":"♧");
+      const icon = window.TLAPublicCatalog.icon("users-round");
       icon.setAttribute("aria-hidden","true");
       name.prepend(icon);
       if(total===0)badge.classList.add("v49-unconfigured-state");
@@ -1324,7 +1360,7 @@ const CATALOG_API_URL =
       const officialDate=formatDateOnlyInZone(round.start_time,officialZone);
       const regionDate=formatDateOnlyInZone(round.start_time,regionZone);
       times.append(
-        element("span","v494-round-date","🗓 "+officialDate),
+        element("span","v494-round-date",officialDate),
         element("span","v494-round-time-official",
           "BRT · "+formatTimeInZone(round.start_time,officialZone)),
         element("span","v494-round-time-local",
@@ -1335,6 +1371,7 @@ const CATALOG_API_URL =
       const categories = element("div", "categories");
 
       for (const category of round.categories || []) {
+        if (Number(category.total) === 0) continue;
         categories.append(
           makeCategory(event, round, category)
         );
@@ -1342,7 +1379,9 @@ const CATALOG_API_URL =
 
       const availablePanel=element("div","v494-category-panel");
       const legend=element("p","v494-availability-legend","Vagas livres / total");
-      availablePanel.append(legend,categories);
+      categories.style.setProperty("--category-count",String(categories.childElementCount || 1));
+      if (categories.childElementCount) availablePanel.append(legend,categories);
+      else availablePanel.append(element("p","no-capacity","Sem vagas atribuídas a este grupo."));
       card.append(head,times,availablePanel);
 
       return card;
@@ -1538,7 +1577,15 @@ function updateRegistrationCategories(event) {
       const prizes = $("event-prizes");
       prizes.replaceChildren();
       prizes.hidden = !(typeof event.prizes === "string" && event.prizes.trim());
-      if (!prizes.hidden) addDetail(prizes, "Prêmios", event.prizes);
+      if (!prizes.hidden) {
+        const disclosure = document.createElement("details");
+        disclosure.open = window.TLAPublicActions.prizesOpen(event.id);
+        const summary = element("summary","prize-title","Prêmios");
+        summary.prepend(window.TLAPublicCatalog.icon("trophy"));
+        disclosure.append(summary,element("p","detail-content",event.prizes));
+        disclosure.addEventListener("toggle",()=>window.TLAPublicActions.savePrizes(event.id,disclosure.open));
+        prizes.append(disclosure);
+      }
 
       const details = $("event-details");
       details.replaceChildren();
@@ -1582,11 +1629,12 @@ function updateRegistrationCategories(event) {
       window.TLA_V411_REGISTRATION.update(event,previousRegistration);
       window.TLA_V413_LOOKUP?.update(event);
       $("content").hidden = false;
+      window.TLAPublicActions.showEvent(event,active);
     }
 
 let availabilityRefreshRunning = false;
 
-async function refreshLiveAvailability() {
+async function refreshLiveAvailability({reconnect=false}={}) {
   if (
     !slug ||
     !currentEvent?.id ||
@@ -1596,7 +1644,7 @@ async function refreshLiveAvailability() {
   // Não interromper a confirmação de uma inscrição.
   const confirmation = $("registration-confirmation");
 
-  if (!confirmation.hidden || window.TLA_APP_UPDATES?.isDirty()) return;
+  if (!reconnect && (!confirmation.hidden || window.TLA_APP_UPDATES?.isDirty())) return;
 
   availabilityRefreshRunning = true;
 
@@ -1610,6 +1658,7 @@ async function refreshLiveAvailability() {
     });
 
     if (!response.ok) {
+      window.TLAPublicActions.network(false);
       console.warn(
         "Atualização de vagas: HTTP",
         response.status
@@ -1638,6 +1687,7 @@ async function refreshLiveAvailability() {
     }
 
   } catch (error) {
+    window.TLAPublicActions.network(false);
     console.warn(
       "Não foi possível atualizar as vagas:",
       error
@@ -2040,69 +2090,21 @@ confirmButton.style.cursor = currentEvent?.registration_enabled ? "pointer" : "n
 
 let catalogRefreshRunning=false;
 let lastCatalogSignature="";
-async function loadCatalog({silent=false}={}) {
-  if(catalogRefreshRunning)return;
-  catalogRefreshRunning=true;
-  const loading = $("loading");
-  const errorBox = $("error");
-  const container = $("catalog-cards");
-
-  if(!silent){
-    loading.textContent = "A carregar próximos eventos...";
-    loading.hidden = false;
-    errorBox.hidden = true;
-  }
-
-  try {
-    const response = await fetch(CATALOG_API_URL, {
-      method: "GET",
-      cache: "no-store"
-    });
-
-    if (!response.ok) {
-      throw new Error(
-        "Não foi possível consultar os eventos."
-      );
-    }
-
-    const result = await response.json();
-
-    const events = Array.isArray(result.events)
-      ? result.events
-      : [];
-    const signature=JSON.stringify(events);
-    // Background refresh keeps existing cards visible unless data really changed.
-    if(silent&&signature===lastCatalogSignature)return;
-    lastCatalogSignature=signature;
-    container.replaceChildren();
-
-    if (events.length === 0) {
-      window.TLA_V493_CATALOG=[];
-      document.dispatchEvent(new CustomEvent("tla:v493-catalog",{detail:{events:[]}}));
-      const empty = document.createElement("div");
-      empty.className = "catalog-empty";
-      empty.textContent =
-        "Ainda não existem próximos eventos públicos disponíveis.";
-      container.append(empty);
-      return;
-    }
-
-    window.TLA_V493_CATALOG=events;
-    document.dispatchEvent(new CustomEvent("tla:v493-catalog",{detail:{events}}));
-    for (const event of events) {
+function catalogCard(event) {
       const card = document.createElement("a");
       card.className = "catalog-card";
       card.href = "./?slug=" + encodeURIComponent(event.slug);
       card.setAttribute("aria-label","Abrir evento: "+(event.name||"Evento TLA"));
 
       const state = document.createElement("span");
-      const canRegister=event.status==="open" && event.registration_enabled===true;
+      const canRegister=window.TLAPublicCatalog.canRegister(event);
       state.className="badge "+(canRegister?"open":"closed");
       state.textContent=canRegister
         ?"Inscrições abertas"
         :event.status==="paused"?"Evento pausado"
+        :event.status==="closed"||event.status==="completed"?"Inscrições encerradas"
         :event.waitlist_enabled===true?"Lista de espera aberta"
-        :"Inscrições por abrir";
+        :event.registration_enabled===true&&Number(event.free_total)===0?"Vagas esgotadas":"Inscrições por abrir";
 
       const title = document.createElement("h3");
       title.textContent = event.name;
@@ -2112,7 +2114,7 @@ async function loadCatalog({silent=false}={}) {
       date.className = "catalog-date";
       const calendar=document.createElement("span");
       calendar.className="v493-calendar-icon";
-      calendar.textContent="🗓️";
+      calendar.append(window.TLAPublicCatalog.icon("calendar-days"));
       calendar.setAttribute("aria-hidden","true");
       date.append(calendar,document.createTextNode(formatDateOnly(event.event_date)));
 
@@ -2120,10 +2122,6 @@ async function loadCatalog({silent=false}={}) {
       description.className = "catalog-description";
       const paragraphs=String(event.description||"").trim().split(/\r?\n/)
         .map(part=>part.trim()).filter(Boolean);
-      // Preview only: an introductory competition name ending with ':' adds no value.
-      if(paragraphs.length>1 && paragraphs[0].length<100 && /[:：]$/.test(paragraphs[0])){
-        paragraphs.shift();
-      }
       description.textContent=paragraphs.join(" ")||"Consulte os detalhes do evento.";
 
       const rounds = document.createElement("p");
@@ -2151,10 +2149,7 @@ async function loadCatalog({silent=false}={}) {
       const link = document.createElement("span");
       link.className = "catalog-action";
       link.setAttribute("aria-hidden","true");
-      link.textContent = isWaiting&&Number(event.open_free)===0&&
-        event.open_free!==null&&event.open_free!==undefined
-        ? "Entrar na lista de espera"
-        : "Ver evento e grupos";
+      link.textContent = "Ver evento";
 
       // Uniform media slot: no-banner fallback keeps every date and heading aligned.
       // Square banners appear only in the catalog, never the event detail view.
@@ -2171,6 +2166,7 @@ async function loadCatalog({silent=false}={}) {
           "/storage/v1/object/public/tla-event-banners/"+mediaPath;
         banner.alt="Cartaz oficial de "+(event.name||"evento TLA");
         banner.loading="lazy";
+        banner.width=360; banner.height=360;
         banner.decoding="async";
         banner.addEventListener("error",()=>{
           banner.remove();
@@ -2183,21 +2179,61 @@ async function loadCatalog({silent=false}={}) {
         media.append(placeholder);
       }
 
+      media.append(date);
       card.append(
         media,
         state,
         title,
-        date,
         description,
         rounds,
         availability,
         link
       );
 
-      container.append(card);
+      return card;
+}
+
+window.TLAPublicCatalog.connect(catalogCard, API_URL);
+async function loadCatalog({silent=false}={}) {
+  if(catalogRefreshRunning)return;
+  catalogRefreshRunning=true;
+  const loading = $("loading");
+  const errorBox = $("error");
+
+  if(!silent){
+    loading.textContent = "A carregar próximos eventos...";
+    loading.hidden = Boolean(lastCatalogSignature);
+    errorBox.hidden = true;
+  }
+
+  try {
+    const response = await fetch(CATALOG_API_URL, {
+      method: "GET",
+      cache: "no-store"
+    });
+
+    if (!response.ok) {
+      throw new Error(
+        "Não foi possível consultar os eventos."
+      );
     }
 
+    const result = await response.json();
+
+    const events = Array.isArray(result.events)
+      ? result.events
+      : [];
+    const signature=JSON.stringify(events);
+    // Background refresh keeps existing cards visible unless data really changed.
+    errorBox.hidden=true;
+    window.TLAPublicActions.network(true);
+    if(silent&&signature===lastCatalogSignature)return;
+    lastCatalogSignature=signature;
+    window.TLAPublicCatalog.update(events);
+    window.TLA_V493_CATALOG=window.TLAPublicCatalog.events();
+    document.dispatchEvent(new CustomEvent("tla:v493-catalog",{detail:{events:window.TLA_V493_CATALOG}}));
   } catch (error) {
+    window.TLAPublicActions.network(false);
     if(!silent){
       errorBox.textContent =
         error.message || "Erro ao carregar eventos.";
@@ -2255,7 +2291,7 @@ if (slug) {
 
   </script>
 
-<script src="./tla-v495-select.js?v=5.0.0-alpha.2" defer></script>
-<script src="./tla-v494-update.js?v=5.0.0-alpha.2" defer></script>
+<script src="./tla-v495-select.js?v=5.1.0" defer></script>
+<script src="./tla-v494-update.js?v=5.1.0" defer></script>
 </body>
 </html>

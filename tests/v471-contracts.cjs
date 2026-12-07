@@ -33,7 +33,7 @@ assert.match(admin,/Alterar nome ou palavra-passe/);
 const prizePos=publicPage.indexOf('<section id="event-prizes"');
 const groupPos=publicPage.indexOf("<h2>Grupos e disponibilidade</h2>");
 assert.ok(prizePos>0&&prizePos<groupPos);
-assert.match(publicPage,/addDetail\(prizes, "Prêmios", event\.prizes\)/);
+assert.match(publicPage,/disclosure\.append\(summary,element\("p","detail-content",event\.prizes\)\)/);
 assert.match(publicLayout,/const prizeSection=\$\("event-prizes"\)/);
 assert.match(publicLayout,/placeAfter\(notice,prizeSection\)/);
 assert.match(publicLayout,/placeAfter\(prizeSection\|\|notice,groupsSection\)/);

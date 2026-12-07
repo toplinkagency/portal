@@ -76,6 +76,7 @@
    }
  },true);
  function unsafe(){
+   if(!IS_ADMIN && window.TLAPublicActions?.protectUpdates())return true;
    if(document.querySelector("dialog[open]"))return true;
    return [...document.forms].some(form=>{
      if(!visible(form))return false;
