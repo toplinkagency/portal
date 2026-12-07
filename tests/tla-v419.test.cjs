@@ -24,7 +24,7 @@ test("V4.19: completed events go to Super Admin review, not automatic archive",(
  assert.match(source,/if\(event\.archived&&!isSuperAdmin\)continue/);
  assert.match(source,/Validar e arquivar/);
  assert.match(source,/v419-review-tag/);
- assert.match(source,/p_operation: operation/);
+ assert.match(source,/lifecycle\.archive\(event\)/);
  assert.doesNotMatch(source,/event\.archived\s*=\s*pendingReview\(event\)/);
 });
 test("V4.19: read notifications leave inbox while history is kept and explicitly clearable",()=>{
