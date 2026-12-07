@@ -19,17 +19,19 @@ const fixture=[
 '<link rel="stylesheet" href="'+BASE+'/tla-v471.css">',
 '<link rel="stylesheet" href="'+BASE+'/tla-v49.css">',
 '<link rel="stylesheet" href="'+BASE+'/tla-v496-admin.css">',
+'<link rel="stylesheet" href="'+BASE+'/tla-v417-notifications.css">',
 '<style>body{background:#121027;color:#f6f3ff;font:15px system-ui;margin:0;padding:16px}',
 '#admin-panel{max-width:950px;margin:0 auto}',
 '.event-card{padding:16px;margin:12px 0;border:1px solid #6c5287;border-radius:12px}</style>',
 '</head><body class="admin-page"><main id="admin-panel">',
 '<strong id="admin-role">Super Administrador</strong>',
 '<details id="v496-notifications-panel" class="panel v47-top-section v496-notifications-panel" hidden>',
-'<summary>Notificações <span id="v496-notifications-badge" class="v496-alert-count" hidden></span></summary>',
+'<summary>Notificações <span id="v496-notifications-badge" class="v496-alert-count" hidden></span><span id="v496-notifications-zero" hidden>Sem novidades</span></summary>',
 '<div class="v47-section-inner"><div class="v496-notification-tools"><div class="actions">',
 '<button id="v496-refresh-notifications" class="secondary">Atualizar</button>',
 '<button id="v496-mark-all-read" class="secondary">Marcar todas como lidas</button></div></div>',
 '<p id="v496-notification-status" role="status"></p><div id="v496-notification-list"></div>',
+'<button id="v417-notifications-more" class="secondary" hidden>Ver mais</button>',
 '</div></details>',
 '<details id="accounts-panel" class="panel v47-top-section"><summary>Gestão de Administradores</summary></details>',
 '<details id="events-section" class="panel v47-top-section" open>',
@@ -74,6 +76,7 @@ function setup(){
     e.archived=args.p_operation==="archive";
     return {data:{success:true},error:null};
    }
+   if(name==="tla_v44_pending_summary")return {data:window.__pending||[],error:null};
    if(name==="tla_v496_notifications")return {data:{
     items:window.__notes.map(e=>({...e})),
     unread_count:window.__notes.filter(e=>!e.read_at).length},error:null};
@@ -88,6 +91,8 @@ function setup(){
    return {data:null,error:{message:"Unexpected "+name}};
   }
  };
+ window.supabase.functions={invoke:async()=>({data:{
+   success:true,items:[],unread_count:0},error:null})};
  window.tlaV4Supabase=window.supabase;
 }
 (async()=>{
@@ -139,7 +144,7 @@ function setup(){
   assert.equal(await p2,true);
   await page.addScriptTag({url:BASE+"/tla-v496-notifications.js"});
   await page.evaluate(()=>window.TLA_V496_NOTIFICATIONS.show(true));
-  await page.waitForFunction(()=>document.getElementById("v496-notifications-badge").textContent==="2");
+  await page.waitForFunction(()=>document.getElementById("v496-notifications-badge").textContent==="2 novas");
   assert.equal(await page.locator(".v496-notification-item.v496-unread").count(),2);
   await page.locator("#v496-notifications-panel summary").click();
   await page.screenshot({path:path.join(OUT,"v496-notifications-desktop.png"),fullPage:true});
@@ -150,6 +155,25 @@ function setup(){
   await page.locator("#v496-mark-all-read").click();
   await page.waitForFunction(()=>document.getElementById("v496-notifications-badge").hidden);
   assert.equal(await page.locator(".v496-notification-item.v496-unread").count(),0);
+  // Organizer only sees authorized pending work. The pane opens on initial load.
+  await page.evaluate(()=>{
+    document.getElementById("admin-role").textContent="Administrador";
+    window.__pending=[{event_id:"00000000-0000-4000-8000-000000000001",
+      event_name:"Chair Challenge",pending_count:2,flagged_count:0}];
+    window.TLA_V496_NOTIFICATIONS.show(false);
+  });
+  await page.waitForFunction(()=>document.getElementById("v496-notifications-badge").textContent==="1 nova");
+  assert.equal(await page.locator("#v496-notifications-panel").evaluate(n=>n.open),true);
+  assert.equal(await page.locator(".v496-notification-item").count(),1);
+  await page.locator("#v496-notifications-panel").screenshot({
+    path:path.join(OUT,"v417-organizer-notifications-mobile.png")
+  });
+  await page.evaluate(()=>{
+    window.__pending=[];
+    window.TLA_V496_NOTIFICATIONS.show(false);
+  });
+  await page.waitForFunction(()=>document.getElementById("v496-notifications-badge").hidden);
+  assert.equal(await page.locator("#v496-notifications-panel").evaluate(n=>n.open),false);
   await page.close();
   console.log("TLA V4.9.6 archive, notifications and modal visual QA PASS");
  }finally{await browser.close();}
