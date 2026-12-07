@@ -81,6 +81,7 @@ jobs:
           path: |
             test-results/v49*.png
             test-results/v496*.png
+            test-results/v417*.png
             test-results/v497*.png
             test-results/v498*.png
             test-results/v499*.png
