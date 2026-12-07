@@ -39,6 +39,7 @@ function harness(options={}){
   for(const id of ids)elements.set(id,new Element());
   const $=id=>elements.get(id)||null;
   $("v496-notifications-panel").hidden=true;
+  $("admin-panel").hidden=true;
   $("admin-role").textContent=options.role==="super"?"Super Administrador":"Administrador";
   const calls=[];
   const api={
@@ -72,6 +73,7 @@ function harness(options={}){
     document:doc,window:win,Intl,Date,Number,Array,String,Math,
     Error,MutationObserver:class{},Event:class{}
   },{timeout:1000});
+  $("admin-panel").hidden=false;
   return {elements,calls,options,ui:win.TLA_V496_NOTIFICATIONS,$};
 }
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
