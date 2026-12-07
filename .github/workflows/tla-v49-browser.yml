@@ -2,18 +2,25 @@ name: TLA Events Browser Layout QA
 
 on:
   push:
-    branches:
-      - main
-      - feature/tla-events-v49-premium-ui-media
+    branches: [main]
+    paths:
+      - "events/**"
+      - "tests/**"
+      - ".github/workflows/tla-v49-browser.yml"
   pull_request:
+    branches: [main]
+    paths:
+      - "events/**"
+      - "tests/**"
+      - ".github/workflows/tla-v49-browser.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: tla-v49-browser-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: tla-v49-browser-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   browser-layout:
