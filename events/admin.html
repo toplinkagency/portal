@@ -2185,8 +2185,11 @@ async function loadAdminEvents() {
   window.TLA_V497_ADMIN_SYNC?.snapshot(events);
   window.TLA_V414_ADMIN_VIEWS?.snapshot(events);
   const isSuperAdmin=$("admin-role").textContent==="Super Administrador";
-  const activeEvents=events.filter(event=>!event.archived);
-  const archivedEvents=isSuperAdmin?events.filter(event=>event.archived):[];
+  // Completed events enter Super Admin's review/archive area immediately.
+  // This is a presentation grouping only: do not auto-archive or delete records.
+  const pendingReview=event=>!event.archived&&event.event_status==="completed";
+  const activeEvents=events.filter(event=>!event.archived&&!pendingReview(event));
+  const archivedEvents=isSuperAdmin?events.filter(event=>event.archived||pendingReview(event)):[];
 
   $("events-status").textContent = "";
   $("archive-status").textContent = "";
@@ -2202,7 +2205,7 @@ async function loadAdminEvents() {
   };
 
   for (const event of events) {
-    if(event.archived&&!isSuperAdmin)continue;
+    if((event.archived||event.event_status==="completed")&&!isSuperAdmin)continue;
     const card = document.createElement("article");
     card.className = "event-card";
     // Required by the V4/V4.2 event-management extensions.
@@ -2219,8 +2222,7 @@ async function loadAdminEvents() {
     details.textContent =
       `Estado: ${event.archived
         ? "Arquivado"
-        : (labels[event.event_status] ||
-           event.event_status)}` +
+        : (event.event_status==="completed"?"Concluído · A validar":(labels[event.event_status]||event.event_status))}` +
       ` | Data: ${shortDateBR(event.event_date)}`;
 
     const stats = document.createElement("p");
@@ -3049,9 +3051,9 @@ refreshRoundPanel = async () => {
     ) {
       finalOperations.append(
         createOperationButton(
-          "Arquivar evento",
+          "Validar e arquivar",
           "archive",
-          "Arquivar este evento concluído?"
+          "Confirma que reviu este evento concluído e deseja arquivá-lo?"
         )
       );
     }
@@ -3096,15 +3098,15 @@ refreshRoundPanel = async () => {
           sum + Number(g.tla_free||0) + Number(g.sponsor_free||0),0);
         const info=document.createElement("p");
         info.className="muted";
-        info.textContent="Vagas TLA/Sponsor disponíveis para liberar: "+availableTotal+
-          ". Apenas posições livres serão convertidas; inscrições ativas ficam protegidas.";
+        info.textContent=availableTotal+" vagas TLA/Sponsor livres. "+
+          "Só as posições desocupadas serão convertidas; as inscrições mantêm-se.";
         listOfGroups.append(info);
 
         // A single atomic operation covers all groups and retains occupied slots.
         const releaseAll=document.createElement("button");
         releaseAll.type="button";
         releaseAll.className="v45-gold v481-release-all";
-        releaseAll.textContent="Liberar todas as "+availableTotal+" vaga(s) para Público";
+        releaseAll.textContent="Liberar todas ("+availableTotal+")";
         releaseAll.disabled=availableTotal===0;
         releaseAll.addEventListener("click",async()=>{
           if(!await confirmReleaseV496(event.event_name,"Todos os grupos",availableTotal))return;
@@ -3134,12 +3136,12 @@ refreshRoundPanel = async () => {
           const label=document.createElement("div");
           label.textContent="Grupo "+group.round_number+" · "+
             "TLA "+group.tla_free+" · Sponsor "+group.sponsor_free+
-            " · Público livre "+group.public_free;
+            " · Livres público "+group.public_free;
           const action=document.createElement("button");
           action.type="button";
           action.className=count>0?"v45-gold":"secondary";
           action.textContent=count>0
-            ?"Liberar "+count+" vaga(s) para Público"
+            ?"Liberar "+count+" "+(count===1?"vaga":"vagas")
             :"Sem vagas para liberar";
           action.disabled=count===0;
           action.addEventListener("click",async()=>{
@@ -3180,7 +3182,7 @@ refreshRoundPanel = async () => {
       card.append(finalOperations);
     }
 
-    (event.archived?archiveList:list).append(card);
+    (event.archived||pendingReview(event)?archiveList:list).append(card);
   }
   if(!activeEvents.length){
     const empty=document.createElement("p");
@@ -3191,7 +3193,7 @@ refreshRoundPanel = async () => {
   if(isSuperAdmin&&!archivedEvents.length){
     const empty=document.createElement("p");
     empty.className="muted v496-empty";
-    empty.textContent="Ainda não existem eventos arquivados.";
+    empty.textContent="Não existem eventos concluídos para validar nem arquivados.";
     archiveList.append(empty);
   }
   await refreshPendingSummary();
