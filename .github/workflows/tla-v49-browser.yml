@@ -54,6 +54,8 @@ jobs:
         run: xvfb-run -a node tests/tla-v51-public-browser.cjs
       - name: Named sponsors and optional waiting-list contact across browsers
         run: node tests/sponsor-browser.cjs
+      - name: Registration receipts, audio, administrative controls and responsive backgrounds
+        run: node tests/visual-feedback-browser.cjs
       - name: Executive dashboard layouts, roles and navigation
         run: node tests/tla-v5-dashboard-browser.cjs
       - name: Pilar 02 automation confirmation in 27 browser configurations
@@ -109,6 +111,7 @@ jobs:
           name: tla-v49-browser-screenshots
           path: |
             test-results/v51-*
+            test-results/v54-*.png
             test-results/v5-dashboard-*.png
             test-results/pilar02-*.png
             test-results/v49*.png
@@ -152,9 +155,21 @@ jobs:
             node tests/tla-v51-public-browser.cjs
             exit $LASTEXITCODE
           } finally { Stop-Process -Id $httpServer.Id -ErrorAction SilentlyContinue }
+      - name: Validate receipts and controls in Windows Chrome and Edge
+        shell: pwsh
+        env:
+          TLA_TEST_CHROME: '1'
+        run: |
+          foreach ($channel in @('chrome','msedge')) {
+            $env:TLA_CHROME_CHANNEL = $channel
+            node tests/visual-feedback-browser.cjs
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: tla-public-windows
-          path: test-results/v51-*.png
+          path: |
+            test-results/v51-*.png
+            test-results/v54-*.png
           retention-days: 7

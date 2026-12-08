@@ -3,8 +3,8 @@
 <html lang="pt-BR">
 <head>
   <script>document.documentElement.classList.add(new URLSearchParams(location.search).has("slug") ? "public-detail-route" : "public-catalog-route");</script>
-  <meta name="tla-build-id" content="source-5.3.0">
-  <meta name="tla-app-version" content="5.3.0">
+  <meta name="tla-build-id" content="source-5.4.0">
+  <meta name="tla-app-version" content="5.4.0">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#110D1C">
@@ -563,33 +563,35 @@
 
   </style>
 
-<link rel="stylesheet" href="./tla-theme.css?v=5.3.0">
-<link rel="stylesheet" href="./tla-v22.css?v=5.3.0">
+<link rel="stylesheet" href="./tla-theme.css?v=5.4.0">
+<link rel="stylesheet" href="./tla-v22.css?v=5.4.0">
 
 
-<link rel="stylesheet" href="./tla-v2-1.css?v=5.3.0">
-        <link rel="stylesheet" href="./tla-v42-compact.css?v=5.3.0">
-  <link rel="stylesheet" href="./tla-v45-premium.css?v=5.3.0">
-  <link rel="stylesheet" href="./tla-v47.css?v=5.3.0">
-  <link rel="stylesheet" href="./tla-v471.css?v=5.3.0">
-  <link rel="stylesheet" href="./tla-v49.css?v=5.3.0">
-  <link rel="stylesheet" href="./tla-v494-responsive.css?v=5.3.0">
-  <link rel="stylesheet" href="./tla-v494-update.css?v=5.3.0">
-  <link rel="stylesheet" href="./tla-v495-select.css?v=5.3.0">
-  <link rel="stylesheet" href="./tla-v498-layout.css?v=5.3.0">
-  <link rel="stylesheet" href="./tla-v411-registration.css?v=5.3.0">
-  <link rel="stylesheet" href="./tla-v412-guide-date.css?v=5.3.0">
-  <link rel="stylesheet" href="./tla-v413-lookup.css?v=5.3.0">
-  <link rel="stylesheet" href="./tla-v414-ux.css?v=5.3.0">
+<link rel="stylesheet" href="./tla-v2-1.css?v=5.4.0">
+        <link rel="stylesheet" href="./tla-v42-compact.css?v=5.4.0">
+  <link rel="stylesheet" href="./tla-v45-premium.css?v=5.4.0">
+  <link rel="stylesheet" href="./tla-v47.css?v=5.4.0">
+  <link rel="stylesheet" href="./tla-v471.css?v=5.4.0">
+  <link rel="stylesheet" href="./tla-v49.css?v=5.4.0">
+  <link rel="stylesheet" href="./tla-v494-responsive.css?v=5.4.0">
+  <link rel="stylesheet" href="./tla-v494-update.css?v=5.4.0">
+  <link rel="stylesheet" href="./tla-v495-select.css?v=5.4.0">
+  <link rel="stylesheet" href="./tla-v498-layout.css?v=5.4.0">
+  <link rel="stylesheet" href="./tla-v411-registration.css?v=5.4.0">
+  <link rel="stylesheet" href="./tla-v412-guide-date.css?v=5.4.0">
+  <link rel="stylesheet" href="./tla-v413-lookup.css?v=5.4.0">
+  <link rel="stylesheet" href="./tla-v414-ux.css?v=5.4.0">
   <link rel="manifest" href="./site.webmanifest">
   <link rel="icon" sizes="any" href="./favicon.ico">
   <link rel="icon" type="image/png" sizes="16x16" href="./tla-calendar-16.png">
   <link rel="icon" type="image/png" sizes="32x32" href="./tla-calendar-32.png">
   <link rel="icon" type="image/svg+xml" href="./tla-calendar.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="./tla-calendar-180.png">
-  <link rel="stylesheet" href="./tla-public.css?v=5.3.0">
+  <link rel="stylesheet" href="./tla-public.css?v=5.4.0">
+  <link rel="stylesheet" href="./tla-backdrop.css?v=5.4.0">
+  <link rel="stylesheet" href="./tla-result.css?v=5.4.0">
 </head>
-<body class="tla-public">
+<body class="tla-public tla-backdrop">
  
 
 <header class="topbar">
@@ -991,91 +993,7 @@ cursor: not-allowed;
 </div>
 
 <!-- TLA EVENTS - RESULTADO DA INSCRICAO -->
-<div
-  id="registration-success"
-  hidden
-  style="display: none; margin-top: 24px;"
->
-  <div style="
-    background: #101f2b;
-    border: 1px solid #386b59;
-    border-radius: 14px;
-    padding: 26px;
-    text-align: center;
-  ">
-
-    <div style="
-      font-size: 40px;
-      margin-bottom: 12px;
-    ">
-      ✅
-    </div>
-
-    <h3 style="
-      color: #7de2ae;
-      margin: 0 0 12px;
-    ">
-      Inscrição confirmada!
-    </h3>
-
-    <p style="
-      color: #b7c6d6;
-      line-height: 1.6;
-    ">
-      Sua inscrição foi registrada
-      com sucesso no TLA Events.
-    </p>
-
-    <div style="
-      background: #0b1725;
-      border-radius: 12px;
-      padding: 18px;
-      margin-top: 20px;
-      text-align: left;
-      line-height: 2;
-    ">
-
-      <div>
-        Nome:
-        <strong id="success-name"></strong>
-      </div>
-
-      <div>
-        Poppo ID:
-        <strong id="success-poppo"></strong>
-      </div>
-
-      <div>
-        Grupo:
-        <strong id="success-round"></strong>
-      </div>
-
-      <div>
-        Posição:
-        <strong id="success-position"></strong>
-      </div>
-
-      <div>
-        Categoria:
-        <strong id="success-category">Público</strong>
-      </div>
-
-    </div>
-
-    <p style="
-      margin-top: 20px;
-      color: #efc66c;
-      font-size: 13px;
-    ">
-      Guarde esta confirmação.
-      Sua inscrição não poderá ser
-      alterada ou cancelada.
-    </p>
-
-  </div>
-</div>
-
-  
+<div id="registration-success" hidden></div>
 </div><!-- /v411-registration-body -->
 </section>
 
@@ -1131,7 +1049,7 @@ cursor: not-allowed;
     </div>
   </footer>
 
-  <script src="./tla-v42-public.js?v=5.3.0"></script>
+  <script src="./tla-v42-public.js?v=5.4.0"></script>
   <nav class="mobile-dock" aria-label="Navegação mobile">
     <a href="./" id="mobile-home">Início</a><a href="./#agenda" id="mobile-agenda">Agenda</a><button type="button" id="mobile-lookup">Minha inscrição</button>
   </nav>
@@ -1139,18 +1057,19 @@ cursor: not-allowed;
   <button type="button" id="back-to-top" hidden aria-label="Voltar ao topo"></button>
   <dialog id="public-dialog" aria-labelledby="public-dialog-title"><div class="dialog-heading"><h2 id="public-dialog-title"></h2><button type="button" id="close-public-dialog" aria-label="Fechar"></button></div><div id="public-dialog-body"></div></dialog>
   <p id="public-feedback" class="public-feedback" role="status"></p>
-  <script src="./tla-public-catalog.js?v=5.3.0"></script>
-  <script src="./tla-public-actions.js?v=5.3.0"></script>
-  <script src="./tla-v411-registration.js?v=5.3.0"></script>
-  <script src="./tla-v412-guide-date.js?v=5.3.0" defer></script>
-  <script src="./tla-v413-lookup.js?v=5.3.0" defer></script>
-  <script src="./tla-sponsor-options.js?v=5.3.0"></script>
-  <script src="./tla-waitlist-contact.js?v=5.3.0"></script>
-  <script src="./tla-v47-waitlist.js?v=5.3.0"></script>
-  <script src="./tla-turnstile.js?v=5.3.0" defer></script>
-  <script src="./tla-v49-neo.js?v=5.3.0" defer></script>
-  <script src="./tla-v493-showcase.js?v=5.3.0" defer></script>
-  <script src="./tla-v498-layout.js?v=5.3.0" defer></script>
+  <script src="./tla-public-catalog.js?v=5.4.0"></script>
+  <script src="./tla-public-actions.js?v=5.4.0"></script>
+  <script src="./tla-v411-registration.js?v=5.4.0"></script>
+  <script src="./tla-v412-guide-date.js?v=5.4.0" defer></script>
+  <script src="./tla-v413-lookup.js?v=5.4.0" defer></script>
+  <script src="./tla-sponsor-options.js?v=5.4.0"></script>
+  <script src="./tla-result.js?v=5.4.0"></script>
+  <script src="./tla-waitlist-contact.js?v=5.4.0"></script>
+  <script src="./tla-v47-waitlist.js?v=5.4.0"></script>
+  <script src="./tla-turnstile.js?v=5.4.0" defer></script>
+  <script src="./tla-v49-neo.js?v=5.4.0" defer></script>
+  <script src="./tla-v493-showcase.js?v=5.4.0" defer></script>
+  <script src="./tla-v498-layout.js?v=5.4.0" defer></script>
   <script>
     "use strict";
 
@@ -1866,9 +1785,10 @@ confirmButton.style.cursor = currentEvent?.registration_enabled ? "pointer" : "n
       let success = false;
 
       if (status === 201 && data.success === true) {
-        message = "Inscrição confirmada com sucesso!";
-        success = true;
+        message = "Consulte sua inscrição para verificar o resultado.";
 
+      } else if (status === 0 || status === 201 || status >= 500 && !data.code) {
+        message = "Não foi possível verificar o resultado. Consulte sua inscrição antes de tentar novamente.";
       } else if (status === 409) {
         const error = String(data.error || "");
 
@@ -1926,7 +1846,9 @@ confirmButton.style.cursor = currentEvent?.registration_enabled ? "pointer" : "n
 
     const finalButton = $("confirmation-submit");
 
+    finalButton.before(TLAResult.soundSwitch());
     finalButton.addEventListener("click", async () => {
+      if (finalButton.disabled) return;
       if (!currentEvent?.id) {
         showRegistrationFeedback(0);
         return;
@@ -1980,6 +1902,7 @@ confirmButton.style.cursor = currentEvent?.registration_enabled ? "pointer" : "n
       finalButton.disabled = true;
       confirmationBack.disabled = true;
 
+      const finishSound = TLAResult.submission();
       let registrationSucceeded = false;
       try {
         const response = await fetch(REGISTER_API_URL, {
@@ -2010,27 +1933,19 @@ confirmButton.style.cursor = currentEvent?.registration_enabled ? "pointer" : "n
         ) {
           registrationSucceeded = true;
           window.TLA_TURNSTILE.onResult(true);
-          const successHeading = $("registration-success").querySelector("h3");
-          if (successHeading) successHeading.textContent =
-            category === "public" ? "Inscrição confirmada!" : "Inscrição enviada para aprovação!";
-          const successText = $("registration-success").querySelector("h3 + p");
-          if (successText) successText.textContent = category === "public"
-            ? "Sua inscrição foi confirmada com sucesso."
-            : "A vaga ficou reservada provisoriamente, enquanto aguarda a decisão do organizador.";
-          $("success-category").textContent = TLASponsors.label(TLASponsors.choice(currentEvent,category) || {category});
-          $("success-name").textContent = name;
-          $("success-poppo").textContent = poppoId;
-          $("success-round").textContent =
-  "Grupo " + round.number;
-          $("success-position").textContent =
-            String(data.position);
-
           confirmationPanel.hidden = true;
           confirmationPanel.style.display = "none";
 
-          const successPanel = $("registration-success");
-          successPanel.hidden = false;
-          successPanel.style.display = "block";
+          const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+          const brt = "America/Sao_Paulo";
+          const stamp = round.start_time;
+          const schedule = stamp ? formatDateOnlyInZone(stamp,brt)+" · "+formatTimeInZone(stamp,brt)+" BRT" : null;
+          TLAResult.present($("registration-success"),data.status,{
+            name, poppoId, group:"Grupo "+round.number, position:data.position, schedule,
+            local:stamp && zone && zone!==brt ? formatDateOnlyInZone(stamp,zone)+" · "+formatTimeInZone(stamp,zone) : null,
+            category:TLASponsors.label(chosenCategory)
+          });
+          finishSound(data.status);
 
        
           // Atualizar as vagas apos a inscricao confirmada.
@@ -2078,6 +1993,7 @@ confirmButton.style.cursor = currentEvent?.registration_enabled ? "pointer" : "n
 
         } else {
           showRegistrationFeedback(response.status, data);
+          finishSound("error");
         }
 
       } catch (error) {
@@ -2085,7 +2001,7 @@ confirmButton.style.cursor = currentEvent?.registration_enabled ? "pointer" : "n
           "Falha de comunicacao com a API de inscricoes"
         );
 
-        showRegistrationFeedback(0);
+        if (!registrationSucceeded) { showRegistrationFeedback(0); finishSound("error"); }
 
       } finally {
         confirmationBack.disabled = false;
@@ -2304,7 +2220,7 @@ if (slug) {
 
   </script>
 
-<script src="./tla-v495-select.js?v=5.3.0" defer></script>
-<script src="./tla-v494-update.js?v=5.3.0" defer></script>
+<script src="./tla-v495-select.js?v=5.4.0" defer></script>
+<script src="./tla-v494-update.js?v=5.4.0" defer></script>
 </body>
 </html>

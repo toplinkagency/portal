@@ -88,18 +88,6 @@
       captchaStarting=false;
     }
   }
-  function showJoinConfirmation(receipt){
-    const dialog=el("dialog",undefined,"waitlist-success");
-    const icon=el("span","✓","waitlist-success-icon");icon.setAttribute("aria-hidden","true");
-    const title=el("h2","Você está na lista de espera!");title.id="waitlist-success-title";
-    dialog.setAttribute("aria-labelledby",title.id);
-    const subtitle=el("strong","Acompanhe as atualizações do evento");
-    const note=el("p","Acompanhe o grupo oficial de WhatsApp do evento para receber atualizações sobre a lista de espera e a liberação de novas vagas.");
-    const ok=el("button","Entendi");ok.type="button";ok.onclick=()=>dialog.close();
-    dialog.append(icon,title,el("p","Sua solicitação foi registrada com sucesso."),subtitle,note,ok);
-    document.body.append(dialog);dialog.addEventListener("close",()=>{dialog.remove();receipt.tabIndex=-1;receipt.focus({preventScroll:true});},{once:true});
-    dialog.showModal();
-  }
   function install(){
     const anchor=$("v47-waitlist-section");
     if(!anchor||anchor.dataset.ready)return;
@@ -175,7 +163,7 @@
     const submit=el("button","Confirmar entrada");
     submit.id="v47-waitlist-submit";submit.type="submit";submit.disabled=true;
     const contact=window.TLAWaitlistContact.create();
-    form.append(help,nameLabel,idLabel,categoryLabel,groupLabel,contact.field,accepted,security,submit);
+    form.append(help,nameLabel,idLabel,categoryLabel,groupLabel,contact.field,accepted,security,window.TLAResult.soundSwitch(),submit);
     details.append(summary,warning,explanation,form);
     const receipt=el("div",undefined,"v47-waitlist-receipt");
     receipt.id="v47-waitlist-receipt";receipt.hidden=true;
@@ -195,9 +183,10 @@
       if(event.target.matches('input:not([type="checkbox"]),select,textarea'))
         void initCaptcha();
     });
+    let submitting=false;
     form.addEventListener("submit",async e=>{
       e.preventDefault();
-      if(!eventData?.id||!form.reportValidity())return;
+      if(submitting||!eventData?.id||!form.reportValidity())return;
       if(!token||Date.now()-verifiedAt>240000||
          widget()?.getResponse?.(widgetId)!==token){
         invalidate();message("A verificação expirou. Tente novamente.","error");return;
@@ -209,7 +198,10 @@
         preferred_round_id:group.value||null,rules_accepted:checked.checked,
         ...contact.data(),turnstile_token:token
       };
-      submit.disabled=true;
+      submitting=true; submit.disabled=true;
+      const finishSound=window.TLAResult.submission();
+      const categoryLabel=category.selectedOptions[0].textContent;
+      const groupUrl=eventData.whatsapp_url;
       message("Confirmando a posição na lista de espera...");
       try {
         const response=await fetch(API,{
@@ -217,33 +209,30 @@
           body:JSON.stringify(body)
         });
         const data=await response.json().catch(()=>({}));
-        if(response.status!==201||data.success!==true){
+        if(response.status!==201||data.success!==true||!Number.isSafeInteger(data.position)||data.position<1){
           if(response.status===409)throw new Error(
             String(data.error||"").includes("Poppo")
               ?"Este ID Poppo já está inscrito ou está na lista de espera."
               :"Lista de espera indisponível. Atualize o evento.");
           if(response.status===403)throw new Error("Verificação de segurança rejeitada. Tente novamente.");
           if(response.status===429)throw new Error("Muitas tentativas. Tente novamente mais tarde.");
-          throw new Error("Não foi possível entrar na lista de espera. Tente novamente.");
+          throw new Error("Não foi possível verificar o resultado. Consulte sua inscrição antes de tentar novamente.");
         }
         receiptEvent=eventData.id;
-        receipt.hidden=false;
-        receipt.replaceChildren();
-        receipt.append(el("strong","✅ Entrada confirmada!"));
-        receipt.append(el("p","Sua posição: #"+data.position));
-        receipt.append(el("p","Participantes atualmente em espera: "+data.waiting_count));
-        receipt.append(el("p","Guarde esta confirmação. A entrada não garante vaga no evento."));
+        window.TLAResult.present(receipt,"waiting",{name:body.name,poppoId:body.poppo_id,category:categoryLabel,
+          position:data.position,contact:Boolean(body.whatsapp && body.whatsapp_consent),groupUrl});
+        finishSound("waiting");
         form.reset();
         details.open=false;
         details.hidden=true;
-        showJoinConfirmation(receipt);
         state.textContent=peopleInQueue(Number(data.waiting_count)||0);
         receipt.scrollIntoView({behavior:"smooth",block:"center"});
       }catch(error){
-        message(error.message||"Erro ao entrar na lista de espera.","error");
+        message(error instanceof TypeError ? "Falha na conexão. Consulte sua inscrição antes de tentar novamente." : error.message,"error");
+        finishSound("error");
         invalidate();
         try{widget()?.reset?.(widgetId)}catch{}
-      }
+      }finally{submitting=false;}
     });
   }
   function update(event){
