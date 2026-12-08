@@ -35,6 +35,35 @@
       box.append(b);
     }
     box.append(stats);root.append(box);
+    if(groups.size){
+      const quota=el("details"),selector=el("select"),fields=el("div"),save=el("button","Guardar distribuição");
+      const feedback=el("p");feedback.setAttribute("role","status");save.type="button";save.className="secondary";
+      selector.setAttribute("aria-label","Aplicar distribuição ao grupo");
+      for(const [key,n] of groups)selector.add(new Option("Grupo "+n,key));
+      selector.add(new Option("Todos os grupos",""));
+      function renderFields(){
+        fields.replaceChildren();
+        const sample=selector.value||groups.keys().next().value;
+        for(const m of config.members){
+          const field=el("label","Vagas · "+m.name);const input=el("input");
+          input.type="number";input.min="0";input.max="8";input.step="1";input.required=true;
+          input.value=String(config.slots.filter(s=>s.round_id===sample&&s.sponsor_id===m.id).length);
+          input.dataset.owner=m.id;field.append(input);fields.append(field);
+        }
+      }
+      selector.onchange=renderFields;renderFields();
+      save.onclick=async()=>{
+        const quantities={};
+        for(const input of fields.querySelectorAll("input")){if(!input.reportValidity())return;quantities[input.dataset.owner]=input.valueAsNumber;}
+        if(!await window.tlaConfirmWaitlist("Aplicar a distribuição a "+selector.selectedOptions[0].textContent+"? As vagas ocupadas serão preservadas.",save))return;
+        save.disabled=true;
+        try{
+          const {data,error}=await client.rpc("tla_redistribute_sponsor_slots",{p_event_id:id,p_round_id:selector.value||null,p_quantities:quantities});if(error)throw error;
+          await refresh();status.textContent="Distribuição guardada. Vagas alteradas: "+data+".";
+        }catch(e){feedback.textContent=e.message;}finally{save.disabled=false;}
+      };
+      quota.append(el("summary","Redistribuir vagas entre patrocinadores"),selector,fields,save,feedback);root.append(quota);
+    }
     box.ontoggle=async()=>{
       if(!box.open)return;
       try{const rows=await call("metrics");stats.replaceChildren();

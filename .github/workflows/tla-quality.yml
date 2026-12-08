@@ -356,7 +356,7 @@ jobs:
           node --check events/tla-v416-github.js
           node --check supabase/functions/tla-github-capacity/metrics.mjs
           node --test tests/tla-v416.test.mjs
-          node --test tests/tla-v417.test.cjs
+          node --test tests/tla-v417.test.cjs tests/sponsor-exports.test.cjs
           node --test tests/tla-v418.test.cjs
           node --test tests/tla-v419.test.cjs
           node --test tests/tla-v420.test.cjs

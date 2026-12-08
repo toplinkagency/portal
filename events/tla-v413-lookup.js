@@ -183,6 +183,7 @@ function displayResult(data){
      wrapper.append(item("p","O grupo está atualmente "+(data.round_status==="paused"?"pausado":"fechado")+".","v413-event-note"));
  }else if(state==="waitlist"){
    wrapper.append(item("p","Aguarde a atribuição de uma vaga.","v413-result-description"));
+   if(Number.isSafeInteger(data.queue_rank)&&data.queue_rank>0)wrapper.append(item("p","Posição atual na lista de espera: "+data.queue_rank,"v414-meta"));
    if(data.sponsor_name)wrapper.append(item("p","Sponsor · "+data.sponsor_name,"v414-meta"));
    if(data.preferred_group_number!==null&&data.preferred_group_number!==undefined){
      wrapper.append(item("p","Preferência · Grupo "+data.preferred_group_number+" (não atribuído)","v413-group v413-group-preference"));

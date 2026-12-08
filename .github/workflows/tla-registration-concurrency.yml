@@ -13,6 +13,7 @@ on:
       - "tests/manual_registration.py"
       - "tests/sponsor_integration.py"
       - "tests/fixtures/registration-contract.sql"
+      - "tests/fixtures/sponsor-legacy-lifecycle.sql"
       - ".github/workflows/tla-registration-concurrency.yml"
   workflow_dispatch:
 

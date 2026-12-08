@@ -180,7 +180,7 @@ BEGIN
   'total',v_total,'occupied',v_occupied,'blocked',v_blocked,
   'free',v_total-v_occupied-v_blocked,
   'percentage',CASE WHEN v_total>0 THEN round(100.0*v_occupied/v_total,1) ELSE 0 END,
-  'sponsors',tla_sponsors.metrics(p_event_id),'rounds',v_rounds);
+  'sponsors',coalesce((SELECT s.metrics->'sponsors' FROM public.tla_event_metric_snapshots s JOIN public.events e ON e.id=s.event_id AND e.archived_at IS NOT NULL WHERE s.event_id=p_event_id),tla_sponsors.metrics(p_event_id)),'rounds',v_rounds);
 END $function$
 ;
 COMMIT;

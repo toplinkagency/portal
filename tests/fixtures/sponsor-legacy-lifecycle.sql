@@ -290,3 +290,176 @@ BEGIN
     p_registration_id, 'Remoção administrativa confirmada'
   );
 END $function$;
+
+CREATE OR REPLACE FUNCTION public.tla_create_event(p_name text, p_slug text, p_event_date date, p_timezone_name text DEFAULT 'America/Sao_Paulo'::text, p_description text DEFAULT NULL::text, p_host_name text DEFAULT NULL::text, p_host_poppo_id text DEFAULT NULL::text, p_prize_description text DEFAULT NULL::text, p_sponsors text DEFAULT NULL::text, p_rules text DEFAULT NULL::text, p_whatsapp_url text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+    v_actor UUID;
+    v_role TEXT;
+    v_event_id UUID;
+    v_name TEXT;
+    v_slug TEXT;
+    v_timezone TEXT;
+BEGIN
+
+    -- 1. Verificar identidade
+
+    v_actor := auth.uid();
+
+    IF v_actor IS NULL THEN
+        RAISE EXCEPTION 'Autenticacao obrigatoria';
+    END IF;
+
+    -- 2. Confirmar administrador ativo
+
+    SELECT role INTO v_role
+    FROM public.admin_users
+    WHERE user_id = v_actor
+      AND is_active = TRUE
+      AND account_status='active'
+      AND must_change_password=false;
+
+    IF v_role IS NULL
+       OR v_role NOT IN ('super_admin', 'organizer')
+    THEN
+        RAISE EXCEPTION 'Sem permissao para criar eventos';
+    END IF;
+
+    -- 3. Validar nome
+
+    v_name := NULLIF(trim(p_name), '');
+
+    IF v_name IS NULL
+       OR length(v_name) NOT BETWEEN 3 AND 150
+    THEN
+        RAISE EXCEPTION 'Nome do evento invalido';
+    END IF;
+
+    -- 4. Validar identificador do link
+
+    v_slug := lower(trim(p_slug));
+
+    IF v_slug IS NULL
+       OR length(v_slug) > 100
+       OR v_slug !~ '^[a-z0-9]+(-[a-z0-9]+)*$'
+    THEN
+        RAISE EXCEPTION 'Link do evento invalido';
+    END IF;
+
+    -- 5. Validar data
+
+    IF p_event_date IS NULL THEN
+        RAISE EXCEPTION 'Data obrigatoria';
+    END IF;
+
+    -- 6. Verificar fuso horario internacional
+
+    v_timezone := trim(p_timezone_name);
+
+    IF v_timezone IS NULL
+       OR NOT EXISTS (
+           SELECT 1
+           FROM pg_catalog.pg_timezone_names
+           WHERE name = v_timezone
+       )
+    THEN
+        RAISE EXCEPTION 'Fuso horario invalido';
+    END IF;
+
+    -- 7. Criar evento como rascunho
+
+    INSERT INTO public.events (
+        name,
+        slug,
+        event_date,
+        timezone_name,
+        description,
+        host_name,
+        host_poppo_id,
+        prize_description,
+        sponsors,
+        rules,
+        whatsapp_url,
+        status,
+        created_by
+    )
+    VALUES (
+        v_name,
+        v_slug,
+        p_event_date,
+        v_timezone,
+        p_description,
+        p_host_name,
+        p_host_poppo_id,
+        p_prize_description,
+        p_sponsors,
+        p_rules,
+        p_whatsapp_url,
+        'draft',
+        v_actor
+    )
+    RETURNING id INTO v_event_id;
+
+    -- 8. Autorizar o organizador criador
+
+    IF v_role = 'organizer' THEN
+
+        INSERT INTO public.event_permissions (
+            event_id,
+            user_id,
+            can_manage
+        )
+        VALUES (
+            v_event_id,
+            v_actor,
+            TRUE
+        );
+
+    END IF;
+
+    -- 9. Registar no historico
+
+    INSERT INTO public.audit_logs (
+        event_id,
+        actor_user_id,
+        action,
+        entity_type,
+        entity_id,
+        details
+    )
+    VALUES (
+        v_event_id,
+        v_actor,
+        'event_created',
+        'event',
+        v_event_id,
+        jsonb_build_object(
+            'name', v_name,
+            'slug', v_slug,
+            'timezone', v_timezone,
+            'status', 'draft'
+        )
+    );
+
+    -- 10. Devolver confirmacao
+
+    RETURN jsonb_build_object(
+        'success', TRUE,
+        'event_id', v_event_id,
+        'name', v_name,
+        'slug', v_slug,
+        'status', 'draft',
+        'timezone', v_timezone
+    );
+
+EXCEPTION
+    WHEN unique_violation THEN
+        RAISE EXCEPTION
+            'Ja existe um evento com este identificador';
+END;
+$function$
+;

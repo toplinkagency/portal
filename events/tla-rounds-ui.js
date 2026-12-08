@@ -117,7 +117,8 @@
       spacing.input.value="20";
       custom.wrap.hidden=true;
       custom.input.value="40";
-      tla.input.value="4";sponsor.input.value="2";publicSlots.input.value="2";
+      tla.input.value="4";publicSlots.input.value="2";
+      if(!sponsor.wrap.hidden)sponsor.input.value="2";
       feedback.textContent="";
       refreshCapacity();
     }

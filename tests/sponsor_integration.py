@@ -19,6 +19,7 @@ class SponsorIntegration(unittest.TestCase):
         with connect() as db:
             db.execute("""
                 DO $$ BEGIN IF NOT EXISTS(SELECT FROM pg_roles WHERE rolname='service_role') THEN CREATE ROLE service_role; END IF; END $$;
+                ALTER TABLE events ALTER COLUMN id SET DEFAULT gen_random_uuid(), ALTER COLUMN registration_enabled SET DEFAULT false;
                 ALTER TABLE events ADD host_name text, ADD host_poppo_id text, ADD sponsors text,
                   ADD whatsapp_url text, ADD waitlist_sequence bigint DEFAULT 0;
                 ALTER TABLE registrations ADD updated_at timestamptz DEFAULT now(), ADD created_at timestamptz DEFAULT now();
@@ -65,6 +66,17 @@ class SponsorIntegration(unittest.TestCase):
 
     def join(self,sponsor,poppo="8765",phone=None,consent=False):
         return self.rpc("tla_sponsor_waitlist_join",self.ev,"Pessoa QA",poppo,None,"sponsor",True,False,sponsor,phone,consent)
+
+    def test_create_modes_and_atomic_invalid_creation(self):
+        day=(clock(self.db)+timedelta(days=5)).date()
+        for mode in ("none","single","multiple"):
+            members=[{"id":str(uuid4()),"name":m["name"]} for m in self.members] if mode=="multiple" else []
+            event=self.rpc("tla_create_sponsored_event","Evento QA",str(uuid4()),day,"America/Sao_Paulo",None,None,None,None,None,None,None,None,mode,Jsonb(members))
+            self.assertEqual(self.rpc("tla_sponsor_config",event["event_id"])["mode"],mode)
+        slug=str(uuid4())
+        with self.assertRaises(psycopg.Error):
+            self.rpc("tla_create_sponsored_event","Evento QA",slug,day,"America/Sao_Paulo",None,None,None,None,None,None,None,None,"multiple",Jsonb([]))
+        self.assertEqual(self.db.execute("SELECT count(*) FROM events WHERE slug=%s",(slug,)).fetchone()[0],0)
 
     def test_explicit_migration_and_rename(self):
         slot=self.slot(1)
@@ -119,6 +131,7 @@ class SponsorIntegration(unittest.TestCase):
         entry=self.join(self.a,phone="+5511999999999",consent=True)
         other=self.join(self.b,"8766")
         self.assertEqual(other["position"],entry["position"]+1)
+        self.assertEqual(self.rpc("tla_lookup_registration_internal",self.ev,"8766")["queue_rank"],2)
         self.assertNotIn("whatsapp",entry)
         waiting=self.rpc("tla_v471_list_waitlist",self.ev)
         self.assertEqual(waiting[0]["whatsapp"],"+5511999999999");self.assertIsNone(waiting[1]["whatsapp"])
@@ -154,6 +167,28 @@ class SponsorIntegration(unittest.TestCase):
         self.rpc("tla_v481_admin_remove_registration",replacement)
         nxt=self.rpc("tla_sponsor_register",self.ev,self.group,"sponsor","Pessoa QA","30103",False,True,self.b)["registration_id"]
         self.assertEqual(self.rpc("tla_review_registration",nxt,"reject","Não elegível")["status"],"rejected")
+
+    def test_rebalance_protects_occupants_and_event_boundaries(self):
+        self.configure()
+        self.slot(1,self.a);self.slot(2,self.b);self.slot(3,self.b)
+        self.rpc("tla_sponsor_register",self.ev,self.group,"sponsor","Pessoa QA","40201",False,True,self.b)
+        quantities=Jsonb({str(self.a):2,str(self.b):1})
+        self.assertEqual(self.rpc("tla_redistribute_sponsor_slots",self.ev,self.group,quantities),1)
+        self.assertEqual(self.rpc("tla_redistribute_sponsor_slots",self.ev,None,quantities),0)
+        with self.assertRaises(psycopg.Error):
+            self.rpc("tla_redistribute_sponsor_slots",self.ev,None,Jsonb({str(self.a):3,str(self.b):0}))
+        with self.assertRaises(psycopg.Error):
+            self.rpc("tla_redistribute_sponsor_slots",self.ev,uuid4(),quantities)
+        foreign=uuid4()
+        self.db.execute("INSERT INTO events(id,name,slug,status,registration_enabled) VALUES(%s,'Outro',%s,'draft',false)",(foreign,str(foreign)))
+        self.db.execute("INSERT INTO event_permissions VALUES(%s,%s,true)",(foreign,self.actor))
+        foreign_members=[{"id":str(uuid4()),"name":"Outro A"},{"id":str(uuid4()),"name":"Outro B"}]
+        self.rpc("tla_set_sponsor_config",foreign,"multiple",Jsonb(foreign_members),Jsonb({}))
+        with self.assertRaises(psycopg.Error):
+            self.rpc("tla_sponsor_register",self.ev,self.group,"sponsor","Pessoa QA","40202",False,True,foreign_members[0]["id"])
+        self.members=[self.members[0],{"id":str(uuid4()),"name":"Novo"}]
+        with self.assertRaises(psycopg.Error):self.configure()
+        self.assertEqual(self.rpc("tla_sponsor_operations",self.ev,"metrics",None,None,None)[1]["pending"],1)
 
     def test_schedules_templates_and_lifecycle(self):
         self.configure();self.slot(1,self.a);self.slot(2,self.b)

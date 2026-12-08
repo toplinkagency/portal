@@ -1502,7 +1502,7 @@ function updateRegistrationCategories(event) {
 
       $("event-name").textContent = event.name || "Evento";
       const possible=(event.rounds||[]).some(round=>
-        round.status==="open" && (round.categories||[]).some(cat=>
+        round.status==="open" && TLASponsors.rows(event,round).some(cat=>
           cat.registration_open===true && Number(cat.available)>0));
       const active=event.status==="open" &&
         event.registration_enabled===true && possible;
@@ -1559,6 +1559,10 @@ function updateRegistrationCategories(event) {
       $("available-categories").textContent=availableGroups.length?
         availableGroups.map(([type,n])=>categoryNames[type]+": "+n).join(" · "):
         "Sem vagas disponíveis";
+      if(event.sponsor_mode==="multiple"){
+        const free=new Map();for(const round of rounds)for(const row of TLASponsors.rows(event,round)){const label=TLASponsors.label(row);free.set(label,(free.get(label)||0)+Number(row.available||0));}
+        const shown=[...free].filter(([,n])=>n>0);$("available-categories").textContent=shown.map(([label,n])=>label+": "+n).join(" · ")||"Sem vagas disponíveis";
+      }
       updateRegistrationCategories(event);
 
       const roundsContainer = $("rounds");

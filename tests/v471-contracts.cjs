@@ -95,6 +95,6 @@ assert.match(exp.waitlistCsv(waitingRows),/Horário BRT/);
 assert.match(admin,/Copiar participantes para WhatsApp/);
 assert.match(admin,/formatter\.copyText\(message\)/);
 assert.match(adminWaiting,/Exportar lista de espera CSV/);
-assert.match(adminWaiting,/formatWaitlist\(rowsCache,titleText\)/);
-assert.match(adminWaiting,/waitlistCsv\(rowsCache\)/);
+assert.match(adminWaiting,/formatWaitlist\(filteredRows\(\),titleText\)/);
+assert.match(adminWaiting,/waitlistCsv\(filteredRows\(\)\)/);
 console.log("TLA V4.7.1: responsive layout, paid/pending, prize priority, queue UX and exports PASS");

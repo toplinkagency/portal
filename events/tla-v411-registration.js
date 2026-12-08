@@ -9,7 +9,7 @@ let expanded=false,shownEventId=null,previousAvailable=null;
 const reducedMotion=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
 function availability(event){
  const rounds=Array.isArray(event?.rounds)?event.rounds:[];
- const slots=rounds.flatMap(round=>(round.categories||[]).map(category=>({round,category})));
+ const slots=rounds.flatMap(round=>(event?.sponsor_mode==='multiple'?round.categories.flatMap(c=>c.category==='sponsor'?round.sponsor_breakdown||[]:[c]):round.categories||[]).map(category=>({round,category})));
  const eligible=slots.some(({round,category})=>
    round.status==="open" && category.registration_open===true &&
    Number(category.available)>0);

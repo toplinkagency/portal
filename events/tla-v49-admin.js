@@ -111,6 +111,14 @@
         refreshButton.addEventListener("click",refresh);
         head.append(refreshButton);
         area.append(head);
+        if(result.sponsors?.length>1){
+          const details=el("details"), summary=el("summary","Ocupação por patrocinador");
+          details.append(summary);
+          for(const row of result.sponsors){
+            details.append(el("p",row.name+" · "+row.occupied+"/"+row.total+" ocupadas · "+row.available+" livres · "+row.confirmed+" aprovadas · "+row.pending+" pendentes · "+row.waiting+" em espera · "+row.released+" libertadas · "+row.occupancy+"%"));
+          }
+          area.append(details);
+        }
         // Category labels are shown beneath each single group bar.
         const groups=el("div",undefined,"v49-overview-list");
         for(const round of result.rounds||[]){

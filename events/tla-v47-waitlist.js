@@ -271,7 +271,7 @@
     category.disabled=!choices.length;
     if(choices.some(row=>TLASponsors.key(row)===previousCategory))category.value=previousCategory;
     const anyAvailable=(event.rounds||[]).some(round=>
-      round.status==="open" && (round.categories||[]).some(item=>
+      round.status==="open" && TLASponsors.rows(event,round).some(item=>
         availableCategories.includes(item.category) && item.registration_open===true &&
         Number(item.available)>0
       )

@@ -20,7 +20,7 @@
     return '"'+s.replace(/"/g,'""')+'"';
   };
   function hasPublicFee(row){
-    return row?.category==="public" &&
+    return (row?.category==="public" || (row?.payment_status && row?.public_fee_coins_at_registration!=null)) &&
       ["pending","confirmed"].includes(row.status) &&
       (row.public_fee_coins_at_registration!=null ||
        row.current_public_fee_coins!=null);

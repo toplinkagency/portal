@@ -131,6 +131,7 @@ function sanitizedResult(value: unknown): Record<string,unknown> | null {
         (typeof item.preferred_start_time !== "string" ||
           !Number.isFinite(Date.parse(item.preferred_start_time))))return null;
     result.preferred_group_number = item.preferred_group_number ?? null;
+    if (Number.isSafeInteger(item.queue_rank) && Number(item.queue_rank) > 0) result.queue_rank = item.queue_rank;
     result.preferred_start_time = item.preferred_start_time ?? null;
   }
   return result;

@@ -399,7 +399,10 @@ BEGIN
     );
   END IF;
 
-  SELECT m.name AS sponsor_name,r.round_number,r.start_time
+  SELECT m.name AS sponsor_name,r.round_number,r.start_time,
+      (SELECT count(*) FROM public.event_waitlist ahead WHERE ahead.event_id=w.event_id AND ahead.status='waiting' AND
+        (CASE WHEN ahead.declared_category IN ('tla','sponsor') THEN 0 ELSE 1 END,ahead.position) <=
+        (CASE WHEN w.declared_category IN ('tla','sponsor') THEN 0 ELSE 1 END,w.position)) AS queue_rank
     INTO v_wait
     FROM public.event_waitlist AS w
     LEFT JOIN tla_sponsors.members m ON m.id=w.sponsor_id
@@ -411,7 +414,7 @@ BEGIN
     LIMIT 1;
   IF FOUND THEN
     RETURN pg_catalog.jsonb_build_object(
-      'state','waitlist','sponsor_name',v_wait.sponsor_name,
+      'state','waitlist','sponsor_name',v_wait.sponsor_name,'queue_rank',v_wait.queue_rank,
       'preferred_group_number',v_wait.round_number,
       'preferred_start_time',v_wait.start_time,
       'event_status',v_event.status,
