@@ -29,6 +29,8 @@ const last=adminSource.indexOf("// V4.4",first);
 assert.ok(first>0&&last>first);
 const toolsSource=adminSource.slice(first,last);
 async function loadCommon(page){
+ await page.addScriptTag({url:BASE+'/tla-admin-confirm.js'});
+ await page.addScriptTag({url:BASE+'/tla-sponsor-options.js'});
  await page.evaluate(()=>{
   window.__csv="";
   window.__copied="";
@@ -49,6 +51,7 @@ async function loadCommon(page){
    preferred_time:"2026-12-09T22:00:00Z",
    created_at:"2026-12-05T18:00:00Z",flagged:i===0
   }));
+  window.__wait[1]={...window.__wait[1],sponsor_id:"partner-one",sponsor_name:"STARK",whatsapp:"+351910000000"};
   window.__slots=Array.from({length:20},(_,i)=>({
    round_id:"round-"+(i+1),round_number:i+1,
    start_time:"2026-12-09T22:00:00Z",
@@ -113,6 +116,10 @@ async function waitlistTest(browser){
  assert.ok(Math.abs(layout.entriesWidth-
    (layout.outerWidth-2*(layout.entriesLeft-layout.outerLeft)))<3,
    "Desktop waitlist did not use the available inner width: "+JSON.stringify(layout));
+ const filter=page.getByRole("combobox",{name:"Filtrar a lista de espera por patrocinador"});
+ await filter.selectOption("partner-one");assert.equal(await page.locator(".v497-wait-entry:visible").count(),1);
+ assert.equal(await page.locator(".v497-wait-contact").getAttribute("href"),"https://wa.me/351910000000");
+ await filter.selectOption("");assert.equal(await page.locator(".v497-wait-contact").count(),1);
  const waitHeight=await page.locator(".v497-wait-entry").first()
    .evaluate(n=>n.getBoundingClientRect().height);
  assert.ok(waitHeight<138,"Desktop waitlist card still too tall: "+waitHeight);
@@ -128,8 +135,8 @@ async function waitlistTest(browser){
  assert.equal(await page.evaluate(()=>window.__csv),"CSV ESPERA");
  await page.locator(".v471-whatsapp").click();
  assert.equal(await page.evaluate(()=>window.__copied),"LISTA ESPERA");
- page.on("dialog",dialog=>dialog.dismiss());
  await page.locator(".v497-wait-remove").first().click();
+ await page.getByRole("dialog").getByRole("button",{name:"Não",exact:true}).click();
  assert.equal(await page.evaluate(()=>window.__rpcCalls.filter(x=>x.name==="tla_v47_remove_waitlist").length),0);
  await page.evaluate(()=>{window.__slots=[];window.__waitEnabled=false;});
  await summary.click();

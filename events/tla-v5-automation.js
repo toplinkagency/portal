@@ -10,7 +10,7 @@
   const reason = {release_window_expired:"Passaram os 15 minutos. Reveja e reagende a libertação.",permission_revoked:"Permissão revogada",event_expired:"Prazo do evento terminado"};
   let api, superUser=false, generation=0, reloadEvents, fetching=false, dialog, catalog=[], counts={};
   const stamp = date => date ? clock.format(new Date(date))+" BRT" : "—";
-  const titleOf = o => kinds[o.kind]+(o.kind==="publish"?"":" · "+cats[o.category]);
+  const titleOf = o => kinds[o.kind]+(o.kind==="publish"?"":" · "+(o.sponsor_name?"Sponsor · "+o.sponsor_name:cats[o.category]));
   const asState = o => o.paused && o.state==="scheduled"?"Pausada":o.state==="done"&&o.affected===0?"Executada sem alterações":states[o.state];
   const el = (tag,txt,cls) => {const e=document.createElement(tag); if(txt!==undefined)e.textContent=txt;if(cls)e.className=cls;return e;};
   function button(label,fn) {
@@ -105,16 +105,19 @@
     if(o?.suggested_at){message(form,"Horário recalculado pela regra do template: "+stamp(o.suggested_at));form.append(button("Usar horário recalculado",()=>{when.value=localValue(o.suggested_at);when.dispatchEvent(new Event("input",{bubbles:true}));}));}
     const note=message(form,"");
     function options(){category.replaceChildren();for(const [k,v] of Object.entries(cats))if(kind.value==="publish"?k==="all":kind.value==="release"?["sponsor","tla"].includes(k):true)category.add(new Option(v,k));
-      if(o&&[...category.options].some(x=>x.value===o.category))category.value=o.category;explain();}
-    function explain(){note.textContent=kind.value==="release"?(data.release_counts?.[category.value]??0)+" vagas livres elegíveis agora. Público: "+(data.release_counts?.public??0)+" → "+((data.release_counts?.public??0)+(data.release_counts?.[category.value]??0))+" vagas livres estimadas. A quantidade é recalculada na execução. A libertação é irreversível e admite até 15 minutos de atraso.":"";}
+      if(kind.value!=="publish")for(const m of data.sponsors||[])category.add(new Option("Sponsor · "+m.name,m.id));
+      if(o&&[...category.options].some(x=>x.value===(o.sponsor_id||o.category)))category.value=o.sponsor_id||o.category;explain();}
+    const member=()=>(data.sponsors||[]).find(m=>m.id===category.value);
+    const target=()=>member()?{category:"sponsor",sponsor_id:member().id,sponsor_name:member().name}:{category:category.value};
+    function explain(){note.textContent=kind.value==="release"?(member()?.free??data.release_counts?.[category.value]??0)+" vagas livres elegíveis agora. Público: "+(data.release_counts?.public??0)+" → "+((data.release_counts?.public??0)+(member()?.free??data.release_counts?.[category.value]??0))+" vagas livres estimadas. A quantidade é recalculada na execução. A libertação é irreversível e admite até 15 minutos de atraso.":"";}
     kind.onchange=options;category.onchange=explain;options();const timeline=el("div");form.append(timeline);
     const submit=el("button","Rever cronograma");submit.type="submit";form.append(submit);let revision=0,requestId=o?.id||crypto.randomUUID();
     form.oninput=()=>{revision++;timeline.replaceChildren();};
     form.onsubmit=e=>{e.preventDefault();const version=revision;timeline.replaceChildren();const entries=data.items.filter(x=>x.id!==o?.id&&["draft","scheduled"].includes(x.state)).map(x=>[localValue(x.due_at),titleOf(x)]);
-      entries.push([when.value,titleOf({kind:kind.value,category:category.value})]);entries.sort((a,b)=>a[0].localeCompare(b[0]));
+      entries.push([when.value,titleOf({kind:kind.value,...target()})]);entries.sort((a,b)=>a[0].localeCompare(b[0]));
       timeline.append(el("h3","Cronograma em BRT"));for(const [d,t] of entries)message(timeline,d.replace("T"," ")+" · "+t);
       timeline.append(button("Confirmar programação",async()=>{if(version!==revision)return;
-        await mutate(id,o?"edit":"create",{id:requestId,revision:o?.revision,kind:kind.value,category:category.value,local_at:when.value,preserve_rule:!!o?.suggested_at&&when.value===localValue(o.suggested_at)});
+        await mutate(id,o?"edit":"create",{id:requestId,revision:o?.revision,kind:kind.value,...target(),local_at:when.value,preserve_rule:!!o?.suggested_at&&when.value===localValue(o.suggested_at)});
         void refresh();await manager(id);}));};
   }
   function summarize(summary){const x=counts[summary.dataset.automationEvent];summary.textContent="Automatizações do evento · "+(x?.paused?"Pausadas":x?.failed?x.failed+" por resolver":x?.scheduled?x.scheduled+" agendadas":"Sem automatizações");}
@@ -138,16 +141,18 @@
     function group(v){const line=el("fieldset",undefined,"v5a-grid");line.append(el("legend","Grupo"));
       const day=numeric(line,"Dias após a data",v.day??0,0,2),time=field(line,"Hora BRT",input("time",v.time||"19:00"));
       const seats=["tla","sponsor","public"].map(k=>numeric(line,cats[k],v[k]??0,0,8));
-      line.append(button("Remover grupo",()=>line.remove()));groups.append(line);readers.push(()=>line.isConnected?{day:Number(day.value),time:time.value,tla:+seats[0].value,sponsor:+seats[1].value,public:+seats[2].value}:null);}
+      if(config.sponsor_mode==="multiple"){const quantities={};for(const id of v.sponsor_slots||[])quantities[id]=(quantities[id]||0)+1;window.TLASponsorAdmin.quantities(seats[1],config,quantities);}
+      if(config.sponsor_mode==="none")seats[1].closest("label").hidden=true;
+      line.append(button("Remover grupo",()=>line.remove()));groups.append(line);readers.push(()=>line.isConnected?{day:Number(day.value),time:time.value,tla:+seats[0].value,sponsor:+seats[1].value,public:+seats[2].value,...(config.sponsor_mode==="multiple"?{sponsor_slots:window.TLASponsorAdmin.seats(line)}:{})}:null);}
     function relative(v){const line=el("fieldset",undefined,"v5a-grid");line.append(el("legend","Regra relativa"));
-      const k=field(line,"Operação",select(kinds,v.kind||"publish")),c=field(line,"Categoria",select(cats,v.category||"all"));
+      const k=field(line,"Operação",select(kinds,v.kind||"publish")),c=field(line,"Categoria",select({...cats,...Object.fromEntries((config.members||[]).map(m=>[m.id,"Sponsor · "+m.name]))},v.sponsor_id||v.category||"all"));
       const mode=field(line,"Referência",select({day:"Dias da data do evento",minutes:"Minutos do primeiro grupo"},v.mode||"day"));
       const offset=numeric(line,"Desvio (negativo para antes)",v.offset??-1,-525600,525600);const tm=field(line,"Hora BRT",input("time",v.time||"13:00"));
       mode.onchange=()=>{tm.parentElement.hidden=mode.value!=="day";};mode.onchange();
-      line.append(button("Remover regra",()=>line.remove()));rulesBox.append(line);automations.push(()=>line.isConnected?{kind:k.value,category:c.value,mode:mode.value,offset:Number(offset.value),...(mode.value==="day"?{time:tm.value}:{})}:null);}
+      line.append(button("Remover regra",()=>line.remove()));rulesBox.append(line);automations.push(()=>line.isConnected?{kind:k.value,...((config.members||[]).some(m=>m.id===c.value)?{category:"sponsor",sponsor_id:c.value}:{category:c.value}),mode:mode.value,offset:Number(offset.value),...(mode.value==="day"?{time:tm.value}:{})}:null);}
     host.append(groups,button("Adicionar grupo",()=>group({tla:1})),rulesBox,button("Adicionar regra relativa",()=>relative({})));
     for(const g of config.groups||[])group(g);for(const r of config.automations||[])relative(r);
-    return ()=>({base:base.value,description:desc.value,rules:rules.value,prize:prize.value,fee:fee.value?Number(fee.value):null,
+    return ()=>({sponsor_mode:config.sponsor_mode||"single",members:config.members||[],base:base.value,description:desc.value,rules:rules.value,prize:prize.value,fee:fee.value?Number(fee.value):null,
       waiting:waiting.checked,groups:readers.map(f=>f()).filter(Boolean),automations:automations.map(f=>f()).filter(Boolean)});
   }
   async function copyWizard(mode,source={},edit=false){
@@ -179,7 +184,7 @@
         day:day.value,first_time:first.value||null,fields:Object.keys(boxes).filter(k=>boxes[k].checked),settings:config}});
       if(intent!==request||!body.isConnected)return;stage.replaceChildren();stage.append(el("h3",name.value+" · "+day.value));
       message(stage,"Confirme a distribuição estrutural das vagas. As categorias originais recuperáveis do histórico estão incluídas.");
-      for(const [i,g] of d.preview.groups.entries())message(stage,"Grupo "+(i+1)+" · "+stamp(g.starts_at)+" · TLA "+g.tla+" / Sponsor "+g.sponsor+" / Público "+g.public);
+      for(const [i,g] of d.preview.groups.entries())message(stage,"Grupo "+(i+1)+" · "+stamp(g.starts_at)+" · TLA "+g.tla+" / "+(d.config.sponsor_mode==="multiple"?(d.config.members||[]).map(m=>m.name+" "+(g.sponsor_slots||[]).filter(id=>id===m.id).length).join(" / "):"Sponsor "+g.sponsor)+" / Público "+g.public);
       for(const o of d.preview.operations)message(stage,stamp(o.due_at)+" · "+titleOf(o)+(Date.parse(o.due_at)<=Date.now()?" · Horário vencido, rever":" · Por confirmar"));
       message(stage,"Prémios: "+(d.config.prize||"—")+" · Taxa: "+(d.config.fee||0)+" · Lista de espera: "+(d.config.waiting?"Sim":"Não"));
       let assetCopied=false;

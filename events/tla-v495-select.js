@@ -34,7 +34,8 @@
     const raw=String(text||"").replace(/\s+/g," ").trim();
     const group=raw.match(GROUP_PATTERN);
     const time=raw.match(/\b(\d{1,2}:\d{2})\s*(BRT)?\b/i);
-    const category=raw.match(CATEGORY)?.[1]||"";
+    const sponsorName=raw.match(/\bSponsor\s*·\s*(.+?)(?=\s+·\s+\d+\s+vaga|\s+[—–]\s+\d+\s+vaga|$)/i)?.[1];
+    const category=sponsorName?"Sponsor · "+sponsorName:raw.match(CATEGORY)?.[1]||"";
     const count=raw.match(/\b(\d+)\s*vaga(?:\(s\)|s)?\b/i);
     const amount=count?Number(count[1]):null;
     const state=/\b(Lotado|Esgotado)\b/i.test(raw)?"Lotado":

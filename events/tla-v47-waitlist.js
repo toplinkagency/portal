@@ -88,6 +88,18 @@
       captchaStarting=false;
     }
   }
+  function showJoinConfirmation(receipt){
+    const dialog=el("dialog",undefined,"waitlist-success");
+    const icon=el("span","✓","waitlist-success-icon");icon.setAttribute("aria-hidden","true");
+    const title=el("h2","Você está na lista de espera!");title.id="waitlist-success-title";
+    dialog.setAttribute("aria-labelledby",title.id);
+    const subtitle=el("strong","Acompanhe as atualizações do evento");
+    const note=el("p","Acompanhe o grupo oficial de WhatsApp do evento para receber atualizações sobre a lista de espera e a liberação de novas vagas.");
+    const ok=el("button","Entendi");ok.type="button";ok.onclick=()=>dialog.close();
+    dialog.append(icon,title,el("p","Sua solicitação foi registrada com sucesso."),subtitle,note,ok);
+    document.body.append(dialog);dialog.addEventListener("close",()=>{dialog.remove();receipt.tabIndex=-1;receipt.focus({preventScroll:true});},{once:true});
+    dialog.showModal();
+  }
   function install(){
     const anchor=$("v47-waitlist-section");
     if(!anchor||anchor.dataset.ready)return;
@@ -162,7 +174,8 @@
     security.append(widgetContainer,status,retry);
     const submit=el("button","Confirmar entrada");
     submit.id="v47-waitlist-submit";submit.type="submit";submit.disabled=true;
-    form.append(help,nameLabel,idLabel,categoryLabel,groupLabel,accepted,security,submit);
+    const contact=window.TLAWaitlistContact.create();
+    form.append(help,nameLabel,idLabel,categoryLabel,groupLabel,contact.field,accepted,security,submit);
     details.append(summary,warning,explanation,form);
     const receipt=el("div",undefined,"v47-waitlist-receipt");
     receipt.id="v47-waitlist-receipt";receipt.hidden=true;
@@ -171,6 +184,7 @@
     // third-party CAPTCHA iframe. The iframe is loaded on the first deliberate
     // interaction with a field, so it cannot steal focus on Android.
     details.addEventListener("toggle",()=>{
+      if(details.open) void contact.prepare();
       if(!details.open){
         destroyWidget();
         message("A verificação de segurança começa quando você preenche o formulário.");
@@ -189,10 +203,11 @@
         invalidate();message("A verificação expirou. Tente novamente.","error");return;
       }
       const body={
-        registration_type:"waitlist",event_id:eventData.id,category:category.value,
+        registration_type:"waitlist",event_id:eventData.id,category:category.selectedOptions[0].dataset.category,
+        sponsor_id:category.selectedOptions[0].dataset.sponsor || null,
         name:name.value.trim(),poppo_id:poppo.value.trim(),
         preferred_round_id:group.value||null,rules_accepted:checked.checked,
-        turnstile_token:token
+        ...contact.data(),turnstile_token:token
       };
       submit.disabled=true;
       message("Confirmando a posição na lista de espera...");
@@ -218,8 +233,10 @@
         receipt.append(el("p","Sua posição: #"+data.position));
         receipt.append(el("p","Participantes atualmente em espera: "+data.waiting_count));
         receipt.append(el("p","Guarde esta confirmação. A entrada não garante vaga no evento."));
+        form.reset();
         details.open=false;
         details.hidden=true;
+        showJoinConfirmation(receipt);
         state.textContent=peopleInQueue(Number(data.waiting_count)||0);
         receipt.scrollIntoView({behavior:"smooth",block:"center"});
       }catch(error){
@@ -240,24 +257,21 @@
     const count=Number(event.waitlist_count)||0;
     // The waitlist must expose ONLY categories that have configured slots
     // in this event, even when the groups are currently closed or full.
-    const allCategories=["tla","sponsor","public"];
-    const availableCategories=allCategories.filter(id=>
-      (event.rounds||[]).some(round=>
-        (round.categories||[]).some(category=>
-          category.category===id && Number(category.total)>0))
-    );
+    const choices=TLASponsors.options(event).filter(row=>(event.rounds||[]).some(round=>
+      TLASponsors.rows(event,round).some(c=>TLASponsors.key(c)===TLASponsors.key(row)&&Number(c.total)>0)));
+    const availableCategories=choices.map(row=>row.category);
     const category=$("v47-waitlist-category");
     const previousCategory=category.value;
     category.replaceChildren();
-    for(const id of availableCategories){
-      const label={tla:"TLA",sponsor:"Sponsor (Patrocinador)",public:"Público"}[id];
-      category.add(new Option(label,id));
+    for(const row of choices){
+      const opt=new Option(TLASponsors.label(row),TLASponsors.key(row));
+      opt.dataset.category=row.category;if(row.sponsor_id)opt.dataset.sponsor=row.sponsor_id;
+      category.add(opt);
     }
-    category.disabled=availableCategories.length===0;
-    if(availableCategories.includes(previousCategory))category.value=previousCategory;
-    else if(availableCategories.length)category.value=availableCategories[0];
+    category.disabled=!choices.length;
+    if(choices.some(row=>TLASponsors.key(row)===previousCategory))category.value=previousCategory;
     const anyAvailable=(event.rounds||[]).some(round=>
-      round.status==="open" && (round.categories||[]).some(item=>
+      round.status==="open" && TLASponsors.rows(event,round).some(item=>
         availableCategories.includes(item.category) && item.registration_open===true &&
         Number(item.available)>0
       )
@@ -268,7 +282,7 @@
     $("v47-waitlist-overview").textContent=availableCategories.length
       ?message
       :"Nenhuma categoria com vagas configuradas neste evento.";
-    $("v47-waitlist-details").hidden=availableCategories.length===0;
+    $("v47-waitlist-details").hidden=availableCategories.length===0 || receiptEvent===event.id;
     const group=$("v47-waitlist-group");
     const previous=group.value;
     group.replaceChildren();

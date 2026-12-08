@@ -53,12 +53,16 @@
     const exportStatus=el("p","","v471-export-status");
     exportStatus.setAttribute("role","status");
     let rowsCache=[];
+    const filter=el("select");filter.setAttribute("aria-label","Filtrar a lista de espera por patrocinador");filter.hidden=true;
+    function applyFilter(){for(const row of entries.children)row.hidden=!!filter.value&&row.dataset.sponsorId!==filter.value;const has=rowsCache.some(r=>!filter.value||r.sponsor_id===filter.value);csvButton.disabled=whatsappButton.disabled=!has;}
+    filter.onchange=applyFilter;
+    const filteredRows=()=>rowsCache.filter(r=>!filter.value||r.sponsor_id===filter.value);
     const titleText=card.querySelector(":scope > h3")?.textContent?.trim()||"Evento TLA";
     csvButton.addEventListener("click",()=>{
       if(!rowsCache.length)return;
       try{
         const exporter=window.TLA_V471_EXPORT;
-        exporter.downloadCsv(exporter.waitlistCsv(rowsCache),"tla-espera-"+titleText);
+        exporter.downloadCsv(exporter.waitlistCsv(filteredRows()),"tla-espera-"+titleText);
         exportStatus.textContent="CSV exportado.";
       }catch(error){exportStatus.textContent=error?.message||"Erro ao exportar CSV.";}
     });
@@ -67,12 +71,12 @@
       whatsappButton.disabled=true;
       try{
         const exporter=window.TLA_V471_EXPORT;
-        await exporter.copyText(exporter.formatWaitlist(rowsCache,titleText));
+        await exporter.copyText(exporter.formatWaitlist(filteredRows(),titleText));
         exportStatus.textContent="Fila copiada. Cole o texto no WhatsApp.";
       }catch(error){exportStatus.textContent=error?.message||"Erro ao copiar.";}
       finally{whatsappButton.disabled=false;}
     });
-    toolbar.append(csvButton,whatsappButton);
+    toolbar.append(filter,csvButton,whatsappButton);
     const header=el("div",undefined,"v497-wait-header");
     header.append(state,toolbar);
     details.append(title,header,exportStatus,entries);
@@ -108,6 +112,7 @@
         if(slotsError || !Array.isArray(destinations))
           throw slotsError||new Error("Não foi possível consultar vagas.");
         rowsCache=data;
+        const last=filter.value;const sponsors=new Map(data.filter(r=>r.sponsor_id).map(r=>[r.sponsor_id,r.sponsor_name]));filter.replaceChildren(new Option('Todos os patrocinadores',''));for(const [id,name] of sponsors)filter.add(new Option(name,id));filter.value=sponsors.has(last)?last:'';filter.hidden=sponsors.size===0;
         csvButton.disabled=whatsappButton.disabled=data.length===0;
         setActivity(settings.enabled===true);
         setCount(data.length);
@@ -123,7 +128,7 @@
           const header=el("div",undefined,"v497-wait-identity");
           const participantName=el("strong","#"+participant.queue_rank+" · "+participant.name);
           const category=el("span",
-            categoryNames[participant.declared_category]||"Público",
+            participant.sponsor_name?"Sponsor · "+participant.sponsor_name:categoryNames[participant.declared_category]||"Público",
             "v497-wait-category v497-wait-cat-"+participant.declared_category);
           header.append(participantName,category);
           const created=new Intl.DateTimeFormat("pt-BR",{
@@ -136,6 +141,12 @@
             : "Sem preferência de grupo";
           const preference=el("p","Preferência: "+preferred,"v497-wait-preference");
           line.append(header,info,preference);
+          if(typeof participant.whatsapp==="string" && /^\+[1-9]\d{6,14}$/.test(participant.whatsapp)){
+            const contact=el("a","WhatsApp · "+participant.whatsapp,"v497-wait-contact");
+            contact.href="https://wa.me/"+participant.whatsapp.slice(1);
+            contact.target="_blank";contact.rel="noopener noreferrer";
+            line.append(contact);
+          }
           if(participant.flagged){
             const flag=el("p","⚠️ Inscrição sinalizada para revisão","v497-wait-flag");
             line.append(flag);
@@ -151,9 +162,9 @@
             const count=Number(slot.available);
             destination.add(new Option(
               "Grupo "+slot.round_number+" · "+timeBR(slot.start_time)+
-              " · "+(categoryNames[slot.category]||slot.category)+
+              " · "+window.TLASponsors.label(slot)+
               " · "+count+" "+(count===1?"vaga":"vagas"),
-              JSON.stringify([slot.round_id,slot.category])
+              JSON.stringify([slot.round_id,slot.category,slot.sponsor_id||null])
             ));
           }
           if(!slotOptions.length){
@@ -179,31 +190,17 @@
             if(pending||!destination.value)return;
             let selected;
             try{selected=JSON.parse(destination.value);}catch{return;}
-            const reason=prompt(
-              "Motivo para atribuir vaga a "+participant.name+
-              " (mínimo 5 caracteres). A seleção fora da prioridade será auditada:"
-            );
-            if(reason===null)return;
-            const explanation=reason.trim();
-            if(explanation.length<5||explanation.length>500){
-              state.textContent="Motivo obrigatório (5 a 500 caracteres).";return;
-            }
-            const slot=slotOptions.find(s=>s.round_id===selected[0]&&s.category===selected[1]);
+            const slot=slotOptions.find(s=>s.round_id===selected[0]&&s.category===selected[1]&&(s.sponsor_id||null)===selected[2]);
             if(!slot)return;
-            if(!confirm(
-              "Confirmar atribuição?\n"+participant.name+" · ID "+participant.poppo_id+
-              "\nCategoria declarada: "+categoryNames[participant.declared_category]+
-              "\nDestino: Grupo "+slot.round_number+" · "+timeBR(slot.start_time)+
-              " · "+categoryNames[slot.category]+
-              "\nA posição original e a decisão serão auditadas."
-            ))return;
+            if(!await window.tlaConfirmWaitlist("Atribuir a vaga de "+window.TLASponsors.label(slot)+" do grupo "+slot.round_number+" a "+participant.name+" (ID "+participant.poppo_id+")? Categoria declarada: "+(participant.sponsor_name||categoryNames[participant.declared_category])+".",assign))return;
             changeBusy(true);
             state.textContent="A atribuir vaga...";
             try{
               const {data:result,error:promotionError}=await supabase.rpc(
-                "tla_v471_admin_promote_waitlist",{
+                (slot.sponsor_id||participant.sponsor_id)?"tla_sponsor_promote_waitlist":"tla_v471_admin_promote_waitlist",{
+                  ...((slot.sponsor_id||participant.sponsor_id)?{p_sponsor_id:slot.sponsor_id||null,p_change_sponsor:(slot.sponsor_id||null)!==(participant.sponsor_id||null)}:{}),
                   p_waitlist_id:participant.id,p_round_id:slot.round_id,
-                  p_category:slot.category,p_reason:explanation
+                  p_category:slot.category,p_reason:"Atribuição confirmada pelo administrador."
                 }
               );
               if(promotionError||result?.success!==true)throw promotionError||
@@ -218,20 +215,13 @@
           });
           remove.addEventListener("click",async()=>{
             if(pending)return;
-            if(!confirm("Remover "+participant.name+" da lista de espera?\n"+
-              "A posição #"+participant.position+" ficará no histórico e não será reutilizada."))return;
-            const reason=prompt("Motivo administrativo da remoção de "+
-              participant.name+" — mínimo 5 caracteres:");
-            if(reason===null)return;
-            if(reason.trim().length<5||reason.trim().length>500){
-              state.textContent="Indique um motivo entre 5 e 500 caracteres.";return;
-            }
+            if(!await window.tlaConfirmWaitlist("Remover "+participant.name+" (ID "+participant.poppo_id+") da lista de espera?",remove))return;
             changeBusy(true);
             state.textContent="A remover participante da lista...";
             try{
               const {data:result,error:removeError}=await supabase.rpc(
                 "tla_v47_remove_waitlist",{
-                  p_waitlist_id:participant.id,p_reason:reason.trim()
+                  p_waitlist_id:participant.id,p_reason:"Remoção confirmada pelo administrador."
                 }
               );
               if(removeError||result?.success!==true)throw removeError||
@@ -245,8 +235,10 @@
           });
           actions.append(destination,assign,remove);
           line.append(actions);
+          line.dataset.sponsorId=participant.sponsor_id||'';
           entries.append(line);
         }
+        applyFilter();
       } catch(error) {
         state.textContent=error?.message||"Não foi possível consultar a lista.";
       } finally {busy=false;}

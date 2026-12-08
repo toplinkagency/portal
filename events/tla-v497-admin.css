@@ -570,3 +570,5 @@
  #admin-panel .v497-filter-grid>.v497-clear-filters{grid-column:1/-1}
  #admin-panel .v497-person-cell h4{font-size:11px}
 }
+/* A grelha das entradas deve respeitar o filtro de patrocinador. */
+#admin-panel .v497-wait-entry[hidden] { display: none !important; }

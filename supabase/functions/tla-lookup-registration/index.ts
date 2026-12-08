@@ -106,6 +106,7 @@ function sanitizedResult(value: unknown): Record<string,unknown> | null {
   if (!["open","paused","closed","completed"].includes(String(item.event_status)))return null;
   const result: Record<string,unknown> = {state,event_status:item.event_status};
   if (state === "not_found")return result;
+  if (typeof item.sponsor_name === "string" && item.sponsor_name.trim()) result.sponsor_name = item.sponsor_name;
 
   const timezone = item.timezone;
   const eventDate = item.event_date;
@@ -130,6 +131,7 @@ function sanitizedResult(value: unknown): Record<string,unknown> | null {
         (typeof item.preferred_start_time !== "string" ||
           !Number.isFinite(Date.parse(item.preferred_start_time))))return null;
     result.preferred_group_number = item.preferred_group_number ?? null;
+    if (Number.isSafeInteger(item.queue_rank) && Number(item.queue_rank) > 0) result.queue_rank = item.queue_rank;
     result.preferred_start_time = item.preferred_start_time ?? null;
   }
   return result;

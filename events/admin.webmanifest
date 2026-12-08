@@ -1,0 +1,25 @@
+{
+  "id": "/portal/events/admin.html",
+  "name": "TLA Events · Administração",
+  "short_name": "TLA Admin",
+  "lang": "pt-PT",
+  "start_url": "./admin.html",
+  "scope": "./admin.html",
+  "display": "standalone",
+  "background_color": "#110D1C",
+  "theme_color": "#110D1C",
+  "icons": [
+    {
+      "src": "./tla-admin-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./tla-admin-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

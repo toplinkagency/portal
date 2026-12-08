@@ -60,7 +60,9 @@ for(const name of files){
  if(assetExtensions.has(ext))emit(name);
 }
 // The stable manifest URL references immutable icons for each deployment.
-fs.writeFileSync(path.join(eventsTarget,"site.webmanifest"),rewrite(sources.get("site.webmanifest").toString("utf8")));
+for (const name of files.filter(file => file.endsWith(".webmanifest"))) {
+  fs.writeFileSync(path.join(eventsTarget,name),rewrite(sources.get(name).toString("utf8")));
+}
 for(const name of files.filter(x=>x.endsWith(".html"))){
  let html=rewrite(sources.get(name).toString("utf8"));
  // Source HTML also works with Pages branch publishing. The Actions build

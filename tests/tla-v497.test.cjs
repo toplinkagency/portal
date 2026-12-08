@@ -50,8 +50,8 @@ test("V4.9.7: waiter cards are compact, keep original queue priority, explicit s
  assert.match(js,/remove\.setAttribute\("aria-label"/);
  assert.match(js,/tla_v471_admin_promote_waitlist/);
  assert.match(js,/tla_v47_remove_waitlist/);
- assert.match(js,/formatWaitlist\(rowsCache,titleText\)/);
- assert.match(js,/waitlistCsv\(rowsCache\)/);
+ assert.match(js,/formatWaitlist\(filteredRows\(\),titleText\)/);
+ assert.match(js,/waitlistCsv\(filteredRows\(\)\)/);
  assert.match(css,/grid-template-columns:minmax\(0,1fr\) auto 42px/);
  assert.match(css,/\.v497-wait-actions/);
 });

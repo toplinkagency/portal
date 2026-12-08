@@ -124,9 +124,16 @@
     buttons.append(cancel,submit);
     form.append(heading,description,name.wrapper,poppo.wrapper,categoryLabel,note,feedback,buttons);
     dialog.append(form);
-    replace.addEventListener("click",()=>{
+    replace.addEventListener("click",async()=>{
       form.reset();
-      category.value=registration.category;
+      try {
+        const config=registration.sponsor_id||registration.sponsor_mode==="multiple"?await window.TLASponsorAdmin.configFor(supabase,eventId||registration.event_id):{mode:registration.sponsor_mode||"single"};
+        category.replaceChildren(new Option("TLA","tla"));
+        if(config.mode==="single")category.add(new Option("Sponsor","sponsor"));
+        if(config.mode==="multiple")for(const m of config.members)category.add(new Option("Sponsor · "+m.name,m.id));
+        category.add(new Option("Público","public"));
+      }catch(e){notify(e.message);return;}
+      category.value=registration.sponsor_id||registration.category;
       feedback.textContent="";
       updateNote();
       dialog.showModal();
@@ -141,7 +148,8 @@
         newId===registration.poppo_id) {
         feedback.textContent="Indique um nome válido e outro ID Poppo.";return;
       }
-      const selectedCategory=category.value;
+      const member=["tla","sponsor","public"].includes(category.value)?null:category.value;
+      const selectedCategory=member?"sponsor":category.value;
       if(!confirm("Substituir "+registration.participant_name+" (ID "+
         registration.poppo_id+") por "+newName+" (ID "+newId+
         ") na categoria "+category.options[category.selectedIndex].text+
@@ -150,7 +158,8 @@
       cancel.disabled=true;
       feedback.textContent="A confirmar substituição...";
       try{
-        const {data,error}=await supabase.rpc("tla_v481_admin_replace_registration",{
+        const {data,error}=await supabase.rpc((member||registration.sponsor_id)?"tla_sponsor_replace":"tla_v481_admin_replace_registration",{
+          ...((member||registration.sponsor_id)?{p_sponsor_id:member}:{}),
           p_registration_id:registration.registration_id,
           p_name:newName,p_poppo_id:newId,p_category:selectedCategory
         });
@@ -181,6 +190,9 @@
     destination.required=true;
     destination.setAttribute("aria-label","Grupo de destino");
     destinationLabel.append(destination);
+    const changeLabel=el("label","Alterar a categoria ou o patrocinador de destino");
+    const change=el("input");change.type="checkbox";changeLabel.prepend(change);changeLabel.hidden=!registration.sponsor_mode&&!registration.sponsor_id;
+    destinationLabel.before(changeLabel);
     const transferMessage=el("p","", "message");
     transferMessage.setAttribute("role","status");
     const transferButtons=el("div",undefined,"v481-dialog-actions");
@@ -190,7 +202,7 @@
     const submitTransfer=el("button","Confirmar transferência");
     submitTransfer.type="submit";
     transferButtons.append(cancelTransfer,submitTransfer);
-    transferForm.append(transferHeading,transferIntro,destinationLabel,transferMessage,transferButtons);
+    transferForm.append(transferHeading,transferIntro,changeLabel,destinationLabel,transferMessage,transferButtons);
     transferDialog.append(transferForm);
     transfer.addEventListener("click",async()=>{
       transfer.disabled=true;
@@ -201,28 +213,26 @@
         if(!id)throw new Error("Evento não identificado.");
         const {data,error}=await supabase.rpc("tla_admin_get_rounds",{p_event_id:id});
         if(error)throw new Error(error.message);
-        const candidates=(Array.isArray(data)?data:[]).filter(round=>
-          round.id!==registration.round_id &&
-          Number(round.number)!==Number(registration.round_number)
-        ).map(round=>{
-          const slot=(round.categories||[]).find(cat=>cat.category===registration.category);
-          return {round,available:Number(slot?.available)||0};
-        }).filter(option=>option.available>0);
-        for(const candidate of candidates){
-          const time=candidate.round.start_time?
-            new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",
-              day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",
-              hourCycle:"h23"}).format(new Date(candidate.round.start_time))+" BRT"
-            :"Horário não definido";
-          destination.add(new Option("Grupo "+candidate.round.number+" · "+time+
-            " · "+candidate.available+" vaga(s)",candidate.round.id));
+        change.checked=false;
+        function destinations(){
+        destination.replaceChildren();
+        const candidates=(data||[]).flatMap(round=>{
+          const source=(round.categories||[]).flatMap(slot=>slot.category==="sponsor"&&round.sponsor_breakdown?.length?round.sponsor_breakdown:[slot]);
+          return source.filter(slot=>Number(slot.available)>0 && (change.checked || slot.category===registration.category && (slot.sponsor_id||null)===(registration.sponsor_id||null)) && (round.number!==registration.round_number || slot.category!==registration.category || (slot.sponsor_id||null)!==(registration.sponsor_id||null)))
+            .map(slot=>({round,slot,available:Number(slot.available)}));
+        });
+        for(const {round,slot,available} of candidates){
+          const time=round.start_time?window.TLA_V471_EXPORT.formatTime(round.start_time):"Horário não definido";
+          const option=new Option("Grupo "+round.number+" · "+time+" · "+window.TLASponsors.label(slot)+" · "+available+" vaga(s)",change.checked||slot.sponsor_id?[round.id,slot.category,slot.sponsor_id||""].join("|"):round.id);
+          option.dataset.groupId=round.id;option.dataset.category=slot.category;option.dataset.sponsorId=slot.sponsor_id||"";destination.add(option);
         }
         transferMessage.textContent=candidates.length
           ?"Escolha o grupo de destino. A vaga atual será libertada automaticamente."
           :"Não existem vagas livres da categoria "+registration.category+" noutros grupos.";
         submitTransfer.disabled=!candidates.length;
-        transferDialog.showModal();
-        if(candidates.length)destination.focus();
+        }
+        change.onchange=destinations;destinations();transferDialog.showModal();
+        if(destination.options.length)destination.focus();
       }catch(error){notify(error?.message||"Falha ao carregar os grupos.");}
       finally{transfer.disabled=false;}
     });
@@ -231,20 +241,21 @@
       if(!destination.value||!transferForm.reportValidity())return;
       const label=destination.selectedOptions[0]?.textContent||"o grupo selecionado";
       if(!confirm("Transferir "+registration.participant_name+" para "+label+
-        "?\nA categoria e o pagamento serão mantidos."))return;
+        (change.checked?"?\nConfirma a elegibilidade para a categoria ou o patrocinador de destino?":"?")+"\nO pagamento será mantido."))return;
       submitTransfer.disabled=true;
       cancelTransfer.disabled=true;
       transferMessage.textContent="A transferir participante...";
       try{
-        const {data,error}=await supabase.rpc("tla_v494_admin_transfer_registration",{
+        const {data,error}=await supabase.rpc(registration.sponsor_id||change.checked?"tla_sponsor_transfer":"tla_v494_admin_transfer_registration",{
+          ...(registration.sponsor_id||change.checked?{p_destination_category:destination.selectedOptions[0].dataset.category,p_sponsor_id:destination.selectedOptions[0].dataset.sponsorId||null,p_change_sponsor:change.checked}:{}),
           p_registration_id:registration.registration_id,
-          p_destination_round_id:destination.value
+          p_destination_round_id:destination.selectedOptions[0].dataset.groupId
         });
         if(error||data?.success!==true)throw new Error(error?.message||"Transferência não confirmada.");
         transferDialog.close();
         await reload();
         notify("Transferido do Grupo "+data.from_group+" para o Grupo "+data.to_group+
-          ". Vaga anterior libertada; categoria e pagamento preservados.",true);
+          ". Vaga anterior libertada. Pagamento preservado.",true);
       }catch(error){
         transferMessage.textContent=error?.message||"Falha ao transferir participante.";
       }finally{submitTransfer.disabled=false;cancelTransfer.disabled=false;}

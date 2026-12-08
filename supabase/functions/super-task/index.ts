@@ -235,6 +235,9 @@ Deno.serve(async (request) => {
       turnstile_token,
       registration_type,
       preferred_round_id,
+      sponsor_id,
+      whatsapp,
+      whatsapp_consent,
     } = body;
     const isWaitlist = registration_type === "waitlist";
 
@@ -242,6 +245,9 @@ Deno.serve(async (request) => {
       /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
     const valid =
+      (sponsor_id == null || (category === "sponsor" && typeof sponsor_id === "string" && uuidPattern.test(sponsor_id))) &&
+      ((whatsapp == null && (whatsapp_consent === undefined || whatsapp_consent === false)) ||
+        (isWaitlist && typeof whatsapp === "string" && /^\+[1-9][0-9]{6,14}$/.test(whatsapp) && whatsapp_consent === true)) &&
       typeof event_id === "string" &&
       uuidPattern.test(event_id) &&
       (isWaitlist
@@ -433,12 +439,16 @@ Deno.serve(async (request) => {
     // Same Turnstile and rate limiting on both public paths.
     // Waitlist joins never allocate a slot.
     const { data, error } = await admin.rpc(
-      isWaitlist ? "tla_v471_waitlist_join" : "tla_v42_register_with_consent",
+      sponsor_id ? (isWaitlist ? "tla_sponsor_waitlist_join" : "tla_sponsor_register") :
+        isWaitlist ? "tla_waitlist_join_contact" : "tla_v42_register_with_consent",
       isWaitlist
         ? {
             p_event_id: normalizedEventId,
+            ...(sponsor_id ? {p_sponsor_id:sponsor_id} : {}),
             p_name: name.trim(),
             p_poppo_id: normalizedPoppo,
+            p_whatsapp: whatsapp ?? null,
+            p_contact_consent: whatsapp_consent === true,
             p_preferred_round_id: preferred_round_id?.toLowerCase() ?? null,
             p_rules_accepted: rules_accepted,
             p_declared_category: category,
@@ -448,6 +458,7 @@ Deno.serve(async (request) => {
             p_event_id: normalizedEventId,
             p_round_id: round_id.toLowerCase(),
             p_category: category,
+            ...(sponsor_id ? {p_sponsor_id:sponsor_id} : {}),
             p_name: name.trim(),
             p_poppo_id: normalizedPoppo,
             p_flagged: suspicious === true,

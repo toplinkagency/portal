@@ -3,8 +3,8 @@
 <html lang="pt-BR">
 <head>
   <script>document.documentElement.classList.add(new URLSearchParams(location.search).has("slug") ? "public-detail-route" : "public-catalog-route");</script>
-  <meta name="tla-build-id" content="source-5.2.0">
-  <meta name="tla-app-version" content="5.2.0">
+  <meta name="tla-build-id" content="source-5.3.0">
+  <meta name="tla-app-version" content="5.3.0">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#110D1C">
@@ -563,31 +563,31 @@
 
   </style>
 
-<link rel="stylesheet" href="./tla-theme.css?v=5.2.0">
-<link rel="stylesheet" href="./tla-v22.css?v=5.2.0">
+<link rel="stylesheet" href="./tla-theme.css?v=5.3.0">
+<link rel="stylesheet" href="./tla-v22.css?v=5.3.0">
 
 
-<link rel="stylesheet" href="./tla-v2-1.css?v=5.2.0">
-        <link rel="stylesheet" href="./tla-v42-compact.css?v=5.2.0">
-  <link rel="stylesheet" href="./tla-v45-premium.css?v=5.2.0">
-  <link rel="stylesheet" href="./tla-v47.css?v=5.2.0">
-  <link rel="stylesheet" href="./tla-v471.css?v=5.2.0">
-  <link rel="stylesheet" href="./tla-v49.css?v=5.2.0">
-  <link rel="stylesheet" href="./tla-v494-responsive.css?v=5.2.0">
-  <link rel="stylesheet" href="./tla-v494-update.css?v=5.2.0">
-  <link rel="stylesheet" href="./tla-v495-select.css?v=5.2.0">
-  <link rel="stylesheet" href="./tla-v498-layout.css?v=5.2.0">
-  <link rel="stylesheet" href="./tla-v411-registration.css?v=5.2.0">
-  <link rel="stylesheet" href="./tla-v412-guide-date.css?v=5.2.0">
-  <link rel="stylesheet" href="./tla-v413-lookup.css?v=5.2.0">
-  <link rel="stylesheet" href="./tla-v414-ux.css?v=5.2.0">
+<link rel="stylesheet" href="./tla-v2-1.css?v=5.3.0">
+        <link rel="stylesheet" href="./tla-v42-compact.css?v=5.3.0">
+  <link rel="stylesheet" href="./tla-v45-premium.css?v=5.3.0">
+  <link rel="stylesheet" href="./tla-v47.css?v=5.3.0">
+  <link rel="stylesheet" href="./tla-v471.css?v=5.3.0">
+  <link rel="stylesheet" href="./tla-v49.css?v=5.3.0">
+  <link rel="stylesheet" href="./tla-v494-responsive.css?v=5.3.0">
+  <link rel="stylesheet" href="./tla-v494-update.css?v=5.3.0">
+  <link rel="stylesheet" href="./tla-v495-select.css?v=5.3.0">
+  <link rel="stylesheet" href="./tla-v498-layout.css?v=5.3.0">
+  <link rel="stylesheet" href="./tla-v411-registration.css?v=5.3.0">
+  <link rel="stylesheet" href="./tla-v412-guide-date.css?v=5.3.0">
+  <link rel="stylesheet" href="./tla-v413-lookup.css?v=5.3.0">
+  <link rel="stylesheet" href="./tla-v414-ux.css?v=5.3.0">
   <link rel="manifest" href="./site.webmanifest">
   <link rel="icon" sizes="any" href="./favicon.ico">
   <link rel="icon" type="image/png" sizes="16x16" href="./tla-calendar-16.png">
   <link rel="icon" type="image/png" sizes="32x32" href="./tla-calendar-32.png">
   <link rel="icon" type="image/svg+xml" href="./tla-calendar.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="./tla-calendar-180.png">
-  <link rel="stylesheet" href="./tla-public.css?v=5.2.0">
+  <link rel="stylesheet" href="./tla-public.css?v=5.3.0">
 </head>
 <body class="tla-public">
  
@@ -631,7 +631,7 @@
         <a class="v493-showcase-link" href="./">
           <img class="v493-showcase-image" alt="" width="360" height="360" fetchpriority="high" decoding="async">
         </a>
-        <button id="motion-toggle" type="button" aria-label="Pausar slideshow" aria-pressed="false" hidden></button>
+
       </section>
       <div class="tla-neo-crop tla-neo-crop--hero" aria-hidden="true">
         <img src="./tla-neo-hero.png" width="200" height="285" alt="">
@@ -702,8 +702,7 @@
           </div>
           <div class="meta-cell v494-meta-host">
             <span class="small-label">Organizador / Host</span>
-            <div class="meta-value" id="event-host">Top Link Agency</div>
-            <div class="small-label" id="event-host-poppo">ID Poppo não informado</div>
+            <div class="host-identity"><span class="meta-value" id="event-host">Top Link Agency</span><span id="event-host-poppo" hidden></span></div>
           </div>
         </div>
         <div class="event-actions"><button class="public-tool" id="share-event" type="button">Compartilhar evento</button><button class="public-tool" id="event-ics" type="button">Salvar no calendário</button></div>
@@ -1132,7 +1131,7 @@ cursor: not-allowed;
     </div>
   </footer>
 
-  <script src="./tla-v42-public.js?v=5.2.0"></script>
+  <script src="./tla-v42-public.js?v=5.3.0"></script>
   <nav class="mobile-dock" aria-label="Navegação mobile">
     <a href="./" id="mobile-home">Início</a><a href="./#agenda" id="mobile-agenda">Agenda</a><button type="button" id="mobile-lookup">Minha inscrição</button>
   </nav>
@@ -1140,16 +1139,18 @@ cursor: not-allowed;
   <button type="button" id="back-to-top" hidden aria-label="Voltar ao topo"></button>
   <dialog id="public-dialog" aria-labelledby="public-dialog-title"><div class="dialog-heading"><h2 id="public-dialog-title"></h2><button type="button" id="close-public-dialog" aria-label="Fechar"></button></div><div id="public-dialog-body"></div></dialog>
   <p id="public-feedback" class="public-feedback" role="status"></p>
-  <script src="./tla-public-catalog.js?v=5.2.0"></script>
-  <script src="./tla-public-actions.js?v=5.2.0"></script>
-  <script src="./tla-v411-registration.js?v=5.2.0"></script>
-  <script src="./tla-v412-guide-date.js?v=5.2.0" defer></script>
-  <script src="./tla-v413-lookup.js?v=5.2.0" defer></script>
-  <script src="./tla-v47-waitlist.js?v=5.2.0"></script>
-  <script src="./tla-turnstile.js?v=5.2.0" defer></script>
-  <script src="./tla-v49-neo.js?v=5.2.0" defer></script>
-  <script src="./tla-v493-showcase.js?v=5.2.0" defer></script>
-  <script src="./tla-v498-layout.js?v=5.2.0" defer></script>
+  <script src="./tla-public-catalog.js?v=5.3.0"></script>
+  <script src="./tla-public-actions.js?v=5.3.0"></script>
+  <script src="./tla-v411-registration.js?v=5.3.0"></script>
+  <script src="./tla-v412-guide-date.js?v=5.3.0" defer></script>
+  <script src="./tla-v413-lookup.js?v=5.3.0" defer></script>
+  <script src="./tla-sponsor-options.js?v=5.3.0"></script>
+  <script src="./tla-waitlist-contact.js?v=5.3.0"></script>
+  <script src="./tla-v47-waitlist.js?v=5.3.0"></script>
+  <script src="./tla-turnstile.js?v=5.3.0" defer></script>
+  <script src="./tla-v49-neo.js?v=5.3.0" defer></script>
+  <script src="./tla-v493-showcase.js?v=5.3.0" defer></script>
+  <script src="./tla-v498-layout.js?v=5.3.0" defer></script>
   <script>
     "use strict";
 
@@ -1300,8 +1301,7 @@ const CATALOG_API_URL =
       const name = element(
         "div",
         "category-name",
-        categoryNames[category.category] ||
-          category.category
+        TLASponsors.label(category)
       );
 
       const count = element("div", "category-count", available+"/"+total);
@@ -1315,7 +1315,7 @@ const CATALOG_API_URL =
         (total>0?Math.round(100*free/total):0)+"%");
       ring.setAttribute("role","img");
       ring.setAttribute("aria-label",
-        (categoryNames[category.category]||category.category)+": "+
+        TLASponsors.label(category)+": "+
         free+" de "+total+" vagas livres; "+booked+" ocupada(s)");
       ring.append(count);
 
@@ -1370,7 +1370,7 @@ const CATALOG_API_URL =
 
       const categories = element("div", "categories");
 
-      for (const category of round.categories || []) {
+      for (const category of TLASponsors.rows(event,round)) {
         if (Number(category.total) === 0) continue;
         categories.append(
           makeCategory(event, round, category)
@@ -1379,7 +1379,7 @@ const CATALOG_API_URL =
 
       const availablePanel=element("div","v494-category-panel");
       const legend=element("p","v494-availability-legend","Vagas livres / total");
-      categories.style.setProperty("--category-count",String(categories.childElementCount || 1));
+      categories.style.setProperty("--category-count",String(Math.min(3,categories.childElementCount || 1)));
       if (categories.childElementCount) availablePanel.append(legend,categories);
       else availablePanel.append(element("p","no-capacity","Sem vagas atribuídas a este grupo."));
       card.append(head,times,availablePanel);
@@ -1439,7 +1439,7 @@ function updateRegistrationRounds(event) {
   const rounds = Array.isArray(event?.rounds) ? event.rounds : [];
   let availableRounds = 0;
   for (const round of rounds) {
-    const slots = (round.categories || []).find(c => c.category === category);
+    const slots = TLASponsors.rows(event,round).find(c => TLASponsors.key(c) === category);
     const available = Number(slots?.available) || 0;
     const canRegister = event.registration_enabled === true &&
       event.status === "open" && round.status === "open" &&
@@ -1458,7 +1458,7 @@ function updateRegistrationRounds(event) {
   placeholder.textContent = availableRounds ? "Selecione um grupo" : "Sem grupos disponíveis nesta categoria";
   select.disabled = availableRounds === 0;
   select.value = "";
-  $("registration-category-label").textContent = categoryNames[category] || category;
+  $("registration-category-label").textContent = TLASponsors.label(TLASponsors.choice(currentEvent,category) || {category});
   updatePublicFeeNotice();
 }
 function updateRegistrationCategories(event) {
@@ -1466,13 +1466,14 @@ function updateRegistrationCategories(event) {
   if (!select) return;
   const previous = select.value;
   select.replaceChildren();
-  for (const category of ["tla", "sponsor", "public"]) {
+  for (const row of TLASponsors.options(event)) {
+    const category=TLASponsors.key(row);
     const available = (event.rounds || []).some(round =>
-      round.status === "open" && (round.categories || []).some(c =>
-        c.category === category && c.registration_open === true && Number(c.available) > 0
+      round.status === "open" && TLASponsors.rows(event,round).some(c =>
+        TLASponsors.key(c) === category && c.registration_open === true && Number(c.available) > 0
       )
     );
-    const opt = new Option(categoryNames[category] + (available ? "" : " — Indisponível"),category);
+    const opt = new Option(TLASponsors.label(row) + (available ? "" : " — Indisponível"),category);
     opt.disabled = !available || event.registration_enabled !== true || event.status !== "open";
     select.add(opt);
   }
@@ -1501,7 +1502,7 @@ function updateRegistrationCategories(event) {
 
       $("event-name").textContent = event.name || "Evento";
       const possible=(event.rounds||[]).some(round=>
-        round.status==="open" && (round.categories||[]).some(cat=>
+        round.status==="open" && TLASponsors.rows(event,round).some(cat=>
           cat.registration_open===true && Number(cat.available)>0));
       const active=event.status==="open" &&
         event.registration_enabled===true && possible;
@@ -1523,9 +1524,8 @@ function updateRegistrationCategories(event) {
 
       $("event-host").textContent =
         event.host_name || "Top Link Agency";
-      $("event-host-poppo").textContent = event.host_poppo_id
-        ? "ID Poppo: " + event.host_poppo_id
-        : "ID Poppo não informado";
+      $("event-host-poppo").hidden = !event.host_poppo_id;
+      $("event-host-poppo").textContent = event.host_poppo_id ? "ID Poppo: " + event.host_poppo_id : "";
 
       const status = $("event-status");
       status.textContent =
@@ -1559,6 +1559,10 @@ function updateRegistrationCategories(event) {
       $("available-categories").textContent=availableGroups.length?
         availableGroups.map(([type,n])=>categoryNames[type]+": "+n).join(" · "):
         "Sem vagas disponíveis";
+      if(event.sponsor_mode==="multiple"){
+        const free=new Map();for(const round of rounds)for(const row of TLASponsors.rows(event,round)){const label=TLASponsors.label(row);free.set(label,(free.get(label)||0)+Number(row.available||0));}
+        const shown=[...free].filter(([,n])=>n>0);$("available-categories").textContent=shown.map(([label,n])=>label+": "+n).join(" · ")||"Sem vagas disponíveis";
+      }
       updateRegistrationCategories(event);
 
       const roundsContainer = $("rounds");
@@ -1582,14 +1586,22 @@ function updateRegistrationCategories(event) {
         disclosure.open = window.TLAPublicActions.prizesOpen(event.id);
         const summary = element("summary","prize-title","Prêmios");
         summary.prepend(window.TLAPublicCatalog.icon("trophy"));
-        disclosure.append(summary,element("p","detail-content",event.prizes));
+        const [first, ...rest] = event.prizes.trim().split(/\r\n|\n|\r/);
+        summary.append(element("span","prize-preview",first.trim()));
+        if (rest.join("\n").trim()) {
+          disclosure.append(summary,element("p","detail-content",rest.join("\n").trim()));
+        } else {
+          const title = element("div","prize-title");
+          title.append(...summary.childNodes);
+          prizes.append(title);
+        }
         disclosure.addEventListener("toggle",()=>window.TLAPublicActions.savePrizes(event.id,disclosure.open));
-        prizes.append(disclosure);
+        if (disclosure.childElementCount) prizes.append(disclosure);
       }
 
       const details = $("event-details");
       details.replaceChildren();
-      addDetail(details, "Patrocinadores", event.sponsors);
+      addDetail(details, "Patrocinadores", event.sponsor_mode==="multiple" ? TLASponsors.options(event).filter(x=>x.sponsor_name).map(x=>x.sponsor_name).join(" · ") || event.sponsors : event.sponsors);
       window.TLA_V42_PUBLIC.rules(details, event.rules);
 
       if (event.whatsapp_url) {
@@ -1801,7 +1813,7 @@ async function refreshLiveAvailability({reconnect=false}={}) {
       $("confirm-name").textContent = name;
       $("confirm-poppo").textContent = poppo;
       $("confirm-round").textContent = selectedOption.textContent.trim();
-      $("confirm-category").textContent = categoryNames[category] || category;
+      $("confirm-category").textContent = TLASponsors.label(TLASponsors.choice(currentEvent,category) || {category});
       updatePublicFeeNotice();
 
       // Mostrar painel de confirmacao
@@ -1933,8 +1945,8 @@ confirmButton.style.cursor = currentEvent?.registration_enabled ? "pointer" : "n
         item => item.id === roundId
       );
 
-      const chosenCategory = round?.categories?.find(
-        item => item.category === category
+      const chosenCategory = TLASponsors.rows(currentEvent,round).find(
+        item => TLASponsors.key(item) === category
       );
 
       if (
@@ -1942,7 +1954,7 @@ confirmButton.style.cursor = currentEvent?.registration_enabled ? "pointer" : "n
         !/^[0-9]{1,30}$/.test(poppoId) ||
         currentEvent.status !== "open" ||
         currentEvent.registration_enabled !== true ||
-        !["tla","sponsor","public"].includes(category) ||
+        !chosenCategory ||
         round?.status !== "open" ||
         chosenCategory?.registration_open !== true ||
         Number(chosenCategory?.available) < 1
@@ -1978,7 +1990,8 @@ confirmButton.style.cursor = currentEvent?.registration_enabled ? "pointer" : "n
           body: JSON.stringify({
             event_id: currentEvent.id,
             round_id: roundId,
-            category,
+            category: chosenCategory.category,
+            sponsor_id: chosenCategory.sponsor_id || null,
             name: name,
             poppo_id: poppoId,
             rules_accepted: true,
@@ -2004,7 +2017,7 @@ confirmButton.style.cursor = currentEvent?.registration_enabled ? "pointer" : "n
           if (successText) successText.textContent = category === "public"
             ? "Sua inscrição foi confirmada com sucesso."
             : "A vaga ficou reservada provisoriamente, enquanto aguarda a decisão do organizador.";
-          $("success-category").textContent = categoryNames[category] || category;
+          $("success-category").textContent = TLASponsors.label(TLASponsors.choice(currentEvent,category) || {category});
           $("success-name").textContent = name;
           $("success-poppo").textContent = poppoId;
           $("success-round").textContent =
@@ -2291,7 +2304,7 @@ if (slug) {
 
   </script>
 
-<script src="./tla-v495-select.js?v=5.2.0" defer></script>
-<script src="./tla-v494-update.js?v=5.2.0" defer></script>
+<script src="./tla-v495-select.js?v=5.3.0" defer></script>
+<script src="./tla-v494-update.js?v=5.3.0" defer></script>
 </body>
 </html>

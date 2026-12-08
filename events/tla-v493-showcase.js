@@ -20,19 +20,9 @@
  let index=0;
  let signature="";
  let loading=false;
- let paused=false;
  let pointerHeld=false;
  anchor.addEventListener("pointerdown",()=>{pointerHeld=true;});
  for(const name of ["pointerup","pointercancel"])window.addEventListener(name,()=>{pointerHeld=false;});
- const toggle=document.getElementById("motion-toggle");
- function paintMotion(){
-   toggle.hidden=items.length<2||reduced.matches;
-   toggle.setAttribute("aria-label",paused?"Retomar slideshow":"Pausar slideshow");
-   toggle.setAttribute("aria-pressed",String(paused));
-   toggle.replaceChildren(window.TLAPublicCatalog.icon(paused?"play":"pause"));
- }
- toggle.addEventListener("click",()=>{paused=!paused;paintMotion();});
- reduced.addEventListener("change",paintMotion);
  let generation=0;
  const source=(item)=>STORAGE+item.banner_path;
  function publish(item){
@@ -92,7 +82,6 @@
    if(nextSignature===signature)return;
    const previousSlug=items[index]?.slug;
    items=entries;
-   paintMotion();
    signature=nextSignature;
    index=Math.max(0,items.findIndex(event=>event.slug===previousSlug));
    gallery.hidden=items.length===0;
@@ -109,7 +98,7 @@
  if(Array.isArray(window.TLA_V493_CATALOG))update(window.TLA_V493_CATALOG);
  // One autoplay timer, independent of the catalog refresh cycle.
  window.setInterval(()=>{
-   if(items.length<2||loading||paused||pointerHeld||document.hidden||reduced.matches||
+   if(items.length<2||loading||pointerHeld||document.hidden||reduced.matches||
       (hoverCapable.matches&&gallery.matches(":hover"))||
       gallery.contains(document.activeElement))return;
    show(index+1);
