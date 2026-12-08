@@ -22,7 +22,7 @@ async function sizeCheck(page){
 async function screenshot(page,name){
  await page.screenshot({path:path.join(out,"v54-"+(before?"before":"after")+"-"+name+".png"),animations:"disabled"});
 }
-async function publicFlow(browser,name,width,kind,{mute=false,failure=false,blocked=false}={}){
+async function publicFlow(browser,name,width,kind,{mute=false,failure=0,blocked=false,tla=false,contact=false}={}){
  const page=await browser.newPage({viewport:{width,height:width<600?840:900},reducedMotion:"reduce",locale:"pt-BR",timezoneId:"Europe/Lisbon"});
  try{
  let posts=0,reply; const responseGate=new Promise(resolve=>{reply=resolve;});
@@ -31,10 +31,15 @@ async function publicFlow(browser,name,width,kind,{mute=false,failure=false,bloc
  await page.route("https://**.supabase.co/**",async route=>{
    const u=route.request().url(),headers={"access-control-allow-origin":"*","access-control-allow-headers":"content-type"};
    if(route.request().method()==="OPTIONS")return route.fulfill({headers,status:204});
-   if(u.includes("/tla-public-event"))return route.fulfill({headers,json:posts?{...event,host_name:"Host QA atualizado"}:event});
+   if(u.includes("/tla-public-event")){
+     const snapshot={...event,host_name:posts?"Host QA atualizado":event.host_name};
+     if(tla)snapshot.rounds=rounds.map(r=>({...r,capacity:4,categories:[...r.categories,{category:"tla",available:1,total:1,registration_open:true}]}));
+     return route.fulfill({headers,json:snapshot});
+   }
    if(u.includes("/super-task")){
      posts++; await responseGate;
-     return route.fulfill({headers,status:failure||201,json:failure?{success:false,error:"Poppo ID"}:{success:true,status:kind,position:5,waiting_count:5}});
+     const result={success:true,status:kind,position:failure===201?null:5,waiting_count:5};
+     return route.fulfill({headers,status:failure||201,json:failure>=400?{success:false,error:"Poppo ID"}:result});
    }
    return route.fulfill({headers,json:[]});
  });
@@ -56,12 +61,16 @@ async function publicFlow(browser,name,width,kind,{mute=false,failure=false,bloc
    await page.locator("#v47-waitlist-name").fill("Participante QA");
    await page.locator("#v47-waitlist-poppo").fill("9876001");
    await page.locator("#v47-waitlist-category").selectOption(rounds[0].sponsor_breakdown[0].sponsor_id);
+   if(contact){
+     await page.locator("#waitlist-whatsapp").fill("11999999999");
+     await page.getByRole("checkbox",{name:/Autorizo/}).check();
+   }
    await page.locator("#v47-waitlist-consent").check();
  }else{
    await page.locator("#v411-registration-open").click();
    await page.locator("#registration-name").fill("Participante QA");
    await page.locator("#registration-poppo").fill("9876001");
-   await page.locator("#registration-category").selectOption(kind==="pending"?rounds[0].sponsor_breakdown[0].sponsor_id:"public");
+   await page.locator("#registration-category").selectOption(tla?"tla":kind==="pending"?rounds[0].sponsor_breakdown[0].sponsor_id:"public");
    await page.locator("#registration-round + .tla-picker-trigger").click();
    await page.getByRole("option",{name:/Grupo 4/i}).click();
    await page.locator("#registration-rules-consent").check();
@@ -72,6 +81,10 @@ async function publicFlow(browser,name,width,kind,{mute=false,failure=false,bloc
  if(mute)await scope.getByRole("button",{name:"Desativar efeitos sonoros"}).click();
  const submit=page.locator(waiting?"#v47-waitlist-submit":"#confirmation-submit");
  await Promise.all([page.waitForRequest(r=>r.method()==="POST"&&r.url().endsWith("/super-task")),submit.click()]);
+ if(!before){
+   assert.equal(await submit.isDisabled(),true);
+   await submit.evaluate(n=>n.click());
+ }
  assert.equal(await page.evaluate(()=>window.qaNotes),0);
  reply();
  if(failure){
@@ -86,7 +99,11 @@ async function publicFlow(browser,name,width,kind,{mute=false,failure=false,bloc
      assert.ok(await card.locator("h3").evaluate(n=>document.activeElement===n),"The result keeps focus after availability refresh");
      assert.equal(await card.evaluate(n=>getComputedStyle(n).animationName),"none");
      assert.match(await card.innerText(),/Participante QA/);
-     assert.match(await card.innerText(),waiting||kind==="pending"?/STARK/:/Público/);
+     assert.match(await card.innerText(),tla?/TLA/:waiting||kind==="pending"?/STARK/:/Público/);
+     if(waiting){
+       assert.equal((await card.innerText()).includes("WhatsApp informado"),contact);
+       assert.doesNotMatch(await card.innerText(),/99999|5511999999999/);
+     }
      assert.match(await card.innerText(),waiting?/05/:/19:00 BRT/);
      if(waiting){assert.equal(await card.getByRole("link").getAttribute("href"),event.whatsapp_url);assert.doesNotMatch(await card.innerText(),/Grupo 4/);}
      if(kind==="pending")assert.match(await card.innerText(),/Pendente de aprovação/);
@@ -94,7 +111,7 @@ async function publicFlow(browser,name,width,kind,{mute=false,failure=false,bloc
    await sizeCheck(page);await screenshot(page,[name,width,kind].join("-"));
    if(!before){
      const n=await page.evaluate(()=>window.qaNotes);
-     if(mute||blocked)assert.equal(n,0);else if(name==="chromium")assert.ok(n>0,"Expected a result sound after confirmation");
+     if(mute||blocked)assert.equal(n,0);else if(name==="chromium"||name==="edge")assert.equal(n,kind==="confirmed"?3:2,"One motif per submission");
      if(waiting&&mute)await page.keyboard.press("Escape");
      else await card.getByRole("button",{name:"Entendi"}).click();
      const reopen=page.getByRole("button",{name:/Ver comprovante/});await reopen.click();
@@ -160,6 +177,9 @@ async function adminFlow(browser,name){
        await publicFlow(browser,name,320,"confirmed",{blocked:true});
        await publicFlow(browser,name,390,"pending",{failure:409});
        await publicFlow(browser,name,390,"confirmed",{failure:503});
+       await publicFlow(browser,name,375,"confirmed",{failure:201});
+       await publicFlow(browser,name,412,"pending",{tla:true});
+       await publicFlow(browser,name,412,"waiting",{contact:true});
      }
    }finally{await browser.close();}
  }
