@@ -26,7 +26,7 @@ const event={
  description:"Evento de validação visual",status:"open",registration_enabled:true,
  waitlist_enabled:false,event_date:"2026-12-09",timezone:"America/Sao_Paulo",
  host_name:"TLA",host_poppo_id:"70007",registration_fee_coins:null,
- rules:"Respeitar as regras do evento",prizes:"1.º lugar: 2 milhões de moedas",rounds:[
+ rules:"Respeitar as regras do evento",prizes:"1.º lugar: 2 milhões de moedas\nEntrega após a final.",rounds:[
   round(1,"2026-12-09T22:00:00Z",[[0,3],[0,2],[5,5]]),
   round(2,"2026-12-09T22:20:00Z",[[0,0],[0,0],[8,8]]),
   round(3,"2026-12-09T22:40:00Z",[[0,0],[0,1],[7,7]])
@@ -187,6 +187,7 @@ async function testPublic(browser){
    assert.ok(font>=22,"Group schedule should be readable at "+width+"px: "+font);
  }
  assert.equal(await page.locator("#event-prizes details").getAttribute("open"),null);
+ assert.match(await page.locator("#event-prizes summary").innerText(),/2 milhões de moedas/);
  await page.locator("#event-prizes summary").click();
  await page.locator("#event-prizes .detail-content").waitFor({state:"visible"});
  assert.equal(await page.locator(".event-title").evaluate(n=>getComputedStyle(n).textAlign),"left");

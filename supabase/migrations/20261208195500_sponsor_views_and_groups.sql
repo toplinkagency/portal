@@ -281,7 +281,7 @@ BEGIN
                 'registration_id', reg.id,
                 'participant_name', reg.participant_name,
                 'poppo_id', reg.poppo_id,
-                'round_id',reg.round_id,'sponsor_id',reg.sponsor_id,'sponsor_name',m.name,'category', reg.category,
+                'round_id',reg.round_id,'sponsor_mode',(SELECT sponsor_mode FROM public.events WHERE id=reg.event_id),'sponsor_id',reg.sponsor_id,'sponsor_name',m.name,'category', reg.category,
                 'status', reg.status,
                 'round_number', r.round_number,
                 'round_start_time', r.start_time,

@@ -141,16 +141,18 @@
     function group(v){const line=el("fieldset",undefined,"v5a-grid");line.append(el("legend","Grupo"));
       const day=numeric(line,"Dias após a data",v.day??0,0,2),time=field(line,"Hora BRT",input("time",v.time||"19:00"));
       const seats=["tla","sponsor","public"].map(k=>numeric(line,cats[k],v[k]??0,0,8));
-      line.append(button("Remover grupo",()=>line.remove()));groups.append(line);readers.push(()=>line.isConnected?{day:Number(day.value),time:time.value,tla:+seats[0].value,sponsor:+seats[1].value,public:+seats[2].value}:null);}
+      if(config.sponsor_mode==="multiple"){const quantities={};for(const id of v.sponsor_slots||[])quantities[id]=(quantities[id]||0)+1;window.TLASponsorAdmin.quantities(seats[1],config,quantities);}
+      if(config.sponsor_mode==="none")seats[1].closest("label").hidden=true;
+      line.append(button("Remover grupo",()=>line.remove()));groups.append(line);readers.push(()=>line.isConnected?{day:Number(day.value),time:time.value,tla:+seats[0].value,sponsor:+seats[1].value,public:+seats[2].value,...(config.sponsor_mode==="multiple"?{sponsor_slots:window.TLASponsorAdmin.seats(line)}:{})}:null);}
     function relative(v){const line=el("fieldset",undefined,"v5a-grid");line.append(el("legend","Regra relativa"));
-      const k=field(line,"Operação",select(kinds,v.kind||"publish")),c=field(line,"Categoria",select(cats,v.category||"all"));
+      const k=field(line,"Operação",select(kinds,v.kind||"publish")),c=field(line,"Categoria",select({...cats,...Object.fromEntries((config.members||[]).map(m=>[m.id,"Sponsor · "+m.name]))},v.sponsor_id||v.category||"all"));
       const mode=field(line,"Referência",select({day:"Dias da data do evento",minutes:"Minutos do primeiro grupo"},v.mode||"day"));
       const offset=numeric(line,"Desvio (negativo para antes)",v.offset??-1,-525600,525600);const tm=field(line,"Hora BRT",input("time",v.time||"13:00"));
       mode.onchange=()=>{tm.parentElement.hidden=mode.value!=="day";};mode.onchange();
-      line.append(button("Remover regra",()=>line.remove()));rulesBox.append(line);automations.push(()=>line.isConnected?{kind:k.value,category:c.value,mode:mode.value,offset:Number(offset.value),...(mode.value==="day"?{time:tm.value}:{})}:null);}
+      line.append(button("Remover regra",()=>line.remove()));rulesBox.append(line);automations.push(()=>line.isConnected?{kind:k.value,...((config.members||[]).some(m=>m.id===c.value)?{category:"sponsor",sponsor_id:c.value}:{category:c.value}),mode:mode.value,offset:Number(offset.value),...(mode.value==="day"?{time:tm.value}:{})}:null);}
     host.append(groups,button("Adicionar grupo",()=>group({tla:1})),rulesBox,button("Adicionar regra relativa",()=>relative({})));
     for(const g of config.groups||[])group(g);for(const r of config.automations||[])relative(r);
-    return ()=>({base:base.value,description:desc.value,rules:rules.value,prize:prize.value,fee:fee.value?Number(fee.value):null,
+    return ()=>({sponsor_mode:config.sponsor_mode||"single",members:config.members||[],base:base.value,description:desc.value,rules:rules.value,prize:prize.value,fee:fee.value?Number(fee.value):null,
       waiting:waiting.checked,groups:readers.map(f=>f()).filter(Boolean),automations:automations.map(f=>f()).filter(Boolean)});
   }
   async function copyWizard(mode,source={},edit=false){
@@ -182,7 +184,7 @@
         day:day.value,first_time:first.value||null,fields:Object.keys(boxes).filter(k=>boxes[k].checked),settings:config}});
       if(intent!==request||!body.isConnected)return;stage.replaceChildren();stage.append(el("h3",name.value+" · "+day.value));
       message(stage,"Confirme a distribuição estrutural das vagas. As categorias originais recuperáveis do histórico estão incluídas.");
-      for(const [i,g] of d.preview.groups.entries())message(stage,"Grupo "+(i+1)+" · "+stamp(g.starts_at)+" · TLA "+g.tla+" / Sponsor "+g.sponsor+" / Público "+g.public);
+      for(const [i,g] of d.preview.groups.entries())message(stage,"Grupo "+(i+1)+" · "+stamp(g.starts_at)+" · TLA "+g.tla+" / "+(d.config.sponsor_mode==="multiple"?(d.config.members||[]).map(m=>m.name+" "+(g.sponsor_slots||[]).filter(id=>id===m.id).length).join(" / "):"Sponsor "+g.sponsor)+" / Público "+g.public);
       for(const o of d.preview.operations)message(stage,stamp(o.due_at)+" · "+titleOf(o)+(Date.parse(o.due_at)<=Date.now()?" · Horário vencido, rever":" · Por confirmar"));
       message(stage,"Prémios: "+(d.config.prize||"—")+" · Taxa: "+(d.config.fee||0)+" · Lista de espera: "+(d.config.waiting?"Sim":"Não"));
       let assetCopied=false;

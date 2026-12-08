@@ -52,6 +52,8 @@ jobs:
           python3 -m http.server 8766 --bind 127.0.0.1 --directory "$RUNNER_TEMP/tla-before/events" > /tmp/tla-baseline-http.log 2>&1 &
       - name: Public portal, calendar, PWA, layouts and comparative timings
         run: xvfb-run -a node tests/tla-v51-public-browser.cjs
+      - name: Named sponsors and optional waiting-list contact across browsers
+        run: node tests/sponsor-browser.cjs
       - name: Executive dashboard layouts, roles and navigation
         run: node tests/tla-v5-dashboard-browser.cjs
       - name: Pilar 02 automation confirmation in 27 browser configurations

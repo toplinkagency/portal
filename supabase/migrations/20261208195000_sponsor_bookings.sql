@@ -237,7 +237,8 @@ BEGIN
  THEN RAISE EXCEPTION 'Lista de espera indisponivel'; END IF;
  PERFORM tla_sponsors.check_choice(p_event_id,p_declared_category,p_sponsor_id,false);
  IF (p_whatsapp IS NULL) IS DISTINCT FROM (p_contact_consent IS NOT TRUE)
-   OR (p_whatsapp IS NOT NULL AND p_whatsapp !~ '^\+[1-9][0-9]{6,14} actually configured with a slot in this event may join.
+   OR (p_whatsapp IS NOT NULL AND p_whatsapp !~ '^\+[1-9][0-9]{6,14}$') THEN RAISE EXCEPTION 'Consentimento ou número inválido'; END IF;
+ -- Only categories actually configured with a slot in this event may join.
  IF NOT EXISTS (
    SELECT 1 FROM public.event_slots s JOIN public.event_rounds r ON r.id=s.round_id
    WHERE r.event_id=p_event_id AND s.category=p_declared_category AND s.sponsor_id IS NOT DISTINCT FROM p_sponsor_id
@@ -264,38 +265,6 @@ BEGIN
     p_declared_category,coalesce(p_flagged,false),now(),md5(v_rules))
  RETURNING id INTO v_id;
  IF p_whatsapp IS NOT NULL THEN INSERT INTO tla_contact.waitlist_numbers(waitlist_id,e164) VALUES(v_id,p_whatsapp); END IF;
- SELECT count(*) INTO v_count FROM public.event_waitlist
- WHERE event_id=p_event_id AND status='waiting';
- RETURN jsonb_build_object('success',true,'waitlist_id',v_id,'position',v_position,
-  'waiting_count',v_count,'status','waiting','declared_category',p_declared_category);
-END; $function$
-) THEN RAISE EXCEPTION 'Consentimento ou número inválido'; END IF;
- -- Only categories actually configured with a slot in this event may join.
- IF NOT EXISTS (
-   SELECT 1 FROM public.event_slots s JOIN public.event_rounds r ON r.id=s.round_id
-   WHERE r.event_id=p_event_id AND s.category=p_declared_category
-     AND s.position<=r.capacity
- ) THEN
-   RAISE EXCEPTION 'A categoria selecionada não tem vagas configuradas neste evento';
- END IF;
- IF p_preferred_round_id IS NOT NULL AND NOT EXISTS (
-   SELECT 1 FROM public.event_rounds WHERE id=p_preferred_round_id AND event_id=p_event_id
- ) THEN RAISE EXCEPTION 'Grupo de preferencia invalido'; END IF;
- IF EXISTS(SELECT 1 FROM public.registrations WHERE event_id=p_event_id
-   AND lower(btrim(poppo_id))=lower(v_poppo) AND status IN ('pending','confirmed'))
- OR EXISTS(SELECT 1 FROM public.event_waitlist WHERE event_id=p_event_id
-   AND lower(btrim(poppo_id))=lower(v_poppo) AND status='waiting')
- THEN RAISE EXCEPTION 'ID Poppo ja inscrito ou em espera'; END IF;
- UPDATE public.events SET waitlist_sequence=waitlist_sequence+1
- WHERE id=p_event_id RETURNING waitlist_sequence INTO v_position;
- v_rules:=coalesce(nullif(btrim(v_event.rules),''),
-   'Lista de espera não garante vaga. Uma inscrição por ID Poppo.');
- INSERT INTO public.event_waitlist(event_id,participant_name,poppo_id,
-    preferred_round_id,position,declared_category,flagged_for_review,
-    rules_accepted_at,rules_fingerprint)
- VALUES(p_event_id,v_name,v_poppo,p_preferred_round_id,v_position,
-    p_declared_category,coalesce(p_flagged,false),now(),md5(v_rules))
- RETURNING id INTO v_id;
  SELECT count(*) INTO v_count FROM public.event_waitlist
  WHERE event_id=p_event_id AND status='waiting';
  RETURN jsonb_build_object('success',true,'waitlist_id',v_id,'position',v_position,

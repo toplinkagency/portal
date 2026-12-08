@@ -127,7 +127,7 @@
     replace.addEventListener("click",async()=>{
       form.reset();
       try {
-        const config=await window.TLASponsorAdmin.configFor(supabase,eventId||registration.event_id);
+        const config=registration.sponsor_id||registration.sponsor_mode==="multiple"?await window.TLASponsorAdmin.configFor(supabase,eventId||registration.event_id):{mode:registration.sponsor_mode||"single"};
         category.replaceChildren(new Option("TLA","tla"));
         if(config.mode==="single")category.add(new Option("Sponsor","sponsor"));
         if(config.mode==="multiple")for(const m of config.members)category.add(new Option("Sponsor · "+m.name,m.id));
