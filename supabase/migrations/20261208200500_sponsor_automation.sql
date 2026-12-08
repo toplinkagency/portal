@@ -1,4 +1,8 @@
 BEGIN;
+-- Separate scheduled operations for named sponsors while keeping collective targets unique.
+DROP INDEX tla_automation.tla_schedule_unique;
+CREATE UNIQUE INDEX tla_schedule_unique ON tla_automation.operations(event_id,kind,category,sponsor_id)
+ NULLS NOT DISTINCT WHERE state='scheduled';
 CREATE OR REPLACE FUNCTION tla_automation.guard_sponsor_schedule(p_event uuid, p_id uuid, p_kind text, p_cat text, p_due timestamp with time zone,p_sponsor_id uuid)
  RETURNS void
  LANGUAGE plpgsql
