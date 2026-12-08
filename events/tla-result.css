@@ -2,8 +2,6 @@
 .tla-result-dialog{width:min(36rem,calc(100% - 24px));max-height:88vh;max-height:88dvh;overflow:auto;padding:0;border:0;border-radius:16px;background:#141325;color:#f6f2ff}
 .tla-result-dialog::backdrop{background:rgb(8 6 21 / 80%)}
 .tla-result{--accent:#8be7bd;--tint:rgb(93 227 165 / 11%);box-sizing:border-box;max-width:38rem;margin-inline:auto;padding:clamp(16px,3vw,26px);border:1px solid var(--accent);border-radius:16px;background:linear-gradient(132deg,var(--tint),transparent 40%),#161528;color:#f6f2ff;text-align:start;box-shadow:inset 0 0 20px var(--tint),0 4px 20px #08071859;animation:result-in .35s ease-out}
-.tla-result[data-result=pending]{--accent:#f1cb82;--tint:rgb(241 183 75 / 10%)}
-.tla-result[data-result=waiting]{--accent:#c6a9ff;--tint:rgb(176 123 255 / 13%)}
 .tla-result svg,.tla-sound-switch svg{display:block;width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 .tla-result header{display:flex;align-items:center;gap:14px;background:none;border:0;padding:0;position:static}
 .tla-result .result-emblem{display:grid;place-items:center;flex:none;width:48px;height:48px;background:var(--tint);border:1px solid var(--accent);border-radius:12px;color:var(--accent)}

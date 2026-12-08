@@ -119,6 +119,9 @@ async function waitlistTest(browser){
  const filter=page.getByRole("combobox",{name:"Filtrar a lista de espera por patrocinador"});
  await filter.selectOption("partner-one");assert.equal(await page.locator(".v497-wait-entry:visible").count(),1);
  assert.equal(await page.locator(".v497-wait-contact").getAttribute("href"),"https://wa.me/351910000000");
+ const contact=page.getByRole("link",{name:"Contactar Participante 2 pelo WhatsApp"});
+ assert.equal(await contact.innerText(),"");
+ assert.equal(await contact.locator("svg").isVisible(),true);
  await filter.selectOption("");assert.equal(await page.locator(".v497-wait-contact").count(),1);
  const waitHeight=await page.locator(".v497-wait-entry").first()
    .evaluate(n=>n.getBoundingClientRect().height);

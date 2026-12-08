@@ -146,12 +146,39 @@ async function testEngine(engine,name){
    assert.ok(cal.includes("DTSTART:"+tomorrow.replaceAll("-","")+"T130000Z"));
    assert.ok(!cal.includes("DTEND")&&!cal.includes("Poppo")&&!cal.includes("TOKEN"));assert.match(cal,/SUMMARY:Desafio de Música · Grupo 2/);
    await page.setViewportSize({width:390,height:844});await page.evaluate(()=>scrollTo(0,0));
+   const cta=await page.locator("#fixed-registration").boundingBox();
+   assert.ok(cta && Math.abs(cta.x-(390-cta.x-cta.width))<2,"Centered registration action");
    await page.locator("#fixed-registration").click();await page.locator("#registration-name").fill("Nome fictício");
    await page.locator("#v411-registration-close").click();await page.locator("#v411-registration-open").click();
    assert.equal(await page.locator("#registration-name").inputValue(),"Nome fictício");
    await ctx.setOffline(true);await page.locator("#public-network").waitFor();assert.equal(await page.locator("#fixed-registration").isVisible(),false);
    assert.equal(await page.locator("#registration-name").inputValue(),"Nome fictício");
    assert.equal(counters.writes,0);assert.deepEqual(errors,[]);
+   await ctx.setOffline(false);
+   let catalogAttempts=0,unavailable=false;
+   await page.route("**/t-la-public-catalog",route=>{
+     catalogAttempts++;
+     if(unavailable)return route.abort("failed");
+     if(catalogAttempts===1)return route.fulfill({status:503,headers:{"access-control-allow-origin":"*"}});
+     return route.fulfill({headers:{"access-control-allow-origin":"*"},json:{events}});
+   });
+   const openPages=ctx.pages().length;
+   await page.locator("#back-catalog").click();
+   await page.waitForURL(url=>!url.searchParams.has("slug"));
+   await page.waitForFunction(()=>window.TLAPublicCatalog?.events().length===3 && !document.body.classList.contains("public-stale"));
+   assert.equal(ctx.pages().length,openPages);
+   assert.equal(catalogAttempts,2,"A transient 503 is retried once");
+   unavailable=true;
+   await page.reload();await page.locator("#public-network").waitFor();
+   assert.equal(catalogAttempts,4,"Retries stop after two GETs");
+   assert.equal(await page.evaluate(()=>window.TLAPublicCatalog.events().length),3);
+   assert.match(await page.locator("#public-network").innerText(),/últimos eventos/);
+   assert.doesNotMatch(await page.locator("body").innerText(),/Failed to fetch/);
+   assert.equal(await page.locator('[data-filter="open"]').isDisabled(),true);
+   unavailable=false;await page.locator("#catalog-refresh").click();
+   await page.waitForFunction(()=>!document.body.classList.contains("public-stale"));
+   assert.equal(await page.locator('[data-filter="open"]').isDisabled(),false);
+   assert.equal(counters.writes,0);
    if(name==="chromium"){report.before=await measure(browser,baseline,"before");report.after=await measure(browser,origin,"after");}
    if(name==="webkit"){
      const iphone=await browser.newContext({...devices["iPhone 13"],locale:"pt-BR"});
@@ -185,6 +212,7 @@ async function deployment(){
    const u=new URL(req.url,"http://127.0.0.1"),p=u.pathname;
    const json=data=>{res.setHeader("Content-Type","application/json");res.end(JSON.stringify(data));};
    if(p==="/functions/v1/t-la-public-catalog")return json({events});
+    if(p==="/functions/v1/tla-public-event")return json(detail);
    if(p.endsWith("/tla_v493_list_poses"))return json([]);
    if(!p.startsWith(basePath)){res.statusCode=404;return res.end();}
    const name=p.slice(basePath.length)||"index.html";
@@ -292,6 +320,27 @@ async function installedApp(){
    }
    assert.ok(app,"Installed page target missing: "+JSON.stringify({targetId,observed}));
    await app.waitFor(site.initial,true);
+   for(const [client,standalone] of [[tab,false],[app,true]]){
+     await client.call("Page.bringToFront");
+     await client.call("Page.navigate",{url:site.url+"?slug=musica"});
+     let point;
+     for(let i=0;i<60&&!point;i++){
+       const result=await client.call("Runtime.evaluate",{expression:`(()=>{
+         const field=document.querySelector("#registration-name"),link=document.querySelector("#back-catalog");
+         if(!field||!link||document.querySelector("#content").hidden)return null;
+         field.value="Teste";link.scrollIntoView({block:"center"});const r=link.getBoundingClientRect();
+         return {x:r.x+r.width/2,y:r.y+r.height/2};
+       })()`,returnByValue:true});
+       point=result.result.value;
+       if(!point)await new Promise(resolve=>setTimeout(resolve,150));
+     }
+     assert.ok(point,"Internal navigation link available");
+     await client.call("Input.dispatchMouseEvent",{type:"mousePressed",...point,button:"left",clickCount:1});
+     await client.call("Input.dispatchMouseEvent",{type:"mouseReleased",...point,button:"left",clickCount:1});
+     const returned=await client.waitFor(site.initial,standalone);
+     assert.equal(returned.standalone,standalone);
+     assert.equal(new URL(returned.url).searchParams.has("slug"),false);
+   }
    const image=await app.call("Page.captureScreenshot",{format:"png"});
    fs.writeFileSync(path.join(out,"v51-installed.png"),Buffer.from(image.data,"base64"));
    for(const next of ["qa-next-build",site.initial]){

@@ -106,7 +106,12 @@ async function publicFlow(browser,name,width,kind,{mute=false,failure=0,blocked=
      }
      assert.match(await card.innerText(),waiting?/05/:/19:00 BRT/);
      if(waiting){assert.equal(await card.getByRole("link").getAttribute("href"),event.whatsapp_url);assert.doesNotMatch(await card.innerText(),/Grupo 4/);}
-     if(kind==="pending")assert.match(await card.innerText(),/Pendente de aprovação/);
+     assert.equal(await card.evaluate(node=>getComputedStyle(node).borderTopColor),"rgb(139, 231, 189)");
+     if(kind==="pending"){
+       assert.equal(await card.locator("h3").textContent(),"Inscrição registrada com sucesso!");
+       assert.match(await card.innerText(),/reservamos sua vaga para análise do organizador/);
+       assert.doesNotMatch(await card.innerText(),/Aguardando aprovação|Pendente de aprovação|participação no evento está confirmada/);
+     }
    }
    await sizeCheck(page);await screenshot(page,[name,width,kind].join("-"));
    if(!before){

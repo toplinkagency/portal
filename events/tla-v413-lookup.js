@@ -216,7 +216,7 @@ async function submit(event){
  const input=$("v413-lookup-poppo");
  const poppoId=input.value.trim();
  if(!ID_PATTERN.test(poppoId)){
-   clearResult();status("Introduza um Poppo ID válido (1 a 30 dígitos).","error");
+   clearResult();status("Digite um ID Poppo válido (1 a 30 dígitos).","error");
    input.focus();return;
  }
  if(!token || Date.now()-tokenAt>CAPTCHA_MAX_AGE){
