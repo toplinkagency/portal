@@ -196,6 +196,10 @@ class SponsorIntegration(unittest.TestCase):
             return self.rpc("tla_v5_automation_command",self.ev,action,Jsonb(dict(confirmed=True,**data)))
         due=(clock(self.db)+timedelta(minutes=10)).isoformat()
         op=command("create",id=str(uuid4()),kind="close",category="sponsor",sponsor_id=str(self.a),at=due)
+        other=command("create",id=str(uuid4()),kind="close",category="sponsor",sponsor_id=str(self.b),at=due)
+        self.assertNotEqual(op["id"],other["id"])
+        with self.assertRaises(psycopg.Error):
+            command("create",id=str(uuid4()),kind="close",category="sponsor",sponsor_id=str(self.a),at=due)
         with self.assertRaises(psycopg.Error):
             command("create",id=str(uuid4()),kind="close",category="sponsor",at=due)
         self.assertEqual(command("now",id=op["id"],revision=op["revision"])["state"],"done")
