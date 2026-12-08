@@ -1,0 +1,13 @@
+name: Prepare participation migration
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  filename:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.92.1
+      - run: supabase migration new participation_requirement
