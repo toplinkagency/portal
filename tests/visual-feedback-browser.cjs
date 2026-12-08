@@ -106,7 +106,12 @@ async function publicFlow(browser,name,width,kind,{mute=false,failure=0,blocked=
      }
      assert.match(await card.innerText(),waiting?/05/:/19:00 BRT/);
      if(waiting){assert.equal(await card.getByRole("link").getAttribute("href"),event.whatsapp_url);assert.doesNotMatch(await card.innerText(),/Grupo 4/);}
-     if(kind==="pending")assert.match(await card.innerText(),/Pendente de aprovação/);
+     assert.equal(await card.evaluate(node=>getComputedStyle(node).borderTopColor),"rgb(139, 231, 189)");
+     if(kind==="pending"){
+       assert.equal(await card.locator("h3").textContent(),"Inscrição registrada com sucesso!");
+       assert.match(await card.innerText(),/reservamos sua vaga para análise do organizador/);
+       assert.doesNotMatch(await card.innerText(),/Aguardando aprovação|Pendente de aprovação|participação no evento está confirmada/);
+     }
    }
    await sizeCheck(page);await screenshot(page,[name,width,kind].join("-"));
    if(!before){
@@ -151,6 +156,19 @@ async function adminFlow(browser,name){
    await next.click({timeout:3000});
    assert.equal(await page.evaluate(()=>window.qaCalls[0].p_sponsor_id),"s2");
    await page.locator(".quick-sponsors>summary").waitFor();
+   await page.evaluate(()=>{
+     const root=document.createElement("section");root.className="sponsor-admin-section";root.id="qa-sponsors";
+     document.querySelector("#admin-panel").append(root);
+     window.qaEditor=window.TLASponsorAdmin.createEditor(root);
+   });
+   assert.equal(await page.getByRole("radio",{name:"Patrocinador único"}).isChecked(),true);
+   await page.getByRole("radio",{name:"Sem patrocinadores"}).check();
+   assert.equal(await page.evaluate(()=>window.qaEditor.read().p_mode),"none");
+   await page.getByRole("radio",{name:"Múltiplos patrocinadores"}).check();
+   const names=page.locator("#qa-sponsors input:not([type=radio])");
+   await names.nth(0).fill("STARK");await names.nth(1).fill("777");
+   assert.deepEqual(await page.evaluate(()=>window.qaEditor.read().p_members.map(m=>m.name)),["STARK","777"]);
+   await page.locator("#qa-sponsors").evaluate(n=>n.remove());
  }
  for(const width of (before?[390,1440]:[320,360,375,390,412,430,768,1024,1280,1440,1920,2560,3840])){
    await page.setViewportSize({width,height:width<600?840:920});await sizeCheck(page);

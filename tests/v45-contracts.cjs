@@ -19,7 +19,7 @@ assert.match(editor,/Super Administrador/);
 assert.match(editor,/Identificador URL:/);
 assert.match(accounts,/className = "v45-admin-folded"/);
 assert.match(accounts,/const caption = document\.createElement\("summary"\)/);
-assert.match(admin,/Liberar vagas TLA\/Sponsor para Público/);
+assert.match(admin,/Libertar vagas TLA\/Sponsor para Público/);
 assert.match(admin,/tla_v45_release_group_summary/);
 assert.match(admin,/tla_v45_release_group/);
 assert.doesNotMatch(admin,/tla_admin_free_reserved_slots/);

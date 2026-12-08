@@ -5,14 +5,27 @@
   const wrap=(text,input)=>{const l=el("label",text);l.append(input);return l;};
   const empty=()=>({mode:"single",members:[],slots:[],registrations:[],waiting:[]});
   function createEditor(root,config=empty()) {
-    const mode=el("select");
-    for(const [k,v] of [["none","Sem patrocinadores"],["single","Patrocinador único"],["multiple","Múltiplos patrocinadores"]])mode.add(new Option(v,k));
-    mode.value=config.mode;
+    let mode=config.mode;
+    const modes=el("fieldset");
+    modes.className="sponsor-mode";
+    modes.append(el("legend","Modalidade"));
+    const group="sponsor-mode-"+crypto.randomUUID();
+    for(const [value,title] of [["none","Sem patrocinadores"],["single","Patrocinador único"],["multiple","Múltiplos patrocinadores"]]){
+      const radio=el("input");
+      radio.type="radio";radio.name=group;radio.value=value;radio.checked=value===mode;
+      const label=el("label");
+      label.append(radio,document.createTextNode(title));modes.append(label);
+      radio.onchange=()=>{
+        mode=value;
+        if(mode==="multiple"&&!members.length)members.push(...[1,2].map(()=>({id:crypto.randomUUID(),name:""})));
+        render();
+      };
+    }
     const rows=el("div"),mapping=el("div"), members=config.members.map(m=>({...m}));
     const choices={slots:{},registrations:{},waiting:{}};
     function drawMapping() {
       mapping.replaceChildren();
-      if(mode.value!=="multiple")return;
+      if(mode!=="multiple")return;
       for(const type of ["slots","registrations","waiting"]){
         const records=config[type]||[];
         if(!records.length)continue;
@@ -32,7 +45,7 @@
     }
     function render() {
       rows.replaceChildren();
-      if(mode.value==="multiple"){
+      if(mode==="multiple"){
         for(const [i,m] of members.entries()){
           const line=el("div");line.className="sponsor-admin-line";
           const name=el("input");name.required=true;name.value=m.name;
@@ -46,16 +59,15 @@
       }
       drawMapping();
     }
-    mode.onchange=()=>{if(mode.value==="multiple"&&!members.length)members.push(...[1,2].map(()=>({id:crypto.randomUUID(),name:""})));render();};
-    root.replaceChildren(wrap("Modalidade",mode),rows,mapping);render();
+    root.replaceChildren(modes,rows,mapping);render();
     return {read(){
-      const selected=mode.value==="multiple"?members.map(m=>({id:m.id,name:m.name.trim().replace(/\s+/gu," ")})):[];
-      if(mode.value==="multiple"&&(selected.length<2||selected.some(m=>!m.name)||new Set(selected.map(m=>m.name.toLocaleLowerCase())).size!==selected.length))throw Error("Indique pelo menos dois nomes diferentes.");
-      if(mode.value==="multiple")for(const type of Object.keys(choices))for(const item of config[type]||[]){
+      const selected=mode==="multiple"?members.map(m=>({id:m.id,name:m.name.trim().replace(/\s+/gu," ")})):[];
+      if(mode==="multiple"&&(selected.length<2||selected.some(m=>!m.name)||new Set(selected.map(m=>m.name.toLocaleLowerCase())).size!==selected.length))throw Error("Indique pelo menos dois nomes diferentes.");
+      if(mode==="multiple")for(const type of Object.keys(choices))for(const item of config[type]||[]){
         const id=choices[type][item.id]||item.sponsor_id;
         if(!selected.some(m=>m.id===id))throw Error("Atribua um patrocinador a cada vaga, inscrição e entrada na fila.");
       }
-      return {p_mode:mode.value,p_members:selected,p_assignments:choices};
+      return {p_mode:mode,p_members:selected,p_assignments:choices};
     }};
   }
   async function configFor(client,id) {

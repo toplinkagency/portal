@@ -36,13 +36,12 @@ $("mobile-lookup").addEventListener("click",()=>{
   if(!events.length){body.append(el("p","Nenhum evento disponível para consulta."));return;}
   for(const event of events){const a=el("a",event.name,"dialog-choice");a.href=publicUrl(event.slug)+"#minha-inscricao";a.append(icon("right"));body.append(a);}
 });
-function hasDraft(){return [...document.querySelectorAll("#content form input:not([type=hidden])")].some(input=>
-  ["text","search","tel","number"].includes(input.type)&&input.value.trim()||input.type==="checkbox"&&input.checked);}
 for(const anchor of [$("mobile-home"),$("mobile-agenda"),$("back-catalog")]){
-  anchor.addEventListener("click",()=>{
-    if(slug&&hasDraft()){anchor.target="_blank";anchor.rel="noopener";feedback("O formulário ficou aberto nesta aba.");}
-    else anchor.removeAttribute("target");
-  },true);
+  anchor.addEventListener("click",event=>{
+    if(!slug || event.defaultPrevented || event.button!==0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)return;
+    event.preventDefault();
+    window.location.assign(anchor.href);
+  });
 }
 function protectUpdates(){
   if(!slug)return false;
@@ -63,16 +62,18 @@ function syncDock(){
   $("fixed-registration").hidden=!slug||!active||!available||!fresh||keyboard||overlay||panelVisible||review||$("v411-registration-open").disabled;
   $("back-to-top").hidden=scrollY<Math.max(500,innerHeight*.85)||overlay||keyboard;
 }
-function network(ok){
+function network(ok,reason){
   fresh=Boolean(ok&&navigator.onLine);document.body.classList.toggle("public-stale",!fresh);
   if(!fresh)$("catalog-skeleton").hidden=true;
   const msg=$("public-network");msg.hidden=fresh;
-  msg.textContent=fresh?"":"Não foi possível atualizar as vagas. Verifique a conexão com a internet e tente novamente.";
+  msg.textContent=fresh?"":reason || (slug
+    ? "As vagas estão indisponíveis no momento. Toque em Atualizar vagas para tentar novamente."
+    : "Não foi possível carregar os eventos agora. Toque em Atualizar eventos para tentar novamente.");
   const filter=$("event-filters").querySelector('[data-filter="open"]');if(filter){if(!fresh&&filter.getAttribute("aria-pressed")==="true")$("event-filters").querySelector('[data-filter="all"]').click();filter.disabled=!fresh;}
   syncDock();
 }
 window.addEventListener("offline",()=>network(false));
-window.addEventListener("online",()=>{if(slug){if(active)void refreshLiveAvailability({reconnect:true});else void loadEvent();}else void loadCatalog();});
+window.addEventListener("online",()=>{if(slug)void loadEvent();else void loadCatalog();});
 document.addEventListener("submit",e=>{if(!fresh&&e.target.closest("#content")){e.preventDefault();e.stopImmediatePropagation();network(false);}},true);
 $("confirmation-submit").addEventListener("click",e=>{if(!fresh){e.preventDefault();e.stopImmediatePropagation();network(false);}},true);
 for(const [id,glyph] of [["mobile-home","home"],["mobile-agenda","calendar-days"],["mobile-lookup","ticket"],["install-app","download"],["event-ics","calendar-days"],["share-event","share"],["back-catalog","left"],["refresh","refresh-cw"],["fixed-registration","ticket"],["back-to-top","up"]]){

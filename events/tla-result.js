@@ -2,8 +2,8 @@
   "use strict";
   const states = {
     confirmed: { icon: "check", title: "Inscrição confirmada!", detail: "Sua participação no evento está confirmada.", note: "Guarde esta confirmação. Você não poderá alterar ou cancelar sua inscrição." },
-    pending: { icon: "clock", title: "Inscrição enviada!", detail: "Aguardando aprovação do organizador.", note: "Sua vaga está reservada provisoriamente até a decisão do organizador." },
-    waiting: { icon: "queue", title: "Você está na lista de espera!", detail: "Sua solicitação foi registrada com sucesso.", note: "Acompanhe o grupo oficial de WhatsApp do evento para atualizações da lista de espera e liberação de vagas." }
+    pending: { icon: "check", title: "Inscrição registrada com sucesso!", detail: "Recebemos sua inscrição e reservamos sua vaga para análise do organizador.", note: "Guarde este comprovante. Você pode acompanhar sua inscrição pelo ID Poppo." },
+    waiting: { icon: "check", title: "Você está na lista de espera!", detail: "Sua entrada na fila está confirmada.", note: "Acompanhe o grupo oficial de WhatsApp do evento para receber atualizações sobre a lista de espera e a liberação de novas vagas." }
   };
   const paths = {
     check: "M22 11a10 10 0 1 1-6-8M7 11l4 4L22 4",
@@ -119,7 +119,7 @@
     const list = node("dl");
     const rows = [["user","Nome no Poppo Live",data.name],["id","Poppo ID",data.poppoId],["layers","Grupo",data.group],
       ["clock","Horário BRT",data.schedule],["clock","Na sua região",data.local],
-      ["info","Situação",kind === "pending" ? "Pendente de aprovação" : null],["medal","Posição",kind === "waiting" ? null : data.position],["tag","Categoria",data.category],
+      ["medal","Posição",kind === "waiting" ? null : data.position],["tag","Categoria",data.category],
       ["chat","Contato",data.contact ? "WhatsApp informado" : null]];
     for (const [symbol,label,value] of rows) {
       if (value == null || value === "") continue;

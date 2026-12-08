@@ -23,7 +23,7 @@ const fixture='<!doctype html><html lang="pt-PT"><head>'+
  'button,input,select{font:inherit}</style></head>'+
  '<body class="admin-page"><main id="admin-panel">'+
  '<article class="event-card"><details class="v45-release-section" open>'+
- '<summary>Liberar vagas TLA/Sponsor para Público</summary>'+
+ '<summary>Libertar vagas TLA/Sponsor para Público</summary>'+
  '<div class="v45-release-groups"><p class="muted">54 vagas TLA/Sponsor livres. '+ 
  'Só as posições desocupadas serão convertidas; as inscrições mantêm-se.</p>'+
  '<button class="v481-release-all v45-gold">Liberar todas (54)</button>'+
