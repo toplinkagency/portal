@@ -1846,7 +1846,7 @@ confirmButton.style.cursor = currentEvent?.registration_enabled ? "pointer" : "n
 
     const finalButton = $("confirmation-submit");
 
-    finalButton.before(TLAResult.soundSwitch());
+    finalButton.parentElement.before(TLAResult.soundSwitch());
     finalButton.addEventListener("click", async () => {
       if (finalButton.disabled) return;
       if (!currentEvent?.id) {

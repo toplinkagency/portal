@@ -48,4 +48,3 @@ Cada par mostra a versão 5.3.0 à esquerda e a 5.4.0 à direita. As capturas us
 ## Recuperação
 
 Reverter o commit da versão 5.4.0 em Git, executar os workflows da revisão de reversão e publicá-la pelo fluxo habitual do Pages. O build recompõe as páginas, o manifesto de versão e os recursos identificados pelo conteúdo, incluindo o fundo anterior. Confirmar no catálogo, no Admin e numa aplicação instalada que o identificador do build foi atualizado. As inscrições, a posição da fila, os contactos e os estados de pagamento permanecem na base de dados durante a reversão.
-

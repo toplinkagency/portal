@@ -24,4 +24,3 @@ button.tla-sound-switch,button.result-reopen{display:inline-flex;align-items:cen
 @keyframes result-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.tla-result{animation:none}}
 @media(max-width:360px){.tla-result{padding:12px}.tla-result dl{padding-inline:8px}.tla-result dt{gap:4px}.tla-result header{gap:8px}}
-

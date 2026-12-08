@@ -20,13 +20,13 @@
     sliders:"M3 6h18M3 18h18M8 3v6m8 6v6",x:"m5 5 14 14m0-14L5 19"
   };
   const rules=[
-    [/eliminar|excluir evento/,"trash","danger"],[/fechar evento|encerrar evento/,"stop","danger"],
+    [/eliminar|excluir evento/,"trash","danger"],[/fechar evento|encerrar evento/,"stop","danger"],[/^bloquear|^suspender/,"lock","danger"],
     [/rejeitar|remover participante|remover da lista/,"remove","danger"],[/pausar/,"pause","warning"],[/retomar|reabrir evento/,"play","primary"],
     [/desativar lista/,"listMinus"],[/ativar lista/,"listPlus","primary"],
     [/desativar inscrições|fechar inscrições gerais/,"remove"],[/ativar inscrições|abrir inscrições gerais/,"add","primary"],
     [/^fechar/,"lock"],[/^abrir/,"unlock"],[/participante.*adicionar|adicionar participante/,"add","primary"],
     [/substituir/,"repeat"],[/transferir|libertar|converter/,"transfer","warning"],[/arquivar/,"archive","warning"],
-    [/guardar|salvar/,"save","primary"],[/confirmar|aprovar|atribuir vaga/,"check","primary"],
+    [/guardar|salvar/,"save","primary"],[/confirmar|aprovar|atribuir vaga|iniciar sessão|^entrar$|publicar evento/,"check","primary"],
     [/editar|alterar nome/,"pencil"],[/copiar|whatsapp/,"copy"],[/csv|exportar|descarregar/,"download"],
     [/ver participantes|participantes/,"users"],[/gerir rondas|gerir grupos/,"layers"],
     [/página pública/,"external"],[/recolher|ocultar/,"up","neutral"],[/expandir|gerir evento/,"down"],
@@ -41,7 +41,12 @@
     if(cleaned.get(control)===quick+"|"+label+"|"+text)return;
     const canonical=label.toLocaleLowerCase("pt").replace(/^[^\p{L}\p{N}]+/u,"");
     const rule=rules.find(([re])=>re.test(canonical));
-    if(!rule){delete control.dataset.control;delete control.dataset.actionGlyph;control.style.removeProperty("--action-glyph");return;}
+    if(!rule){
+      delete control.dataset.control;delete control.dataset.actionGlyph;
+      control.style.removeProperty("--action-glyph");control.dataset.standardControl="";
+      cleaned.set(control,quick+"|"+label+"|"+text);return;
+    }
+    delete control.dataset.standardControl;
     // Existing inline SVG and icon-only controls retain their original accessible names.
     const [,glyph,tone="secondary"]=rule;
     control.dataset.control=tone;

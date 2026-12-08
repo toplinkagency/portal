@@ -68,6 +68,7 @@ async function publicFlow(browser,name,width,kind,{mute=false,failure=false,bloc
    await page.locator("#registration-submit").click();
  }
  const scope=page.locator(waiting?"#v47-waitlist-form":"#registration-confirmation");
+ await sizeCheck(page);
  if(mute)await scope.getByRole("button",{name:"Desativar efeitos sonoros"}).click();
  const submit=page.locator(waiting?"#v47-waitlist-submit":"#confirmation-submit");
  await Promise.all([page.waitForRequest(r=>r.method()==="POST"&&r.url().endsWith("/super-task")),submit.click()]);
@@ -160,4 +161,3 @@ async function adminFlow(browser,name){
  }
  console.log("Admin controls, responsive backgrounds, registration and waiting-list feedback passed.");
 })().catch(err=>{console.error(err);process.exitCode=1;});
-
