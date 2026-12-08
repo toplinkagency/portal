@@ -289,6 +289,14 @@ async function installedApp(){
    const image=await app.call("Page.captureScreenshot",{format:"png"});
    fs.writeFileSync(path.join(out,"v51-installed.png"),Buffer.from(image.data,"base64"));
    for(const next of ["qa-next-build",site.initial]){
+     // Navigation starts its own version check. Let it finish against the
+     // current deployment before publishing the next simulated revision.
+     const current=await app.state();
+     const checked=await app.call("Runtime.evaluate",{
+       expression:"window.TLA_APP_UPDATES.check().then(manifest => manifest?.buildId)",
+       awaitPromise:true,returnByValue:true
+     });
+     assert.equal(checked.result.value,current.build);
      site.publish(next);
      await app.call("Runtime.evaluate",{expression:"void window.TLA_APP_UPDATES.check()"});
      const state=await app.waitFor(next,true);assert.equal(new URL(state.url).searchParams.get("tla_build"),next);
