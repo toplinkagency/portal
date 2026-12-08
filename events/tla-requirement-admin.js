@@ -85,20 +85,22 @@
   function mount(card,event,client){
     const box=shell(card);const eid=event.event_id;
     box.badge.textContent="A consultar…";
-    const initial=client.rpc("tla_requirement_settings",{p_event_id:eid}).then(result=>{
+    let initial;
+    function summary(){return initial??=client.rpc("tla_requirement_settings",{p_event_id:eid}).then(result=>{
       if(!result.error){
         const c=result.data, scope=c.audience||[], options=c.options||[];
         const full=options.length && options.filter(o=>["public","sponsor","tla"].includes(o.key)).every(o=>scope.includes(o.key));
         box.badge.textContent=!c.enabled?"Desativado":"Ativado · "+(scope.length===1?(options.find(o=>o.key===scope[0])?.label || ({tla:"TLA",public:"Público",sponsor:"Sponsor"})[scope[0]] || "1 patrocinador"):full?"Todas as categorias":scope.length+" categorias");
       }else box.badge.textContent="Estado indisponível";
       return result;
-    }).catch(error=>{box.badge.textContent="Estado indisponível";return {error};});
+    }).catch(error=>{box.badge.textContent="Estado indisponível";return {error};});}
+    card.querySelector(".v481-event-toggle")?.addEventListener("click",summary,{once:true});
     let first=true;
     let busy=false,loaded=false;
     async function load(){
       if(busy)return;busy=true;box.area.textContent="A carregar…";
       try{
-        const {data,error}=await (first?initial:client.rpc("tla_requirement_settings",{p_event_id:eid}));first=false;
+        const {data,error}=await (first?summary():client.rpc("tla_requirement_settings",{p_event_id:eid}));first=false;
         if(error)throw error;
         const opts=data.options.length?data.options:planned(await window.TLASponsorAdmin.configFor(client,eid));
         const ui=editor(box,data,()=>opts);

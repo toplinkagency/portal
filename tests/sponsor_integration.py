@@ -102,6 +102,27 @@ class SponsorIntegration(unittest.TestCase):
         self.rpc("tla_save_requirement",self.ev,v2["id"],False,"Nova versão",[str(self.a)])
         self.assertEqual(self.rpc("tla_admin_list_registrations",self.ev)[0]["requirement"],ops)
 
+    def test_requirement_competing_for_one_slot(self):
+        self.configure()
+        self.slot(1,self.a)
+        v=self.rpc("tla_save_requirement",self.ev,None,True,"Condição atual",["sponsor"])["id"]
+        start=Barrier(2)
+        def enter(poppo):
+            with connect() as db:
+                args={"p_name":"Pessoa QA","p_event_id":str(self.ev),"p_round_id":str(self.group),
+                      "p_sponsor_id":str(self.a),"p_category":"sponsor","p_poppo_id":poppo,
+                      "p_flagged":False,"p_rules_accepted":True}
+                start.wait(timeout=4)
+                try:
+                    db.execute("SELECT tla_submit_requirement(%s,%s,true)",(Jsonb(args),v))
+                    return True
+                except psycopg.Error as error:
+                    self.assertIn("Sem vagas",str(error))
+                    return False
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            self.assertEqual(sorted(pool.map(enter,["63211","63212"])),[False,True])
+        self.assertEqual(self.db.execute("SELECT count(*) FROM tla_requirement.declarations WHERE event_id=%s",(self.ev,)).fetchone()[0],1)
+
     def test_requirement_queue_and_admin(self):
         self.configure()
         self.slot(1,self.a)

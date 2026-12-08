@@ -4,6 +4,15 @@
   color:#faf6ff; background:linear-gradient(140deg,#271b37,#111828); border:1px solid #bca171;
   border-radius:1rem; box-shadow:0 12px 50px #100c21ab; color-scheme:dark; overflow-wrap:anywhere;
 }
+.req-dialog.req-direct>div:first-child {background:transparent!important;border:0!important;padding:0!important}
+.req-direct>div>h3 {font-size:1.05rem}
+.req-direct>div>div:has(#confirm-name) {gap:.22rem!important;margin:.5rem 0!important}
+.req-direct>div>div:has(#confirm-name) p {margin:.12rem 0}
+.req-direct>div>p {margin:.45rem 0}
+.req-direct .req-content {padding-block:.65rem}
+.req-direct .req-content h2 {margin-top:0}
+.req-direct>div>div:has(#confirmation-back){position:sticky;bottom:-1px;background:#1a1829;padding-top:.45rem}
+.req-direct #confirmation-back {color:#eee4ff;background:#2c223e}
 .req-dialog::backdrop {background:#0b0815cb}
 .req-dialog[open] {animation:req-enter .15s ease-out}
 @keyframes req-enter {from{opacity:0;transform:translateY(.25rem)}to{opacity:1;transform:none}}

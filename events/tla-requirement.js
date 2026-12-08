@@ -125,6 +125,7 @@
     const security = document.getElementById("tla-security-confirmation");
     const {section,heading,checkbox} = content(cfg,() => window.TLA_TURNSTILE?.sync?.(),notice);
     const dialog = dialogFor(heading);
+    dialog.classList.add("req-direct");
     direct = {cfg,checkbox,dialog,panel,card,original:button.textContent,button,block:section};
     button.textContent = action;
     button.disabled = true;

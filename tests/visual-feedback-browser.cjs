@@ -22,7 +22,7 @@ async function sizeCheck(page){
 async function screenshot(page,name){
  await page.screenshot({path:path.join(out,"v54-"+(before?"before":"after")+"-"+name+".png"),animations:"disabled"});
 }
-async function publicFlow(browser,name,width,kind,{mute=false,failure=0,blocked=false,tla=false,contact=false}={}){
+async function publicFlow(browser,name,width,kind,{mute=false,failure=0,blocked=false,tla=false,contact=false,requirement=false,stale=false,exempt=false}={}){
  const page=await browser.newPage({viewport:{width,height:width<600?840:900},reducedMotion:"reduce",locale:"pt-BR",timezoneId:"Europe/Lisbon"});
  try{
  let posts=0,reply; const responseGate=new Promise(resolve=>{reply=resolve;});
@@ -33,11 +33,19 @@ async function publicFlow(browser,name,width,kind,{mute=false,failure=0,blocked=
    if(route.request().method()==="OPTIONS")return route.fulfill({headers,status:204});
    if(u.includes("/tla-public-event")){
      const snapshot={...event,host_name:posts?"Host QA atualizado":event.host_name};
+     if(requirement||exempt)snapshot.participation_requirement={id:"80000000-0000-4000-8000-000000000057",audience:["sponsor"],body:"**Requisito do evento**\n\n• Nível de riqueza 10 ou superior.\n• Ou nível de transmissão 6 ou superior."};
      if(tla)snapshot.rounds=rounds.map(r=>({...r,capacity:4,categories:[...r.categories,{category:"tla",available:1,total:1,registration_open:true}]}));
      return route.fulfill({headers,json:snapshot});
    }
    if(u.includes("/super-task")){
-     posts++; await responseGate;
+     posts++;
+     if(requirement){
+       const body=route.request().postDataJSON();
+       assert.equal(body.requirement_version,stale&&posts>1?"80000000-0000-4000-8000-000000000058":"80000000-0000-4000-8000-000000000057");
+       assert.equal(body.requirement_confirmed,true);
+     }
+     if(stale && posts===1)return route.fulfill({headers,status:409,json:{code:"REQUIREMENT_CHANGED",error:"Requisito atualizado",requirement:{id:"80000000-0000-4000-8000-000000000058",audience:["sponsor"],body:"Nova condição de participação."}}});
+     await responseGate;
      const result={success:true,status:kind,position:failure===201?null:5,waiting_count:5};
      return route.fulfill({headers,status:failure||201,json:failure>=400?{success:false,error:"Poppo ID"}:result});
    }
@@ -79,13 +87,40 @@ async function publicFlow(browser,name,width,kind,{mute=false,failure=0,blocked=
  const scope=page.locator(waiting?"#v47-waitlist-form":"#registration-confirmation");
  await sizeCheck(page);
  if(mute)await scope.getByRole("button",{name:"Desativar efeitos sonoros"}).click();
- const submit=page.locator(waiting?"#v47-waitlist-submit":"#confirmation-submit");
+ let submit=page.locator(waiting?"#v47-waitlist-submit":"#confirmation-submit");
+ if(requirement){
+   if(waiting)await submit.click();
+   const dialog=page.getByRole("dialog",{name:"Requisito mínimo para participar"});
+   await dialog.waitFor();
+   const yes=dialog.getByRole("button",{name:"Entendi e confirmo"}),check=dialog.getByRole("checkbox");
+   assert.equal(await yes.isDisabled(),true);
+   assert.equal(await check.isChecked(),false);
+   await check.check();await check.uncheck();assert.equal(await yes.isDisabled(),true);
+   await page.keyboard.press("Escape");assert.equal(posts,0);
+   assert.equal(await page.locator(waiting?"#v47-waitlist-name":"#registration-name").inputValue(),"Participante QA");
+   await page.locator(waiting?"#v47-waitlist-submit":"#registration-submit").click();
+   await dialog.waitFor();
+   assert.equal(await check.isChecked(),false);await check.check();
+   await sizeCheck(page);assert.equal(await page.evaluate(()=>window.qaNotes),0);
+   await page.screenshot({path:path.join(out,"v55-"+name+"-"+width+"-"+kind+".png"),animations:"disabled"});
+   submit=yes;
+ }
+ if(exempt)assert.equal(await page.locator(".req-dialog[open]").count(),0);
+ if(stale){
+   await Promise.all([page.waitForRequest(r=>r.method()==="POST"&&r.url().endsWith("/super-task")),submit.click()]);
+   const dialog=page.getByRole("dialog",{name:"Requisito mínimo para participar"});
+   await dialog.getByText("Nova condição de participação.").waitFor();
+   assert.equal(await dialog.getByRole("checkbox").isChecked(),false);
+   assert.equal(await dialog.getByRole("button",{name:"Entendi e confirmo"}).isDisabled(),true);
+   assert.equal(posts,1);
+   await dialog.getByRole("checkbox").check();
+ }
  await Promise.all([page.waitForRequest(r=>r.method()==="POST"&&r.url().endsWith("/super-task")),submit.click()]);
- if(!before){
+ if(!before && !(requirement&&waiting)){
    assert.equal(await submit.isDisabled(),true);
    await submit.evaluate(n=>n.click());
  }
- assert.equal(await page.evaluate(()=>window.qaNotes),0);
+ if(!stale)assert.equal(await page.evaluate(()=>window.qaNotes),0);
  reply();
  if(failure){
    const feedback=page.locator("#registration-feedback:not([hidden])");await feedback.waitFor();
@@ -116,12 +151,12 @@ async function publicFlow(browser,name,width,kind,{mute=false,failure=0,blocked=
    await sizeCheck(page);await screenshot(page,[name,width,kind].join("-"));
    if(!before){
      const n=await page.evaluate(()=>window.qaNotes);
-     if(mute||blocked)assert.equal(n,0);else if(name==="chromium"||name==="edge")assert.equal(n,kind==="confirmed"?3:2,"One motif per submission");
+     if(mute||blocked)assert.equal(n,0);else if(!stale && (name==="chromium"||name==="edge"))assert.equal(n,kind==="confirmed"?3:2,"One motif per submission");
      if(waiting&&mute)await page.keyboard.press("Escape");
      else await card.getByRole("button",{name:"Entendi"}).click();
      const reopen=page.getByRole("button",{name:/Ver comprovante/});await reopen.click();
      assert.equal(await page.evaluate(()=>window.qaNotes),n);
-     assert.equal(posts,1);
+     assert.equal(posts,stale?2:1);
      if(mute){await page.reload();assert.equal(await page.evaluate(()=>localStorage.getItem("tla.events.sfx")),"off");}
    }
  }
@@ -182,6 +217,42 @@ async function adminFlow(browser,name){
  }
  }finally{await page.close();}
 }
+async function adminRequirement(browser,engine){
+ const page=await browser.newPage({viewport:{width:390,height:844},locale:"pt-PT"});
+ try{
+   const html=await fs.readFile(path.join(root,"admin.html"),"utf8");
+   const styles=(html.match(/<style[^>]*>[\s\S]*?<\/style>|<link[^>]*rel="stylesheet"[^>]*>/g)||[]).join("");
+   await page.route("https://portal.test/**",assets);
+   await page.route("https://portal.test/editor",r=>r.fulfill({contentType:"text/html; charset=utf-8",body:'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+styles+'<body class="admin-page"><main id="qa"></main></body>'}));
+   await page.goto("https://portal.test/editor");
+   for(const s of ["tla-requirement.js","tla-requirement-admin.js"])await page.addScriptTag({url:"https://portal.test/"+s});
+   await page.evaluate(()=>{window.editor=window.TLARequirementAdmin.create(document.getElementById("qa"),()=>({mode:"multiple",members:[{id:"stark",name:"STARK"},{id:"777",name:"777"}]}));});
+   const box=page.locator(".req-editor");
+   assert.equal(await box.evaluate(n=>n.open),false);
+   await box.locator("summary").click();
+   await page.getByLabel("Ativar requisito mínimo de participação").check();
+   assert.equal(await page.getByLabel("TLA",{exact:true}).isChecked(),true);
+   assert.match(await page.getByLabel("Texto do requisito").inputValue(),/Opção A/);
+   await page.getByLabel("TLA",{exact:true}).uncheck();
+   assert.match(await page.evaluate(()=>{try{window.editor.read();return "";}catch(e){return e.message;}}),/categoria/);
+   await page.getByLabel("STARK").check();await page.getByLabel("Público",{exact:true}).check();
+   assert.deepEqual(await page.evaluate(()=>window.editor.read().audience),["stark","public"]);
+   await page.getByLabel("Sponsor · Todos os patrocinadores").check();
+   assert.equal(await page.getByLabel("STARK").isDisabled(),true);
+   await page.getByLabel("Texto do requisito").fill("**Condição do evento**\n\n1. Leia as regras.\n2. Confirme sua participação.");
+   await page.getByLabel("Ativar requisito mínimo de participação").uncheck();await page.getByLabel("Ativar requisito mínimo de participação").check();
+   assert.match(await page.getByLabel("Texto do requisito").inputValue(),/Condição/);
+   for(const width of [320,390,768,1440,1920]){
+     await page.setViewportSize({width,height:width===768?380:900});await sizeCheck(page);
+     if([390,1440].includes(width))await page.screenshot({path:path.join(out,"v55-"+engine+"-"+width+"-admin.png")});
+     await page.getByRole("button",{name:"Pré-visualizar requisito"}).click();
+     const dialog=page.getByRole("dialog",{name:"Requisito mínimo para participar"});
+     await dialog.waitFor();assert.equal(await dialog.locator("li").count(),2);
+     await sizeCheck(page);await page.keyboard.press("Escape");
+     assert.equal(await page.getByRole("button",{name:"Pré-visualizar requisito"}).evaluate(n=>n===document.activeElement),true);
+   }
+ }finally{await page.close();}
+}
 (async()=>{
  await fs.mkdir(out,{recursive:true});
  const engines=process.env.TLA_TEST_CHROME?[[process.env.TLA_CHROME_CHANNEL==="msedge"?"edge":"chromium",chromium]]:[["chromium",chromium],["firefox",firefox],["webkit",webkit]];
@@ -189,6 +260,13 @@ async function adminFlow(browser,name){
    const browser=await engine.launch(process.env.TLA_TEST_CHROME?{channel:process.env.TLA_CHROME_CHANNEL||"chrome"}:{});
    try{
      await adminFlow(browser,name);
+     if(!before){
+       await publicFlow(browser,name,390,"waiting",{requirement:true,contact:true});
+       await publicFlow(browser,name,1440,"pending",{requirement:true});
+       await publicFlow(browser,name,390,"pending",{requirement:true,stale:true});
+       await publicFlow(browser,name,390,"confirmed",{exempt:true});
+       await adminRequirement(browser,name);
+     }
      for(const width of [390,1440])for(const kind of ["confirmed","pending","waiting"])await publicFlow(browser,name,width,kind);
      if(!before){
        await publicFlow(browser,name,320,"waiting",{mute:true});

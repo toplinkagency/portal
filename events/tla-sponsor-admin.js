@@ -91,7 +91,7 @@
         const area=el("div"),editor=createEditor(area,cfg);
         const save=action("Guardar configuração",async()=>{
           try{const changes=editor.read();save.disabled=true;
-            const {error}=await client.rpc("tla_set_sponsor_config",{p_event_id:event.event_id,...changes});if(error)throw error;
+            const {error}=await (window.TLARequirementAdmin?.rpc || ((c,n,a)=>c.rpc(n,a)))(client,"tla_set_sponsor_config",{p_event_id:event.event_id,...changes});if(error)throw error;
             await render();status.textContent="Configuração guardada.";refresh();
           }catch(e){status.textContent=e.message;}finally{save.disabled=false;}
         });

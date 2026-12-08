@@ -1751,12 +1751,6 @@ async function refreshLiveAvailability({reconnect=false}={}) {
       TLARequirement.openDirect(currentEvent.participation_requirement,TLASponsors.choice(currentEvent,category));
       window.TLA_TURNSTILE.prepare();
 
-const confirmButton = $("confirmation-submit");
-
-confirmButton.disabled = !currentEvent?.registration_enabled || !TLARequirement.allowed();
-confirmButton.style.opacity = currentEvent?.registration_enabled ? "1" : "0.45";
-confirmButton.style.cursor = currentEvent?.registration_enabled ? "pointer" : "not-allowed";
-
       confirmationPanel.scrollIntoView({
         behavior: "smooth",
         block: "center"

@@ -27,6 +27,7 @@ CREATE TABLE tla_requirement.declarations(
  CHECK(source<>'participant' OR (version_id IS NOT NULL AND actor IS NULL)),
  FOREIGN KEY(event_id,version_id) REFERENCES tla_requirement.versions(event_id,id) ON DELETE CASCADE
 );
+CREATE INDEX requirement_event_version ON tla_requirement.declarations(event_id,version_id);
 CREATE INDEX requirement_registration ON tla_requirement.declarations(registration_id,id DESC) WHERE registration_id IS NOT NULL;
 CREATE INDEX requirement_waitlist ON tla_requirement.declarations(waitlist_id,id DESC) WHERE waitlist_id IS NOT NULL;
 ALTER TABLE tla_requirement.versions ENABLE ROW LEVEL SECURITY;
@@ -87,13 +88,13 @@ BEGIN
  p_body:=coalesce(p_body,'');
  IF p_enabled IS NULL OR length(p_body)>3000 OR p_body ~ '<[[:space:]]*[/!?a-zA-Z]' OR
     (p_enabled AND (p_body !~ '[[:alnum:]]' OR cardinality(keys)=0)) THEN RAISE EXCEPTION 'Indique um texto válido e pelo menos uma categoria.'; END IF;
- IF p_enabled THEN
-   FOREACH k IN ARRAY keys LOOP
-     IF k IS NULL OR (k='sponsor' AND ev.sponsor_mode='none') OR
+ FOREACH k IN ARRAY keys LOOP
+     IF k IS NULL OR (p_enabled AND k='sponsor' AND ev.sponsor_mode='none') OR
         (k NOT IN ('tla','sponsor','public') AND ('sponsor'=ANY(keys) OR NOT EXISTS(
           SELECT FROM tla_sponsors.members WHERE event_id=ev.id AND id::text=k AND id<>ev.id AND ev.sponsor_mode='multiple'))) THEN
         RAISE EXCEPTION 'Seleção de categorias ou patrocinadores inválida'; END IF;
-   END LOOP;
+ END LOOP;
+ IF p_enabled THEN
    IF (tla_requirement.options(ev.id)<>'[]' OR (ev.status='open' AND (ev.registration_enabled OR ev.waitlist_enabled)))
      AND NOT tla_requirement.valid_scope(ev.id,keys) THEN RAISE EXCEPTION 'Configure vagas nas categorias selecionadas antes de ativar o requisito.'; END IF;
  END IF;
@@ -104,6 +105,19 @@ BEGIN
  VALUES(ev.id,auth.uid(),'participation_requirement_changed','event',ev.id,jsonb_build_object('revision',v.revision,'version',v.id,'enabled',v.enabled));
  RETURN public.tla_requirement_settings(ev.id);
 END $$;
+
+CREATE FUNCTION tla_requirement.protect_member() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE v tla_requirement.versions;
+BEGIN
+ IF EXISTS(SELECT FROM public.events WHERE id=OLD.event_id) THEN
+  v:=tla_requirement.current_version(OLD.event_id);
+  IF v.enabled AND OLD.id::text=ANY(v.audience) THEN
+    RAISE EXCEPTION 'Retire o patrocinador das categorias do requisito antes de o remover.';
+  END IF;
+ END IF;
+ RETURN OLD;
+END $$;
+CREATE TRIGGER tla_requirement_member BEFORE DELETE ON tla_sponsors.members FOR EACH ROW EXECUTE FUNCTION tla_requirement.protect_member();
 
 CREATE FUNCTION tla_requirement.check_opening() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE v tla_requirement.versions;
@@ -221,6 +235,9 @@ BEGIN
  IF auth.uid() IS NULL OR p_version IS NULL THEN RAISE EXCEPTION 'Sem permissão' USING ERRCODE='42501'; END IF;
  PERFORM set_config('tla.admin_requirement',p_version::text,true);
  CASE p_action
+ WHEN 'tla_set_sponsor_config' THEN
+  PERFORM public.tla_set_sponsor_config(eid,p_args->>'p_mode',p_args->'p_members',p_args->'p_assignments');
+  RETURN 'null'::jsonb;
  WHEN 'tla_admin_add_participant' THEN RETURN to_jsonb(public.tla_admin_add_participant(eid,rid,cat,who,poppo,req));
  WHEN 'tla_sponsor_add_participant' THEN RETURN to_jsonb(public.tla_sponsor_add_participant(eid,rid,cat,who,poppo,req,sid));
  WHEN 'tla_v481_admin_replace_registration' THEN RETURN public.tla_v481_admin_replace_registration(reg,who,poppo,cat);
