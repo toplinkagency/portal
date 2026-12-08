@@ -490,7 +490,7 @@ END $function$
 REVOKE ALL ON FUNCTION public.tla_sponsor_replace(uuid,text,text,text,uuid) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.tla_sponsor_replace(uuid,text,text,text,uuid) TO authenticated;
 
-CREATE OR REPLACE FUNCTION public.tla_sponsor_transfer(p_registration_id uuid, p_destination_round_id uuid,p_sponsor_id uuid,p_change_sponsor boolean)
+CREATE OR REPLACE FUNCTION public.tla_sponsor_transfer(p_registration_id uuid, p_destination_round_id uuid,p_sponsor_id uuid,p_change_sponsor boolean,p_destination_category text DEFAULT NULL)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -520,9 +520,10 @@ BEGIN
  IF v_current.status NOT IN ('confirmed','pending') THEN
   RAISE EXCEPTION 'Participante já não tem inscrição ativa';
  END IF;
- IF p_change_sponsor IS DISTINCT FROM true THEN p_sponsor_id:=v_current.sponsor_id; END IF;
- PERFORM tla_sponsors.check_choice(v_event,v_current.category,p_sponsor_id,false);
- IF v_current.round_id=p_destination_round_id AND v_current.sponsor_id IS NOT DISTINCT FROM p_sponsor_id THEN
+ p_destination_category:=coalesce(p_destination_category,v_current.category);
+ IF p_destination_category NOT IN ('tla','sponsor','public') OR (p_change_sponsor IS DISTINCT FROM true AND (p_destination_category<>v_current.category OR p_sponsor_id IS DISTINCT FROM v_current.sponsor_id)) THEN RAISE EXCEPTION 'Confirme a alteração da categoria ou do patrocinador'; END IF;
+ PERFORM tla_sponsors.check_choice(v_event,p_destination_category,p_sponsor_id,false);
+ IF v_current.round_id=p_destination_round_id AND v_current.category=p_destination_category AND v_current.sponsor_id IS NOT DISTINCT FROM p_sponsor_id THEN
   RAISE EXCEPTION 'O participante já se encontra neste grupo';
  END IF;
  SELECT round_number INTO v_group_number FROM public.event_rounds
@@ -534,7 +535,7 @@ BEGIN
  SELECT s.id INTO v_new_slot FROM public.event_slots s
  JOIN public.event_rounds r ON r.id=s.round_id
  WHERE s.round_id=p_destination_round_id AND r.event_id=v_event
-   AND s.sponsor_id IS NOT DISTINCT FROM p_sponsor_id AND s.category=v_current.category AND s.status='available'
+   AND s.sponsor_id IS NOT DISTINCT FROM p_sponsor_id AND s.category=p_destination_category AND s.status='available'
    AND s.position<=r.capacity
    AND NOT EXISTS(SELECT 1 FROM public.registrations reg
       WHERE reg.slot_id=s.id AND reg.status IN ('pending','confirmed'))
@@ -543,23 +544,25 @@ BEGIN
   RAISE EXCEPTION 'Não existem vagas livres da mesma categoria no grupo escolhido';
  END IF;
  UPDATE public.registrations
- SET sponsor_id=p_sponsor_id,round_id=p_destination_round_id,slot_id=v_new_slot,updated_at=now()
+ SET category=p_destination_category,sponsor_id=p_sponsor_id,round_id=p_destination_round_id,slot_id=v_new_slot,updated_at=now(),
+ public_fee_coins_at_registration=coalesce(v_current.public_fee_coins_at_registration,CASE WHEN p_destination_category='public' THEN (SELECT registration_fee_coins FROM public.events WHERE id=v_event) END),
+ payment_status=coalesce(v_current.payment_status,CASE WHEN p_destination_category='public' AND (SELECT registration_fee_coins FROM public.events WHERE id=v_event)>0 THEN 'pending' END)
  WHERE id=p_registration_id;
  INSERT INTO public.audit_logs(event_id,actor_user_id,action,entity_type,entity_id,details)
  VALUES(v_event,v_actor,'registration_transferred_by_admin','registration',p_registration_id,
  jsonb_build_object('old_round_id',v_current.round_id,
   'new_round_id',p_destination_round_id,'old_group',v_old_number,'new_group',v_group_number,
-  'old_slot_id',v_current.slot_id,'sponsor_id',p_sponsor_id,'previous_sponsor_id',v_current.sponsor_id,'new_slot_id',v_new_slot,'category',v_current.category,
+  'old_slot_id',v_current.slot_id,'sponsor_id',p_sponsor_id,'previous_sponsor_id',v_current.sponsor_id,'new_slot_id',v_new_slot,'previous_category',v_current.category,'category',p_destination_category,
   'payment_status_preserved',v_current.payment_status,'status_preserved',v_current.status,
   'poppo_id',v_current.poppo_id));
  RETURN jsonb_build_object('success',true,'registration_id',p_registration_id,
-   'from_group',v_old_number,'to_group',v_group_number,'category',v_current.category,
+   'from_group',v_old_number,'to_group',v_group_number,'category',p_destination_category,
    'new_slot_id',v_new_slot,'payment_status',v_current.payment_status);
 END $function$
 ;
 
-REVOKE ALL ON FUNCTION public.tla_sponsor_transfer(uuid,uuid,uuid,boolean) FROM PUBLIC,anon,authenticated;
-GRANT EXECUTE ON FUNCTION public.tla_sponsor_transfer(uuid,uuid,uuid,boolean) TO authenticated;
+REVOKE ALL ON FUNCTION public.tla_sponsor_transfer(uuid,uuid,uuid,boolean,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.tla_sponsor_transfer(uuid,uuid,uuid,boolean,text) TO authenticated;
 
 COMMIT;
 

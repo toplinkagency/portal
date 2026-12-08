@@ -174,7 +174,7 @@ async function testPublicFocus(){
    window.turnstile={render:()=>++window.__captchaRenders,
      remove:()=>{},reset:()=>{},getResponse:()=>""};
   });
-  for(const file of ["tla-v411-registration.js","tla-v413-lookup.js","tla-v47-waitlist.js"])
+  for(const file of ["tla-sponsor-options.js","tla-waitlist-contact.js","tla-v411-registration.js","tla-v413-lookup.js","tla-v47-waitlist.js"])
     await page.addScriptTag({url:BASE+"/"+file});
   const event={id:"e-1",status:"open",registration_enabled:true,
     waitlist_enabled:true,waitlist_count:0,

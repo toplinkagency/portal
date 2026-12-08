@@ -12,7 +12,7 @@
     box.append(title,sponsor,group);
     const controls=[];
     const call=async(action,ids=null)=>{
-      const {data,error}=await client.rpc("tla_sponsor_operations",{p_event_id:id,p_action:action,p_sponsor_id:sponsor.value||null,p_round_id:action==="preview"||action==="release"?group.value||null:null,p_slots:ids});
+      const {data,error}=await client.rpc("tla_sponsor_operations",{p_event_id:id,p_action:action,p_sponsor_id:sponsor.value||null,p_round_id:action==="preview"||action==="release"?group.value||null:null,p_slots:ids,...(action==='release'?{p_request_id:crypto.randomUUID()}:{})});
       if(error)throw error;return data;
     };
     for(const [action,label] of [["open","Abrir inscrições"],["close","Fechar inscrições"],["release","Libertar vagas para Público"]]){

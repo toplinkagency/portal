@@ -1,6 +1,8 @@
 """Apply the release on the disposable PostgreSQL 17 service used by the existing workflow."""
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
+from datetime import timedelta
+from scheduled_release import clock
 from uuid import uuid4
 import unittest
 
@@ -28,6 +30,15 @@ class SponsorIntegration(unittest.TestCase):
                 ALTER TABLE event_waitlist ALTER COLUMN status SET DEFAULT 'waiting';
             """)
             db.execute((MIGRATIONS / "20261205234800_tla_v494_transfer_waitlist_category.sql").read_text(encoding="utf-8"))
+            db.execute("""
+                ALTER TABLE event_rounds DROP CONSTRAINT event_rounds_event_id_fkey, ADD FOREIGN KEY(event_id) REFERENCES events ON DELETE CASCADE;
+                ALTER TABLE event_slots DROP CONSTRAINT event_slots_round_id_fkey, ADD FOREIGN KEY(round_id) REFERENCES event_rounds ON DELETE CASCADE;
+                ALTER TABLE round_category_access DROP CONSTRAINT round_category_access_round_id_fkey, ADD FOREIGN KEY(round_id) REFERENCES event_rounds ON DELETE CASCADE;
+                CREATE TABLE IF NOT EXISTS tla_event_notifications(event_id uuid REFERENCES events);
+            """)
+            db.execute((ROOT / "tests/fixtures/sponsor-legacy-lifecycle.sql").read_text(encoding="utf-8"))
+            for name in ("20261207123000_tla_v420_event_lifecycle.sql","20261207143000_tla_v421_archived_permanent_delete_guard.sql"):
+                db.execute((MIGRATIONS / name).read_text(encoding="utf-8"))
             for path in sorted(MIGRATIONS.glob("20261208*.sql")):
                 db.execute(path.read_text(encoding="utf-8"))
 
@@ -96,7 +107,9 @@ class SponsorIntegration(unittest.TestCase):
             self.rpc("tla_sponsor_register",self.ev,self.group,"sponsor","Pessoa QA",booked["poppo_id"],False,True,self.b)
         receipt=self.rpc("tla_sponsor_operations",self.ev,"preview",self.b,None,None)
         self.assertEqual(len(receipt),1)
-        self.rpc("tla_sponsor_operations",self.ev,"release",self.b,None,receipt)
+        request=uuid4()
+        for _ in range(2):
+            self.assertEqual(self.rpc("tla_sponsor_operations",self.ev,"release",self.b,None,receipt,request)["affected"],1)
         self.assertEqual(self.rpc("tla_sponsor_operations",self.ev,"preview",self.b,None,None),[])
         self.assertEqual(self.rpc("tla_sponsor_operations",self.ev,"metrics",None,None,None)[1]["released"],1)
 
@@ -118,6 +131,62 @@ class SponsorIntegration(unittest.TestCase):
         with self.assertRaises(psycopg.errors.InsufficientPrivilege): self.rpc("tla_v471_list_waitlist",self.ev)
         self.assertFalse(self.db.execute("SELECT has_schema_privilege('anon','tla_contact','USAGE')").fetchone()[0])
         self.assertFalse(self.db.execute("SELECT has_table_privilege('authenticated','tla_contact.waitlist_numbers','SELECT')").fetchone()[0])
+
+    def test_review_transfer_replace_remove_and_foreign_member(self):
+        self.configure();self.slot(1,self.a);self.slot(2,self.b)
+        self.db.execute("INSERT INTO event_slots(round_id,position,category,status) VALUES(%s,3,'public','available')",(self.group,))
+        self.db.execute("UPDATE events SET registration_fee_coins=20000 WHERE id=%s",(self.ev,))
+        second=uuid4()
+        self.db.execute("INSERT INTO event_rounds(id,event_id,capacity,status,round_number) VALUES(%s,%s,1,'open',2)",(second,self.ev))
+        self.db.execute("INSERT INTO event_slots(round_id,position,category,status,sponsor_id) VALUES(%s,1,'sponsor','available',%s)",(second,self.a))
+        with self.assertRaises(psycopg.Error):
+            self.rpc("tla_sponsor_register",self.ev,self.group,"sponsor","Pessoa QA","30101",False,True,uuid4())
+        reg=self.rpc("tla_sponsor_register",self.ev,self.group,"sponsor","Pessoa QA","30101",False,True,self.a)["registration_id"]
+        self.assertEqual(self.rpc("tla_review_registration",reg,"approve",None)["status"],"confirmed")
+        self.rpc("tla_sponsor_transfer",reg,second,self.a,False,"sponsor")
+        with self.assertRaises(psycopg.Error):self.rpc("tla_sponsor_transfer",reg,self.group,self.b,False,"sponsor")
+        self.rpc("tla_sponsor_transfer",reg,self.group,None,True,"public")
+        self.db.execute("UPDATE registrations SET payment_status='paid' WHERE id=%s",(reg,))
+        self.rpc("tla_sponsor_transfer",reg,self.group,self.b,True,"sponsor")
+        self.assertEqual(self.db.execute("SELECT sponsor_id,payment_status,public_fee_coins_at_registration FROM registrations WHERE id=%s",(reg,)).fetchone(),(self.b,"paid",20000))
+        self.rpc("tla_sponsor_replace",reg,"Nova Pessoa","30102","sponsor",self.a)
+        replacement=self.db.execute("SELECT id FROM registrations WHERE event_id=%s AND poppo_id='30102'",(self.ev,)).fetchone()[0]
+        self.rpc("tla_v481_admin_remove_registration",replacement)
+        nxt=self.rpc("tla_sponsor_register",self.ev,self.group,"sponsor","Pessoa QA","30103",False,True,self.b)["registration_id"]
+        self.assertEqual(self.rpc("tla_review_registration",nxt,"reject","Não elegível")["status"],"rejected")
+
+    def test_schedules_templates_and_lifecycle(self):
+        self.configure();self.slot(1,self.a);self.slot(2,self.b)
+        def command(action,**data):
+            return self.rpc("tla_v5_automation_command",self.ev,action,Jsonb(dict(confirmed=True,**data)))
+        due=(clock(self.db)+timedelta(minutes=10)).isoformat()
+        op=command("create",id=str(uuid4()),kind="close",category="sponsor",sponsor_id=str(self.a),at=due)
+        with self.assertRaises(psycopg.Error):
+            command("create",id=str(uuid4()),kind="close",category="sponsor",at=due)
+        self.assertEqual(command("now",id=op["id"],revision=op["revision"])["state"],"done")
+        self.assertEqual([m["is_open"] for m in self.rpc("tla_sponsor_config",self.ev)["members"]],[False,True])
+        self.assertEqual(next(e for e in self.rpc("tla_public_catalog") if e["slug"]==str(self.ev))["open_free"],1)
+        self.join(self.a,phone="+351910000000",consent=True)
+        req=str(uuid4())
+        config={"sponsor_mode":"multiple","members":self.members,"groups":[{"time":"19:00","day":0,"tla":0,"sponsor":2,"public":0,"sponsor_slots":[str(self.a),str(self.b)]}],"automations":[{"kind":"close","category":"sponsor","sponsor_id":str(self.b),"mode":"minutes","offset":-90}]}
+        day=str((clock(self.db)+timedelta(days=7)).date())
+        preview=self.rpc("tla_v5_copy","prepare",Jsonb({"request":req,"event":str(self.ev),"mode":"event","fields":["groups","automations"],"day":day,"title":"Evento duplicado","settings":config}))
+        self.assertEqual(preview["preview"]["groups"][0]["sponsor_slots"],[str(self.a),str(self.b)])
+        clone=self.rpc("tla_v5_copy","commit",Jsonb({"request":req,"confirmed":True}))["id"]
+        copied=self.rpc("tla_sponsor_config",clone)
+        self.assertEqual([m["name"] for m in copied["members"]],["STARK","777"])
+        self.assertTrue({str(self.a),str(self.b)}.isdisjoint(m["id"] for m in copied["members"]))
+        self.assertEqual(copied["slots"][1]["sponsor_id"],copied["members"][1]["id"])
+        self.assertEqual(str(self.db.execute("SELECT sponsor_id FROM tla_automation.operations WHERE event_id=%s",(clone,)).fetchone()[0]),copied["members"][1]["id"])
+        self.assertEqual(self.rpc("tla_v471_list_waitlist",clone),[])
+        with self.assertRaises(psycopg.Error):self.rpc("tla_v420_delete_event",self.ev,"SIM")
+        self.db.execute("UPDATE admin_users SET role='super_admin' WHERE user_id=%s",(self.actor,))
+        self.db.execute("UPDATE events SET status='completed' WHERE id=%s",(self.ev,))
+        self.assertEqual(self.rpc("tla_v420_archive_event",self.ev)["metrics"]["sponsors"][0]["waiting"],1)
+        with self.assertRaises(psycopg.Error):self.configure()
+        self.rpc("tla_v420_delete_event",self.ev,"SIM")
+        self.assertEqual(self.db.execute("SELECT count(*) FROM tla_sponsors.members WHERE event_id=%s",(self.ev,)).fetchone()[0],0)
+        self.assertEqual(self.db.execute("SELECT count(*) FROM tla_contact.waitlist_numbers WHERE e164='+351910000000'").fetchone()[0],0)
 
     def test_individual_and_general_gates(self):
         self.configure();self.slot(1,self.a);self.slot(2,self.b)

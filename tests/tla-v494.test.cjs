@@ -34,7 +34,7 @@ test("V4.9.4: atomic participant transfer keeps ID/category/status/payment",()=>
  assert.match(js,/Transferir participante/);
  assert.match(js,/tla_admin_get_rounds/);
  assert.match(js,/tla_v494_admin_transfer_registration/);
- assert.match(js,/p_destination_round_id:destination\.value/);
+ assert.match(js,/p_destination_round_id:destination\.selectedOptions\[0\]\.dataset\.groupId/);
  assert.match(sql,/public\.tla_can_manage_event/);
  assert.match(sql,/FOR UPDATE OF s SKIP LOCKED/);
  assert.match(sql,/UPDATE public\.registrations\s+SET round_id=p_destination_round_id,slot_id=v_new_slot,updated_at=now\(\)/);

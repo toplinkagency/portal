@@ -15,12 +15,19 @@ CREATE FUNCTION tla_sponsors.metrics(ev uuid) RETURNS jsonb LANGUAGE sql STABLE 
    AND h.details->>'sponsor_id'=m.id::text)h
  WHERE e.id=ev AND ((e.sponsor_mode='multiple' AND m.id<>ev) OR (e.sponsor_mode='single' AND m.id=ev))
 $$;
-CREATE FUNCTION public.tla_sponsor_operations(p_event_id uuid,p_action text,p_sponsor_id uuid DEFAULT NULL,p_round_id uuid DEFAULT NULL,p_slots uuid[] DEFAULT NULL)
+CREATE FUNCTION public.tla_sponsor_operations(p_event_id uuid,p_action text,p_sponsor_id uuid DEFAULT NULL,p_round_id uuid DEFAULT NULL,p_slots uuid[] DEFAULT NULL,p_request_id uuid DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
-DECLARE ev public.events; ids uuid[]; seat record; n int;
+DECLARE ev public.events; ids uuid[]; seat record; n int; receipt jsonb;
 BEGIN
   IF auth.uid() IS NULL OR NOT public.tla_can_manage_event(p_event_id) THEN RAISE insufficient_privilege; END IF;
   SELECT * INTO STRICT ev FROM public.events WHERE id=p_event_id FOR UPDATE;
+  IF p_action='release' AND p_request_id IS NOT NULL THEN
+    SELECT details INTO receipt FROM public.audit_logs WHERE event_id=ev.id AND actor_user_id=auth.uid() AND action='sponsor_release' AND entity_id=p_request_id;
+    IF FOUND THEN
+      IF (receipt->>'sponsor_id')::uuid IS DISTINCT FROM p_sponsor_id OR (receipt->>'round_id')::uuid IS DISTINCT FROM p_round_id OR receipt->>'selection' IS DISTINCT FROM md5(array_to_string(p_slots,',')) THEN RAISE EXCEPTION 'Pedido reutilizado para outra seleção'; END IF;
+      RETURN jsonb_build_object('affected',receipt->'affected');
+    END IF;
+  END IF;
   IF p_action='metrics' THEN RETURN tla_sponsors.metrics(ev.id); END IF;
   IF ev.archived_at IS NOT NULL OR ev.status IN ('closed','completed') OR ev.sponsor_mode<>'multiple' THEN RAISE EXCEPTION 'Evento indisponível'; END IF;
   IF p_sponsor_id IS NOT NULL AND NOT EXISTS(SELECT FROM tla_sponsors.members WHERE id=p_sponsor_id AND event_id=ev.id AND id<>ev.id)
@@ -43,12 +50,12 @@ BEGIN
     END LOOP;
     n:=cardinality(ids);
   ELSE RAISE EXCEPTION 'Ação inválida'; END IF;
-  INSERT INTO public.audit_logs(event_id,actor_user_id,action,entity_type,entity_id,details) VALUES(ev.id,auth.uid(),'sponsor_'||p_action,'event',ev.id,
-    jsonb_build_object('sponsor_id',p_sponsor_id,'round_id',p_round_id,'affected',n));
+  INSERT INTO public.audit_logs(event_id,actor_user_id,action,entity_type,entity_id,details) VALUES(ev.id,auth.uid(),'sponsor_'||p_action,CASE WHEN p_action='release' AND p_request_id IS NOT NULL THEN 'release_request' ELSE 'event' END,CASE WHEN p_action='release' THEN coalesce(p_request_id,ev.id) ELSE ev.id END,
+    jsonb_build_object('sponsor_id',p_sponsor_id,'round_id',p_round_id,'affected',n,'selection',CASE WHEN p_action='release' THEN md5(array_to_string(p_slots,',')) END));
   RETURN jsonb_build_object('affected',n);
 END $$;
-REVOKE ALL ON FUNCTION public.tla_sponsor_operations(uuid,text,uuid,uuid,uuid[]) FROM PUBLIC,anon;
-GRANT EXECUTE ON FUNCTION public.tla_sponsor_operations(uuid,text,uuid,uuid,uuid[]) TO authenticated;
+REVOKE ALL ON FUNCTION public.tla_sponsor_operations(uuid,text,uuid,uuid,uuid[],uuid) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.tla_sponsor_operations(uuid,text,uuid,uuid,uuid[],uuid) TO authenticated;
 CREATE OR REPLACE FUNCTION public.tla_v420_archive_event(p_event_id uuid)
  RETURNS jsonb
  LANGUAGE plpgsql

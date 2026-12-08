@@ -190,8 +190,8 @@
     destination.required=true;
     destination.setAttribute("aria-label","Grupo de destino");
     destinationLabel.append(destination);
-    const changeLabel=el("label","Alterar o patrocinador de destino");
-    const change=el("input");change.type="checkbox";changeLabel.prepend(change);changeLabel.hidden=!registration.sponsor_id;
+    const changeLabel=el("label","Alterar a categoria ou o patrocinador de destino");
+    const change=el("input");change.type="checkbox";changeLabel.prepend(change);changeLabel.hidden=!registration.sponsor_mode&&!registration.sponsor_id;
     destinationLabel.before(changeLabel);
     const transferMessage=el("p","", "message");
     transferMessage.setAttribute("role","status");
@@ -217,16 +217,14 @@
         function destinations(){
         destination.replaceChildren();
         const candidates=(data||[]).flatMap(round=>{
-          const source=registration.sponsor_id?round.sponsor_breakdown||[]:round.categories||[];
-          return source.filter(slot=>slot.category===registration.category && Number(slot.available)>0 &&
-            (!registration.sponsor_id || change.checked || slot.sponsor_id===registration.sponsor_id) &&
-            (round.number!==registration.round_number || slot.sponsor_id!==registration.sponsor_id))
+          const source=(round.categories||[]).flatMap(slot=>slot.category==="sponsor"&&round.sponsor_breakdown?.length?round.sponsor_breakdown:[slot]);
+          return source.filter(slot=>Number(slot.available)>0 && (change.checked || slot.category===registration.category && (slot.sponsor_id||null)===(registration.sponsor_id||null)) && (round.number!==registration.round_number || slot.category!==registration.category || (slot.sponsor_id||null)!==(registration.sponsor_id||null)))
             .map(slot=>({round,slot,available:Number(slot.available)}));
         });
         for(const {round,slot,available} of candidates){
           const time=round.start_time?window.TLA_V471_EXPORT.formatTime(round.start_time):"Horário não definido";
-          const option=new Option("Grupo "+round.number+" · "+time+" · "+window.TLASponsors.label(slot)+" · "+available+" vaga(s)",round.id);
-          option.dataset.sponsorId=slot.sponsor_id||"";destination.add(option);
+          const option=new Option("Grupo "+round.number+" · "+time+" · "+window.TLASponsors.label(slot)+" · "+available+" vaga(s)",change.checked||slot.sponsor_id?[round.id,slot.category,slot.sponsor_id||""].join("|"):round.id);
+          option.dataset.groupId=round.id;option.dataset.category=slot.category;option.dataset.sponsorId=slot.sponsor_id||"";destination.add(option);
         }
         transferMessage.textContent=candidates.length
           ?"Escolha o grupo de destino. A vaga atual será libertada automaticamente."
@@ -243,21 +241,21 @@
       if(!destination.value||!transferForm.reportValidity())return;
       const label=destination.selectedOptions[0]?.textContent||"o grupo selecionado";
       if(!confirm("Transferir "+registration.participant_name+" para "+label+
-        (change.checked?"?\nConfirma a alteração de patrocinador?":"?")+"\nO pagamento será mantido."))return;
+        (change.checked?"?\nConfirma a elegibilidade para a categoria ou o patrocinador de destino?":"?")+"\nO pagamento será mantido."))return;
       submitTransfer.disabled=true;
       cancelTransfer.disabled=true;
       transferMessage.textContent="A transferir participante...";
       try{
-        const {data,error}=await supabase.rpc(registration.sponsor_id?"tla_sponsor_transfer":"tla_v494_admin_transfer_registration",{
-          ...(registration.sponsor_id?{p_sponsor_id:destination.selectedOptions[0].dataset.sponsorId||null,p_change_sponsor:change.checked}:{}),
+        const {data,error}=await supabase.rpc(registration.sponsor_id||change.checked?"tla_sponsor_transfer":"tla_v494_admin_transfer_registration",{
+          ...(registration.sponsor_id||change.checked?{p_destination_category:destination.selectedOptions[0].dataset.category,p_sponsor_id:destination.selectedOptions[0].dataset.sponsorId||null,p_change_sponsor:change.checked}:{}),
           p_registration_id:registration.registration_id,
-          p_destination_round_id:destination.value
+          p_destination_round_id:destination.selectedOptions[0].dataset.groupId
         });
         if(error||data?.success!==true)throw new Error(error?.message||"Transferência não confirmada.");
         transferDialog.close();
         await reload();
         notify("Transferido do Grupo "+data.from_group+" para o Grupo "+data.to_group+
-          ". Vaga anterior libertada; categoria e pagamento preservados.",true);
+          ". Vaga anterior libertada. Pagamento preservado.",true);
       }catch(error){
         transferMessage.textContent=error?.message||"Falha ao transferir participante.";
       }finally{submitTransfer.disabled=false;cancelTransfer.disabled=false;}

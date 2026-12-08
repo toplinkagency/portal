@@ -86,6 +86,7 @@ AS $function$
                                     (
                                         e.status = 'open' AND e.registration_enabled = TRUE
                                         AND r.status = 'open'
+                                        AND (cat.category <> 'sponsor' OR e.sponsor_mode='single' OR (e.sponsor_mode='multiple' AND EXISTS (SELECT FROM public.event_slots ns JOIN tla_sponsors.members m ON m.id=ns.sponsor_id AND m.is_open WHERE ns.round_id=r.id AND ns.category='sponsor' AND ns.status='available' AND ns.position<=r.capacity AND NOT EXISTS(SELECT FROM public.registrations reg WHERE reg.slot_id=ns.id AND reg.status IN ('confirmed','pending')))))
                                         AND COALESCE(
                                             (
                                                 SELECT a.is_open

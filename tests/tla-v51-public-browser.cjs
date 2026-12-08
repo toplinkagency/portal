@@ -294,6 +294,30 @@ async function installedApp(){
      const state=await app.waitFor(next,true);assert.equal(new URL(state.url).searchParams.get("tla_build"),next);
    }
    report.pwa="Installed, launched standalone, upgraded and rolled back in Chromium";
+   const adminUrl=new URL("admin.html",site.url).href;
+   const adminTarget=await browser.send("Target.createTarget",{url:adminUrl});
+   const adminTab=await browser.page(adminTarget.targetId);
+   let adminManifest;
+   for(let poll=0;poll<50&&!adminManifest;poll++){
+     const result=await adminTab.call("Page.getAppManifest");
+     if(result.data)adminManifest=JSON.parse(result.data);
+     else await new Promise(resolve=>setTimeout(resolve,150));
+   }
+   assert.equal(new URL(adminManifest.id,adminUrl).href,adminUrl);
+   await browser.send("PWA.install",{manifestId:adminUrl,installUrlOrBundleUrl:adminUrl});
+   await browser.send("PWA.changeAppUserSettings",{manifestId:adminUrl,displayMode:"standalone"});
+   await browser.send("PWA.launch",{manifestId:adminUrl});
+   let adminWindow=false;
+   for(let poll=0;poll<60&&!adminWindow;poll++){
+     const {targetInfos}=await browser.send("Target.getTargets",{filter:[{type:"page"}]});
+     for(const target of targetInfos.filter(t=>t.url===adminUrl)){
+       const state=await (await browser.page(target.targetId)).state();
+       if(state.standalone){adminWindow=true;break;}
+     }
+     if(!adminWindow)await new Promise(resolve=>setTimeout(resolve,150));
+   }
+   assert.ok(adminWindow,"A aplicação instalada deve abrir diretamente na administração");
+   await browser.send("PWA.uninstall",{manifestId:adminUrl});
    await browser.send("PWA.uninstall",{manifestId});
  }finally{await browser.close();site.close();}
 }

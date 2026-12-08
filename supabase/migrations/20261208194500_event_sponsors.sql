@@ -13,7 +13,7 @@ CREATE TABLE tla_sponsors.members (
   updated_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE(event_id,id)
 );
-CREATE UNIQUE INDEX sponsor_event_name ON tla_sponsors.members(event_id,lower(name));
+CREATE UNIQUE INDEX sponsor_event_name ON tla_sponsors.members(event_id,lower(name)) WHERE id<>event_id;
 ALTER TABLE tla_sponsors.members ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON tla_sponsors.members FROM PUBLIC,anon,authenticated;
 

@@ -28,6 +28,8 @@ async function verify(){
   for(const pattern of ["tla-public-actions","tla-public-catalog","tla-public","tla-calendar"]){
     const hit=html.match(new RegExp("\\./("+pattern+"\\.[0-9a-f]{14}\\.(?:js|css|svg))"));assert.ok(hit,pattern);refs.push(hit[1]);
   }
+  const admin=JSON.parse(await read("admin.webmanifest"));assert.notEqual(admin.id,manifest.id);assert.equal(admin.start_url,"./admin.html");assert.equal(admin.scope,"./admin.html");assert.equal(admin.display,"standalone");
+  for(const icon of admin.icons)refs.push(icon.src.replace(/^\.\//,""));
   for(const name of refs){
     const bytes=await read(name),hash=crypto.createHash("sha256").update(bytes).digest("hex").slice(0,14);
     assert.ok(name.includes("."+hash+"."),"Invalid published digest for "+name);

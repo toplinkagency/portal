@@ -53,12 +53,16 @@
     const exportStatus=el("p","","v471-export-status");
     exportStatus.setAttribute("role","status");
     let rowsCache=[];
+    const filter=el("select");filter.setAttribute("aria-label","Filtrar a lista de espera por patrocinador");filter.hidden=true;
+    function applyFilter(){for(const row of entries.children)row.hidden=!!filter.value&&row.dataset.sponsorId!==filter.value;const has=rowsCache.some(r=>!filter.value||r.sponsor_id===filter.value);csvButton.disabled=whatsappButton.disabled=!has;}
+    filter.onchange=applyFilter;
+    const filteredRows=()=>rowsCache.filter(r=>!filter.value||r.sponsor_id===filter.value);
     const titleText=card.querySelector(":scope > h3")?.textContent?.trim()||"Evento TLA";
     csvButton.addEventListener("click",()=>{
       if(!rowsCache.length)return;
       try{
         const exporter=window.TLA_V471_EXPORT;
-        exporter.downloadCsv(exporter.waitlistCsv(rowsCache),"tla-espera-"+titleText);
+        exporter.downloadCsv(exporter.waitlistCsv(filteredRows()),"tla-espera-"+titleText);
         exportStatus.textContent="CSV exportado.";
       }catch(error){exportStatus.textContent=error?.message||"Erro ao exportar CSV.";}
     });
@@ -67,12 +71,12 @@
       whatsappButton.disabled=true;
       try{
         const exporter=window.TLA_V471_EXPORT;
-        await exporter.copyText(exporter.formatWaitlist(rowsCache,titleText));
+        await exporter.copyText(exporter.formatWaitlist(filteredRows(),titleText));
         exportStatus.textContent="Fila copiada. Cole o texto no WhatsApp.";
       }catch(error){exportStatus.textContent=error?.message||"Erro ao copiar.";}
       finally{whatsappButton.disabled=false;}
     });
-    toolbar.append(csvButton,whatsappButton);
+    toolbar.append(filter,csvButton,whatsappButton);
     const header=el("div",undefined,"v497-wait-header");
     header.append(state,toolbar);
     details.append(title,header,exportStatus,entries);
@@ -108,6 +112,7 @@
         if(slotsError || !Array.isArray(destinations))
           throw slotsError||new Error("Não foi possível consultar vagas.");
         rowsCache=data;
+        const last=filter.value;const sponsors=new Map(data.filter(r=>r.sponsor_id).map(r=>[r.sponsor_id,r.sponsor_name]));filter.replaceChildren(new Option('Todos os patrocinadores',''));for(const [id,name] of sponsors)filter.add(new Option(name,id));filter.value=sponsors.has(last)?last:'';filter.hidden=sponsors.size===0;
         csvButton.disabled=whatsappButton.disabled=data.length===0;
         setActivity(settings.enabled===true);
         setCount(data.length);
@@ -230,8 +235,10 @@
           });
           actions.append(destination,assign,remove);
           line.append(actions);
+          line.dataset.sponsorId=participant.sponsor_id||'';
           entries.append(line);
         }
+        applyFilter();
       } catch(error) {
         state.textContent=error?.message||"Não foi possível consultar a lista.";
       } finally {busy=false;}
