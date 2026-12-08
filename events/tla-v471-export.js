@@ -80,9 +80,16 @@
       }).format(new Date(value))+" BRT";
     } catch {return "Horário não disponível";}
   }
+  function requirementCsv(rows,header) {
+    if(!Array.isArray(rows) || !rows.some(r=>r.requirement))return ()=>[];
+    header.push("Requisito de participação","Versão do requisito","Data da declaração");
+    const states={participant:"Requisito confirmado",admin:"Inscrição administrativa",prior:"Anterior à ativação",exempt:"Não aplicável"};
+    return row=>[states[row.requirement?.state]||"",row.requirement?.revision??"",row.requirement?.state==="participant"?row.requirement.at:""];
+  }
   function participantsCsv(rows){
     const header=["Nome","Poppo ID","Categoria","Estado","Grupo",
       "Horário BRT","Posição","Pagamento","Taxa referência (k)","Base da taxa","Patrocinador"];
+    const extra=requirementCsv(rows,header);
     const body=(Array.isArray(rows)?rows:[]).map(r=>{
       const snapshot=r.public_fee_coins_at_registration;
       const current=r.current_public_fee_coins;
@@ -94,19 +101,20 @@
         r.position,
         hasFee?(r.payment_status==="paid"?"PAGO":"PENDENTE"):"",
         hasFee?Number(value)/1000:"",
-        !hasFee?"":snapshot!=null?"Taxa na inscrição":"Taxa atual do evento (histórico não registado)",r.sponsor_name||""];
+        !hasFee?"":snapshot!=null?"Taxa na inscrição":"Taxa atual do evento (histórico não registado)",r.sponsor_name||"",...extra(r)];
     });
     return [header,...body].map(row=>row.map(csvCell).join(";")).join("\r\n");
   }
   function waitlistCsv(rows){
     const header=["Posição atual","Posição original","Nome","Poppo ID","Categoria declarada",
       "Grupo preferido","Horário BRT","Inscrito em","Sinalizado","Patrocinador"];
+    const extra=requirementCsv(rows,header);
     const body=(Array.isArray(rows)?rows:[]).slice()
       .sort((a,b)=>Number(a.queue_rank??a.position)-Number(b.queue_rank??b.position))
       .map(r=>[r.queue_rank??r.position,r.position,r.name,r.poppo_id,
         category(r.declared_category||"public"),r.preferred_group||"",
         r.preferred_time?formatTime(r.preferred_time):"",
-        r.created_at||"",r.flagged?"Sim":"Não",r.sponsor_name||""]);
+        r.created_at||"",r.flagged?"Sim":"Não",r.sponsor_name||"",...extra(r)]);
     return [header,...body].map(row=>row.map(csvCell).join(";")).join("\r\n");
   }
   function downloadCsv(text,filename){

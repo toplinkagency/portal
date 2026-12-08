@@ -141,6 +141,7 @@
             : "Sem preferência de grupo";
           const preference=el("p","Preferência: "+preferred,"v497-wait-preference");
           line.append(header,info,preference);
+          window.TLARequirementAdmin?.appendInfo(line,participant.requirement,eventId,supabase);
           if(typeof participant.whatsapp==="string" && /^\+[1-9]\d{6,14}$/.test(participant.whatsapp)){
             const contact=el("a",undefined,"v497-wait-contact");
             contact.title="Contactar "+participant.name+" pelo WhatsApp";
@@ -206,7 +207,7 @@
             changeBusy(true);
             state.textContent="A atribuir vaga...";
             try{
-              const {data:result,error:promotionError}=await supabase.rpc(
+              const {data:result,error:promotionError}=await (window.TLARequirementAdmin?.rpc || ((c,n,a)=>c.rpc(n,a)))(supabase,
                 (slot.sponsor_id||participant.sponsor_id)?"tla_sponsor_promote_waitlist":"tla_v471_admin_promote_waitlist",{
                   ...((slot.sponsor_id||participant.sponsor_id)?{p_sponsor_id:slot.sponsor_id||null,p_change_sponsor:(slot.sponsor_id||null)!==(participant.sponsor_id||null)}:{}),
                   p_waitlist_id:participant.id,p_round_id:slot.round_id,

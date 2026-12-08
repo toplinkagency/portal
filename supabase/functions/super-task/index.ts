@@ -236,6 +236,8 @@ Deno.serve(async (request) => {
       registration_type,
       preferred_round_id,
       sponsor_id,
+      requirement_version,
+      requirement_confirmed,
       whatsapp,
       whatsapp_consent,
     } = body;
@@ -245,6 +247,8 @@ Deno.serve(async (request) => {
       /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
     const valid =
+      ((requirement_version === undefined && requirement_confirmed === undefined) ||
+       (typeof requirement_version === "string" && uuidPattern.test(requirement_version) && requirement_confirmed === true)) &&
       (sponsor_id == null || (category === "sponsor" && typeof sponsor_id === "string" && uuidPattern.test(sponsor_id))) &&
       ((whatsapp == null && (whatsapp_consent === undefined || whatsapp_consent === false)) ||
         (isWaitlist && typeof whatsapp === "string" && /^\+[1-9][0-9]{6,14}$/.test(whatsapp) && whatsapp_consent === true)) &&
@@ -438,10 +442,9 @@ Deno.serve(async (request) => {
     }
     // Same Turnstile and rate limiting on both public paths.
     // Waitlist joins never allocate a slot.
-    const { data, error } = await admin.rpc(
-      sponsor_id ? (isWaitlist ? "tla_sponsor_waitlist_join" : "tla_sponsor_register") :
-        isWaitlist ? "tla_waitlist_join_contact" : "tla_v42_register_with_consent",
-      isWaitlist
+    const bookingRpc = sponsor_id ? (isWaitlist ? "tla_sponsor_waitlist_join" : "tla_sponsor_register") :
+        isWaitlist ? "tla_waitlist_join_contact" : "tla_v42_register_with_consent";
+    const bookingArgs = isWaitlist
         ? {
             p_event_id: normalizedEventId,
             ...(sponsor_id ? {p_sponsor_id:sponsor_id} : {}),
@@ -463,10 +466,16 @@ Deno.serve(async (request) => {
             p_poppo_id: normalizedPoppo,
             p_flagged: suspicious === true,
             p_rules_accepted: rules_accepted,
-          },
-    );
+          };
+    const { data, error } = requirement_version
+      ? await admin.rpc("tla_submit_requirement",{p_request:bookingArgs,p_version:requirement_version,p_confirmed:requirement_confirmed})
+      : await admin.rpc(bookingRpc,bookingArgs);
 
     if (error) {
+      if (error.code === "P5501") {
+        const {requirement} = JSON.parse(error.details);
+        return reply({code:"REQUIREMENT_CHANGED",error:"O requisito de participação foi atualizado. Leia as novas condições e confirme para continuar.",requirement},409,origin);
+      }
       if (
         error.message.includes("ID Poppo ja inscrito") ||
         error.code === "23505"

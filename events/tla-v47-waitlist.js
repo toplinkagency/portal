@@ -199,6 +199,18 @@
         ...contact.data(),turnstile_token:token
       };
       submitting=true; submit.disabled=true;
+      const requirement=eventData.participation_requirement;
+      if(window.TLARequirement?.applies(requirement,body.category,body.sponsor_id)){
+        let agreed;
+        try{agreed=await window.TLARequirement.confirm(requirement);}
+        finally{submitting=false;submit.disabled=!token;}
+        if(!agreed)return;
+        if(!token || Date.now()-verifiedAt>240000 || widget()?.getResponse?.(widgetId)!==token){
+          invalidate();message("A verificação expirou. Tente novamente.","error");return;
+        }
+        body.requirement_version=requirement.id;body.requirement_confirmed=true;body.turnstile_token=token;
+        submitting=true;submit.disabled=true;
+      }
       const finishSound=window.TLAResult.submission();
       const categoryLabel=category.selectedOptions[0].textContent;
       const groupUrl=eventData.whatsapp_url;
@@ -210,6 +222,13 @@
         });
         const data=await response.json().catch(()=>({}));
         if(response.status!==201||data.success!==true||!Number.isSafeInteger(data.position)||data.position<1){
+          if(data.code==="REQUIREMENT_CHANGED"){
+            eventData.participation_requirement=data.requirement;
+            if(window.TLARequirement?.applies(data.requirement,body.category,body.sponsor_id)){
+              await window.TLARequirement.confirm(data.requirement,window.TLARequirement.changed);
+            }
+            throw new Error(window.TLARequirement.changed);
+          }
           if(response.status===409)throw new Error(
             String(data.error||"").includes("Poppo")
               ?"Este ID Poppo já está inscrito ou está na lista de espera."
