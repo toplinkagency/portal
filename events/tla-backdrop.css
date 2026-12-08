@@ -1,0 +1,7 @@
+html{background:#09091b;min-height:100%}
+html body.tla-backdrop{background:transparent!important;isolation:isolate;min-height:100vh;min-height:100svh}
+.tla-backdrop::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background-color:#100d23;background-image:var(--tla-scenery),radial-gradient(ellipse at 2% 20%,#2c1941,transparent 55%),linear-gradient(145deg,#151029,#09091b 65%,#261633);background-position:center;background-repeat:no-repeat;background-size:cover}
+.tla-backdrop{--tla-scenery:url("./tla-background-desktop.webp")}
+@media(orientation:portrait) and (max-width:1100px){.tla-backdrop{--tla-scenery:url("./tla-background-tablet.webp")}}
+@media(orientation:portrait) and (max-width:600px){.tla-backdrop{--tla-scenery:url("./tla-background-mobile.webp")}}
+@media print, (forced-colors:active){.tla-backdrop::before{display:none}}

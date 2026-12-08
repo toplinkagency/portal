@@ -52,7 +52,7 @@ assert.match(page,/Lista de espera disponível/);
 assert.match(publicWaitlist,/A lista de espera respeita a ordem de inscrição/);
 assert.match(publicWaitlist,/category:category\.selectedOptions\[0\]\.dataset\.category/);
 assert.match(publicWaitlist,/preferred_round_id:group\.value\|\|null/);
-assert.match(publicWaitlist,/Sua posição: #/);
+assert.match(fs.readFileSync("events/tla-result.js","utf8"),/Sua posição: #/);
 assert.match(publicWaitlist,/turnstile_token:token/);
 assert.match(api,/tla_waitlist_join_contact/);
 assert.match(api,/isWaitlist \? "tla_waitlist_join_contact" : "tla_v42_register_with_consent"/);

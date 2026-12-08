@@ -124,7 +124,12 @@
       placeAfter(notice,prizeSection);
       placeAfter(prizeSection||notice,groupsSection);
       placeAfter(groupsSection||prizeSection||notice,ruleBox);
-      placeAfter(ruleBox||groupsSection||prizeSection||notice,panel);
+      // The queue and registration are siblings. Moving the registration
+      // above the queue and back on refresh would discard keyboard focus.
+      const beforeForms=ruleBox||groupsSection||prizeSection||notice;
+      const queueSection=$("v47-waitlist-section");
+      placeAfter(beforeForms,queueSection);
+      placeAfter(queueSection||beforeForms,panel);
     }
     const groupList=$("rounds");
     if (groupList) {

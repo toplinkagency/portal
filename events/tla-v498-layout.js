@@ -52,18 +52,24 @@ function quick(card){
  const labels={all:"Todos os grupos",tla:"TLA",sponsor:"Sponsor",public:"Público"};
  for(const [key,label] of Object.entries(labels)){
    const tile=body("groups").querySelector('[data-group="'+key+'"]');
+   if(key==="sponsor"&&tile){const members=root.querySelector(":scope > .quick-sponsors");if(members)tile.append(members);}
    if(tile)set(tile.querySelector(".v498-group-label"),label+(nums[key]?" · "+nums[key]+" abertos":""));
  }
  if(hint)hint.classList.add("v498-silent");
  const state=panel.querySelector(".tla-v42-state");
  const content=state?.textContent||"";
+ blocks.groups.dataset.blocked=String(!/Inscrições gerais:\s*ATIVAS/.test(content));
  if(state)state.classList.toggle("v498-silent",/^Estado:/.test(content));
  set(blocks.general.querySelector(".v498-block-status"),
-   /Inscrições gerais:\s*(ATIVAS|DESATIVADAS)/.exec(content)?.[1]||"");
+   ({"ATIVAS":"Ativas","DESATIVADAS":"Inativas"})[/Inscrições gerais:\s*(ATIVAS|DESATIVADAS)/.exec(content)?.[1]]||"");
  set(blocks.event.querySelector(".v498-block-status"),
    /Estado:\s*([^·]+)/.exec(content)?.[1]?.trim()||"");
  set(blocks.queue.querySelector(".v498-block-status"),
-   /Lista de espera:\s*(.+)$/.exec(content)?.[1]||"");
+   (/Lista de espera:\s*([^·]+)/.exec(content)?.[1]||"").replace("DESATIVADA","Inativa").replace("ATIVA","Ativa").trim());
+ for(const section of [blocks.general,blocks.event,blocks.queue]){
+   const badge=section.querySelector(".v498-block-status");
+   badge.dataset.state=/^(Ativ|Aberto)/.test(badge.textContent)?"active":badge.textContent==="Pausado"?"paused":"inactive";
+ }
  blocks.danger.hidden=!body("danger").querySelector("button");
 }
 function closeMenus(except){

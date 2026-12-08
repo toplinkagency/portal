@@ -180,7 +180,7 @@ async function deployment(){
  const files=path.join(dir,"events"),source=JSON.parse(fs.readFileSync(path.join(files,"version.json")));
  let current=source.buildId;
  const basePath="/portal/events/";
- const mime={".html":"text/html; charset=utf-8",".js":"application/javascript",".json":"application/json",".webmanifest":"application/manifest+json",".svg":"image/svg+xml",".css":"text/css",".png":"image/png",".ico":"image/x-icon"};
+ const mime={".html":"text/html; charset=utf-8",".js":"application/javascript; charset=utf-8",".json":"application/json",".webmanifest":"application/manifest+json",".svg":"image/svg+xml",".css":"text/css",".png":"image/png",".webp":"image/webp",".ico":"image/x-icon"};
  const server=http.createServer((req,res)=>{
    const u=new URL(req.url,"http://127.0.0.1"),p=u.pathname;
    const json=data=>{res.setHeader("Content-Type","application/json");res.end(JSON.stringify(data));};
@@ -231,7 +231,9 @@ async function desktopChrome(){
  input.on("error",abort);output.on("error",abort);
  function send(method,params={},sessionId){
    const id=++seq;return new Promise((resolve,reject)=>{
-     const timeout=setTimeout(()=>{pending.delete(id);reject(Error("CDP timeout: "+method));},15000);
+     // Native installation also waits for the desktop shell to register shortcuts.
+     const deadline=method==="PWA.install"?60000:15000;
+     const timeout=setTimeout(()=>{pending.delete(id);reject(Error("CDP timeout: "+method+" "+(params.manifestId||"")+" after "+deadline+" ms"));},deadline);
      pending.set(id,{resolve,reject,timeout});input.write(JSON.stringify({id,method,params,sessionId})+"\0");
    });
  }
@@ -264,7 +266,11 @@ async function installedApp(){
    assert.equal(manifestId,site.url);assert.equal(parsed.display,"standalone");
    for(const icon of parsed.icons){const res=await fetch(new URL(icon.src,manifest.url));assert.ok(res.ok);}
    const installability=await tab.call("Page.getInstallabilityErrors");assert.deepEqual(installability.installabilityErrors,[]);
-   await browser.send("PWA.install",{manifestId,installUrlOrBundleUrl:manifestId});
+   console.log("Installing the public portal in the isolated desktop profile");
+   // Install the page whose manifest and installability were just verified.
+   // The URL variant starts a second navigation in a hidden browser context.
+   await tab.call("Page.bringToFront");
+   await tab.call("PWA.install",{manifestId});
    await browser.send("PWA.getOsAppState",{manifestId});
    await browser.send("PWA.changeAppUserSettings",{manifestId,displayMode:"standalone"});
    const {targetId}=await browser.send("PWA.launch",{manifestId});
@@ -312,7 +318,11 @@ async function installedApp(){
      else await new Promise(resolve=>setTimeout(resolve,150));
    }
    assert.equal(new URL(adminManifest.id,adminUrl).href,adminUrl);
-   await browser.send("PWA.install",{manifestId:adminUrl,installUrlOrBundleUrl:adminUrl});
+   console.log("Installing the administrative portal in the isolated desktop profile");
+   await adminTab.call("Page.bringToFront");
+   const adminEligibility=await adminTab.call("Page.getInstallabilityErrors");
+   assert.deepEqual(adminEligibility.installabilityErrors,[]);
+   await adminTab.call("PWA.install",{manifestId:adminUrl});
    await browser.send("PWA.changeAppUserSettings",{manifestId:adminUrl,displayMode:"standalone"});
    await browser.send("PWA.launch",{manifestId:adminUrl});
    let adminWindow=false;

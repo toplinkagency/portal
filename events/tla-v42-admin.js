@@ -55,8 +55,11 @@
       {name:"Sponsor",value:"sponsor"},
       {name:"Público",value:"public"}
     ];
-    let currentSettings = null;
+    let currentSettings = null, refreshing=false;
     async function refresh() {
+      if(refreshing)return;
+      refreshing=true;
+      display.setAttribute('aria-busy','true');
       buttons.replaceChildren();
       display.querySelectorAll(".v45-manage-summary").forEach(node=>node.remove());
       try {
@@ -92,6 +95,9 @@
           queueToggle.classList.add(isQueueOpen?"v45-red":"v45-gold");
         }
         const current = await query("tla_v45_management_summary",{p_event_id:eventId});
+        const rounds = !currentSettings.archived && currentSettings.status==="open" ? await query("tla_admin_get_rounds",{p_event_id:eventId}) : [];
+        const configured = new Map(categories.map(({value})=>[value,(rounds||[]).filter(r=>r.categories?.some(c=>c.category===value&&Number(c.total)>0))]));
+        const counts = {};
         const isEnabled = current.registration_enabled===true;
         if(!currentSettings.archived && ["draft","open","paused"].includes(currentSettings.status)){
           const label=isEnabled?"Desativar inscrições gerais":"Ativar inscrições gerais";
@@ -127,7 +133,11 @@
           buttons.append(groupToggle);
 
           for(const category of categories){
-            const entry=current.categories?.[category.value]||{open:0,total};
+            const groups=configured.get(category.value);
+            if(!groups.length)continue;
+            const entry={total:groups.length,open:groups.filter(r=>r.categories.some(c=>c.category===category.value&&c.is_open)).length};
+            const effective=groups.filter(r=>r.status==="open"&&r.categories.some(c=>c.category===category.value&&c.is_open)).length;
+            counts[category.value]=(isEnabled?effective:0)+"/"+entry.total;
             const allOpen=Number(entry.total)>0&&Number(entry.open)===Number(entry.total);
             const next=!allOpen;
             const label=(next?"Abrir ":"Fechar ")+category.name;
@@ -144,14 +154,44 @@
               }catch(error){state.textContent=error.message;toggle.disabled=false;}
             },!next);
             toggle.classList.add(next?"v45-gold":"v45-red");
+            toggle.dataset.quickGroup=category.value;
             buttons.append(toggle);
           }
           const hint=el("p","Grupos abertos: "+current.groups_open+"/"+total+
-            " · TLA "+(current.categories?.tla?.open||0)+"/"+total+
-            " · Sponsor "+(current.categories?.sponsor?.open||0)+"/"+total+
-            " · Público "+(current.categories?.public?.open||0)+"/"+total);
+            " · TLA "+(counts.tla||"0/0")+
+            " · Sponsor "+(counts.sponsor||"0/0")+
+            " · Público "+(counts.public||"0/0"));
           hint.className="v45-manage-summary";
           display.append(hint);
+          if(configured.get("sponsor").length){
+            try {
+              const cfg=await window.TLASponsorAdmin.configFor(window.tlaV4Supabase,eventId);
+              if(cfg.mode==="multiple"){
+                const members=el("details",undefined,"quick-sponsors");
+                members.append(el("summary","Patrocinadores"));
+                for(const member of cfg.members){
+                  const line=el("div",undefined,"quick-sponsor-row");
+                  const eligibleGroups=new Set(cfg.slots.filter(s=>s.sponsor_id===member.id).map(s=>s.round_id));
+                  const availableInGroup=configured.get("sponsor").some(r=>eligibleGroups.has(r.id)&&r.status==="open"&&r.categories.some(c=>c.category==="sponsor"&&c.is_open));
+                  const stateLabel=!member.is_open?"Inativo":isEnabled&&availableInGroup?"Ativo":"Bloqueado";
+                  const label=member.is_open?"Fechar":"Abrir";
+                  const action=button(label,async()=>{
+                    if(!await window.tlaConfirmWaitlist(label+" inscrições de "+member.name+"?",action))return;
+                    action.disabled=true;
+                    try{await rpc("tla_sponsor_operations",{p_event_id:eventId,p_action:member.is_open?"close":"open",p_sponsor_id:member.id});await refresh();}
+                    catch(error){state.textContent=error.message;action.disabled=false;}
+                  },true);
+                  action.disabled=!isEnabled && !member.is_open;
+                  action.setAttribute("aria-label",label+" inscrições de "+member.name);
+                  line.append(el("span",member.name),el("small",stateLabel),action);members.append(line);
+                }
+                buttons.append(members);
+              }
+            } catch {
+              const notice=el("p","Não foi possível consultar os patrocinadores. Reabra a secção para tentar novamente.");
+              notice.setAttribute("role","status");buttons.append(notice);
+            }
+          }
         }
 
         // Event pausing and closing belong in advanced group settings.
@@ -185,7 +225,7 @@
         // Permanent deletion now lives in the Super Admin lifecycle panel;
         // every event follows the same audited, retryable Storage path.
 
-      } catch(error) {state.textContent=error.message;}
+      } catch(error) {state.textContent=error.message;} finally {refreshing=false;display.removeAttribute("aria-busy");}
     }
     const expandable=el("details");
     const summary=el("summary","Definições avançadas · Todos os grupos");
