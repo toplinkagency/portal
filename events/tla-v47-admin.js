@@ -147,6 +147,8 @@
             contact.setAttribute("aria-label",contact.title);
             const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
             svg.setAttribute("viewBox","0 0 24 24");
+            svg.setAttribute("width","21");
+            svg.setAttribute("height","21");
             svg.setAttribute("aria-hidden","true");
             const path=document.createElementNS(svg.namespaceURI,"path");
             path.setAttribute("d","M20.5 3.6a11.2 11.2 0 0 0-17.6 13.5L1.3 23l6.1-1.6a11.2 11.2 0 0 0 13.1-17.8Zm-8 16.9a9.3 9.3 0 0 1-4.7-1.3l-.3-.2-3.6 1 1-3.5-.3-.4a9.3 9.3 0 1 1 7.9 4.4Zm5.1-6.9c-.3-.1-1.7-.8-1.9-.9-.3-.1-.5-.1-.7.2l-.9 1.1c-.2.2-.3.2-.6.1-1.8-.9-3-1.8-4.2-3.9-.2-.3 0-.4.1-.6l.6-.7c.2-.2.2-.4.3-.6.1-.2 0-.4 0-.6L9.5 5.9c-.2-.5-.5-.5-.7-.5h-.6c-.3 0-.6.1-.8.4-.8.8-1.2 1.7-1 2.9.4 2.2 2.5 4.8 4.5 6.2 2.4 1.6 4.7 2.5 6.2 1.5.6-.4 1-1.4 1-2.1 0-.4-.2-.5-.5-.7Z");

@@ -8,7 +8,7 @@ const OUT=path.resolve(__dirname,"../test-results");
 fs.mkdirSync(OUT,{recursive:true});
 const styles=["tla-theme.css","tla-v45-premium.css","tla-v47.css",
  "tla-v471.css","tla-v49.css","tla-v495-select.css",
- "tla-v496-admin.css","tla-v497-admin.css"]
+ "tla-v496-admin.css","tla-v497-admin.css","tla-event-management.css"]
  .map(name=>'<link rel="stylesheet" href="'+BASE+'/'+name+'">').join("");
 const standard='<meta name="viewport" content="width=device-width,initial-scale=1">'+styles+
  '<style>body{background:#121027;color:#f6f3ff;font:14px system-ui;margin:0;padding:12px}'+
@@ -122,6 +122,8 @@ async function waitlistTest(browser){
  const contact=page.getByRole("link",{name:"Contactar Participante 2 pelo WhatsApp"});
  assert.equal(await contact.innerText(),"");
  assert.equal(await contact.locator("svg").isVisible(),true);
+ const buttonBox=await contact.boundingBox();
+ assert.ok(buttonBox.width>=44 && buttonBox.height>=44);
  await filter.selectOption("");assert.equal(await page.locator(".v497-wait-contact").count(),1);
  const waitHeight=await page.locator(".v497-wait-entry").first()
    .evaluate(n=>n.getBoundingClientRect().height);
