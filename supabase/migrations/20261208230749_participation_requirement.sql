@@ -190,6 +190,14 @@ BEGIN
    vid:=v.id;
    IF participant THEN origin:='participant';
    ELSIF admin THEN
+     -- The promotion trigger copies this existing declaration after the booking is linked.
+     IF reg IS NOT NULL AND EXISTS (
+       SELECT FROM public.event_waitlist w
+       JOIN LATERAL (SELECT d.* FROM tla_requirement.declarations d WHERE d.waitlist_id=w.id ORDER BY d.id DESC LIMIT 1) proof ON true
+       WHERE w.id::text=current_setting('tla.promoting_entry',true) AND w.event_id=NEW.event_id
+        AND w.poppo_id=NEW.poppo_id AND w.status='waiting' AND proof.source='participant'
+        AND proof.category=cat AND proof.sponsor_id IS NOT DISTINCT FROM NEW.sponsor_id AND proof.version_id=v.id
+     ) THEN RETURN NEW; END IF;
      IF current_setting('tla.admin_requirement',true) IS DISTINCT FROM v.id::text THEN
        RAISE EXCEPTION 'Confirme a responsabilidade administrativa pelo requisito de destino.' USING ERRCODE='P5502', DETAIL=v.id::text;
      END IF;
@@ -232,8 +240,11 @@ DECLARE eid uuid:=(p_args->>'p_event_id')::uuid; rid uuid:=coalesce(p_args->>'p_
  cat text:=coalesce(p_args->>'p_category',p_args->>'p_destination_category'); who text:=p_args->>'p_name'; poppo text:=p_args->>'p_poppo_id'; req uuid:=(p_args->>'p_request_id')::uuid;
  reason text:=p_args->>'p_reason'; changing boolean:=(p_args->>'p_change_sponsor')::boolean;
 BEGIN
- IF auth.uid() IS NULL OR p_version IS NULL THEN RAISE EXCEPTION 'Sem permissão' USING ERRCODE='42501'; END IF;
- PERFORM set_config('tla.admin_requirement',p_version::text,true);
+ IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Sem permissão' USING ERRCODE='42501'; END IF;
+ IF p_action IN ('tla_sponsor_promote_waitlist','tla_v471_admin_promote_waitlist') THEN
+   PERFORM set_config('tla.promoting_entry',q::text,true);
+ ELSIF p_version IS NULL THEN RAISE EXCEPTION 'Indique a versão do requisito'; END IF;
+ PERFORM set_config('tla.admin_requirement',coalesce(p_version::text,''),true);
  CASE p_action
  WHEN 'tla_set_sponsor_config' THEN
   PERFORM public.tla_set_sponsor_config(eid,p_args->>'p_mode',p_args->'p_members',p_args->'p_assignments');

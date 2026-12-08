@@ -140,7 +140,7 @@ class SponsorIntegration(unittest.TestCase):
         self.assertEqual(waiting[0]["whatsapp"],"+5511900000000")
         promote={"p_waitlist_id":entry["waitlist_id"],"p_round_id":str(self.group),"p_category":"sponsor",
                  "p_reason":"Atribuição confirmada","p_sponsor_id":str(self.a),"p_change_sponsor":False}
-        self.rpc("tla_acknowledge_admin_operation","tla_sponsor_promote_waitlist",Jsonb(promote),v)
+        self.rpc("tla_acknowledge_admin_operation","tla_sponsor_promote_waitlist",Jsonb(promote),None)
         self.assertEqual(self.rpc("tla_admin_list_registrations",self.ev)[0]["requirement"]["at"],waiting[0]["requirement"]["at"])
         updated=self.rpc("tla_save_requirement",self.ev,v,True,"Condições para todos",["sponsor"])["id"]
         args={"p_event_id":str(self.ev),"p_round_id":str(self.group),"p_category":"sponsor","p_name":"Admin QA",

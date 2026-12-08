@@ -132,7 +132,8 @@
     };
   }
   async function rpc(client,name,args) {
-    const result=await client.rpc(name,args);
+    const promote=["tla_sponsor_promote_waitlist","tla_v471_admin_promote_waitlist"].includes(name);
+    const result=promote ? await client.rpc("tla_acknowledge_admin_operation",{p_action:name,p_args:args,p_version:null}) : await client.rpc(name,args);
     if(result.error?.code!=="P5502")return result;
     if(!window.confirm("O participante passa a estar abrangido por um requisito. Confirma que assume a responsabilidade por esta operação? A sua ação ficará registada como administrativa."))return {data:null,error:{message:"Operação cancelada."}};
     return client.rpc("tla_acknowledge_admin_operation",{p_action:name,p_args:args,p_version:result.error.details});
