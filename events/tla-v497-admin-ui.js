@@ -34,6 +34,8 @@
   const id=node("span","v497-poppo-id","ID "+registration.poppo_id);
   if(name)person.append(name);
   person.append(id);
+  const requirement=item.querySelector(":scope > .req-indicator");
+  if(requirement)person.append(requirement);
   const category=cell("v497-category-cell","Categoria");
   if(cat)category.append(cat);
   const schedule=cell("v497-schedule-cell","Grupo / Horário");

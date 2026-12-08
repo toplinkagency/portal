@@ -76,7 +76,7 @@
       status.textContent="A adicionar participante…";
       let saved=false;
       try{
-        const {data,error}=await client.rpc(selected.sponsor_id?"tla_sponsor_add_participant":"tla_admin_add_participant",{...params,p_request_id:intent.id});
+        const {data,error}=await (window.TLARequirementAdmin?.rpc || ((c,n,a)=>c.rpc(n,a)))(client,selected.sponsor_id?"tla_sponsor_add_participant":"tla_admin_add_participant",{...params,p_request_id:intent.id});
         if(error)throw error;if(data!==intent.id)throw Error("Não foi possível confirmar a inscrição. Atualize os participantes.");
         saved=true;dialog.close();onSaved();
       }catch(error){status.textContent=error.message||"Falha ao adicionar participante. Tente novamente.";}

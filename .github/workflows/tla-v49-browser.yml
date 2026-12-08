@@ -112,6 +112,7 @@ jobs:
           path: |
             test-results/v51-*
             test-results/v54-*.png
+            test-results/v55-*.png
             test-results/v5-dashboard-*.png
             test-results/pilar02-*.png
             test-results/v49*.png
@@ -172,4 +173,5 @@ jobs:
           path: |
             test-results/v51-*.png
             test-results/v54-*.png
+            test-results/v55-*.png
           retention-days: 7

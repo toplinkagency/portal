@@ -158,7 +158,7 @@
       cancel.disabled=true;
       feedback.textContent="A confirmar substituição...";
       try{
-        const {data,error}=await supabase.rpc((member||registration.sponsor_id)?"tla_sponsor_replace":"tla_v481_admin_replace_registration",{
+        const {data,error}=await (window.TLARequirementAdmin?.rpc || ((c,n,a)=>c.rpc(n,a)))(supabase,(member||registration.sponsor_id)?"tla_sponsor_replace":"tla_v481_admin_replace_registration",{
           ...((member||registration.sponsor_id)?{p_sponsor_id:member}:{}),
           p_registration_id:registration.registration_id,
           p_name:newName,p_poppo_id:newId,p_category:selectedCategory
@@ -246,7 +246,7 @@
       cancelTransfer.disabled=true;
       transferMessage.textContent="A transferir participante...";
       try{
-        const {data,error}=await supabase.rpc(registration.sponsor_id||change.checked?"tla_sponsor_transfer":"tla_v494_admin_transfer_registration",{
+        const {data,error}=await (window.TLARequirementAdmin?.rpc || ((c,n,a)=>c.rpc(n,a)))(supabase,registration.sponsor_id||change.checked?"tla_sponsor_transfer":"tla_v494_admin_transfer_registration",{
           ...(registration.sponsor_id||change.checked?{p_destination_category:destination.selectedOptions[0].dataset.category,p_sponsor_id:destination.selectedOptions[0].dataset.sponsorId||null,p_change_sponsor:change.checked}:{}),
           p_registration_id:registration.registration_id,
           p_destination_round_id:destination.selectedOptions[0].dataset.groupId

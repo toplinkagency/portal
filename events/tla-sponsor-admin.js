@@ -58,9 +58,10 @@
         rows.append(action("Adicionar patrocinador",()=>{members.push({id:crypto.randomUUID(),name:""});render();rows.querySelectorAll("input")[members.length-1]?.focus();}));
       }
       drawMapping();
+      root.dispatchEvent(new CustomEvent("sponsor-choices",{bubbles:true}));
     }
     root.replaceChildren(modes,rows,mapping);render();
-    return {read(){
+    return {choices:()=>({mode,members}),read(){
       const selected=mode==="multiple"?members.map(m=>({id:m.id,name:m.name.trim().replace(/\s+/gu," ")})):[];
       if(mode==="multiple"&&(selected.length<2||selected.some(m=>!m.name)||new Set(selected.map(m=>m.name.toLocaleLowerCase())).size!==selected.length))throw Error("Indique pelo menos dois nomes diferentes.");
       if(mode==="multiple")for(const type of Object.keys(choices))for(const item of config[type]||[]){
@@ -90,7 +91,7 @@
         const area=el("div"),editor=createEditor(area,cfg);
         const save=action("Guardar configuração",async()=>{
           try{const changes=editor.read();save.disabled=true;
-            const {error}=await client.rpc("tla_set_sponsor_config",{p_event_id:event.event_id,...changes});if(error)throw error;
+            const {error}=await (window.TLARequirementAdmin?.rpc || ((c,n,a)=>c.rpc(n,a)))(client,"tla_set_sponsor_config",{p_event_id:event.event_id,...changes});if(error)throw error;
             await render();status.textContent="Configuração guardada.";refresh();
           }catch(e){status.textContent=e.message;}finally{save.disabled=false;}
         });

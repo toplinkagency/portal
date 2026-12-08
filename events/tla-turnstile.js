@@ -27,6 +27,7 @@
   }
 
   function enableConfirm(ready) {
+    ready = ready && (window.TLARequirement?.allowed() ?? true);
     const submit = $("confirmation-submit");
     if (submit) {
       submit.disabled = !ready;
@@ -200,7 +201,7 @@
     enableConfirm(false);
     setStatus("A verificação será iniciada depois de rever seus dados.");
   }
-  window.TLA_TURNSTILE = Object.freeze({ prepare, getToken, onBack, onResult });
+  window.TLA_TURNSTILE = Object.freeze({ prepare, getToken, onBack, onResult, sync: () => enableConfirm(Boolean(currentToken) && Boolean(getToken())) });
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", initialize, { once: true });
   } else {

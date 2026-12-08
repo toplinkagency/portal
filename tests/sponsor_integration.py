@@ -67,6 +67,106 @@ class SponsorIntegration(unittest.TestCase):
     def join(self,sponsor,poppo="8765",phone=None,consent=False):
         return self.rpc("tla_sponsor_waitlist_join",self.ev,"Pessoa QA",poppo,None,"sponsor",True,False,sponsor,phone,consent)
 
+    def test_requirement_scope_version_and_evidence(self):
+        self.configure()
+        self.slot(1,self.a)
+        self.slot(2,self.b)
+        self.assertFalse(self.rpc("tla_requirement_settings",self.ev)["enabled"])
+        for body, audience in [("", [str(self.a)]), ("x"*3001, ["sponsor"]), ("<b>QA</b>",["sponsor"]), ("QA", []), ("QA", [str(uuid4())]), ("QA",["sponsor",str(self.a)])]:
+            with self.assertRaises(psycopg.Error):
+                self.rpc("tla_save_requirement",self.ev,None,True,body,audience)
+        v1=self.rpc("tla_save_requirement",self.ev,None,True,"Primeira versão",[str(self.a)])
+        v2=self.rpc("tla_save_requirement",self.ev,v1["id"],True,"Nova versão",[str(self.a)])
+        args={"p_event_id":str(self.ev),"p_round_id":str(self.group),"p_sponsor_id":str(self.a),
+              "p_category":"sponsor","p_name":"Pessoa QA","p_poppo_id":"90901","p_flagged":False,"p_rules_accepted":True}
+        with connect() as user:
+            def submit(version,confirmed):
+                return user.execute("SELECT tla_submit_requirement(%s,%s,%s)",(Jsonb(args),version,confirmed)).fetchone()[0]
+            for version,check in [(v1["id"],True),(v2["id"],False),(uuid4(),True)]:
+                with self.assertRaises(psycopg.Error) as err: submit(version,check)
+                self.assertEqual(err.exception.sqlstate,"P5501")
+            with self.assertRaises(psycopg.Error) as err:
+                user.execute("SELECT tla_sponsor_register(%s,%s,'sponsor','Pessoa QA','90901',false,true,%s)",(self.ev,self.group,self.a))
+            self.assertEqual(err.exception.sqlstate,"P5501")
+            self.assertEqual(self.rpc("tla_admin_list_registrations",self.ev),[])
+            self.assertEqual(submit(v2["id"],True)["status"],"pending")
+            with self.assertRaises(psycopg.Error): submit(v2["id"],True)
+            with self.assertRaises(psycopg.Error):
+                user.execute("SELECT tla_requirement_settings(%s)",(self.ev,))
+            user.execute("SET ROLE anon")
+            with self.assertRaises(psycopg.errors.InsufficientPrivilege): submit(v2["id"],True)
+        ops=self.rpc("tla_admin_list_registrations",self.ev)[0]["requirement"]
+        self.assertEqual((ops["state"],ops["version_id"]),("participant",v2["id"]))
+        self.assertTrue(ops["at"])
+        self.assertEqual(self.rpc("tla_requirement_history",self.ev,v1["id"])["body"],"Primeira versão")
+        self.rpc("tla_save_requirement",self.ev,v2["id"],False,"Nova versão",[str(self.a)])
+        self.assertEqual(self.rpc("tla_admin_list_registrations",self.ev)[0]["requirement"],ops)
+
+    def test_requirement_competing_for_one_slot(self):
+        self.configure()
+        self.slot(1,self.a)
+        v=self.rpc("tla_save_requirement",self.ev,None,True,"Condição atual",["sponsor"])["id"]
+        start=Barrier(2)
+        def enter(poppo):
+            with connect() as db:
+                args={"p_name":"Pessoa QA","p_event_id":str(self.ev),"p_round_id":str(self.group),
+                      "p_sponsor_id":str(self.a),"p_category":"sponsor","p_poppo_id":poppo,
+                      "p_flagged":False,"p_rules_accepted":True}
+                start.wait(timeout=4)
+                try:
+                    db.execute("SELECT tla_submit_requirement(%s,%s,true)",(Jsonb(args),v))
+                    return True
+                except psycopg.Error as error:
+                    self.assertIn("Sem vagas",str(error))
+                    return False
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            self.assertEqual(sorted(pool.map(enter,["63211","63212"])),[False,True])
+        self.assertEqual(self.db.execute("SELECT count(*) FROM tla_requirement.declarations WHERE event_id=%s",(self.ev,)).fetchone()[0],1)
+
+    def test_requirement_queue_and_admin(self):
+        self.configure()
+        self.slot(1,self.a)
+        self.slot(2,self.b)
+        v=self.rpc("tla_save_requirement",self.ev,None,True,"Condições da agência",[str(self.a)])["id"]
+        args={"p_event_id":str(self.ev),"p_declared_category":"sponsor","p_sponsor_id":str(self.a),
+              "p_name":"Fila QA","p_poppo_id":"52133","p_rules_accepted":True,"p_flagged":False,
+              "p_whatsapp":"+5511900000000","p_contact_consent":True}
+        with connect() as user:
+            entry=user.execute("SELECT tla_submit_requirement(%s,%s,true)",(Jsonb(args),v)).fetchone()[0]
+            args["p_poppo_id"]="52134"
+            user.execute("SELECT tla_sponsor_waitlist_join(%s,'Fila QA','52134',NULL,'sponsor',true,false,%s,NULL,false)",(self.ev,self.b))
+        waiting=self.rpc("tla_v471_list_waitlist",self.ev)
+        self.assertEqual([w["requirement"]["state"] for w in waiting],["participant","exempt"])
+        self.assertEqual(waiting[0]["whatsapp"],"+5511900000000")
+        promote={"p_waitlist_id":entry["waitlist_id"],"p_round_id":str(self.group),"p_category":"sponsor",
+                 "p_reason":"Atribuição confirmada","p_sponsor_id":str(self.a),"p_change_sponsor":False}
+        self.rpc("tla_acknowledge_admin_operation","tla_sponsor_promote_waitlist",Jsonb(promote),None)
+        self.assertEqual(self.rpc("tla_admin_list_registrations",self.ev)[0]["requirement"]["at"],waiting[0]["requirement"]["at"])
+        updated=self.rpc("tla_save_requirement",self.ev,v,True,"Condições para todos",["sponsor"])["id"]
+        args={"p_event_id":str(self.ev),"p_round_id":str(self.group),"p_category":"sponsor","p_name":"Admin QA",
+              "p_poppo_id":"54111","p_sponsor_id":str(self.b),"p_request_id":str(uuid4())}
+        with self.assertRaises(psycopg.Error) as err:
+            self.rpc("tla_sponsor_add_participant",self.ev,self.group,"sponsor","Admin QA","54111",uuid4(),self.b)
+        self.assertEqual(err.exception.sqlstate,"P5502")
+        self.rpc("tla_acknowledge_admin_operation","tla_sponsor_add_participant",Jsonb(args),updated)
+        rows=self.rpc("tla_admin_list_registrations",self.ev)
+        self.assertEqual(next(r for r in rows if r["poppo_id"]=="54111")["requirement"]["state"],"admin")
+
+    def test_requirement_draft_and_opening(self):
+        day=(clock(self.db)+timedelta(days=5)).date().isoformat()
+        args={"p_event_date":day,"p_name":"Evento QA","p_slug":str(uuid4()),"p_timezone_name":"America/Sao_Paulo"}
+        result=self.rpc("tla_create_event_with_requirement",Jsonb(args),"single",Jsonb([]),
+                        Jsonb({"enabled":True,"audience":["tla"],"body":"Requisito de criação"}))
+        eid=result["event_id"]
+        self.assertTrue(self.rpc("tla_requirement_settings",eid)["planned"])
+        with self.assertRaises(psycopg.Error):
+            self.db.execute("UPDATE events SET status='open',registration_enabled=true WHERE id=%s",(eid,))
+        group=uuid4()
+        self.db.execute("INSERT INTO event_rounds(id,event_id,capacity,status,round_number) VALUES(%s,%s,1,'open',1)",(group,eid))
+        self.db.execute("INSERT INTO event_slots(round_id,position,category,status) VALUES(%s,1,'tla','available')",(group,))
+        self.db.execute("UPDATE events SET status='open',registration_enabled=true WHERE id=%s",(eid,))
+        self.assertFalse(self.rpc("tla_requirement_settings",eid)["planned"])
+
     def test_create_modes_and_atomic_invalid_creation(self):
         day=(clock(self.db)+timedelta(days=5)).date()
         for mode in ("none","single","multiple"):
@@ -206,6 +306,7 @@ class SponsorIntegration(unittest.TestCase):
         self.assertEqual([m["is_open"] for m in self.rpc("tla_sponsor_config",self.ev)["members"]],[False,True])
         self.assertEqual(next(e for e in self.rpc("tla_public_catalog") if e["slug"]==str(self.ev))["open_free"],1)
         self.join(self.a,phone="+351910000000",consent=True)
+        self.rpc("tla_save_requirement",self.ev,None,True,"Condições de 777",[str(self.b)])
         req=str(uuid4())
         config={"sponsor_mode":"multiple","members":self.members,"groups":[{"time":"19:00","day":0,"tla":0,"sponsor":2,"public":0,"sponsor_slots":[str(self.a),str(self.b)]}],"automations":[{"kind":"close","category":"sponsor","sponsor_id":str(self.b),"mode":"minutes","offset":-90}]}
         day=str((clock(self.db)+timedelta(days=7)).date())
@@ -215,6 +316,9 @@ class SponsorIntegration(unittest.TestCase):
         copied=self.rpc("tla_sponsor_config",clone)
         self.assertEqual([m["name"] for m in copied["members"]],["STARK","777"])
         self.assertTrue({str(self.a),str(self.b)}.isdisjoint(m["id"] for m in copied["members"]))
+        req_copy=self.rpc("tla_requirement_settings",clone)
+        self.assertEqual(req_copy["body"],"Condições de 777")
+        self.assertEqual(req_copy["audience"],[copied["members"][1]["id"]])
         self.assertEqual(copied["slots"][1]["sponsor_id"],copied["members"][1]["id"])
         self.assertEqual(str(self.db.execute("SELECT sponsor_id FROM tla_automation.operations WHERE event_id=%s",(clone,)).fetchone()[0]),copied["members"][1]["id"])
         self.assertEqual(self.rpc("tla_v471_list_waitlist",clone),[])

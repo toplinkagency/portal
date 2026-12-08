@@ -160,10 +160,11 @@
     retry.id="v47-waitlist-retry";retry.type="button";retry.className="secondary";
     retry.addEventListener("click",initCaptcha);
     security.append(widgetContainer,status,retry);
+    const updated=el("section");updated.className="req-body";updated.hidden=true;
     const submit=el("button","Confirmar entrada");
     submit.id="v47-waitlist-submit";submit.type="submit";submit.disabled=true;
     const contact=window.TLAWaitlistContact.create();
-    form.append(help,nameLabel,idLabel,categoryLabel,groupLabel,contact.field,accepted,security,window.TLAResult.soundSwitch(),submit);
+    form.append(help,nameLabel,idLabel,categoryLabel,groupLabel,contact.field,accepted,updated,security,window.TLAResult.soundSwitch(),submit);
     details.append(summary,warning,explanation,form);
     const receipt=el("div",undefined,"v47-waitlist-receipt");
     receipt.id="v47-waitlist-receipt";receipt.hidden=true;
@@ -183,6 +184,7 @@
       if(event.target.matches('input:not([type="checkbox"]),select,textarea'))
         void initCaptcha();
     });
+    category.addEventListener("change",()=>{updated.hidden=true;});
     let submitting=false;
     form.addEventListener("submit",async e=>{
       e.preventDefault();
@@ -199,6 +201,19 @@
         ...contact.data(),turnstile_token:token
       };
       submitting=true; submit.disabled=true;
+      updated.hidden=true;
+      const requirement=eventData.participation_requirement;
+      if(window.TLARequirement?.applies(requirement,body.category,body.sponsor_id)){
+        let agreed;
+        try{agreed=await window.TLARequirement.confirm(requirement);}
+        finally{submitting=false;submit.disabled=!token;}
+        if(!agreed){submit.focus({preventScroll:true});return;}
+        if(!token || Date.now()-verifiedAt>240000 || widget()?.getResponse?.(widgetId)!==token){
+          invalidate();message("A verificação expirou. Tente novamente.","error");return;
+        }
+        body.requirement_version=requirement.id;body.requirement_confirmed=true;body.turnstile_token=token;
+        submitting=true;submit.disabled=true;
+      }
       const finishSound=window.TLAResult.submission();
       const categoryLabel=category.selectedOptions[0].textContent;
       const groupUrl=eventData.whatsapp_url;
@@ -210,6 +225,13 @@
         });
         const data=await response.json().catch(()=>({}));
         if(response.status!==201||data.success!==true||!Number.isSafeInteger(data.position)||data.position<1){
+          if(data.code==="REQUIREMENT_CHANGED"){
+            eventData.participation_requirement=data.requirement;
+            if(window.TLARequirement?.applies(data.requirement,body.category,body.sponsor_id)){
+              updated.replaceChildren(el("strong",window.TLARequirement.title),window.TLARequirement.formatted(data.requirement.body));updated.hidden=false;
+            }
+            throw new Error(window.TLARequirement.changed);
+          }
           if(response.status===409)throw new Error(
             String(data.error||"").includes("Poppo")
               ?"Este ID Poppo já está inscrito ou está na lista de espera."
