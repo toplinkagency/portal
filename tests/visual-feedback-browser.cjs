@@ -31,7 +31,7 @@ async function publicFlow(browser,name,width,kind,{mute=false,failure=false,bloc
  await page.route("https://**.supabase.co/**",async route=>{
    const u=route.request().url(),headers={"access-control-allow-origin":"*","access-control-allow-headers":"content-type"};
    if(route.request().method()==="OPTIONS")return route.fulfill({headers,status:204});
-   if(u.includes("/tla-public-event"))return route.fulfill({headers,json:event});
+   if(u.includes("/tla-public-event"))return route.fulfill({headers,json:posts?{...event,host_name:"Host QA atualizado"}:event});
    if(u.includes("/super-task")){
      posts++; await responseGate;
      return route.fulfill({headers,status:failure||201,json:failure?{success:false,error:"Poppo ID"}:{success:true,status:kind,position:5,waiting_count:5}});
@@ -82,6 +82,9 @@ async function publicFlow(browser,name,width,kind,{mute=false,failure=false,bloc
    const card=page.locator(before?(waiting?"dialog[open]":"#registration-success"):'[data-result="'+kind+'"]');
    await card.waitFor(); await card.scrollIntoViewIfNeeded();
    if(!before){
+     if(!waiting)await page.waitForFunction(()=>document.querySelector("#event-host").textContent.includes("atualizado"));
+     assert.ok(await card.locator("h3").evaluate(n=>document.activeElement===n),"The result keeps focus after availability refresh");
+     assert.equal(await card.evaluate(n=>getComputedStyle(n).animationName),"none");
      assert.match(await card.innerText(),/Participante QA/);
      assert.match(await card.innerText(),waiting||kind==="pending"?/STARK/:/Público/);
      assert.match(await card.innerText(),waiting?/05/:/19:00 BRT/);
@@ -92,7 +95,8 @@ async function publicFlow(browser,name,width,kind,{mute=false,failure=false,bloc
    if(!before){
      const n=await page.evaluate(()=>window.qaNotes);
      if(mute||blocked)assert.equal(n,0);else if(name==="chromium")assert.ok(n>0,"Expected a result sound after confirmation");
-     await card.getByRole("button",{name:"Entendi"}).click();
+     if(waiting&&mute)await page.keyboard.press("Escape");
+     else await card.getByRole("button",{name:"Entendi"}).click();
      const reopen=page.getByRole("button",{name:/Ver comprovante/});await reopen.click();
      assert.equal(await page.evaluate(()=>window.qaNotes),n);
      assert.equal(posts,1);

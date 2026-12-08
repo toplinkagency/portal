@@ -267,7 +267,10 @@ async function installedApp(){
    for(const icon of parsed.icons){const res=await fetch(new URL(icon.src,manifest.url));assert.ok(res.ok);}
    const installability=await tab.call("Page.getInstallabilityErrors");assert.deepEqual(installability.installabilityErrors,[]);
    console.log("Installing the public portal in the isolated desktop profile");
-   await browser.send("PWA.install",{manifestId,installUrlOrBundleUrl:manifestId});
+   // Install the page whose manifest and installability were just verified.
+   // The URL variant starts a second navigation in a hidden browser context.
+   await tab.call("Page.bringToFront");
+   await tab.call("PWA.install",{manifestId});
    await browser.send("PWA.getOsAppState",{manifestId});
    await browser.send("PWA.changeAppUserSettings",{manifestId,displayMode:"standalone"});
    const {targetId}=await browser.send("PWA.launch",{manifestId});
@@ -316,7 +319,10 @@ async function installedApp(){
    }
    assert.equal(new URL(adminManifest.id,adminUrl).href,adminUrl);
    console.log("Installing the administrative portal in the isolated desktop profile");
-   await browser.send("PWA.install",{manifestId:adminUrl,installUrlOrBundleUrl:adminUrl});
+   await adminTab.call("Page.bringToFront");
+   const adminEligibility=await adminTab.call("Page.getInstallabilityErrors");
+   assert.deepEqual(adminEligibility.installabilityErrors,[]);
+   await adminTab.call("PWA.install",{manifestId:adminUrl});
    await browser.send("PWA.changeAppUserSettings",{manifestId:adminUrl,displayMode:"standalone"});
    await browser.send("PWA.launch",{manifestId:adminUrl});
    let adminWindow=false;
