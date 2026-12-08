@@ -30,10 +30,23 @@ async function verify(){
   }
   const admin=JSON.parse(await read("admin.webmanifest"));assert.notEqual(admin.id,manifest.id);assert.equal(admin.start_url,"./admin.html");assert.equal(admin.scope,"./admin.html");assert.equal(admin.display,"standalone");
   for(const icon of admin.icons)refs.push(icon.src.replace(/^\.\//,""));
-  for(const name of refs){
+  const [adminPage,resetPage]=await Promise.all(["admin.html","reset-password.html"].map(read));
+  function linked(source,asset,ext){
+    const match=source.match(new RegExp("\\./("+asset+"\\.[0-9a-f]{14}\\."+ext+")"));
+    assert.ok(match,asset+" missing from the deployed page");refs.push(match[1]);return match[1];
+  }
+  const backdrop=linked(html,"tla-backdrop","css");
+  assert.equal(linked(adminPage.toString(),"tla-backdrop","css"),backdrop);
+  assert.equal(linked(resetPage.toString(),"tla-backdrop","css"),backdrop);
+  for(const ext of ["css","js"]){
+    linked(html,"tla-result",ext);linked(adminPage.toString(),"tla-admin-controls",ext);
+  }
+  const styles=(await read(backdrop)).toString();
+  for(const variant of ["desktop","tablet","mobile"])linked(styles,"tla-background-"+variant,"webp");
+  for(const name of new Set(refs)){
     const bytes=await read(name),hash=crypto.createHash("sha256").update(bytes).digest("hex").slice(0,14);
     assert.ok(name.includes("."+hash+"."),"Invalid published digest for "+name);
   }
-  console.log("Public assets verified",JSON.stringify({appVersion:version,gitSha:release.gitSha,buildId:release.buildId,files:refs.length}));
+  console.log("Public assets verified",JSON.stringify({appVersion:version,gitSha:release.gitSha,buildId:release.buildId,files:new Set(refs).size}));
 }
 (async()=>{for(let attempt=1;;attempt++){try{await verify();return;}catch(e){if(!base||attempt>=15)throw e;console.log("Waiting for the deployed assets",attempt);await new Promise(r=>setTimeout(r,5000));}}})().catch(err=>{console.error(err);process.exitCode=1;});
