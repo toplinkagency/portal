@@ -130,7 +130,9 @@ async function testEngine(engine,name){
    assert.equal(await page.locator("#registration-form").isVisible(),false);
    assert.deepEqual(await page.locator(".v45-group").evaluateAll(nodes=>nodes.map(n=>n.querySelectorAll(".v49-ring").length)),[1,2,3]);
    assert.equal(await page.locator(".v49-catalog-banner").count(),0);
-   await page.locator("#event-prizes summary").click();assert.match(await page.locator("#event-prizes .detail-content").innerText(),/🏆 Prêmio especial\nBônus da final/);
+   assert.match(await page.locator("#event-prizes summary").innerText(),/🏆 Prêmio especial/);
+   assert.equal(await page.locator("#event-prizes .detail-content").isVisible(),false);
+   await page.locator("#event-prizes summary").click();assert.equal(await page.locator("#event-prizes .detail-content").innerText(),"Bônus da final");
    for(const width of [320,360,375,390,412,430,768,1024,1440,1920]){
      await page.setViewportSize({width,height:900});
      await fits(page,name+" detail "+width);

@@ -136,6 +136,12 @@
             : "Sem preferência de grupo";
           const preference=el("p","Preferência: "+preferred,"v497-wait-preference");
           line.append(header,info,preference);
+          if(typeof participant.whatsapp==="string" && /^\+[1-9]\d{6,14}$/.test(participant.whatsapp)){
+            const contact=el("a","WhatsApp · "+participant.whatsapp,"v497-wait-contact");
+            contact.href="https://wa.me/"+participant.whatsapp.slice(1);
+            contact.target="_blank";contact.rel="noopener noreferrer";
+            line.append(contact);
+          }
           if(participant.flagged){
             const flag=el("p","⚠️ Inscrição sinalizada para revisão","v497-wait-flag");
             line.append(flag);
@@ -179,31 +185,16 @@
             if(pending||!destination.value)return;
             let selected;
             try{selected=JSON.parse(destination.value);}catch{return;}
-            const reason=prompt(
-              "Motivo para atribuir vaga a "+participant.name+
-              " (mínimo 5 caracteres). A seleção fora da prioridade será auditada:"
-            );
-            if(reason===null)return;
-            const explanation=reason.trim();
-            if(explanation.length<5||explanation.length>500){
-              state.textContent="Motivo obrigatório (5 a 500 caracteres).";return;
-            }
             const slot=slotOptions.find(s=>s.round_id===selected[0]&&s.category===selected[1]);
             if(!slot)return;
-            if(!confirm(
-              "Confirmar atribuição?\n"+participant.name+" · ID "+participant.poppo_id+
-              "\nCategoria declarada: "+categoryNames[participant.declared_category]+
-              "\nDestino: Grupo "+slot.round_number+" · "+timeBR(slot.start_time)+
-              " · "+categoryNames[slot.category]+
-              "\nA posição original e a decisão serão auditadas."
-            ))return;
+            if(!await window.tlaConfirmWaitlist("Atribuir a vaga de "+categoryNames[slot.category]+" do grupo "+slot.round_number+" a "+participant.name+" (ID "+participant.poppo_id+")? Categoria declarada: "+categoryNames[participant.declared_category]+".",assign))return;
             changeBusy(true);
             state.textContent="A atribuir vaga...";
             try{
               const {data:result,error:promotionError}=await supabase.rpc(
                 "tla_v471_admin_promote_waitlist",{
                   p_waitlist_id:participant.id,p_round_id:slot.round_id,
-                  p_category:slot.category,p_reason:explanation
+                  p_category:slot.category,p_reason:"Atribuição confirmada pelo administrador."
                 }
               );
               if(promotionError||result?.success!==true)throw promotionError||
@@ -218,20 +209,13 @@
           });
           remove.addEventListener("click",async()=>{
             if(pending)return;
-            if(!confirm("Remover "+participant.name+" da lista de espera?\n"+
-              "A posição #"+participant.position+" ficará no histórico e não será reutilizada."))return;
-            const reason=prompt("Motivo administrativo da remoção de "+
-              participant.name+" — mínimo 5 caracteres:");
-            if(reason===null)return;
-            if(reason.trim().length<5||reason.trim().length>500){
-              state.textContent="Indique um motivo entre 5 e 500 caracteres.";return;
-            }
+            if(!await window.tlaConfirmWaitlist("Remover "+participant.name+" (ID "+participant.poppo_id+") da lista de espera?",remove))return;
             changeBusy(true);
             state.textContent="A remover participante da lista...";
             try{
               const {data:result,error:removeError}=await supabase.rpc(
                 "tla_v47_remove_waitlist",{
-                  p_waitlist_id:participant.id,p_reason:reason.trim()
+                  p_waitlist_id:participant.id,p_reason:"Remoção confirmada pelo administrador."
                 }
               );
               if(removeError||result?.success!==true)throw removeError||

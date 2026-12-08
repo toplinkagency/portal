@@ -64,7 +64,7 @@ test("V4.8: public waiting list does not claim verification of membership", () =
   assert.match(form,/v47-waitlist-category/);
   assert.match(form,/A lista de espera respeita a ordem de inscrição/);
   assert.match(form,/category:category\.value/);
-  assert.match(api,/tla_v471_waitlist_join/);
+  assert.match(api,/tla_waitlist_join_contact/);
   assert.match(api,/p_declared_category: category/);
   assert.doesNotMatch(api,/category === "public" && external_confirmed/);
 });
