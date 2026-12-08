@@ -69,6 +69,12 @@
     const generate=el("button","Gerar rondas");generate.type="button";
     slots.append(tla.wrap,sponsor.wrap,publicSlots.wrap,generate);
     fieldset.append(slots);
+    document.addEventListener("tla:sponsor-round-config",({detail:cfg})=>{
+      slots.querySelector(".sponsor-quantities")?.remove();sponsor.wrap.hidden=cfg.mode==="none";
+      if(cfg.mode==="multiple")window.TLASponsorAdmin.quantities(sponsor.input,cfg);
+      if(cfg.mode==="none")sponsor.input.value="0";
+      refreshCapacity();
+    });
     const capacity=el("p","Total por grupo: 8 vagas (de 1 a 8). Igual em todas as rondas.");
     capacity.className="muted";
     capacity.setAttribute("role","status");
@@ -145,6 +151,10 @@
           row.querySelector(".round-start").value=entry.start;
           row.querySelector(".round-tla").value=String(entry.tla);
           row.querySelector(".round-sponsor").value=String(entry.sponsor);
+          for(const input of row.querySelectorAll("[data-sponsor-id]")){
+            input.value=[...slots.querySelectorAll("[data-sponsor-id]")].find(n=>n.dataset.sponsorId===input.dataset.sponsorId)?.value||"0";
+            input.dispatchEvent(new Event("input",{bubbles:true}));
+          }
           row.querySelector(".round-public").value=String(entry.publicSlots);
         }
         labelRows();

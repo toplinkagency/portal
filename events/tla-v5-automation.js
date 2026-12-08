@@ -10,7 +10,7 @@
   const reason = {release_window_expired:"Passaram os 15 minutos. Reveja e reagende a libertação.",permission_revoked:"Permissão revogada",event_expired:"Prazo do evento terminado"};
   let api, superUser=false, generation=0, reloadEvents, fetching=false, dialog, catalog=[], counts={};
   const stamp = date => date ? clock.format(new Date(date))+" BRT" : "—";
-  const titleOf = o => kinds[o.kind]+(o.kind==="publish"?"":" · "+cats[o.category]);
+  const titleOf = o => kinds[o.kind]+(o.kind==="publish"?"":" · "+(o.sponsor_name?"Sponsor · "+o.sponsor_name:cats[o.category]));
   const asState = o => o.paused && o.state==="scheduled"?"Pausada":o.state==="done"&&o.affected===0?"Executada sem alterações":states[o.state];
   const el = (tag,txt,cls) => {const e=document.createElement(tag); if(txt!==undefined)e.textContent=txt;if(cls)e.className=cls;return e;};
   function button(label,fn) {
@@ -105,16 +105,19 @@
     if(o?.suggested_at){message(form,"Horário recalculado pela regra do template: "+stamp(o.suggested_at));form.append(button("Usar horário recalculado",()=>{when.value=localValue(o.suggested_at);when.dispatchEvent(new Event("input",{bubbles:true}));}));}
     const note=message(form,"");
     function options(){category.replaceChildren();for(const [k,v] of Object.entries(cats))if(kind.value==="publish"?k==="all":kind.value==="release"?["sponsor","tla"].includes(k):true)category.add(new Option(v,k));
-      if(o&&[...category.options].some(x=>x.value===o.category))category.value=o.category;explain();}
-    function explain(){note.textContent=kind.value==="release"?(data.release_counts?.[category.value]??0)+" vagas livres elegíveis agora. Público: "+(data.release_counts?.public??0)+" → "+((data.release_counts?.public??0)+(data.release_counts?.[category.value]??0))+" vagas livres estimadas. A quantidade é recalculada na execução. A libertação é irreversível e admite até 15 minutos de atraso.":"";}
+      if(kind.value!=="publish")for(const m of data.sponsors||[])category.add(new Option("Sponsor · "+m.name,m.id));
+      if(o&&[...category.options].some(x=>x.value===(o.sponsor_id||o.category)))category.value=o.sponsor_id||o.category;explain();}
+    const member=()=>(data.sponsors||[]).find(m=>m.id===category.value);
+    const target=()=>member()?{category:"sponsor",sponsor_id:member().id,sponsor_name:member().name}:{category:category.value};
+    function explain(){note.textContent=kind.value==="release"?(member()?.free??data.release_counts?.[category.value]??0)+" vagas livres elegíveis agora. Público: "+(data.release_counts?.public??0)+" → "+((data.release_counts?.public??0)+(member()?.free??data.release_counts?.[category.value]??0))+" vagas livres estimadas. A quantidade é recalculada na execução. A libertação é irreversível e admite até 15 minutos de atraso.":"";}
     kind.onchange=options;category.onchange=explain;options();const timeline=el("div");form.append(timeline);
     const submit=el("button","Rever cronograma");submit.type="submit";form.append(submit);let revision=0,requestId=o?.id||crypto.randomUUID();
     form.oninput=()=>{revision++;timeline.replaceChildren();};
     form.onsubmit=e=>{e.preventDefault();const version=revision;timeline.replaceChildren();const entries=data.items.filter(x=>x.id!==o?.id&&["draft","scheduled"].includes(x.state)).map(x=>[localValue(x.due_at),titleOf(x)]);
-      entries.push([when.value,titleOf({kind:kind.value,category:category.value})]);entries.sort((a,b)=>a[0].localeCompare(b[0]));
+      entries.push([when.value,titleOf({kind:kind.value,...target()})]);entries.sort((a,b)=>a[0].localeCompare(b[0]));
       timeline.append(el("h3","Cronograma em BRT"));for(const [d,t] of entries)message(timeline,d.replace("T"," ")+" · "+t);
       timeline.append(button("Confirmar programação",async()=>{if(version!==revision)return;
-        await mutate(id,o?"edit":"create",{id:requestId,revision:o?.revision,kind:kind.value,category:category.value,local_at:when.value,preserve_rule:!!o?.suggested_at&&when.value===localValue(o.suggested_at)});
+        await mutate(id,o?"edit":"create",{id:requestId,revision:o?.revision,kind:kind.value,...target(),local_at:when.value,preserve_rule:!!o?.suggested_at&&when.value===localValue(o.suggested_at)});
         void refresh();await manager(id);}));};
   }
   function summarize(summary){const x=counts[summary.dataset.automationEvent];summary.textContent="Automatizações do evento · "+(x?.paused?"Pausadas":x?.failed?x.failed+" por resolver":x?.scheduled?x.scheduled+" agendadas":"Sem automatizações");}

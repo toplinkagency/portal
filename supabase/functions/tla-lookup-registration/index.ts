@@ -106,6 +106,7 @@ function sanitizedResult(value: unknown): Record<string,unknown> | null {
   if (!["open","paused","closed","completed"].includes(String(item.event_status)))return null;
   const result: Record<string,unknown> = {state,event_status:item.event_status};
   if (state === "not_found")return result;
+  if (typeof item.sponsor_name === "string" && item.sponsor_name.trim()) result.sponsor_name = item.sponsor_name;
 
   const timezone = item.timezone;
   const eventDate = item.event_date;

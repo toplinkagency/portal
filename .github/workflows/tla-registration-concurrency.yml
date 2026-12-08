@@ -11,6 +11,7 @@ on:
       - "tests/scheduled_release.py"
       - "tests/event_automation.py"
       - "tests/manual_registration.py"
+      - "tests/sponsor_integration.py"
       - "tests/fixtures/registration-contract.sql"
       - ".github/workflows/tla-registration-concurrency.yml"
   workflow_dispatch:
@@ -59,5 +60,9 @@ jobs:
           TLA_TEST_POSTGRES_PORT: ${{ job.services.postgres.ports[5432] }}
       - name: Validate manual private-group bookings, audit, access and concurrent allocation
         run: python tests/manual_registration.py
+        env:
+          TLA_TEST_POSTGRES_PORT: ${{ job.services.postgres.ports[5432] }}
+      - name: Validate sponsor migration, isolation, contact consent and competing bookings
+        run: python tests/sponsor_integration.py
         env:
           TLA_TEST_POSTGRES_PORT: ${{ job.services.postgres.ports[5432] }}

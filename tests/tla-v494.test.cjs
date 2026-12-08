@@ -46,10 +46,10 @@ test("V4.9.4: waiting list offers only categories with configured seats",()=>{
  const js=read("events/tla-v47-waitlist.js");
  const sql=read("supabase/migrations/20261205234800_tla_v494_transfer_waitlist_category.sql");
  assert.doesNotThrow(()=>new vm.Script(js));
- assert.match(js,/const availableCategories=allCategories\.filter/);
- assert.match(js,/Number\(category\.total\)>0/);
+ assert.match(js,/TLASponsors\.options\(event\)\.filter/);
+ assert.match(js,/Number\(c\.total\)>0/);
  assert.match(js,/category\.replaceChildren\(\)/);
- assert.match(js,/category\.disabled=availableCategories\.length===0/);
+ assert.match(js,/category\.disabled=!choices\.length/);
  assert.match(sql,/s\.category=p_declared_category/);
  assert.match(sql,/A categoria selecionada não tem vagas configuradas/);
 });

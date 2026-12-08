@@ -13,6 +13,7 @@
   const safeFile=value=>clean(value).toLowerCase().replace(/[^a-z0-9-]+/g,"-")
     .replace(/-+/g,"-").slice(0,75)||"evento";
   const category=value=>({tla:"TLA",sponsor:"Sponsor",public:"Público"})[value]||clean(value);
+  const labeled=(type,name)=>name && type==="sponsor" ? "Sponsor · "+clean(name) : category(type);
   const csvCell=value=>{
     let s=String(value??"").replace(/[\r\n]+/g," ");
     if(/^\s*[=+\-@\t\r]/.test(s))s="'"+s;
@@ -48,7 +49,7 @@
       }
       const place=String(Number(entry.position)||0).padStart(2,"0");
       lines.push(place+". "+markedName(entry)+" | ID "+
-        clean(entry.poppo_id)+" ("+category(entry.category)+")");
+        clean(entry.poppo_id)+" ("+labeled(entry.category,entry.sponsor_name)+")");
     }
     lines.push("","*Total confirmado: "+confirmed.length+"*");
     return lines.join("\n");
@@ -65,7 +66,7 @@
           (person.preferred_time?" ("+formatTime(person.preferred_time)+")":"")
         :"";
       lines.push(place+". "+clean(person.name)+" | ID "+
-        clean(person.poppo_id)+" ("+category(person.declared_category||"public")+")"+
+        clean(person.poppo_id)+" ("+labeled(person.declared_category||"public",person.sponsor_name)+")"+
         " [entrada #"+person.position+"]"+preference);
     }
     lines.push("","*Total em espera: "+people.length+"*");
@@ -81,7 +82,7 @@
   }
   function participantsCsv(rows){
     const header=["Nome","Poppo ID","Categoria","Estado","Grupo",
-      "Horário BRT","Posição","Pagamento","Taxa referência (k)","Base da taxa"];
+      "Horário BRT","Posição","Pagamento","Taxa referência (k)","Base da taxa","Patrocinador"];
     const body=(Array.isArray(rows)?rows:[]).map(r=>{
       const snapshot=r.public_fee_coins_at_registration;
       const current=r.current_public_fee_coins;
@@ -93,19 +94,19 @@
         r.position,
         hasFee?(r.payment_status==="paid"?"PAGO":"PENDENTE"):"",
         hasFee?Number(value)/1000:"",
-        !hasFee?"":snapshot!=null?"Taxa na inscrição":"Taxa atual do evento (histórico não registado)"];
+        !hasFee?"":snapshot!=null?"Taxa na inscrição":"Taxa atual do evento (histórico não registado)",r.sponsor_name||""];
     });
     return [header,...body].map(row=>row.map(csvCell).join(";")).join("\r\n");
   }
   function waitlistCsv(rows){
     const header=["Posição atual","Posição original","Nome","Poppo ID","Categoria declarada",
-      "Grupo preferido","Horário BRT","Inscrito em","Sinalizado"];
+      "Grupo preferido","Horário BRT","Inscrito em","Sinalizado","Patrocinador"];
     const body=(Array.isArray(rows)?rows:[]).slice()
       .sort((a,b)=>Number(a.queue_rank??a.position)-Number(b.queue_rank??b.position))
       .map(r=>[r.queue_rank??r.position,r.position,r.name,r.poppo_id,
         category(r.declared_category||"public"),r.preferred_group||"",
         r.preferred_time?formatTime(r.preferred_time):"",
-        r.created_at||"",r.flagged?"Sim":"Não"]);
+        r.created_at||"",r.flagged?"Sim":"Não",r.sponsor_name||""]);
     return [header,...body].map(row=>row.map(csvCell).join(";")).join("\r\n");
   }
   function downloadCsv(text,filename){

@@ -14,6 +14,9 @@
   <link rel="apple-touch-icon" href="./tla-admin-180.png">
   <script defer src="./tla-admin-install.js?v=5.3.0"></script>
   <script defer src="./tla-admin-confirm.js?v=5.3.0"></script>
+  <script src="./tla-sponsor-options.js?v=5.3.0"></script>
+  <script src="./tla-sponsor-admin.js?v=5.3.0"></script>
+  <script src="./tla-sponsor-operations.js?v=5.3.0"></script>
   <link rel="icon" type="image/svg+xml" href="./tla-admin-shield.svg">
 
   <style>
@@ -420,7 +423,7 @@
   </nav>
 </header>
 
-<dialog id="admin-install-help" class="v52-manual-dialog" aria-labelledby="admin-install-title"><form method="dialog"><h3 id="admin-install-title">Instalar TLA Admin</h3><p></p><button>Entendi</button></form></dialog>
+<dialog id="admin-install-help" class="tla-action-dialog" aria-labelledby="admin-install-title"><form method="dialog"><h3 id="admin-install-title">Instalar TLA Admin</h3><p></p><button>Entendi</button></form></dialog>
 <main>
 
   <!-- LOGIN -->
@@ -1007,6 +1010,7 @@
               Sponsors
             </label>
             <textarea id="ev-sponsors"></textarea>
+            <details class="sponsor-admin-section"><summary>Configuração de patrocinadores</summary><div id="create-sponsors"></div></details>
           </div>
 
           <div class="field">
@@ -1144,6 +1148,7 @@ supabase.auth.onAuthStateChange(event => {
 const $ = id => document.getElementById(id);
 
 let activeRoundEvent = null;
+let createSponsors=TLASponsorAdmin.createEditor(document.getElementById("create-sponsors"));
 
 // ========================================
 // UTILIDADES
@@ -1943,6 +1948,7 @@ function addParticipantTools(
     category.add(new Option(label, value));
   }
 
+  for(const [id,name] of new Map(registrations.filter(r=>r.sponsor_id).map(r=>[r.sponsor_id,r.sponsor_name]))) category.add(new Option("Sponsor · "+name,id));
   const status = document.createElement("select");
   status.setAttribute(
     "aria-label",
@@ -2062,7 +2068,7 @@ function addParticipantTools(
 
       const matchesCategory =
         category.value === "all" ||
-        row.category === category.value;
+        row.category === category.value || row.sponsor_id === category.value;
 
       const matchesStatus =
         status.value === "all" ||
@@ -2343,6 +2349,7 @@ async function loadAdminEvents() {
       toolbar.append(publicLink);
     }
     card.insertBefore(toolbar,details);
+    if(!event.archived && event.event_status!=="completed") TLASponsorAdmin.mount(card,event,supabase,()=>card.dispatchEvent(new CustomEvent("tla-v471-participants-updated")));
 
     if (
       event.event_status === "draft" &&
@@ -2801,7 +2808,7 @@ refreshRoundPanel = async () => {
 
         const categoryBadge=document.createElement("span");
         categoryBadge.className="v45-participant-category v45-cat-"+registration.category;
-        categoryBadge.textContent=categoryLabels[registration.category]||registration.category;
+        categoryBadge.textContent=TLASponsors.label(registration);
         item.append(name, categoryBadge, details, status);
 
         // Use the existing status cell: never add another row for payment.
@@ -3393,9 +3400,10 @@ $("event-form").addEventListener(
         p_registration_fee_coins: feeK === null ? null : feeK * 1000
       };
 
+      const setup=createSponsors.read();
       const { data, error } = await supabase.rpc(
-        "tla_v45_create_event",
-        params
+        setup.p_mode==="single"?"tla_v45_create_event":"tla_create_sponsored_event",
+        setup.p_mode==="single"?params:{...params,p_mode:setup.p_mode,p_members:setup.p_members}
       );
 
       if (error) throw new Error(error.message);
@@ -3413,13 +3421,14 @@ $("event-form").addEventListener(
       );
 
       $("event-form").reset();
+      createSponsors=TLASponsorAdmin.createEditor($("create-sponsors"));
 
       await loadAdminEvents();
 
       openRoundEditor({
         id: data.event_id,
         name: name,
-        date: params.p_event_date
+        sponsorConfig:{mode:setup.p_mode,members:setup.p_members},date: params.p_event_date
       });
 
     } catch (error) {
@@ -3580,11 +3589,19 @@ function addRoundRow(defaultDate = "", template = null) {
       if(input)input.value=String(template[category]||0);
     }
   }
+  const cfg=activeRoundEvent?.sponsorConfig;
+  const sponsorInput=row.querySelector(".round-sponsor");
+  if(cfg?.mode==="multiple") TLASponsorAdmin.quantities(sponsorInput,cfg,template?.members);
+  if(cfg?.mode==="none"){sponsorInput.closest("label").hidden=true;sponsorInput.value="0";}
   container.append(row);
 }
 
-function openRoundEditor(event) {
-  activeRoundEvent = event;
+async function openRoundEditor(event) {
+  activeRoundEvent=event;
+  try { event.sponsorConfig ||= await TLASponsorAdmin.configFor(supabase,event.id); }
+  catch(e){setMessage("admin-message",e.message);return;}
+  if(activeRoundEvent!==event)return;
+  document.dispatchEvent(new CustomEvent("tla:sponsor-round-config",{detail:event.sponsorConfig}));
 
   $("event-form-panel").hidden = true;
   $("rounds-panel").hidden = false;
@@ -3607,6 +3624,7 @@ $("add-round").addEventListener(
     const first=$("rounds-list").querySelector(".round-row");
     const pattern=first ? Object.fromEntries(["tla","sponsor","public"].map(category=>
       [category,Number(first.querySelector(".round-"+category)?.value||0)])) : null;
+    if(pattern)pattern.members=Object.fromEntries([...first.querySelectorAll("[data-sponsor-id]")].map(n=>[n.dataset.sponsorId,Number(n.value)]));
     addRoundRow(activeRoundEvent?.date || "",pattern);
   }
 );
@@ -3687,6 +3705,7 @@ $("rounds-form").addEventListener(
           starts_at: brazilLocalToUTC(local),
           tla,
           sponsor,
+          sponsor_slots:TLASponsorAdmin.seats(row),
           public: publicSlots
         };
       });

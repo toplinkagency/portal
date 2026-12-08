@@ -50,7 +50,7 @@ assert.match(page,/available===1 \? " vaga livre" : " vagas livres"/);
 assert.match(page,/LOTADO/);
 assert.match(page,/Lista de espera disponível/);
 assert.match(publicWaitlist,/A lista de espera respeita a ordem de inscrição/);
-assert.match(publicWaitlist,/category:category\.value/);
+assert.match(publicWaitlist,/category:category\.selectedOptions\[0\]\.dataset\.category/);
 assert.match(publicWaitlist,/preferred_round_id:group\.value\|\|null/);
 assert.match(publicWaitlist,/Sua posição: #/);
 assert.match(publicWaitlist,/turnstile_token:token/);

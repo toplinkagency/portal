@@ -203,7 +203,8 @@
         invalidate();message("A verificação expirou. Tente novamente.","error");return;
       }
       const body={
-        registration_type:"waitlist",event_id:eventData.id,category:category.value,
+        registration_type:"waitlist",event_id:eventData.id,category:category.selectedOptions[0].dataset.category,
+        sponsor_id:category.selectedOptions[0].dataset.sponsor || null,
         name:name.value.trim(),poppo_id:poppo.value.trim(),
         preferred_round_id:group.value||null,rules_accepted:checked.checked,
         ...contact.data(),turnstile_token:token
@@ -256,22 +257,19 @@
     const count=Number(event.waitlist_count)||0;
     // The waitlist must expose ONLY categories that have configured slots
     // in this event, even when the groups are currently closed or full.
-    const allCategories=["tla","sponsor","public"];
-    const availableCategories=allCategories.filter(id=>
-      (event.rounds||[]).some(round=>
-        (round.categories||[]).some(category=>
-          category.category===id && Number(category.total)>0))
-    );
+    const choices=TLASponsors.options(event).filter(row=>(event.rounds||[]).some(round=>
+      TLASponsors.rows(event,round).some(c=>TLASponsors.key(c)===TLASponsors.key(row)&&Number(c.total)>0)));
+    const availableCategories=choices.map(row=>row.category);
     const category=$("v47-waitlist-category");
     const previousCategory=category.value;
     category.replaceChildren();
-    for(const id of availableCategories){
-      const label={tla:"TLA",sponsor:"Sponsor (Patrocinador)",public:"Público"}[id];
-      category.add(new Option(label,id));
+    for(const row of choices){
+      const opt=new Option(TLASponsors.label(row),TLASponsors.key(row));
+      opt.dataset.category=row.category;if(row.sponsor_id)opt.dataset.sponsor=row.sponsor_id;
+      category.add(opt);
     }
-    category.disabled=availableCategories.length===0;
-    if(availableCategories.includes(previousCategory))category.value=previousCategory;
-    else if(availableCategories.length)category.value=availableCategories[0];
+    category.disabled=!choices.length;
+    if(choices.some(row=>TLASponsors.key(row)===previousCategory))category.value=previousCategory;
     const anyAvailable=(event.rounds||[]).some(round=>
       round.status==="open" && (round.categories||[]).some(item=>
         availableCategories.includes(item.category) && item.registration_open===true &&

@@ -172,7 +172,7 @@ function displayResult(data){
    wrapper.append(item("p","Grupo "+data.group_number,"v413-group"));
    const format=clock();
    const officialDate=format?.formatDateOnlyInZone(data.start_time,data.timezone||"America/Sao_Paulo")||"—";
-   wrapper.append(item("p",officialDate+" · "+(CATEGORIES[data.category]||"—"),"v414-meta"));
+   wrapper.append(item("p",officialDate+" · "+(data.sponsor_name ? "Sponsor · "+data.sponsor_name : CATEGORIES[data.category]||"—"),"v414-meta"));
    appendTimePair(wrapper,data.start_time,data.timezone);
    if(state==="confirmed"){
      const inTime=data.event_status==="open" && data.round_status==="open" &&
@@ -183,6 +183,7 @@ function displayResult(data){
      wrapper.append(item("p","O grupo está atualmente "+(data.round_status==="paused"?"pausado":"fechado")+".","v413-event-note"));
  }else if(state==="waitlist"){
    wrapper.append(item("p","Aguarde a atribuição de uma vaga.","v413-result-description"));
+   if(data.sponsor_name)wrapper.append(item("p","Sponsor · "+data.sponsor_name,"v414-meta"));
    if(data.preferred_group_number!==null&&data.preferred_group_number!==undefined){
      wrapper.append(item("p","Preferência · Grupo "+data.preferred_group_number+" (não atribuído)","v413-group v413-group-preference"));
      if(data.preferred_start_time){

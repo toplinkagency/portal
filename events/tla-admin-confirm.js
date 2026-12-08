@@ -2,7 +2,7 @@
   "use strict";
   window.tlaConfirmWaitlist = (message, opener) => new Promise(resolve => {
     const dialog = document.createElement("dialog");
-    dialog.className = "v52-manual-dialog";
+    dialog.className = "tla-action-dialog";
     const form = document.createElement("form");
     form.method = "dialog";
     const title = document.createElement("h3");

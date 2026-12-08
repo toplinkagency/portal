@@ -123,7 +123,7 @@
           const header=el("div",undefined,"v497-wait-identity");
           const participantName=el("strong","#"+participant.queue_rank+" · "+participant.name);
           const category=el("span",
-            categoryNames[participant.declared_category]||"Público",
+            participant.sponsor_name?"Sponsor · "+participant.sponsor_name:categoryNames[participant.declared_category]||"Público",
             "v497-wait-category v497-wait-cat-"+participant.declared_category);
           header.append(participantName,category);
           const created=new Intl.DateTimeFormat("pt-BR",{
@@ -157,9 +157,9 @@
             const count=Number(slot.available);
             destination.add(new Option(
               "Grupo "+slot.round_number+" · "+timeBR(slot.start_time)+
-              " · "+(categoryNames[slot.category]||slot.category)+
+              " · "+window.TLASponsors.label(slot)+
               " · "+count+" "+(count===1?"vaga":"vagas"),
-              JSON.stringify([slot.round_id,slot.category])
+              JSON.stringify([slot.round_id,slot.category,slot.sponsor_id||null])
             ));
           }
           if(!slotOptions.length){
@@ -185,14 +185,15 @@
             if(pending||!destination.value)return;
             let selected;
             try{selected=JSON.parse(destination.value);}catch{return;}
-            const slot=slotOptions.find(s=>s.round_id===selected[0]&&s.category===selected[1]);
+            const slot=slotOptions.find(s=>s.round_id===selected[0]&&s.category===selected[1]&&(s.sponsor_id||null)===selected[2]);
             if(!slot)return;
-            if(!await window.tlaConfirmWaitlist("Atribuir a vaga de "+categoryNames[slot.category]+" do grupo "+slot.round_number+" a "+participant.name+" (ID "+participant.poppo_id+")? Categoria declarada: "+categoryNames[participant.declared_category]+".",assign))return;
+            if(!await window.tlaConfirmWaitlist("Atribuir a vaga de "+window.TLASponsors.label(slot)+" do grupo "+slot.round_number+" a "+participant.name+" (ID "+participant.poppo_id+")? Categoria declarada: "+(participant.sponsor_name||categoryNames[participant.declared_category])+".",assign))return;
             changeBusy(true);
             state.textContent="A atribuir vaga...";
             try{
               const {data:result,error:promotionError}=await supabase.rpc(
-                "tla_v471_admin_promote_waitlist",{
+                (slot.sponsor_id||participant.sponsor_id)?"tla_sponsor_promote_waitlist":"tla_v471_admin_promote_waitlist",{
+                  ...((slot.sponsor_id||participant.sponsor_id)?{p_sponsor_id:slot.sponsor_id||null,p_change_sponsor:(slot.sponsor_id||null)!==(participant.sponsor_id||null)}:{}),
                   p_waitlist_id:participant.id,p_round_id:slot.round_id,
                   p_category:slot.category,p_reason:"Atribuição confirmada pelo administrador."
                 }

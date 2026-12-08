@@ -33,7 +33,7 @@
       const previous=category.value;
       category.replaceChildren(new Option("Selecione a categoria",""));
       for(const row of options.filter(r=>r.round_id===group.value)){
-        category.add(new Option(categories[row.category]+" · "+row.available+(Number(row.available)===1?" vaga":" vagas"),row.category));
+        category.add(new Option(window.TLASponsors.label(row)+" · "+row.available+(Number(row.available)===1?" vaga":" vagas"),row.sponsor_id||row.category));
       }
       if([...category.options].some(o=>o.value===previous))category.value=previous;
       if(category.options.length===2)category.selectedIndex=1;
@@ -67,13 +67,16 @@
     form.onsubmit=async e=>{
       e.preventDefault();if(busy||loading||!form.reportValidity()||!category.value)return;
       const params={p_event_id:event.event_id,p_name:name.value.trim(),p_poppo_id:id.value.trim(),p_round_id:group.value,p_category:category.value};
+      const selected=options.find(row=>row.round_id===group.value&&(row.sponsor_id||row.category)===category.value);
+      if(!selected)return;
+      if(selected.sponsor_id){params.p_category=selected.category;params.p_sponsor_id=selected.sponsor_id;}
       const fingerprint=JSON.stringify(params);
       if(!intent||intent.fingerprint!==fingerprint)intent={fingerprint,id:crypto.randomUUID()};
       busy=true;for(const control of [name,id,group,category,save,retry,close])control.disabled=true;
       status.textContent="A adicionar participante…";
       let saved=false;
       try{
-        const {data,error}=await client.rpc("tla_admin_add_participant",{...params,p_request_id:intent.id});
+        const {data,error}=await client.rpc(selected.sponsor_id?"tla_sponsor_add_participant":"tla_admin_add_participant",{...params,p_request_id:intent.id});
         if(error)throw error;if(data!==intent.id)throw Error("Não foi possível confirmar a inscrição. Atualize os participantes.");
         saved=true;dialog.close();onSaved();
       }catch(error){status.textContent=error.message||"Falha ao adicionar participante. Tente novamente.";}
