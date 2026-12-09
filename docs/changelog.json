@@ -9,6 +9,22 @@
   },
   "releases": [
     {
+      "version": "5.6.4",
+      "title": "Último acesso das contas administrativas",
+      "changes": [
+        {
+          "type": "feature",
+          "text": "A gestão de administradores apresenta a última atividade comprovada das contas ativas, com data e hora de Brasília. Na ausência de atividade apresenta o último início de sessão identificado."
+        }
+      ],
+      "prs": [61],
+      "commits": [
+        "4984d12f156aba91cafd09750059d6632eedb96a"
+      ],
+      "integrated": null,
+      "publication": null
+    },
+    {
       "version": "5.6.3",
       "title": "Header, Account Menu & Responsive UI Standardization",
       "changes": [
@@ -39,8 +55,11 @@
       "commits": [
         "fcd7b402b3d483afe4f02c06e331122dd62e753a"
       ],
-      "integrated": null,
-      "publication": null,
+      "integrated": "2026-12-09T12:01:54Z",
+      "publication": {
+        "run": 48297396593,
+        "date": "2026-12-09T12:02:33Z"
+      },
       "organizerSummary": "Em Minha conta pode consultar as sessões, alterar os seus dados ou sair. No Menu do portal pode verificar atualizações, criar um atalho para o painel e abrir o portal público."
     },
     {

@@ -15,7 +15,9 @@ test("Organizer release notes expose only reviewed copy, version and publication
  assert.equal(releases.length,history.releases.filter(entry=>entry.organizerSummary).length);
  assert.ok(releases.length>5);
  for(const entry of releases)assert.deepEqual(Object.keys(entry).sort(),["date","summary","version"]);
- assert.equal(releases[0].date,"2026-12-09");
+ const first=history.releases.find(entry=>entry.organizerSummary);
+ assert.equal(releases[0].date,first.version===current?"2026-12-09":first.publication?.date??null);
+ assert.equal(organizerHistory({version:first.version,date:"2026-12-09",history}).releases[0].date,"2026-12-09");
  assert.deepEqual(organizerHistory({version:current,date:null,history:{releases:[{version:current,title:"interno",changes:[],prs:[58]}]}}),{releases:[]});
 });
 test("Release completeness, categories, links and semantic ordering",()=>{
