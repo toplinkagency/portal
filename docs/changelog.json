@@ -9,6 +9,29 @@
   },
   "releases": [
     {
+      "version": "5.6.1",
+      "title": "Catálogo público e novidades para organizadores",
+      "changes": [
+        {
+          "type": "fix",
+          "text": "A lista pública de eventos volta a carregar através do serviço do catálogo."
+        },
+        {
+          "type": "feature",
+          "text": "Os organizadores podem consultar um histórico simplificado com novidades relevantes para a gestão de eventos."
+        }
+      ],
+      "prs": [
+        58
+      ],
+      "commits": [
+        "c59eade192c306dd0726ff25f583496423dadfe7"
+      ],
+      "integrated": null,
+      "publication": null,
+      "organizerSummary": "O catálogo voltou a apresentar os eventos. Pode consultar aqui as novidades que afetam a organização dos seus eventos."
+    },
+    {
       "version": "5.6.0",
       "title": "Segurança de sessões e histórico de versões",
       "changes": [
@@ -28,9 +51,15 @@
       "prs": [
         57
       ],
-      "commits": [],
-      "integrated": null,
-      "publication": null
+      "commits": [
+        "ae786bf7c2a08a771a97b93ca36d2243c426dd4b"
+      ],
+      "integrated": "2026-12-09T00:29:26Z",
+      "publication": {
+        "run": 48196466262,
+        "date": "2026-12-09T00:30:05Z"
+      },
+      "organizerSummary": "Pode usar a sua conta em vários dispositivos e terminar cada sessão em Definições de conta. A lista de participantes só mostra o requisito quando este se aplica."
     },
     {
       "version": "5.5.0",
@@ -51,7 +80,8 @@
       "publication": {
         "run": 48188828592,
         "date": "2026-12-08T23:40:21Z"
-      }
+      },
+      "organizerSummary": "Pode definir um requisito de participação por categoria e consultar a declaração de quem se inscreveu."
     },
     {
       "version": "5.4.1",
@@ -72,7 +102,8 @@
       "publication": {
         "run": 48181637329,
         "date": "2026-12-08T22:56:55Z"
-      }
+      },
+      "organizerSummary": "O catálogo volta a tentar carregar os eventos quando a ligação falha."
     },
     {
       "version": "5.4.0",
@@ -93,7 +124,8 @@
       "publication": {
         "run": 48174273285,
         "date": "2026-12-08T22:15:21Z"
-      }
+      },
+      "organizerSummary": "Os participantes recebem um comprovativo após a inscrição. Os controlos de gestão ocupam menos espaço no painel."
     },
     {
       "version": "5.3.0",
@@ -116,7 +148,8 @@
       "publication": {
         "run": 48158762279,
         "date": "2026-12-08T20:53:11Z"
-      }
+      },
+      "organizerSummary": "Pode gerir vários patrocinadores no mesmo evento. Quem entra na fila pode deixar um contacto de WhatsApp."
     },
     {
       "version": "5.2.0",
@@ -137,7 +170,8 @@
       "publication": {
         "run": 47930612634,
         "date": "2026-12-07T22:08:23Z"
-      }
+      },
+      "organizerSummary": "Pode adicionar participantes manualmente a um grupo. O calendário também foi ajustado para telemóveis."
     },
     {
       "version": "5.1.0",
@@ -158,7 +192,8 @@
       "publication": {
         "run": 47872793978,
         "date": "2026-12-07T16:57:58Z"
-      }
+      },
+      "organizerSummary": "Os participantes podem pesquisar eventos no catálogo e consultar as datas no calendário."
     },
     {
       "version": "5.0.0-alpha.2",
@@ -179,7 +214,8 @@
       "publication": {
         "run": 47859822991,
         "date": "2026-12-07T15:55:04Z"
-      }
+      },
+      "organizerSummary": "Pode agendar a abertura de inscrições e reutilizar configurações de eventos."
     },
     {
       "version": "5.0.0-alpha.1",
@@ -263,7 +299,8 @@
       "publication": {
         "run": 47731812333,
         "date": "2026-12-07T01:52:48Z"
-      }
+      },
+      "organizerSummary": "O painel facilita a validação de eventos concluídos e a consulta de notificações."
     },
     {
       "version": "4.18.0",
@@ -284,7 +321,8 @@
       "publication": {
         "run": 47728500331,
         "date": "2026-12-07T01:21:54Z"
-      }
+      },
+      "organizerSummary": "Os horários ficaram mais legíveis no telemóvel. Expandir um formulário já não abre o teclado."
     },
     {
       "version": "4.17.0",
@@ -305,7 +343,8 @@
       "publication": {
         "run": 47722213899,
         "date": "2026-12-07T00:25:08Z"
-      }
+      },
+      "organizerSummary": "Os organizadores podem consultar no painel as notificações sobre as suas pendências."
     },
     {
       "version": "4.16.0",
@@ -431,7 +470,8 @@
       "publication": {
         "run": 47688297606,
         "date": "2026-12-06T18:56:47Z"
-      }
+      },
+      "organizerSummary": "Os participantes podem consultar a inscrição ou a posição na fila com o seu ID Poppo."
     },
     {
       "version": "4.10.2",
@@ -452,7 +492,8 @@
       "publication": {
         "run": 47684065270,
         "date": "2026-12-06T18:15:29Z"
-      }
+      },
+      "organizerSummary": "A página do evento apresenta a disponibilidade global de vagas e um guia para encontrar o ID Poppo."
     },
     {
       "version": "4.10.1",
@@ -620,7 +661,8 @@
       "publication": {
         "run": 47584843522,
         "date": "2026-12-05T23:54:17Z"
-      }
+      },
+      "organizerSummary": "Pode configurar grupos com uma a oito vagas e transferir participantes entre grupos."
     },
     {
       "version": "4.9.3",
@@ -710,7 +752,8 @@
         "81af555d0402a8af744d76e79eab57c712230ff3"
       ],
       "integrated": "2026-12-05T15:16:02Z",
-      "publication": null
+      "publication": null,
+      "organizerSummary": "O painel permite transferir participantes e libertar vagas em vários grupos de uma só vez."
     },
     {
       "version": "4.8.0",
@@ -748,7 +791,8 @@
         "f01bfdddc93b00bc5af2c57712b9e6fbba793139"
       ],
       "integrated": "2026-12-03T17:41:00Z",
-      "publication": null
+      "publication": null,
+      "organizerSummary": "A gestão e as listas exportadas passaram a identificar os horários dos grupos."
     },
     {
       "version": "4.7.1",
@@ -784,7 +828,8 @@
         "6554ab6f8e2c7eeeda26963f28cda53b9839ae0c"
       ],
       "integrated": "2026-12-03T15:48:28Z",
-      "publication": null
+      "publication": null,
+      "organizerSummary": "Pode acompanhar a fila de espera e o estado de pagamento dos participantes no painel."
     },
     {
       "version": "4.6.0",
@@ -838,7 +883,8 @@
         "cb9150c86d66c1b1e801e839f5694abadd91ef69"
       ],
       "integrated": "2026-12-02T23:50:27Z",
-      "publication": null
+      "publication": null,
+      "organizerSummary": "Pode definir uma taxa de inscrição para a categoria Público."
     },
     {
       "version": "4.4.0",
@@ -894,7 +940,8 @@
         "2ff5d21be666b2533e3f0e7ac0dfec64da0a3e3a"
       ],
       "integrated": "2026-12-02T17:37:09Z",
-      "publication": null
+      "publication": null,
+      "organizerSummary": "Pode gerir as inscrições de vários grupos numa só operação."
     },
     {
       "version": "4.1.0",
@@ -912,7 +959,8 @@
         "4a6b8ccbe6e3b845ae5521d75e583c815cde311a"
       ],
       "integrated": "2026-12-02T16:18:11Z",
-      "publication": null
+      "publication": null,
+      "organizerSummary": "Pode criar até vinte rondas automaticamente ao preparar um evento."
     },
     {
       "version": "4.0.0",
@@ -930,7 +978,8 @@
         "012cffdc9bde3e72f973fbbddf170ac772aef8f4"
       ],
       "integrated": "2026-12-02T14:40:06Z",
-      "publication": null
+      "publication": null,
+      "organizerSummary": "A gestão passou a organizar as inscrições por grupo e por categoria."
     },
     {
       "version": "3.0.0",
@@ -950,7 +999,8 @@
         "bca299cd01f974a496bf6d6fb93cec612c0d28b5"
       ],
       "integrated": "2026-12-01T23:57:56Z",
-      "publication": null
+      "publication": null,
+      "organizerSummary": "Os organizadores passaram a ter contas individuais para gerir os seus eventos."
     },
     {
       "version": "2.2.0",
@@ -1022,7 +1072,8 @@
       ],
       "prs": [],
       "integrated": null,
-      "publication": null
+      "publication": null,
+      "organizerSummary": "Foi criada a página inicial do TLA Events."
     }
   ]
 }

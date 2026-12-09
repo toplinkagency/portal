@@ -1,38 +1,13 @@
 import {createClient} from "npm:@supabase/supabase-js@2.95.0";
 import {caller} from "../_shared/admin-session.ts";
+import {organizerHistory} from "./organizer-history.mjs";
+import {published} from "./published.ts";
 
 const site = "https://toplinkagency.github.io";
 const headers = {"Access-Control-Allow-Origin":site,"Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info",
   "Access-Control-Allow-Methods":"POST, OPTIONS","Content-Type":"application/json","Cache-Control":"private, no-store","Vary":"Origin"};
 const reply = (value:unknown,status=200) => new Response(JSON.stringify(value),{status,headers});
 const options={auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}};
-const repo="toplinkagency/portal";
-type Publication={version:string,sha:string,date:string|null,history:unknown};
-let cached:{until:number,value:Publication}|undefined;
-
-async function json(url:string) {
-  const result=await fetch(url,{headers:{"User-Agent":"TLA-version-history"},signal:AbortSignal.timeout(7000),redirect:"error"});
-  if(!result.ok)throw new Error("Fonte indisponível");
-  return result.json();
-}
-async function published():Promise<Publication>{
-  if(cached && cached.until>Date.now())return cached.value;
-  const manifest=await json(site+"/portal/events/version.json");
-  if(!/^[a-f0-9]{40}$/.test(manifest.gitSha)||typeof manifest.appVersion!=="string")throw new Error("Manifesto inválido");
-  const history=await json("https://raw.githubusercontent.com/"+repo+"/"+manifest.gitSha+"/docs/changelog.json");
-  if(history.format!==1||!Array.isArray(history.releases)||!history.releases.some((r:{version:string})=>r.version===manifest.appVersion))throw new Error("Histórico incompatível");
-  const runId=String(manifest.buildId).split("-")[1];
-  let date:string|null=null;
-  if(/^\d+$/.test(runId)){
-    try{
-      const jobs=await json("https://api.github.com/repos/"+repo+"/actions/runs/"+runId+"/jobs");
-      const deploy=jobs.jobs.find((j:{name:string,head_sha:string,conclusion:string})=>j.name==="deploy" && j.head_sha===manifest.gitSha && j.conclusion==="success");
-      if(deploy)date=deploy.completed_at;
-    }catch{ /* Pages still identifies the published revision. Date remains unconfirmed. */ }
-  }
-  const value={version:manifest.appVersion,sha:manifest.gitSha,date,history};
-  cached={until:Date.now()+60000,value};return value;
-}
 Deno.serve(async(request:Request)=>{
   if(request.method==="OPTIONS")return new Response(null,{status:204,headers});
   if(request.method!=="POST")return reply({error:"Método inválido."},405);
@@ -43,10 +18,16 @@ Deno.serve(async(request:Request)=>{
     const db=caller(authorization);
     const raw=await request.text();if(raw.length>2048)return reply({error:"Pedido demasiado grande."},413);
     const body=JSON.parse(raw);
-    if(body.action==="history"){
+    if(body.action==="history" || body.action==="organizer-history"){
       const {data,error}=await db.rpc("tla_admin_login_state_v2");
-      if(error||data?.length!==1||data[0].role!=="super_admin"||!data[0].is_active||data[0].account_status!=="active"||data[0].must_change_password)return reply({error:"Acesso reservado ao Super Admin."},403);
-      return reply(await published());
+      const profile=data?.length===1?data[0]:null;
+      if(error||!profile?.is_active||profile.account_status!=="active"||profile.must_change_password)return reply({error:"Acesso indisponível."},403);
+      if(body.action==="history"){
+        if(profile.role!=="super_admin")return reply({error:"Acesso reservado ao Super Admin."},403);
+        return reply(await published());
+      }
+      if(!["organizer","super_admin"].includes(profile.role))return reply({error:"Acesso indisponível."},403);
+      return reply(organizerHistory(await published()));
     }
     if(body.action!=="verify" || typeof body.password!=="string" || !body.password.length || body.password.length>256)return reply({error:"Pedido inválido."},400);
     const {data:attempt,error}=await db.rpc("tla_security_begin",{p_operation:body.operation,p_target:body.target});

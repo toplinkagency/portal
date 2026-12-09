@@ -13,4 +13,7 @@
 .history-content a {display:inline-flex;align-items:center;gap:.35rem;min-height:44px;margin-right:.65rem}
 .history-content svg {width:1em;height:1em}
 .history-tools input {flex:1 1 12rem;min-width:0}
+.organizer-history {list-style:none;padding:0;margin:0}
+.organizer-history li {padding:.6rem 0;border-bottom:1px solid #51455f}
+.organizer-history p {margin:.3rem 0 0}
 @media(max-width:480px){.security-device{grid-template-columns:1fr}.history-content details{padding-inline:.15rem}}

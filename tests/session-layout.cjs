@@ -27,8 +27,9 @@ async function exercise(browser,engine,width){
       window.fakeClient={
         rpc:async(name)=>({data:name==="tla_session_touch"?true:{devices:[{id:"fixture",current:true,started:stamp,
           activity:stamp,expires:stamp,browser:"Chrome",platform:"Windows",status:"active"}],history:[]}}),
-        functions:{invoke:async()=>{
+        functions:{invoke:async(_name,{body})=>{
           window.requests++;
+          if(body.action==="organizer-history")return {data:{releases:history.releases.filter(r=>r.organizerSummary).map(r=>({version:r.version,summary:r.organizerSummary,date:null}))}};
           return window.requests===1?{error:{}}:{data:window.sample};
         }}
       };
@@ -59,6 +60,17 @@ async function exercise(browser,engine,width){
     await devices.getByText("1 sessão ativa",{exact:true}).waitFor();
     if(capture)await devices.screenshot({path:path.join(out,"v56-sessions-"+width+".png")});
     await page.evaluate(()=>TLASecurity.start(fakeClient,"organizer",false));
+    assert.equal(await panel.isVisible(),true);
+    assert.equal(await panel.locator(".history-content").innerText(),"");
+    await panel.locator("summary").first().click();
+    await panel.getByText(history.releases[0].organizerSummary,{exact:true}).waitFor();
+    assert.equal(await panel.locator("a").count(),0);
+    assert.equal(await panel.locator("li").count(),5);
+    await panel.getByRole("button",{name:"Ver versões anteriores"}).click();
+    assert.equal(await panel.locator("li").count(),10);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    if(capture)await panel.screenshot({path:path.join(out,"v56-organizer-history-"+width+".png")});
+    await page.evaluate(()=>TLASecurity.stop());
     assert.equal(await panel.isHidden(),true);
     assert.equal(await panel.locator(".history-content").innerText(),"");
     assert.deepEqual(errors,[]);

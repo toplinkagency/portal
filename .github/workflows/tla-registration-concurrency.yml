@@ -36,7 +36,7 @@ jobs:
           node-version: '24'
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.5.0
       - name: Start disposable Supabase Auth and PostgREST
         shell: bash
         run: |
@@ -44,12 +44,15 @@ jobs:
           cd "$RUNNER_TEMP/auth-test"
           supabase init
           cp -r "$GITHUB_WORKSPACE/supabase/functions" supabase/
+          cp "$GITHUB_WORKSPACE/tests/fixtures/local-published.ts" supabase/functions/tla-security/published.ts
           printf '\n[functions.tla-security]\nverify_jwt = false\n' >> supabase/config.toml
           supabase start -x studio,postgres-meta,logflare,vector,supavisor,imgproxy,realtime >"$RUNNER_TEMP/auth-start.log" 2>&1 || { sed -n '/Error:/p' "$RUNNER_TEMP/auth-start.log" | tail -3; exit 1; }
           umask 077
           supabase status -o env >"$RUNNER_TEMP/auth-test.env"
           psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -v ON_ERROR_STOP=1 -f "$GITHUB_WORKSPACE/tests/fixtures/session-auth.sql"
           psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -v ON_ERROR_STOP=1 -1 -f "$GITHUB_WORKSPACE/supabase/migrations/20261208235229_admin_session_policy.sql"
+          psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -v ON_ERROR_STOP=1 -1 -f "$GITHUB_WORKSPACE/supabase/migrations/20261209010514_isolate_admin_session_pre_request.sql"
+          psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -v ON_ERROR_STOP=1 -f "$GITHUB_WORKSPACE/tests/fixtures/catalog-gateway.sql"
       - name: Exercise five profiles, token renewal, revocation and security panels
         run: |
           npm install --no-save --ignore-scripts --no-audit --no-fund @supabase/supabase-js@2.95.0 playwright@1.65.2 esbuild@0.25.12

@@ -102,7 +102,7 @@ async function main(){
     const operator=await openPage(await browser.newContext({viewport:{width:390,height:844},isMobile:true}));
     const superId=await login(operator,supervisor);
     await startPanel(pages[0],ids[0],false);
-    assert.equal(await pages[0].locator("#version-history-panel").isHidden(),true);
+    assert.equal(await pages[0].locator("#version-history-panel").isVisible(),true);
     await pages[0].locator("#security-sessions summary").first().click();
     await pages[0].getByText("5 sessões ativas",{exact:true}).waitFor();
     await pages[0].screenshot({path:path.join(out,"v56-sessions-desktop.png")});
@@ -129,6 +129,10 @@ async function main(){
       headers:{...verify,apikey:key,"Content-Type":"application/json"},body:JSON.stringify(body)});
     const check=await request({action:"history"});
     assert.equal(check.status,403);
+    const simple=await request({action:"organizer-history"});
+    assert.equal(simple.status,200);
+    const organizerPayload=await simple.json();
+    assert.deepEqual(organizerPayload,{releases:[{version:"5.6.1",summary:"Pode consultar as novidades dos eventos.",date:"2026-12-09T00:00:00Z"}]});
     const operation={action:"verify",operation:"revoke_one",target};
     assert.equal((await request({...operation,password:"incorrect-fixture"})).status,403);
     const response=await request({...operation,password:organizer.password});

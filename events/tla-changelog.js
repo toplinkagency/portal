@@ -6,9 +6,9 @@
   const el=(tag,text)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;return n;};
   const date=v=>new Intl.DateTimeFormat("pt-PT",{dateStyle:"medium",timeZone:"Europe/Lisbon"}).format(new Date(v));
   const panel=()=>document.getElementById("version-history-panel");
-  let generation=0, client, data, running=false;
+  let generation=0, client, data, running=false, detailed=false;
   function stop(){
-    generation++;data=null;running=false;client=null;
+    generation++;data=null;running=false;client=null;detailed=false;
     const p=panel();if(p){p.ontoggle=null;p.open=false;p.hidden=true;p.querySelector(".history-content").replaceChildren();}
   }
   function emphasize(node,text,query){
@@ -67,22 +67,41 @@
     function setOpen(n,id,q){n.open=!!q||opened.has(id);n.ontoggle=()=>{if(!q&&n.isConnected){if(n.open)opened.add(id);else opened.delete(id);}};}
     input.oninput=draw;clear.onclick=()=>{input.value="";draw();input.focus();};draw();
   }
+  function showOrganizer(area,releases){
+    area.replaceChildren();
+    if(!releases.length){area.append(el("p","Ainda não há novidades para organizadores."));return;}
+    const list=el("ul");list.className="organizer-history";
+    const more=el("button","Ver versões anteriores");more.type="button";more.className="secondary";
+    let offset=0;
+    function next(){
+      const batch=releases.slice(offset,offset+5);
+      for(const entry of batch){
+        const row=el("li");
+        row.append(el("strong","V"+entry.version));
+        if(entry.date)row.append(el("small"," · "+date(entry.date)));
+        row.append(el("p",entry.summary));list.append(row);
+      }
+      offset+=batch.length;more.hidden=offset>=releases.length;
+    }
+    more.onclick=next;area.append(list,more);next();
+  }
   async function load(){
     const p=panel(),area=p.querySelector(".history-content"),epoch=generation;
     if(!client||!p.open||running)return;running=true;
     area.textContent="A carregar o histórico…";
     try{
-      const answer=await client.functions.invoke("tla-security",{body:{action:"history"}});
+      const answer=await client.functions.invoke("tla-security",{body:{action:detailed?"history":"organizer-history"}});
       if(epoch!==generation||!p.open)return;
-      if(answer.error||!answer.data?.history){
+      if(answer.error||!(detailed?answer.data?.history:Array.isArray(answer.data?.releases))){
         if([401,403].includes(answer.error?.context?.status)){stop();return;}
         throw Error("Não foi possível carregar o histórico.");
       }
-      data=answer.data;show(area,data);
+      data=answer.data;
+      if(detailed)show(area,data);else showOrganizer(area,data.releases);
     }catch(e){if(epoch===generation&&p.open){const retry=el("button","Tentar novamente");retry.type="button";retry.onclick=load;area.replaceChildren(el("p",e.message),retry);}}
     finally{if(epoch===generation)running=false;}
   }
-  function start(c,superAdmin){stop();if(!superAdmin)return;client=c;const p=panel();p.hidden=false;
+  function start(c,superAdmin){stop();client=c;detailed=superAdmin;const p=panel();p.hidden=false;
     const build=document.querySelector('meta[name="tla-build-id"]')?.content;
     const version=document.querySelector('meta[name="tla-app-version"]')?.content;
     const summary=p.querySelector("#history-version");
