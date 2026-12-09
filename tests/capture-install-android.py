@@ -82,15 +82,22 @@ try:
     icon=None
     size=adb("shell","wm","size").decode()
     w,h=map(int,re.findall(r"(\d+)x(\d+)",size)[-1])
-    launchers=("com.google.android.apps.nexuslauncher","com.android.launcher3")
-    for attempt in range(6):
+    resolved=adb("shell","cmd","package","resolve-activity","--brief","-a","android.intent.action.MAIN","-c","android.intent.category.HOME").decode().splitlines()
+    homes=[v.strip().split("/",1)[0] for v in resolved if "/" in v and re.fullmatch(r"[a-zA-Z0-9._]+/[a-zA-Z0-9._]+",v.strip())]
+    launchers=tuple(dict.fromkeys([*homes,"com.google.android.apps.nexuslauncher","com.android.launcher3"]))
+    report["launcher"]=homes[0] if homes else None
+    for attempt in range(12):
         icon=match(r"^TLA (Admin|Events.*)",launchers)
         if icon:break
         if attempt==2:
             adb("shell","input","keyevent","KEYCODE_HOME");time.sleep(.7)
             adb("shell","input","swipe",str(w//2),str(h*8//10),str(w//2),str(h//6),"500")
         elif attempt<2:adb("shell","input","swipe",str(w*8//10),str(h//2),str(w//5),str(h//2),"400")
-        time.sleep(3)
+        elif attempt>=3:
+            # Search the disposable launcher's application drawer; the icon can be below the fold.
+            adb("shell","input","swipe",str(w//2),str(h*8//10),str(w//2),str(h*3//10),"400")
+        time.sleep(4)
+    report["installedWebApkCount"]=len([item for item in adb("shell","pm","list","packages","org.chromium.webapk").decode().splitlines() if item.startswith("package:")])
     if icon:snap("home",icon)
     else:raise RuntimeError("The TLA icon was not visible on the launcher or in the app drawer")
 except Exception as error:
