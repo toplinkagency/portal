@@ -16,12 +16,17 @@ final class InstallGuide: XCTestCase {
     func confirmation(in roots: [XCUIApplication], names: [String]) -> XCUIElement? {
         let predicate = NSPredicate(format: "label IN[c] %@ OR identifier IN[c] %@",
                                     ["Add", "Adicionar"], ["Add", "AddButton", "Adicionar"])
-        let identity = NSPredicate(format: "label IN[c] %@ OR value IN[c] %@", names, names)
+        let identity = NSPredicate(format: "label IN[c] %@", names)
         let deadline = Date().addingTimeInterval(35)
         repeat {
             for root in roots where root.state != .notRunning && root.state != .unknown {
                 let buttons = root.buttons.matching(predicate)
-                let hasName = root.descendants(matching: .any).matching(identity).allElementsBoundByIndex.contains { $0.exists && !$0.frame.isEmpty }
+                let labeledName = root.descendants(matching: .any).matching(identity).allElementsBoundByIndex.contains { $0.exists && !$0.frame.isEmpty }
+                let typedName = root.textFields.allElementsBoundByIndex.contains { field in
+                    guard field.exists, !field.frame.isEmpty, let value = field.value as? String else { return false }
+                    return names.contains { $0.caseInsensitiveCompare(value) == .orderedSame }
+                }
+                let hasName = labeledName || typedName
                 if hasName, let button = buttons.allElementsBoundByIndex.first(where: { $0.exists && $0.isHittable && $0.isEnabled }) {
                     return button
                 }
