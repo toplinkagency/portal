@@ -41,20 +41,22 @@ O workflow separado **TLA native installation evidence** tenta fotografar apenas
 
 ### Evidência visual para a revisão
 
-Em Windows 10.0.26100, o Chrome 158.0.8127.89 e o Edge 158.0.4370.45 forneceram onze capturas já inspecionadas e integradas. Quatro capturas adicionais foram verificadas no Chrome 124.0.6367.219 em Android 15 emulado. Duas capturas do Safari no simulador iPhone 16 Pro documentam o botão Partilhar e a opção Adicionar ao ecrã principal. O idioma das imagens é en-US. O perfil é descartável e mostra o início de sessão sem dados pessoais. No portal público o nome a confirmar será TLA Events. A primeira tentativa de fotografar a confirmação do Edge foi rejeitada porque uma janela de tradução tapava o nome do portal.
+Em Windows 10.0.26100, o Chrome 158.0.8127.89 e o Edge 158.0.4370.45 forneceram onze capturas já inspecionadas e integradas. Quatro capturas adicionais foram verificadas no Chrome 124.0.6367.219 em Android 15 emulado. Duas capturas do Safari no simulador iPhone 16 Pro documentam o botão Partilhar e a opção Adicionar ao ecrã principal. Essas capturas estão em inglês. O perfil é descartável e mostra o início de sessão sem dados pessoais. No portal público o nome a confirmar será TLA Events. A primeira tentativa de fotografar a confirmação do Edge foi rejeitada porque uma janela de tradução tapava o nome do portal.
 
-| Sistema e browser | Evidência integrada | Falta para a publicação |
+Em 9 de dezembro foram revistas cinco imagens do portal público em telemóveis físicos. No iPhone, quatro recortes mostram Ver Mais, Adicionar à Tela de Início, a confirmação e o ícone no ecrã principal. A folha de partilha está em português do Brasil. O botão Partilhar do Safari continua documentado no simulador. No Android, a captura física mostra o ícone no lançador. Não foi registado o modelo nem a versão dos telemóveis. As imagens dos ícones demonstram o atalho no ecrã inicial, sem comprovar abertura em modo autónomo nesses aparelhos.
+
+| Sistema e browser | Evidência integrada | Cobertura |
 | --- | --- | --- |
 | Windows · Chrome | Menu inicial, partilha, instalação, janela Seguinte, confirmação e ícone na página de aplicações | Percurso concluído no Windows de teste |
 | Windows · Edge | Botão do menu, Mais ferramentas, comando de instalação, confirmação e entrada instalada em edge://apps | Percurso concluído no Windows de teste |
-| Android · Chrome | Menu, Adicionar ao ecrã principal, escolha entre Instalar/Criar atalho e confirmação no site HTTPS publicado | Ícone no lançador após confirmação |
-| iPhone · Safari | Botão Partilhar e Adicionar ao ecrã principal no Safari do simulador iPhone 16 Pro | Confirmação Adicionar e ícone no ecrã principal |
+| Android · Chrome | Menu, ação de adicionar e confirmação no emulador, ícone TLA Events no lançador físico | Todos os passos prioritários |
+| iPhone · Safari | Botão Partilhar no simulador, ações de partilha, confirmação e ícone TLA Events no iPhone físico | Todos os passos prioritários |
 
 [Capturas antes e depois em desktop, Android, iOS e macOS](https://github.com/toplinkagency/portal/actions/runs/48345875305/artifacts/16304014898). O artefacto contém capturas do componente. O comparativo anterior está identificado por `antes-admin`. [Prova de instalação real em Chromium e testes cruzados](https://github.com/toplinkagency/portal/actions/runs/48345875305). O teste instala cada manifesto, abre a janela autónoma e verifica a identidade da aplicação no perfil isolado. Estes resultados não comprovam a instalação num telefone físico.
 
 ## Desempenho e manutenção
 
-Nesta revisão, o controlador ocupa 10 695 bytes e o CSS 5 207 bytes. Os textos dos guias ocupam 20 578 bytes e são carregados apenas ao abrir a ajuda. O CSS ocupa 1 664 bytes com gzip. O passo suplementar do Chrome só descarrega a figura quando é expandido. Uma imagem só é pedida ao abrir o passo a que pertence. A compilação calcula hashes a partir dos conteúdos. Não há precache global nem utilização de Supabase Storage.
+Nesta revisão, o controlador ocupa 11 086 bytes e o CSS 5 207 bytes. Os textos dos guias ocupam 22 103 bytes e são carregados apenas ao abrir a ajuda. O CSS ocupa 1 664 bytes com gzip. As imagens suplementares de Ver Mais e dos diálogos do Chrome só são descarregadas ao expandir o respetivo passo. Uma imagem só é pedida ao abrir o passo a que pertence. A compilação calcula hashes a partir dos conteúdos. Não há precache global nem utilização de Supabase Storage.
 
 | Captura WebP | Bytes |
 | --- | ---: |
@@ -75,8 +77,13 @@ Nesta revisão, o controlador ocupa 10 695 bytes e o CSS 5 207 bytes. Os textos 
 | Android · Confirmar | 44 196 |
 | iPhone · Partilhar | 65 990 |
 | iPhone · Adicionar ao ecrã principal | 59 062 |
+| Android físico · Ícone TLA Events | 4 124 |
+| iPhone físico · Ver Mais | 39 638 |
+| iPhone físico · Adicionar à Tela de Início | 12 612 |
+| iPhone físico · Confirmar | 79 618 |
+| iPhone físico · Ícone TLA Events | 52 700 |
 
-As imagens totalizam 672 894 bytes antes de compressão HTTP. Os scripts e estilos do assistente somam 36 480 bytes antes de gzip. Cada passo pede apenas a sua imagem.
+As imagens totalizam 861 586 bytes antes de compressão HTTP. Os scripts e estilos do assistente somam 38 396 bytes antes de gzip. Cada passo pede apenas a sua imagem.
 
 Os componentes partilhados são `tla-install-assistant.js`, `tla-install-assistant.css` e `tla-install-guides.js`. Os pontos de entrada são `index.html` e `admin.html`. Os controladores preexistentes deixaram de capturar a mesma ação. Os testes incluem `install-guides.test.cjs`, `smart-install-browser.cjs`, a instalação PWA na suite do portal público e a recolha de capturas nativas. [Ficheiros modificados no PR](https://github.com/toplinkagency/portal/pull/62/files).
 

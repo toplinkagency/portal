@@ -13,3 +13,16 @@ test("All configured install guides have localized directions, named controls an
 test("Assistant does not retain credentials or identify an install from local flags",()=>{
  const js=read("events/tla-install-assistant.js");assert.doesNotMatch(js,/localStorage|sessionStorage|supabase|\.signOut\(|new Audio/);assert.match(js,/beforeinstallprompt/);assert.match(js,/appinstalled/);assert.match(read("events/tla-install-assistant.css"),/prefers-reduced-motion/); 
 });
+
+test("Physical mobile photos identify the public app and keep each home screen distinct",()=>{
+ for(const [lang,app] of [["pt-BR","TLA Events"],["pt-PT","TLA Admin"]]){
+  const steps=(os,br)=>Object.fromEntries(guides.guide(os,br,lang,app).steps.map(s=>[s.id,s]));
+  const ios=steps("iphone","safari"),android=steps("android","chrome");
+  assert.match(ios.iosAdd.extraPhoto.src,/iphone-more\.webp$/);
+  assert.match(ios.iosAdd.photo.src,app==="TLA Events"?/iphone-add-br/:/safari-add-to-home/);
+  assert.equal(ios.iosConfirm.photo.exampleApp,"TLA Events");
+  assert.equal(android.home.photo.exampleApp,"TLA Events");
+  assert.match(ios.home.photo.src,/iphone-home\.webp$/);
+  assert.match(android.home.photo.src,/android-home\.webp$/);
+ }
+});
