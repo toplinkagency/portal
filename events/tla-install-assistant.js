@@ -48,7 +48,7 @@ function render(focusId){
  const dots=el("nav");dots.setAttribute("aria-label","Passos do guia");dots.className="install-dots";
  guide.steps.forEach((s,i)=>{const b=button(String(i+1),()=>move(i,"install-step-"+i));b.id="install-step-"+i;b.setAttribute("aria-label","Passo "+(i+1)+" · "+s.title);if(i===index)b.setAttribute("aria-current","step");dots.append(b);});
  const figure=el("figure"),visual=el("div",null,"install-visual"),caption=el("figcaption");let photo=step.photo?.app===app?step.photo:null;
- function symbol(failed=false){visual.replaceChildren(icon(step.glyph),el("strong",step.cue));caption.textContent=failed?txt("Imagem indisponível. Siga a instrução abaixo.","Imagem indisponível. Siga a instrução abaixo."):"Ilustração do passo · "+txt("sem captura do navegador","sem captura do browser");}
+ function symbol(failed=false){visual.replaceChildren(icon(step.glyph),el("strong",step.cue));caption.textContent=failed?txt("Imagem indisponível. Siga as instruções deste passo.","Imagem indisponível. Siga as instruções deste passo."):"Ilustração do passo · "+txt("sem captura do navegador","sem captura do browser");}
  if(photo){const img=el("img");img.alt=photo.alt[locale];img.loading="lazy";img.decoding="async";img.addEventListener("error",()=>symbol(true),{once:true});img.src=photo.src;visual.append(img);caption.textContent=photo.label;}else symbol();
  const zoom=button(large?"Reduzir":"Ampliar",()=>{large=!large;render("install-zoom");},"search");zoom.id="install-zoom";zoom.setAttribute("aria-expanded",String(large));figure.classList.toggle("install-large",large);figure.append(visual,caption,zoom);
  if(step.extraPhoto?.app===app){

@@ -1,7 +1,9 @@
 "use strict";
-const test=require("node:test"),assert=require("node:assert/strict"),{inspect,status}=require("../tools/validate-install-evidence.cjs");
+const test=require("node:test"),assert=require("node:assert/strict"),{inspect,status,allowedFallbacks}=require("../tools/validate-install-evidence.cjs");
 test("Missing native photographs block publication and invalid photographs also fail draft validation",()=>{
- const fake={guide:()=>({steps:[{id:"home",photo:null}]})};
+ const required={windows:{chrome:["menu","chromeTools","chromeMenu","confirm","desk"],edge:["menu","edgeTools","edgeMenu","confirm","edgeApps"]},android:{chrome:["menu","chromeAndroid","confirm","home"]},iphone:{safari:["safariShare","iosAdd","iosConfirm","home"]}};
+ const fallback=id=>({id,photo:null,title:"Menu",description:"Abra o menu",cue:"Mais",glyph:"more"});
+ const fake={guide:(os,browser)=>({steps:required[os][browser].map(fallback)})};
  const open=inspect(fake,__dirname,{});assert.ok(open.missing.includes("TLA Events/iphone/safari/home"));assert.ok(open.missing.includes("TLA Admin/windows/chrome/confirm"));assert.equal(status(open,false),0);assert.equal(status(open,true),1);
  const bad=inspect({guide:()=>({steps:[{id:"home",photo:{src:"../picture.svg",alt:{"pt-PT":"Menu","pt-BR":"Menu"},label:"Sistema"}}]})},__dirname,{});
  assert.equal(status(bad,false),1);assert.equal(status({missing:[],invalid:[]},true),0);
@@ -15,7 +17,8 @@ test("A modified WebP fails even when a reviewed filename and valid source exist
  const original=fs.readFileSync(path.resolve(__dirname,"../events/tla-guide-iphone-safari-share.webp"));
  fs.writeFileSync(path.join(dir,file),original);
  const record={app:"TLA Events",origin:"physical",device:"iPhone",reviewed:"2026-12-09",platform:"iphone",sha256:crypto.createHash("sha256").update(original).digest("hex")};
- const guides={guide:(os,browser,locale,app)=>({steps:os==="iphone"&&app==="TLA Events"?[{id:"safariShare",photo:{src:"./"+file,alt:{"pt-BR":"Compartilhar","pt-PT":"Partilhar"},label:"Safari",app:"TLA Events"}}]:[]})};
+ const required={windows:{chrome:["menu","chromeTools","chromeMenu","confirm","desk"],edge:["menu","edgeTools","edgeMenu","confirm","edgeApps"]},android:{chrome:["menu","chromeAndroid","confirm","home"]},iphone:{safari:["safariShare","iosAdd","iosConfirm","home"]}};
+ const guides={guide:(os,browser,locale,app)=>({steps:required[os][browser].map(id=>({id,title:"Menu",description:"Abra o menu",cue:"Mais",glyph:"more",photo:os==="iphone"&&app==="TLA Events"&&id==="safariShare"?{src:"./"+file,alt:{"pt-BR":"Compartilhar","pt-PT":"Partilhar"},label:"Safari",app:"TLA Events"}:null}))})};
  assert.deepEqual(inspect(guides,dir,{[file]:record}).invalid,[]);
  fs.appendFileSync(path.join(dir,file),"changed");
  assert.deepEqual(inspect(guides,dir,{[file]:record}).invalid,["TLA Events/iphone/safari/safariShare"]);
@@ -24,4 +27,13 @@ test("A modified WebP fails even when a reviewed filename and valid source exist
 test("A valid image hash cannot authorize evidence from the other portal",()=>{
  const wrong={guide:(os,browser,locale,app)=>({steps:os==="iphone"&&app==="TLA Events"?[{id:"home",photo:{app:"TLA Admin",src:"./tla-guide-iphone-safari-share.webp",label:"Safari",alt:{"pt-BR":"Menu"}}}]:[]})};
  assert.ok(inspect(wrong,__dirname,{}).invalid.includes("TLA Events/iphone/safari/home"));
+});
+
+test("Only the five named 5.7.1 documentation gaps may use textual instructions",()=>{
+ const allowed=allowedFallbacks("5.7.1");assert.equal(allowed.length,5);
+ assert.equal(status({missing:[...allowed],invalid:[]},true,allowed),0);
+ assert.equal(status({missing:[...allowed,"TLA Events/android/chrome/menu"],invalid:[]},true,allowed),1);
+ assert.equal(status({missing:[allowed[0]],invalid:[allowed[0]]},true,allowed),1);
+ assert.equal(status({missing:[allowed[0]],invalid:[]},true,allowedFallbacks("5.7.2")),1);
+ const incomplete=inspect({guide:()=>({steps:[]})},__dirname,{});assert.equal(status(incomplete,true,allowed),1);
 });

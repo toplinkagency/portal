@@ -26,7 +26,7 @@
         },
         {
           "type": "infra",
-          "text": "A validação distingue as evidências dos dois portais e impede publicação sem cobertura dos percursos prioritários; os testes de layout verificam a geometria do cabeçalho."
+          "text": "A validação distingue as evidências dos dois portais, rejeita capturas inválidas e exige os percursos completos. Cinco passos documentais desta revisão têm instruções textuais identificadas; os testes funcionais permanecem obrigatórios."
         }
       ],
       "prs": [
@@ -34,7 +34,8 @@
       ],
       "commits": [
         "8242a2e5ea617eb6a54bffc0d21bf038d69e4c64",
-        "dc55147af971c8f848cdbd86249f4b680752ef34"
+        "dc55147af971c8f848cdbd86249f4b680752ef34",
+        "7fd4df6d846bee27f637e78aa3a289e00dc1c6f2"
       ],
       "integrated": null,
       "publication": null,
