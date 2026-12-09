@@ -96,7 +96,7 @@ const photos=Object.freeze({
  "windows-edge-edgeMenu":edgePhoto("./tla-guide-windows-edge-install.webp","Menu Aplicativos com a opção de instalar este site destacada.","Menu Aplicações com a opção de instalar este site destacada.")
 });
 function guide(os,browser,locale,app){
-  const matchingPhoto=key=>{const photo=photos[key];return photo?.app===app?photo:null;};
+  const matchingPhoto=key=>{const photo=app==="TLA Events"?(photos["events-"+key]||photos[key]):photos["admin-"+key]||photos[key];return photo?.app===app?photo:null;};
   const key=variants[os]?.[browser]||"unknown",[type,ref,sequence]=guides[key],pt=locale==="pt-PT";
   return {id:os+"-"+browser,kind:type,source:documentation[ref],reviewed:"2026-12-09",testedBrowser:os==="android"&&browser==="chrome"?"124.0.6367.219":os==="windows"?({chrome:"158.0.8127.89",edge:"158.0.4370.45"}[browser]||null):null,steps:sequence.split(" ").map(id=>{
     const v=steps[id];return {id,glyph:v[0],cue:cues[id][pt?1:0].replaceAll('{app}',app),title:v[pt?2:1],description:v[pt?4:3].replaceAll("{app}",app==="TLA Admin"&&["confirm","iosConfirm","edgeApps","home","desk","dock"].includes(id)?"TLA Events · Administração (TLA Admin)":app),extraPhoto:os==="windows"&&browser==="chrome"&&id==="confirm"?matchingPhoto("windows-chrome-wizard"):os==="android"&&browser==="chrome"&&id==="chromeAndroid"?matchingPhoto("android-chrome-picker"):os==="iphone"&&browser==="safari"&&id==="iosAdd"?matchingPhoto("iphone-safari-iosMore"):null,photo:os==="iphone"&&browser==="safari"&&id==="iosAdd"&&app==="TLA Events"?matchingPhoto("iphone-safari-iosAddBR"):matchingPhoto(os+"-"+browser+"-"+id)};

@@ -32,7 +32,7 @@ jobs:
       group: native-install-windows-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: false
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -40,7 +40,7 @@ jobs:
       - shell: pwsh
         run: |
           $http = Start-Process python -ArgumentList '-m','http.server','8765','--bind','127.0.0.1','--directory','events' -WindowStyle Hidden -PassThru
-          try { python tests/capture-install-windows.py; exit $LASTEXITCODE } finally { Stop-Process -Id $http.Id -ErrorAction SilentlyContinue }
+          try { python tests/capture-install-windows.py; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; $env:TLA_QA_APP = "events"; python tests/capture-install-windows.py; exit $LASTEXITCODE } finally { Stop-Process -Id $http.Id -ErrorAction SilentlyContinue }
       - name: Record reviewed-frame candidates
         if: always()
         run: python tests/native-install-evidence.py windows

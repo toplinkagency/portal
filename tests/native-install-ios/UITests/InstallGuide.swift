@@ -52,11 +52,21 @@ final class InstallGuide: XCTestCase {
         }
         let shareButton = try XCTUnwrap(share, "Safari did not expose a Share action")
         save("share",shareButton);shareButton.tap()
-        var add = element(safari,["Add to Home Screen"])
-        for _ in 0..<4 where add == nil {
-            if let more = element(safari,["View More","More Actions"]) { more.tap() }
-            else { safari.swipeUp() }
-            add=element(safari,["Add to Home Screen"])
+        let addLabels = ["Add to Home Screen", "Adicionar à Tela de Início", "Adicionar ao ecrã principal"]
+        let shareRoots = [safari, XCUIApplication(bundleIdentifier: "com.apple.springboard"), XCUIApplication(bundleIdentifier: "com.apple.SafariViewService")]
+        func visibleAdd() -> XCUIElement? {
+            for root in shareRoots where root.state != .notRunning && root.state != .unknown {
+                if let action = element(root, addLabels) { return action }
+            }
+            return nil
+        }
+        var add = visibleAdd()
+        for _ in 0..<6 where add == nil {
+            let active = shareRoots.first(where: { $0.state == .runningForeground }) ?? safari
+            if let more = element(active,["View More","More Actions","Ver Mais","Ver mais","More"]) { more.tap() }
+            else { active.swipeUp() }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+            add=visibleAdd()
         }
         let addToHome = try XCTUnwrap(add, "No native Add to Home Screen action")
         save("add-to-home",addToHome);addToHome.tap()
