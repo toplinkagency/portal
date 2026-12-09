@@ -17,7 +17,7 @@
           "text": "A gestão de administradores apresenta a última atividade comprovada das contas ativas, com data e hora de Brasília. Na ausência de atividade apresenta o último início de sessão identificado."
         }
       ],
-      "prs": [],
+      "prs": [61],
       "commits": [
         "4984d12f156aba91cafd09750059d6632eedb96a"
       ],
