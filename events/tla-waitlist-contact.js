@@ -5,7 +5,7 @@
     if (window.libphonenumber) return Promise.resolve();
     if (!library) library = new Promise((resolve,reject) => {
       const script = document.createElement("script");
-      script.src = "./libphonenumber-1.12.23.js?v=5.6.2";
+      script.src = "./libphonenumber-1.12.23.js?v=5.6.3";
       script.onload = () => resolve();
       script.onerror = () => { script.remove(); library = null; reject(new Error("Falha ao carregar os países.")); };
       document.head.append(script);

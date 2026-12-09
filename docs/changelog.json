@@ -9,6 +9,39 @@
   },
   "releases": [
     {
+      "version": "5.6.3",
+      "title": "Header, Account Menu & Responsive UI Standardization",
+      "changes": [
+        {
+          "type": "design",
+          "text": "Um cabeçalho adaptável apresenta a marca oficial, a versão publicada e dois menus com navegação por teclado."
+        },
+        {
+          "type": "improvement",
+          "text": "Minha conta reúne o perfil, sessões, edição e saída. O Menu do portal reúne atualizações, criação de atalhos e acesso público."
+        },
+        {
+          "type": "improvement",
+          "text": "Criar atalho apresenta as instruções adequadas ao dispositivo e fica oculto na aplicação instalada."
+        },
+        {
+          "type": "fix",
+          "text": "As secções da conta usam os mesmos controlos, preservam alterações por guardar e cabem em ecrãs estreitos."
+        },
+        {
+          "type": "infra",
+          "text": "A regressão de browser verifica o cabeçalho, os dois perfis administrativos, a instalação e a disposição em onze larguras."
+        }
+      ],
+      "prs": [],
+      "commits": [
+        "fcd7b402b3d483afe4f02c06e331122dd62e753a"
+      ],
+      "integrated": null,
+      "publication": null,
+      "organizerSummary": "Em Minha conta pode consultar as sessões, alterar os seus dados ou sair. No Menu do portal pode verificar atualizações, criar um atalho para o painel e abrir o portal público."
+    },
+    {
       "version": "5.6.2",
       "title": "Organização da gestão de cada evento",
       "changes": [
@@ -31,8 +64,11 @@
       "commits": [
         "37eb510b83a19271ce1c863b6aff97853a47e876"
       ],
-      "integrated": null,
-      "publication": null,
+      "integrated": "2026-12-09T02:18:33Z",
+      "publication": {
+        "run": 48212012305,
+        "date": "2026-12-09T02:19:02Z"
+      },
       "organizerSummary": "Na gestão de cada evento, veja logo o estado, a data, os grupos e as inscrições ativas. O banner, o requisito de participação e os patrocinadores estão juntos em Configuração do evento."
     },
     {

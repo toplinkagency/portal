@@ -77,10 +77,11 @@
  },true);
  function unsafe(){
    if(!IS_ADMIN && window.TLAPublicActions?.protectUpdates())return true;
-   if(document.querySelector("dialog[open]"))return true;
+   if(document.querySelector("dialog[open]") || (IS_ADMIN && window.TLAAdminHeader?.hasUnsaved()))return true;
    return [...document.forms].some(form=>{
      if(!visible(form))return false;
      if(Number(submittingUntil.get(form)||0)>Date.now())return true;
+     if(window.TLAAdminHeader && form.closest('#own-account-panel'))return false;
      const state=dirtyForms.get(form);
      return Boolean(state?.userEdited &&
        (state.baseline===null||state.baseline!==snapshot(form)));
@@ -91,6 +92,7 @@
    const node=document.getElementById("tla-update-status");
    if(!node)return;
    node.textContent=value;
+   node.dataset.state=/não foi possível/i.test(value)?'error':'status';
    const quiet=value==="O portal está atualizado." ||
      value==="Verificando atualizações...";
    node.hidden=quiet&&Date.now()>manualFeedbackUntil;
@@ -245,31 +247,20 @@
  function installAdmin(){
    if(!IS_ADMIN)return;
    const target=document.getElementById("tla-update-header");
-   if(!target||target.querySelector("#tla-update-check"))return;
-   target.classList.add("tla-update-header");
+   const button=document.getElementById("tla-update-check");
+   if(!target||!button||target.querySelector(".tla-update-version"))return;
    const versionDisplay=document.createElement("span");
    versionDisplay.className="tla-update-version";
    versionDisplay.textContent=/^\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?$/.test(version)?
-     "v"+version:"Versão ainda não verificada";
-   const state=document.createElement("span");
-   state.id="tla-update-status";
-   state.textContent=status;
-   state.hidden=true;
-   state.setAttribute("role","status");
-   state.setAttribute("aria-live","polite");
-   const button=document.createElement("button");
-   button.id="tla-update-check";
-   button.type="button";
-   button.className="secondary";
-   button.textContent="↻ Atualizações";
-   button.setAttribute("aria-label","Verificar atualizações");
-   button.title="Verificar se existe uma nova versão do TLA Events";
+     "v"+version:"Versão indisponível";
+   target.append(versionDisplay);
    button.addEventListener("click",()=>{
      manualFeedbackUntil=Date.now()+6000;
      deferred=false;
-     void check(true);
+     button.disabled=true;button.setAttribute("aria-busy","true");
+     void check(true).finally(()=>{button.disabled=false;button.removeAttribute("aria-busy");});
    });
-   target.append(versionDisplay,button,state);
+
  }
  function init(){
    installAdmin();

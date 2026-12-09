@@ -41,13 +41,15 @@
    const width=vp?.width||document.documentElement.clientWidth,height=vp?.height||innerHeight;
    const style=getComputedStyle(bar),pad=k=>Math.max(8,parseFloat(style.getPropertyValue(k))||0);
    const l=pad("--safe-left"),r=pad("--safe-right"),t=pad("--safe-top"),b=pad("--safe-bottom");
-   const bounds=trigger(menu).getBoundingClientRect(),w=Math.min(368,width-l-r);
+   const scale=bar.offsetWidth?bar.getBoundingClientRect().width/bar.offsetWidth:1;
+   const bounds=trigger(menu).getBoundingClientRect(),w=Math.max(0,Math.min(368*scale,width-l-r));
    const x=Math.max(left+l,Math.min(bounds.right-w,left+width-r-w));
    const below=Math.max(top+t,bounds.bottom+8),above=Math.min(top+height-b,bounds.top-8);
    const down=top+height-b-below,up=above-top-t;
    const placeBelow=down>=Math.min(panel.scrollHeight,280)||down>=up;
    const space=Math.max(0,placeBelow?down:up);
-   Object.assign(panel.style,{width:w+"px",maxHeight:space+"px",left:x+"px",top:(placeBelow?below:above-Math.min(space,panel.getBoundingClientRect().height))+"px"});
+   Object.assign(panel.style,{width:w/scale+"px",maxHeight:space/scale+"px",left:x/scale+"px"});
+   panel.style.top=(placeBelow?below:above-Math.min(space,panel.getBoundingClientRect().height))/scale+"px";
  }
  function display(menu){
    for(const other of menus)if(other!==menu)close(other,false);
@@ -55,7 +57,7 @@
  }
  for(const menu of menus){
    const button=trigger(menu);button.setAttribute("aria-expanded","false");
-   button.addEventListener("click",e=>{e.preventDefault();if(menu.open)close(menu,true);else display(menu);});
+   button.addEventListener("click",e=>{e.preventDefault();if(menu.open)close(menu,true);else {display(menu);button.focus({preventScroll:true});}});
    menu.addEventListener("toggle",()=>{button.setAttribute("aria-expanded",String(menu.open));if(menu.open)display(menu);});
  }
  for(const section of account.querySelectorAll("details")){

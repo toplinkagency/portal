@@ -35,6 +35,7 @@
   ];
   const cleaned=new WeakMap();
   function decorate(control){
+    if(control.classList.contains("header-action"))return;
     const text=control.textContent.trim();
     const label=(control.getAttribute("aria-label")||text).trim();
     const quick=control.closest(".v498-bulk-block")?.dataset.block||"";

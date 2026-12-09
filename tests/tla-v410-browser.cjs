@@ -7,7 +7,7 @@ const BASE="http://127.0.0.1:8765";
 const OUT=path.resolve(__dirname,"../test-results");
 fs.mkdirSync(OUT,{recursive:true});
 const styles=["tla-v42-compact.css","tla-v47.css","tla-v471.css",
-  "tla-v49.css","tla-v498-layout.css","tla-v410-admin-layout.css"]
+  "tla-v49.css","tla-v498-layout.css","tla-v410-admin-layout.css","tla-admin-header.css"]
   .map(name=>'<link rel="stylesheet" href="'+BASE+'/'+name+'">').join("");
 const fixture='<!doctype html><html lang="pt-PT"><head>'+
  '<meta charset="UTF-8">'+
@@ -17,21 +17,8 @@ const fixture='<!doctype html><html lang="pt-PT"><head>'+
  '.event-card{padding:10px;border:1px solid #55436c;border-radius:12px}'+
  'header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px}'+
  'button{cursor:pointer} [hidden]{display:none!important}</style>'+
- '</head><body class="admin-page"><header><div class="tla-brand">TOP LINK · TLA EVENTS</div>'+
- '<nav class="v47-topnav"><div id="tla-update-header"></div>'+
- '<details class="v47-profile" id="admin-profile-menu">'+
- '<summary>⚙ Definições de conta</summary>'+
- '<div class="v47-profile-dropdown"><p>Conta: TLA Super Admin</p>'+
- '<p>Permissão: Super Administrador</p>'+
- '<div id="v47-account-tools"><section id="own-account-panel">'+
- '<details open id="own-account-details"><summary>Alterar nome ou palavra-passe</summary>'+
- '<form><label>Nome do administrador <input value="TLA Super Admin"></label>'+
- '<button>Guardar nome</button></form><h3>Alterar palavra-passe</h3>'+
- '<form><label>Palavra-passe atual<input type="password"></label>'+
- '<label>Nova palavra-passe<input type="password"></label></form></details>'+
- '</section></div><button>Terminar sessão</button></div></details>'+
- '<a href="./">Portal público</a></nav></header>'+
- '<main><div id="admin-panel"><strong id="admin-role">Super Administrador</strong>'+
+ '</head><body class="admin-page">'+require("./fixtures/admin-header.cjs")(BASE)+
+ '<main><div id="admin-panel">'+
  '<details id="v410-capacity-panel" class="v410-capacity-panel" open>'+
  '<summary>▤ Capacidade Supabase <span id="v410-capacity-summary-state">A verificar</span></summary>'+
  '<div class="v410-capacity-content">'+
@@ -154,11 +141,12 @@ const fixture='<!doctype html><html lang="pt-PT"><head>'+
       await banner.screenshot({path:path.join(OUT,"v410-banner-"+width+".png")});
     }
   }
+  await page.addScriptTag({url:BASE+"/tla-admin-header.js"});
   for(const width of [320,390,1440]){
     await page.setViewportSize({width,height:940});
     await page.locator("#admin-profile-menu > summary").click();
     await page.waitForTimeout(70);
-    const pos=await page.locator(".v47-profile-dropdown").evaluate(n=>{
+    const pos=await page.locator("#admin-account-popover").evaluate(n=>{
       const r=n.getBoundingClientRect();
       return {x:r.left,right:r.right,width:r.width,view:document.documentElement.clientWidth};
     });
@@ -166,7 +154,7 @@ const fixture='<!doctype html><html lang="pt-PT"><head>'+
       "Account menu off-screen "+width+" "+JSON.stringify(pos));
     if(width===390){
       await page.screenshot({path:path.join(OUT,"v410-profile-390.png")});
-      await page.locator(".v47-profile-dropdown").screenshot({
+      await page.locator("#admin-account-popover").screenshot({
         path:path.join(OUT,"v410-profile-menu-390.png")
       });
     }

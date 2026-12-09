@@ -1,25 +1,4 @@
 /* TLA Events V4.10.0 — compact unified management; authoritative responsive overrides. */
-body.admin-page>header .v47-topnav .v47-profile .v47-profile-dropdown{
-  position:fixed!important;
-  left:var(--v410-profile-x,12px)!important;
-  top:var(--v410-profile-y,70px)!important;
-  right:auto!important;
-  width:var(--v410-profile-w,min(370px,calc(100vw - 24px)))!important;
-  max-width:calc(100dvh - var(--v410-profile-y,70px) - 12px)!important;
-  max-height:76dvh!important;
-  overflow:auto!important;
-  overscroll-behavior:contain;
-  box-sizing:border-box;
-  min-width:0!important;
-}
-body.admin-page>header .v47-profile-dropdown :is(form,input,button,.field){
-  max-width:100%;
-  min-width:0;
-}
-body.admin-page>header .v47-profile-dropdown #own-account-panel{
-  width:100%;
-  box-sizing:border-box;
-}
 #admin-panel .v49-advanced-groups .tla-v42-button-grid:has(> .v498-bulk-layout){
   display:block!important;
   grid-template-columns:none!important;
@@ -429,15 +408,6 @@ body.admin-page>header .v47-profile-dropdown #own-account-panel{
  }
 }
 @media(max-width:760px){
- body.admin-page>header .v47-topnav{
-   display:flex;
-   flex-wrap:wrap!important;
-   align-items:center;
-   justify-content:flex-start!important;
-   gap:7px!important;
- }
- body.admin-page>header .v47-profile{margin-right:0!important}
- body.admin-page>header .v47-topnav > a{margin-left:auto}
  #admin-panel .v498-filters{
    grid-template-columns:minmax(0,1fr) minmax(110px,.58fr);
  }
@@ -487,7 +457,6 @@ body.admin-page>header .v47-profile-dropdown #own-account-panel{
  #admin-panel .v410-capacity-meters{grid-template-columns:minmax(0,1fr)}
 }
 @media(max-width:380px){
- body.admin-page>header .v47-topnav>a{font-size:11px!important}
  #admin-panel .v498-filters{
    grid-template-columns:minmax(0,1fr) 111px;
    gap:5px;

@@ -8,7 +8,7 @@ const OUT=path.resolve(__dirname,"../test-results");
 fs.mkdirSync(OUT,{recursive:true});
 const css=["tla-theme.css","tla-v471.css","tla-v49.css",
   "tla-v497-admin.css","tla-v498-layout.css","tla-v410-admin-layout.css",
-  "tla-v415-admin-design.css","tla-v417-notifications.css","tla-v418-mobile.css"];
+  "tla-v415-admin-design.css","tla-v417-notifications.css","tla-v418-mobile.css","tla-admin-header.css"];
 const fixture=[
 '<!doctype html><html lang="pt-PT"><head>',
 '<meta name="viewport" content="width=device-width,initial-scale=1">',
@@ -18,17 +18,7 @@ const fixture=[
 '#tla-ds-sections,.tla-ds-area{display:grid;gap:8px}',
 '.event-card{padding:12px;border:1px solid #554b65;border-radius:12px}',
 '.tla-logo-window img{width:85px;height:30px;object-fit:contain}</style></head>',
-'<body class="admin-page"><header><div class="brand tla-brand">',
-'<span class="tla-logo-window"><img src="'+BASE+'/tla-logo.png" alt="TLA"></span>',
-'<span class="tla-wordmark">TLA EVENTS · ADMIN</span></div>',
-'<nav class="v47-topnav"><div class="tla-update-header">',
-'<span class="tla-update-version">v4.18.0</span></div>',
-'<details class="v47-profile" id="admin-profile-menu"><summary id="admin-profile-trigger">Conta</summary>',
-'<div class="v47-profile-dropdown"><p>Conta: TLA Super Admin</p><p>Permissão: Super Administrador</p>',
-'<section id="own-account-panel"><details id="own-account-details">',
-'<summary>Alterar nome ou palavra-passe</summary><input aria-label="Nome"></details></section>',
-'<div id="tla-ds-mobile-tools"><button>Verificar atualizações</button><a href="#">Portal público</a></div>',
-'<button id="logout-button">Terminar sessão</button></div></details></nav></header>',
+'<body class="admin-page">'+require("./fixtures/admin-header.cjs")(BASE),
 '<main><div id="admin-panel"><div id="tla-ds-sections"><section class="tla-ds-area">',
 '<details class="panel v47-top-section tla-ds-accordion v496-notifications-panel" id="v496-notifications-panel" open>',
 '<summary class="tla-ds-summary"><span class="tla-ds-icon">♧</span><span class="tla-ds-title">Notificações</span>',
@@ -99,6 +89,7 @@ async function inspectLayout(browser,engine,width){
  try{
   const page=await context.newPage();
   await page.setContent(fixture,{waitUntil:"load"});
+  await page.addScriptTag({url:BASE+"/tla-admin-header.js"});
   const dimensions=await page.evaluate(()=>{
    const sels=["header","#v496-notifications-panel",".v496-notification-tools",
       "#v414-view-save","#v414-view-reset","#v498-event-filters",
@@ -133,8 +124,8 @@ async function inspectLayout(browser,engine,width){
   if(engine==="chromium"&&[360,393,768,1440].includes(width)){
    await page.screenshot({path:path.join(OUT,"v418-mobile-"+width+".png"),fullPage:true});
    await page.locator("#admin-profile-trigger").click();
-   await page.locator(".v47-profile-dropdown").waitFor({state:"visible"});
-   const menu=await page.locator(".v47-profile-dropdown").evaluate(el=>{
+   await page.locator("#admin-account-popover").waitFor({state:"visible"});
+   const menu=await page.locator("#admin-account-popover").evaluate(el=>{
      const r=el.getBoundingClientRect();
      return r.left>=0&&r.right<=innerWidth&&r.height<=innerHeight;
    });

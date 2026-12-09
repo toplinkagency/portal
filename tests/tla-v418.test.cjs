@@ -37,7 +37,7 @@ test("V4.18 Android: mobile CSS is last, with scoped breakpoint and no global re
   assert.ok(html.lastIndexOf('tla-v418-mobile.css')>html.lastIndexOf('tla-v417-notifications.css'));
   assert.match(css,/@media \(max-width: 760px\)/);
   assert.match(css,/@media \(max-width: 365px\)/);
-  assert.match(css,/body\.admin-page>header/);
+  assert.match(read("events/tla-admin-header.css"),/min-height:44px/);
   assert.match(css,/#admin-panel \.v49-advanced-groups \.v498-group-item/);
   assert.match(css,/#admin-panel \.v497-toolbar-actions/);
   assert.match(css,/#admin-panel #v496-notifications-panel/);

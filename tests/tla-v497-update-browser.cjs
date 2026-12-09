@@ -12,12 +12,8 @@ function fixture(build="sha-old-build-33",form=false){
   '<link rel="stylesheet" href="'+BASE+'/tla-v47.css">'+
   '<link rel="stylesheet" href="'+BASE+'/tla-v471.css">'+
   '<link rel="stylesheet" href="'+BASE+'/tla-v494-update.css">'+
-  '</head><body class="admin-page">'+
-  '<header><div class="brand tla-brand"><span class="tla-wordmark">TLA EVENTS</span></div>'+
-  '<nav class="v47-topnav">'+
-  '<div id="tla-update-header" class="tla-update-header"></div>'+
-  '<details id="admin-profile-menu" class="v47-profile"><summary>Definições de conta</summary></details>'+
-  '<a href="./">Portal público</a></nav></header>'+
+  '<link rel="stylesheet" href="'+BASE+'/tla-admin-header.css"></head><body class="admin-page">'+
+  require("./fixtures/admin-header.cjs")(BASE)+
   (form?'<form id="edit"><input id="entry" autocomplete="off"></form>':'')+
   '</body></html>';
 }
@@ -116,7 +112,7 @@ async function harness(browser,options={}){
   await e.page.waitForFunction(()=>
     document.querySelector("#tla-update-status")?.textContent==="O portal está atualizado.");
   assert.equal(e.records.includes("navigation"),false);
-  assert.equal(await e.page.locator("#tla-update-header #tla-update-check").count(),1);
+  assert.equal(await e.page.locator("#admin-tools-popover #tla-update-check").count(),1);
   assert.equal(await e.page.locator("#v47-account-tools #tla-update-check").count(),0);
   assert.equal(await e.page.locator(".tla-update-version").textContent(),"v4.9.7");
   const path=require("node:path"),fs=require("node:fs");

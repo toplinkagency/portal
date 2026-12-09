@@ -262,7 +262,7 @@ body > header a:hover {
 }
 
 .catalog-action,
-button:not(.secondary):not(.refresh),
+button:not(.secondary):not(.refresh):where(:not(.header-action)),
 #registration-submit {
   background: linear-gradient(
     135deg, #f8d77f, #d6a64c

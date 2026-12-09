@@ -10,7 +10,7 @@ fs.mkdirSync(OUT,{recursive:true});
 const css=[
  "tla-theme.css","tla-v47.css","tla-v49.css","tla-v494-update.css",
  "tla-v496-admin.css","tla-v410-admin-layout.css",
- "tla-v411-recovery.css","tla-v414-ux.css","tla-v415-admin-design.css"
+ "tla-v411-recovery.css","tla-v414-ux.css","tla-v415-admin-design.css","tla-admin-header.css"
 ].map(name=>'<link rel="stylesheet" href="'+BASE+'/'+name+'">').join("");
 
 const html='<!doctype html><html lang="pt-PT"><head>'+
@@ -19,22 +19,7 @@ const html='<!doctype html><html lang="pt-PT"><head>'+
  'body>main{max-width:1220px;margin:auto;padding:16px}'+
  '.v47-section-inner{padding:10px 14px}#admin-panel .event-card{padding:12px;border:1px solid #574365;border-radius:10px}'+
  '[hidden]{display:none!important}</style></head>'+
- '<body class="admin-page"><header><div class="brand tla-brand"><span class="tla-logo-window">'+
- '<img src="'+BASE+'/tla-logo.png" alt="Top Link 70007"></span>'+
- '<span class="tla-wordmark">TLA EVENTS · ADMIN</span></div>'+
- '<nav class="v47-topnav" aria-label="Navegação administrativa">'+
- '<div id="tla-update-header" class="tla-update-header"><span class="tla-update-version">v4.16.0</span>'+
- '<button id="tla-update-check" class="secondary" type="button">↻ Atualizações</button>'+
- '<span id="tla-update-status" hidden>A aplicação está atualizada.</span></div>'+
- '<details class="v47-profile" id="admin-profile-menu">'+
- '<summary id="admin-profile-trigger">Definições de conta</summary>'+
- '<div class="v47-profile-dropdown"><p>Conta: Administrador TLA</p>'+
- '<p>Permissão: <strong id="admin-role">Super Administrador</strong></p>'+
- '<div id="v47-account-tools"><section id="own-account-panel"><details id="own-account-details">'+
- '<summary>Alterar nome ou palavra-passe</summary>'+
- '<form><label>Nome <input value="Administrador TLA"></label></form></details></section></div>'+
- '<button id="logout-button" class="secondary" type="button">Terminar sessão</button></div></details>'+
- '<a href="./">Portal público</a></nav></header>'+
+ '<body class="admin-page">'+require("./fixtures/admin-header.cjs")(BASE)+
  '<main><div id="admin-panel">'+
  '<details id="v410-capacity-panel" class="v410-capacity-panel" open><summary>'+
  '<span>Capacidade Supabase</span><span id="v410-capacity-summary-state" data-level="normal">Normal</span>'+
@@ -123,7 +108,8 @@ async function run(engine,name){
   assert.equal(await page.locator("#tla-ds-admin-count").count(),1);
   assert.equal(await page.locator("#archive-count").textContent(),"(1)");
   assert.equal(await page.locator("#tla-update-status").isVisible(),false);
-  assert.ok(await page.locator(".tla-ds-icon").count()>=9,
+  await page.addScriptTag({url:BASE+"/tla-admin-header.js"});
+  assert.ok(await page.locator(".tla-ds-icon,.header-icon").count()>=9,
     "The seven system accordions and header must use vector icons");
   assert.equal(await page.locator("#tla-ds-sections").getAttribute("aria-label"),null);
   // Regression: the V4.9.8 filter must not replace the V4.15 SVG
@@ -232,8 +218,11 @@ async function run(engine,name){
     }
   }
   await page.setViewportSize({width:390,height:940});
-  const mobile=page.locator("#tla-ds-mobile-tools");
+  const mobile=page.locator("#admin-tools-popover");
   await page.locator("#admin-profile-trigger").click();
+  assert.equal(await mobile.isVisible(),false);
+  await page.locator("#admin-portal-menu > summary").click();
+  assert.equal(await page.locator("#admin-account-popover").isVisible(),false);
   assert.equal(await mobile.isVisible(),true);
   assert.equal(await mobile.locator("a[href='./']").count(),1);
   await page.keyboard.press("Escape");

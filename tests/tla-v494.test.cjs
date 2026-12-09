@@ -104,7 +104,8 @@ test("V4.9.4: central manifest and update watcher integrated across all pages",(
  assert.match(update,/dirtyForms/);
  assert.match(update,/sessionStorage\.setItem\(lastGuardKey/);
  assert.match(update,/location\.replace\(cacheBustedUrl\(next\)\)/);
- assert.match(update,/Verificar atualizações/);
+ assert.match(read("events/admin.html"),/id="tla-update-check"[^>]*>Verificar atualizações</);
+ assert.match(update,/getElementById\("tla-update-check"\)/);
  assert.match(build,/crypto\.createHash\("sha256"\)/);
  assert.match(build,/buildId/);
  for(const p of ["events/index.html","events/admin.html","events/reset-password.html"]){
