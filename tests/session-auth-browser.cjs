@@ -132,8 +132,7 @@ async function main(){
     const simple=await request({action:"organizer-history"});
     assert.equal(simple.status,200);
     const organizerPayload=await simple.json();
-    assert.deepEqual(Object.keys(organizerPayload),["releases"]);
-    for(const entry of organizerPayload.releases)assert.deepEqual(Object.keys(entry).sort(),["date","summary","version"]);
+    assert.deepEqual(organizerPayload,{releases:[{version:"5.6.1",summary:"Pode consultar as novidades dos eventos.",date:"2026-12-09T00:00:00Z"}]});
     const operation={action:"verify",operation:"revoke_one",target};
     assert.equal((await request({...operation,password:"incorrect-fixture"})).status,403);
     const response=await request({...operation,password:organizer.password});

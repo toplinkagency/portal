@@ -36,7 +36,7 @@ jobs:
           node-version: '24'
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.5.0
       - name: Start disposable Supabase Auth and PostgREST
         shell: bash
         run: |
@@ -44,6 +44,7 @@ jobs:
           cd "$RUNNER_TEMP/auth-test"
           supabase init
           cp -r "$GITHUB_WORKSPACE/supabase/functions" supabase/
+          cp "$GITHUB_WORKSPACE/tests/fixtures/local-published.ts" supabase/functions/tla-security/published.ts
           printf '\n[functions.tla-security]\nverify_jwt = false\n' >> supabase/config.toml
           supabase start -x studio,postgres-meta,logflare,vector,supavisor,imgproxy,realtime >"$RUNNER_TEMP/auth-start.log" 2>&1 || { sed -n '/Error:/p' "$RUNNER_TEMP/auth-start.log" | tail -3; exit 1; }
           umask 077
