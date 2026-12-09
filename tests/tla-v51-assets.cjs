@@ -51,6 +51,9 @@ async function verify(){
   for(const ext of ["css","js"]){
     linked(html,"tla-result",ext);linked(adminPage.toString(),"tla-admin-controls",ext);
   }
+  for(const ext of ["js","css"])assert.equal(linked(html,"tla-install-assistant",ext),linked(adminPage.toString(),"tla-install-assistant",ext));
+  const assistant=await read(linked(html,"tla-install-assistant","js"));
+  linked(assistant.toString(),"tla-install-guides","js");
   const styles=(await read(backdrop)).toString();
   for(const variant of ["desktop","tablet","mobile"])linked(styles,"tla-background-"+variant,"webp");
   for(const name of new Set(refs)){

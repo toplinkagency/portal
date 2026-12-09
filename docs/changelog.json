@@ -9,6 +9,27 @@
   },
   "releases": [
     {
+      "version": "5.7.0",
+      "title": "Smart Install Assistant",
+      "changes": [
+        {
+          "type": "feature",
+          "text": "Events e Admin partilham um assistente de instalação com seleção de dispositivo, ajuda visual por passos, ampliação e instruções em português do Brasil e de Portugal."
+        },
+        {
+          "type": "improvement",
+          "text": "O pedido nativo mantém prioridade. A ajuda distingue instalação, atalhos e favoritos e permite escolher outro browser quando necessário."
+        }
+      ],
+      "prs": [],
+      "commits": [
+        "ee38311a015d109bc4de5a9b1f033b2c86e71443"
+      ],
+      "integrated": null,
+      "publication": null,
+      "organizerSummary": "Pode consultar o guia de instalação, escolher o dispositivo e seguir cada passo ao seu ritmo. O painel e o portal de eventos mantêm ícones próprios."
+    },
+    {
       "version": "5.6.4",
       "title": "Último acesso das contas administrativas",
       "changes": [
@@ -17,12 +38,17 @@
           "text": "A gestão de administradores apresenta a última atividade comprovada das contas ativas, com data e hora de Brasília. Na ausência de atividade apresenta o último início de sessão identificado."
         }
       ],
-      "prs": [61],
+      "prs": [
+        61
+      ],
       "commits": [
         "4984d12f156aba91cafd09750059d6632eedb96a"
       ],
-      "integrated": null,
-      "publication": null
+      "integrated": "2026-12-09T16:01:52Z",
+      "publication": {
+        "run": 48343804752,
+        "date": "2026-12-09T16:02:35Z"
+      }
     },
     {
       "version": "5.6.3",

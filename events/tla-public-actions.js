@@ -7,7 +7,7 @@ const {el,button,icon}=window.TLAPublicCatalog;
 const slug=new URLSearchParams(location.search).get("slug");
 const dialog=$("public-dialog"),dock=document.querySelector(".mobile-dock");
 const motion=matchMedia("(prefers-reduced-motion: reduce)");
-let active=null,available=false,panelVisible=false,fresh=navigator.onLine,prompt=null;
+let active=null,available=false,panelVisible=false,fresh=navigator.onLine;
 let returnFocus=null,feedbackTimer=0,prizeEvent=null,prizeExpanded=false;
 const official=new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
 function publicUrl(name){const url=new URL("./",location.href);url.searchParams.set("slug",name);return url.href;}
@@ -149,20 +149,6 @@ if(!navigator.share)$("share-event").replaceChildren(icon("share"),document.crea
 for(const [selector,glyph] of [[".v411-registration-icon","ticket"],[".v413-lookup-icon","search"],[".v414-lookup-chevron","chevron-down"]]){
   document.querySelector(selector)?.replaceChildren(icon(glyph));
 }
-function standalone(){return matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;}
-const apple=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1;
-function installState(){$("install-app").hidden=standalone()||(!prompt&&!apple);}
-window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();prompt=event;installState();});
-window.addEventListener("appinstalled",()=>{prompt=null;installState();});
-$("install-app").addEventListener("click",async()=>{
-  if(prompt){const next=prompt;prompt=null;try{await next.prompt();await next.userChoice;}finally{installState();}}
-  else if(apple){const body=openDialog("Adicionar à Tela de Início");
-    const steps=el("ol",undefined,"install-steps");
-    for(const instruction of ["No Safari, toque em Compartilhar. Se o botão estiver oculto, abra o menu Mais e toque em Compartilhar.","Toque em Adicionar à Tela de Início. Se necessário, role a lista de ações.","Se aparecer a opção Abrir como App da Web, ative-a. Toque em Adicionar."]){
-      steps.append(el("li",instruction));
-    }
-    body.append(steps);}
-});
-installState();network(navigator.onLine);
+network(navigator.onLine);
 window.TLAPublicActions=Object.freeze({showEvent,network,protectUpdates,confirmedCalendar,prizesOpen:id=>prizeEvent===id&&prizeExpanded,savePrizes:(id,value)=>{prizeEvent=id;prizeExpanded=value;}});
 })();

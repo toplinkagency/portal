@@ -1,0 +1,91 @@
+name: TLA native installation evidence
+on:
+  pull_request:
+    paths:
+      - 'tests/capture-install-*.py'
+      - 'tests/native-install-ios/**'
+      - '.github/workflows/tla-install-captures.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - run: python -m pip install pywinauto==0.6.9 Pillow==11.3.0
+      - shell: pwsh
+        run: |
+          $http = Start-Process python -ArgumentList '-m','http.server','8765','--bind','127.0.0.1','--directory','events' -WindowStyle Hidden -PassThru
+          try { python tests/capture-install-windows.py; exit $LASTEXITCODE } finally { Stop-Process -Id $http.Id -ErrorAction SilentlyContinue }
+      - name: Record reviewed-frame candidates
+        if: always()
+        run: python tests/native-install-evidence.py windows
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: native-install-windows, path: test-results/smart-native-windows/, retention-days: 14 }
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Boot a disposable Play Store emulator with Chrome
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          "$sdk/sdkmanager" --install 'emulator' 'platform-tools' 'system-images;android-35;google_apis_playstore;x86_64' >/dev/null
+          echo no | "$sdk/avdmanager" create avd -n tla-guide -k 'system-images;android-35;google_apis_playstore;x86_64' -d pixel_6
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          "$ANDROID_HOME/emulator/emulator" -avd tla-guide -no-window -no-audio -no-snapshot -gpu swiftshader_indirect >/tmp/tla-emulator.log 2>&1 &
+          adb wait-for-device
+          for i in $(seq 1 155); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 2; done
+          adb shell input keyevent 82
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory events >/tmp/tla-native-http.log 2>&1 &
+          python3 -m venv "$RUNNER_TEMP/guide-venv"
+          "$RUNNER_TEMP/guide-venv/bin/pip" -q install Pillow==11.3.0
+          PATH="$ANDROID_HOME/platform-tools:$PATH" "$RUNNER_TEMP/guide-venv/bin/python" tests/capture-install-android.py
+      - name: Record reviewed-frame candidates
+        if: always()
+        run: |
+          if [ -x "$RUNNER_TEMP/guide-venv/bin/python" ]; then "$RUNNER_TEMP/guide-venv/bin/python" tests/native-install-evidence.py android; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: native-install-android, path: test-results/smart-native-android/, retention-days: 14 }
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Photograph the Safari share sheet on an iPhone simulator
+        run: |
+          set -eu
+          command -v xcodegen >/dev/null || brew install xcodegen
+          mkdir -p test-results/smart-native-ios
+          device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for os,ds in json.load(sys.stdin)["devices"].items() if "iOS" in os for d in ds if "iPhone" in d["name"]))')
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory events >"$RUNNER_TEMP/tla-ios-http.log" 2>&1 &
+          xcrun simctl openurl "$device" http://127.0.0.1:8765/admin.html
+          xcrun simctl list devices booted > test-results/smart-native-ios/environment.txt
+          (cd tests/native-install-ios && xcodegen generate)
+          xcodebuild -project tests/native-install-ios/InstallCapture.xcodeproj -scheme Capture -destination "id=$device" -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/capture.xcresult" test
+      - name: Export verified native frames
+        if: always()
+        run: |
+          if [ -d "$RUNNER_TEMP/capture.xcresult" ]; then
+            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/capture.xcresult" --output-path test-results/smart-native-ios/frames
+          fi
+      - name: Record reviewed-frame candidates
+        if: always()
+        run: |
+          python3 -m venv "$RUNNER_TEMP/evidence-venv"
+          "$RUNNER_TEMP/evidence-venv/bin/pip" -q install Pillow==11.3.0
+          "$RUNNER_TEMP/evidence-venv/bin/python" tests/native-install-evidence.py ios
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: native-install-ios, path: test-results/smart-native-ios/, retention-days: 14 }

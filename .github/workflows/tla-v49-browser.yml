@@ -57,6 +57,22 @@ jobs:
           git archive 8a2936cd186ce4f9aafc66969c2402bdebaa9bde events | tar -x -C "$RUNNER_TEMP/tla-admin-before"
           python3 -m http.server 8767 --bind 127.0.0.1 --directory "$RUNNER_TEMP/tla-admin-before/events" > /tmp/tla-admin-baseline-http.log 2>&1 &
           curl --retry 8 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8767/admin.html >/dev/null
+      - name: Smart Install Assistant across platforms and locales
+        env:
+          TLA_SMART_INSTALL_BEFORE: http://127.0.0.1:8769
+        run: |
+          git fetch --no-tags --depth=1 origin 3dfb8f574e8f6e8e251f042e3e080490362f7b4e
+          mkdir -p "$RUNNER_TEMP/tla-install-before"
+          git archive 3dfb8f574e8f6e8e251f042e3e080490362f7b4e events | tar -x -C "$RUNNER_TEMP/tla-install-before"
+          python3 -m http.server 8769 --bind 127.0.0.1 --directory "$RUNNER_TEMP/tla-install-before/events" > /tmp/tla-install-before.log 2>&1 &
+          curl --retry 8 --retry-connrefused --retry-delay 1 -fsS "$TLA_SMART_INSTALL_BEFORE/admin.html" >/dev/null
+          node tests/smart-install-browser.cjs
+      - name: Preserve assistant demonstrations
+        uses: actions/upload-artifact@v4
+        with:
+          name: smart-install-demonstrations
+          path: test-results/smart-install/
+          retention-days: 14
       - name: Responsive administrative header, keyboard and account drafts
         env:
           TLA_HEADER_BASELINE: http://127.0.0.1:8768
@@ -187,6 +203,8 @@ jobs:
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             foreach ($channel in @('chrome','msedge')) {
               $env:TLA_EVENT_CHANNEL = $channel
+              node tests/smart-install-browser.cjs
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
               node tests/admin-header-browser.cjs
               if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
               node tests/event-management-browser.cjs
@@ -209,6 +227,7 @@ jobs:
         with:
           name: tla-public-windows
           path: |
+            test-results/smart-install/
             test-results/admin-header/
             test-results/event-management/
             test-results/v51-*.png

@@ -1,0 +1,54 @@
+"""On the new CI emulator only, record the real Chrome menu and installation UI."""
+from pathlib import Path
+import subprocess as sp, re, time, io, json
+from xml.etree import ElementTree as ET
+from PIL import Image,ImageDraw
+out=Path("test-results/smart-native-android");out.mkdir(parents=True,exist_ok=True)
+report={"platform":"Android emulator","browser":"Chrome","locale":"en-US","captured":[]}
+def adb(*args):return sp.check_output(["adb",*args],timeout=25)
+def screen():
+    adb("shell","uiautomator","dump","/sdcard/tla-guide.xml")
+    return ET.fromstring(adb("shell","cat","/sdcard/tla-guide.xml").strip())
+def match(query,packages=("com.android.chrome",)):
+    for node in screen().iter("node"):
+        if packages and node.get("package") not in packages:continue
+        label=node.get("text") or node.get("content-desc") or ""
+        if re.search(query,label,re.I):
+            x=list(map(int,re.findall(r"\d+",node.get("bounds",""))))
+            if len(x)==4 and x[2]>x[0] and x[3]>x[1]:return (label,x)
+def tap(hit):
+    _,(l,t,r,b)=hit;adb("shell","input","tap",str((l+r)//2),str((t+b)//2));time.sleep(1)
+def snap(step,hit):
+    label,xy=hit
+    im=Image.open(io.BytesIO(adb("exec-out","screencap","-p"))).convert("RGB")
+    l,t,r,b=xy;ImageDraw.Draw(im).rounded_rectangle([max(0,l-3),max(0,t-3),min(im.width-1,r+3),min(im.height-1,b+3)],radius=5,outline="#f7c853",width=4)
+    name=step+".webp";im.save(out/name,"WEBP",quality=84,method=6);report["captured"].append({"file":name,"step":step,"control":label,"bytes":(out/name).stat().st_size})
+try:
+    packages=adb("shell","pm","list","packages","com.android.chrome").decode()
+    if "package:com.android.chrome" not in packages:raise RuntimeError("The system image does not include Google Chrome")
+    info=adb("shell","dumpsys","package","com.android.chrome").decode()
+    report["version"]=re.search(r"versionName=([^\s]+)",info).group(1)
+    report["osVersion"]=adb("shell","getprop","ro.build.version.release").decode().strip()
+    adb("reverse","tcp:8765","tcp:8765")
+    adb("shell","am","start","-a","android.intent.action.VIEW","-d","http://127.0.0.1:8765/admin.html","com.android.chrome")
+    for _ in range(12):
+        if match(r"More options|Customize and control"):break
+        first=match(r"^(Use without an account|Accept & continue|Continue without an account|No thanks|Got it|Skip|Continue)$")
+        if first:tap(first)
+        else:time.sleep(1)
+    menu=match(r"More options|Customize and control")
+    if not menu:raise RuntimeError("Native Chrome menu unavailable")
+    snap("menu",menu);tap(menu)
+    choice=match(r"install app|install and create shortcut|add to home screen|install page")
+    if not choice:raise RuntimeError("No install action exposed in this Chrome build")
+    snap("install-option",choice);tap(choice)
+    confirm=match(r"^Install( app)?$",None)
+    if not confirm:raise RuntimeError("No native installation confirmation")
+    snap("confirm",confirm);tap(confirm)
+    time.sleep(4);adb("shell","input","keyevent","KEYCODE_HOME");time.sleep(2)
+    icon=match(r"^TLA (Admin|Events.*Administra.*)$",None)
+    if icon:snap("home",icon)
+except Exception as error:
+    report["stopped"]=type(error).__name__+": "+str(error).splitlines()[0][:130]
+(out/"capture.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
+print(json.dumps(report))
