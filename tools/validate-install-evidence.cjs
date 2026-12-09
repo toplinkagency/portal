@@ -7,17 +7,17 @@ function hasProvenance(record){
 function inspect(guides,dir,approved){
  const missing=new Set(),invalid=new Set(),hashes=new Map();
  for(const [os,browser,required] of P0)for(const [locale,app] of [["pt-PT","TLA Admin"],["pt-BR","TLA Events"]]){
-   const guide=guides.guide(os,browser,locale,app);
+   const guide=guides.guide(os,browser,locale,app),scope=app+"/"+os+"/"+browser;
    const ids=new Set(guide.steps.map(s=>s.id));
-   for(const id of required)if(!ids.has(id))missing.add(os+"/"+browser+"/"+id);
-   if(ids.size!==guide.steps.length)invalid.add(os+"/"+browser+"/duplicate-step");
+   for(const id of required)if(!ids.has(id))missing.add(scope+"/"+id);
+   if(ids.size!==guide.steps.length)invalid.add(scope+"/duplicate-step");
    for(const step of guide.steps){
-     if(!step.photo)missing.add(os+"/"+browser+"/"+step.id);
+     if(!step.photo)missing.add(scope+"/"+step.id);
      for(const photo of [step.photo,step.extraPhoto].filter(Boolean)){
-       const name=(photo.src||"").replace(/^\.\//,""),key=os+"/"+browser+"/"+step.id;
+       const name=(photo.src||"").replace(/^\.\//,""),key=scope+"/"+step.id;
        if(!/^tla-guide-[a-z0-9-]+\.webp$/.test(name)||!photo.alt?.[locale]||!photo.label){invalid.add(key);continue;}
        const record=approved[name];
-       if(!record||record.platform!==os||!hasProvenance(record)){invalid.add(key);continue;}
+       if(photo.app!==app||!record||record.app!==app||record.platform!==os||!hasProvenance(record)){invalid.add(key);continue;}
        if(!hashes.has(name)){
          try{const b=fs.readFileSync(path.join(dir,name));hashes.set(name,b.toString("ascii",0,4)==="RIFF"&&b.toString("ascii",8,12)==="WEBP"?crypto.createHash("sha256").update(b).digest("hex"):null);}
          catch(e){if(e.code!=="ENOENT")throw e;hashes.set(name,null);}

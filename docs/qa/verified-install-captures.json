@@ -2,121 +2,143 @@
   "tla-guide-windows-edge-menu.webp": {
     "sha256": "e70cd183703e902e9a27b81838608603ca0fd7520d19ecae8716da8e026c32aa",
     "job": 148447459944,
-    "platform": "windows"
+    "platform": "windows",
+    "app": "TLA Admin"
   },
   "tla-guide-windows-edge-open-tools.webp": {
     "sha256": "b994ee4e490e913ca386b6eafafb598e6b7c504ab7053fe017b6bdf157c873b6",
     "job": 148447459944,
-    "platform": "windows"
+    "platform": "windows",
+    "app": "TLA Admin"
   },
   "tla-guide-windows-edge-install.webp": {
     "sha256": "a3f0129a9cc37239b279d779e46e5eff1d7a6ba7de96a82ee23d07eaff4526e6",
     "job": 148447459944,
-    "platform": "windows"
+    "platform": "windows",
+    "app": "TLA Admin"
   },
   "tla-guide-windows-chrome-open-tools.webp": {
     "sha256": "ec5906e193b32d77e3c21e7dd247ac2edbdfd1c09f18404e29d13eb5dacfcf4d",
     "job": 148452680103,
-    "platform": "windows"
+    "platform": "windows",
+    "app": "TLA Admin"
   },
   "tla-guide-windows-chrome-install.webp": {
     "sha256": "f3c6e9c04d7d94fcb6d262160ed5279730f79d1126191e93c0b10da9ed3b502c",
     "job": 148452680103,
-    "platform": "windows"
+    "platform": "windows",
+    "app": "TLA Admin"
   },
   "tla-guide-windows-edge-confirm.webp": {
     "sha256": "e38dd9e7b054ac4699a932370f18652c4a2bd43958f25a92954becf3a7c080a6",
     "job": 148452680103,
-    "platform": "windows"
+    "platform": "windows",
+    "app": "TLA Admin"
   },
   "tla-guide-windows-chrome-menu.webp": {
     "sha256": "6b6aa8036c6b6ac9fde78a5f18b0b80a0dd4be0be73cfa8d98434dda185366ca",
     "job": 148461925066,
-    "platform": "windows"
+    "platform": "windows",
+    "app": "TLA Admin"
   },
   "tla-guide-windows-chrome-wizard.webp": {
     "sha256": "549aee4e6972adb73c58f047206d4b801dec224a6ae825b1bea29a4b73b2a259",
     "job": 148472758116,
-    "platform": "windows"
+    "platform": "windows",
+    "app": "TLA Admin"
   },
   "tla-guide-windows-chrome-apps.webp": {
     "sha256": "db0598c6b54ae3ad8b89c5a46d99eac3cc3adeed209a51d90210434528088ef0",
     "job": 148472758116,
-    "platform": "windows"
+    "platform": "windows",
+    "app": "TLA Admin"
   },
   "tla-guide-windows-chrome-confirm.webp": {
     "sha256": "736968b4914bd5c805234bff2e6827ecd860031fd4fed984cbf53fe0557447f6",
     "job": 148472758116,
-    "platform": "windows"
+    "platform": "windows",
+    "app": "TLA Admin"
   },
   "tla-guide-windows-edge-apps.webp": {
     "sha256": "ee7fa8026ec3202ea0662ac8efea87acd13f5e65ed947e6dae0cf9a20fa19f15",
     "job": 148466800027,
-    "platform": "windows"
+    "platform": "windows",
+    "app": "TLA Admin"
   },
   "tla-guide-android-chrome-menu.webp": {
     "sha256": "23a7591894fd01d57be5ee5fa9b94f04d367e7ef5103821387c14d4092395ad8",
     "job": 148487910297,
-    "platform": "android"
+    "platform": "android",
+    "app": "TLA Admin"
   },
   "tla-guide-android-chrome-install.webp": {
     "sha256": "d6600c2284d8d67ccedd00ec1645059253922ada2a0509903d41c2bd75fd89c4",
     "job": 148487910297,
-    "platform": "android"
+    "platform": "android",
+    "app": "TLA Admin"
   },
   "tla-guide-android-chrome-confirm.webp": {
     "sha256": "04efc89f3495ec3391e952792b06b60d29ac8afd6a7de76fcf5afe9e46b272c5",
     "job": 148487910297,
-    "platform": "android"
+    "platform": "android",
+    "app": "TLA Admin"
   },
   "tla-guide-android-chrome-picker.webp": {
     "sha256": "02027f239d9005ac035c3b9fa59ed5997696c31775f4c2b13184a2f26f92e417",
     "job": 148487910297,
-    "platform": "android"
+    "platform": "android",
+    "app": "TLA Admin"
   },
   "tla-guide-iphone-safari-add-to-home.webp": {
     "platform": "iphone",
     "job": 148512495234,
-    "sha256": "dfcdda0464e7123a38fc60ac1963f4ba3965063a4eebb10b4a3b74b4cef8107d"
+    "sha256": "dfcdda0464e7123a38fc60ac1963f4ba3965063a4eebb10b4a3b74b4cef8107d",
+    "app": "TLA Admin"
   },
   "tla-guide-iphone-safari-share.webp": {
     "platform": "iphone",
     "job": 148512495234,
-    "sha256": "a7c7093a9d5601de51b8487fe806ff1ecba95880c6cccafea5c1936ef34bd73e"
+    "sha256": "a7c7093a9d5601de51b8487fe806ff1ecba95880c6cccafea5c1936ef34bd73e",
+    "app": "TLA Admin"
   },
   "tla-guide-android-home.webp": {
     "sha256": "a9c49e6fbb53bd10b7958c1477be5d5731963513d2e9928d3a0af92f6a90f7db",
     "origin": "physical",
     "device": "Android (modelo não fornecido)",
     "platform": "android",
-    "reviewed": "2026-12-09"
+    "reviewed": "2026-12-09",
+    "app": "TLA Events"
   },
   "tla-guide-iphone-add-br.webp": {
     "sha256": "1bfe27d1b026be1612892b7a4218468dfc9df77ff30be1d930de7cbfacd54f1b",
     "origin": "physical",
     "device": "iPhone (modelo não fornecido)",
     "platform": "iphone",
-    "reviewed": "2026-12-09"
+    "reviewed": "2026-12-09",
+    "app": "TLA Events"
   },
   "tla-guide-iphone-confirm-br.webp": {
     "sha256": "43e7a670383d64b9afca1359efd943d243bdc8d7639734c58f4f70cbd31fbec4",
     "origin": "physical",
     "device": "iPhone (modelo não fornecido)",
     "platform": "iphone",
-    "reviewed": "2026-12-09"
+    "reviewed": "2026-12-09",
+    "app": "TLA Events"
   },
   "tla-guide-iphone-home.webp": {
     "sha256": "f5c37d7ce5e1ef89b2cb13298bb46b6a8828f0a31dd487f757469058743ec80f",
     "origin": "physical",
     "device": "iPhone (modelo não fornecido)",
     "platform": "iphone",
-    "reviewed": "2026-12-09"
+    "reviewed": "2026-12-09",
+    "app": "TLA Events"
   },
   "tla-guide-iphone-more.webp": {
     "sha256": "ab0ecee0e06829c4098522a0776d3df0ec8b7fd462d7f48437e39fa2cfac725f",
     "origin": "physical",
     "device": "iPhone (modelo não fornecido)",
     "platform": "iphone",
-    "reviewed": "2026-12-09"
+    "reviewed": "2026-12-09",
+    "app": "TLA Events"
   }
 }

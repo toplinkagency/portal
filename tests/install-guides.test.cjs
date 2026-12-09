@@ -14,15 +14,10 @@ test("Assistant does not retain credentials or identify an install from local fl
  const js=read("events/tla-install-assistant.js");assert.doesNotMatch(js,/localStorage|sessionStorage|supabase|\.signOut\(|new Audio/);assert.match(js,/beforeinstallprompt/);assert.match(js,/appinstalled/);assert.match(read("events/tla-install-assistant.css"),/prefers-reduced-motion/); 
 });
 
-test("Physical mobile photos identify the public app and keep each home screen distinct",()=>{
- for(const [lang,app] of [["pt-BR","TLA Events"],["pt-PT","TLA Admin"]]){
-  const steps=(os,br)=>Object.fromEntries(guides.guide(os,br,lang,app).steps.map(s=>[s.id,s]));
-  const ios=steps("iphone","safari"),android=steps("android","chrome");
-  assert.match(ios.iosAdd.extraPhoto.src,/iphone-more\.webp$/);
-  assert.match(ios.iosAdd.photo.src,app==="TLA Events"?/iphone-add-br/:/safari-add-to-home/);
-  assert.equal(ios.iosConfirm.photo.exampleApp,"TLA Events");
-  assert.equal(android.home.photo.exampleApp,"TLA Events");
-  assert.match(ios.home.photo.src,/iphone-home\.webp$/);
-  assert.match(android.home.photo.src,/android-home\.webp$/);
- }
+test("Every primary and supplementary photo belongs to the requested portal",()=>{
+ for(const [lang,app] of [["pt-BR","TLA Events"],["pt-PT","TLA Admin"]])for(const [os,pairs] of Object.entries(guides.variants))for(const browser of Object.keys(pairs))for(const step of guides.guide(os,browser,lang,app).steps)for(const photo of [step.photo,step.extraPhoto].filter(Boolean))assert.equal(photo.app,app);
+ const publicAndroid=guides.guide("android","chrome","pt-BR","TLA Events").steps;
+ assert.equal(publicAndroid[0].photo,null);assert.equal(publicAndroid[1].extraPhoto,null);assert.equal(publicAndroid[3].photo.app,"TLA Events");
+ const adminIOS=guides.guide("iphone","safari","pt-PT","TLA Admin").steps;
+ assert.equal(adminIOS.find(s=>s.id==="iosConfirm").photo,null);assert.equal(adminIOS.find(s=>s.id==="home").photo,null);
 });

@@ -57,8 +57,7 @@ def histogram_buckets():
 def tap(hit):
     _,(l,t,r,b)=hit;adb("shell","input","tap",str((l+r)//2),str((t+b)//2));time.sleep(1)
 def snap(step,hit):
-    # The public catalogue can contain event images. Export only the clean launcher for this variant.
-    if public and step!="home":return
+    # Capture each native step with the requested portal; filenames remain isolated by prefix.
     label,xy=hit
     im=Image.open(io.BytesIO(adb("exec-out","screencap","-p"))).convert("RGB")
     l,t,r,b=xy;ImageDraw.Draw(im).rounded_rectangle([max(0,l-3),max(0,t-3),min(im.width-1,r+3),min(im.height-1,b+3)],radius=5,outline="#f7c853",width=4)
