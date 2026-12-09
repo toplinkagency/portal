@@ -6,6 +6,9 @@ on:
       - 'tests/native-install-ios/**'
       - '.github/workflows/tla-install-captures.yml'
   workflow_dispatch:
+concurrency:
+  group: native-install-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:

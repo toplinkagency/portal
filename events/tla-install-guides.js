@@ -27,7 +27,7 @@ const steps={
  edgeTools:["more","Abra Mais ferramentas","Abra Mais ferramentas","No menu do Edge, escolha Mais ferramentas.","No menu do Edge, escolha Mais ferramentas."],
  edgeMenu:["download","Abra Aplicativos","Abra Aplicações","No Edge, escolha Mais ferramentas e depois Aplicativos. Selecione a opção para instalar este site como aplicativo.","No Edge, abra Mais ferramentas e depois Aplicações. Escolha instalar este site como aplicação."],
  braveMenu:["download","Localize a instalação","Localize a instalação","Em Salvar e compartilhar, escolha a opção Instalar com o nome do site. Se disponível, use o ícone de instalação na barra de endereço.","Em Guardar e partilhar, escolha Instalar junto ao nome do site. Se disponível, use o ícone de instalação na barra de endereço."],
- chromeAndroid:["download","Encontre a opção Instalar","Encontre a opção Instalar","No menu do Chrome, abra Instalar e criar atalho e toque em Instalar. Algumas versões agrupam as opções em Adicionar à tela inicial.","No menu do Chrome, procure Instalar e criar atalho e escolha Instalar. Algumas versões agrupam as opções em Adicionar ao ecrã principal."],
+ chromeAndroid:["download","Encontre a opção Instalar","Encontre a opção Instalar","No menu do Chrome, escolha Instalar app, se disponível. Em outras versões, abra Instalar e criar atalho e toque em Instalar. Algumas versões agrupam as opções em Adicionar à tela inicial.","No menu do Chrome, escolha Instalar aplicação, se disponível. Noutras versões, procure Instalar e criar atalho e escolha Instalar. Algumas versões agrupam as opções em Adicionar ao ecrã principal."],
  confirm:["check-circle","Confirme o nome","Confirme o nome","Confira o nome {app} na janela do navegador. Escolha Instalar se quiser prosseguir. Criar atalho pode apenas abrir o site em uma aba.","Confirme o nome {app} na janela do browser. Escolha Instalar se quiser prosseguir. Um atalho simples pode apenas abrir o site num separador."],
  desk:["grid","Abra pelo novo ícone","Abra pelo novo ícone","Após instalar, procure {app} nos aplicativos do sistema ou do navegador. Você pode fixar o ícone quando o sistema oferecer essa opção.","Depois de instalar, procure {app} nas aplicações do sistema ou do browser. Pode fixar o ícone quando essa opção estiver disponível."],
  edgeApps:["grid","Encontre o aplicativo","Encontre a aplicação","Digite edge://apps na barra de endereço do Edge. Abra {app}. Em Detalhes, veja as opções para fixar ou criar um atalho.","Escreva edge://apps na barra de endereço do Edge. Abra {app}. Em Detalhes, consulte as opções para fixar ou criar um atalho."],
@@ -68,7 +68,11 @@ const cues={chromeTools:["Transmitir, salvar e compartilhar","Transmitir, guarda
 function nativePhoto(label,src,br,pt){return Object.freeze({src,label,alt:{"pt-BR":br,"pt-PT":pt}});}
 const edgePhoto=(...args)=>nativePhoto("Windows · Edge · TLA Admin · EN-US",...args);
 const chromePhoto=(...args)=>nativePhoto("Windows · Chrome · TLA Admin · EN-US",...args);
+const androidPhoto=(...args)=>nativePhoto("Android 15 · Chrome 124 · TLA Admin · EN-US",...args);
 const photos=Object.freeze({
+ "android-chrome-menu":androidPhoto("./tla-guide-android-chrome-menu.webp","Menu de três pontos no canto superior direito do Chrome para Android.","Menu de três pontos no canto superior direito do Chrome para Android."),
+ "android-chrome-chromeAndroid":androidPhoto("./tla-guide-android-chrome-install.webp","Menu com a opção Instalar app destacada.","Menu com a opção Instalar aplicação destacada."),
+ "windows-edge-edgeApps":edgePhoto("./tla-guide-windows-edge-apps.webp","TLA Events · Administração aparece na lista de aplicativos instalados com a ação Abrir.","TLA Events · Administração aparece na lista de aplicações instaladas com a ação Abrir."),
  "windows-chrome-menu":chromePhoto("./tla-guide-windows-chrome-menu.webp","Botão de três pontos destacado no canto superior direito do Chrome.","Botão de três pontos destacado no canto superior direito do Chrome."),
  "windows-chrome-chromeTools":chromePhoto("./tla-guide-windows-chrome-open-tools.webp","Menu do Chrome com as opções de compartilhamento destacadas.","Menu do Chrome com as opções de partilha destacadas."),
  "windows-chrome-chromeMenu":chromePhoto("./tla-guide-windows-chrome-install.webp","O Chrome mostra Instalar ao lado do nome do portal e uma opção separada para criar atalho.","O Chrome apresenta Instalar junto ao nome do portal e uma opção separada para criar atalho."),
@@ -79,8 +83,8 @@ const photos=Object.freeze({
 });
 function guide(os,browser,locale,app){
   const key=variants[os]?.[browser]||"unknown",[type,ref,sequence]=guides[key],pt=locale==="pt-PT";
-  return {id:os+"-"+browser,kind:type,source:documentation[ref],reviewed:"2026-12-09",testedBrowser:os==="windows"?({chrome:"158.0.8127.89",edge:"158.0.4370.45"}[browser]||null):null,steps:sequence.split(" ").map(id=>{
-    const v=steps[id];return {id,glyph:v[0],cue:cues[id][pt?1:0].replaceAll('{app}',app),title:v[pt?2:1],description:v[pt?4:3].replaceAll("{app}",app),photo:photos[os+"-"+browser+"-"+id]||null};
+  return {id:os+"-"+browser,kind:type,source:documentation[ref],reviewed:"2026-12-09",testedBrowser:os==="android"&&browser==="chrome"?"124.0.6367.219":os==="windows"?({chrome:"158.0.8127.89",edge:"158.0.4370.45"}[browser]||null):null,steps:sequence.split(" ").map(id=>{
+    const v=steps[id];return {id,glyph:v[0],cue:cues[id][pt?1:0].replaceAll('{app}',app),title:v[pt?2:1],description:v[pt?4:3].replaceAll("{app}",app==="TLA Admin"&&["confirm","iosConfirm","edgeApps","home","desk","dock"].includes(id)?"TLA Events · Administração (TLA Admin)":app),photo:photos[os+"-"+browser+"-"+id]||null};
   })};
 }
 window.TLAInstallGuides=Object.freeze({osNames,browserNames,variants,guide});

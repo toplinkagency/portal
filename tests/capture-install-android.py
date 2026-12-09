@@ -9,9 +9,10 @@ def adb(*args):return sp.check_output(["adb",*args],timeout=25)
 def screen():
     adb("shell","uiautomator","dump","/sdcard/tla-guide.xml")
     return ET.fromstring(adb("shell","cat","/sdcard/tla-guide.xml").strip())
-def match(query,packages=("com.android.chrome",)):
+def match(query,packages=("com.android.chrome",),action=False):
     for node in screen().iter("node"):
         if packages and node.get("package") not in packages:continue
+        if action and node.get("clickable")!="true" and not node.get("class","").endswith("Button"):continue
         label=node.get("text") or node.get("content-desc") or ""
         if re.search(query,label,re.I):
             x=list(map(int,re.findall(r"\d+",node.get("bounds",""))))
@@ -42,12 +43,20 @@ try:
     choice=match(r"install app|install and create shortcut|add to home screen|install page")
     if not choice:raise RuntimeError("No install action exposed in this Chrome build")
     snap("install-option",choice);tap(choice)
-    confirm=match(r"^Install( app)?$",None)
+    confirm=match(r"^Install$",None,True) or match(r"^Install app$",None,True)
     if not confirm:raise RuntimeError("No native installation confirmation")
     snap("confirm",confirm);tap(confirm)
-    time.sleep(4);adb("shell","input","keyevent","KEYCODE_HOME");time.sleep(2)
-    icon=match(r"^TLA (Admin|Events.*Administra.*)$",None)
+    # The highlighted confirmation must be a tappable control. Wait for the launcher, including the second home page.
+    time.sleep(8);adb("shell","input","keyevent","KEYCODE_HOME");time.sleep(2)
+    icon=None
+    for _ in range(3):
+        icon=match(r"^TLA (Admin|Events.*)",("com.google.android.apps.nexuslauncher","com.android.launcher3"))
+        if icon:break
+        size=adb("shell","wm","size").decode()
+        w,h=map(int,re.findall(r"(\d+)x(\d+)",size)[-1])
+        adb("shell","input","swipe",str(w*8//10),str(h//2),str(w//5),str(h//2),"400");time.sleep(1)
     if icon:snap("home",icon)
+    else:raise RuntimeError("The installed icon was not visible on the launcher")
 except Exception as error:
     report["stopped"]=type(error).__name__+": "+str(error).splitlines()[0][:130]
 (out/"capture.json").write_text(json.dumps(report,indent=2),encoding="utf-8")

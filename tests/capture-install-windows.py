@@ -117,14 +117,15 @@ def capture(name,exe):
             for _ in range(3):
                 if not parent or parent.rectangle().width()>win.rectangle().width()*.83:break
                 next_button=find(parent.descendants(),r"^Next$",("Button",))
-                if next_button:next_button.click_input();time.sleep(.7);break
+                if next_button:snap("wizard",next_button);next_button.click_input();time.sleep(1);break
                 parent=parent.parent()
-            cancel=locate(r"^(Cancel|Not now)$",("Button",))
+            cancel=locate(r"^(Cancel|Not now|Back)$",("Button",))
             if cancel:
                 parent=cancel.parent()
                 for _ in range(4):
                     if not parent or parent.rectangle().width()>win.rectangle().width()*.83:break
-                    confirm=find(parent.descendants(),r"^Install( app)?$|^Install now$",("Button",))
+                    print(name,"after Next",[(x.window_text() or "")[:64] for x in parent.descendants(control_type="Button")][:9])
+                    confirm=find(parent.descendants(),r"^Install( app)?$|^Install now$|^Add app$",("Button",))
                     if confirm:break
                     parent=parent.parent()
         if not confirm:raise RuntimeError("Native confirmation was not exposed")

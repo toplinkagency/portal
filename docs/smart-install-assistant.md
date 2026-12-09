@@ -41,22 +41,22 @@ O workflow separado **TLA native installation evidence** tenta fotografar apenas
 
 ### Evidência visual para a revisão
 
-Em Windows 10.0.26100, o Chrome 158.0.8127.89 e o Edge 158.0.4370.45 forneceram sete capturas já inspecionadas e integradas. O idioma das imagens é en-US. O perfil é descartável e mostra o início de sessão sem dados pessoais. No portal público o nome a confirmar será TLA Events. A primeira tentativa de fotografar a confirmação do Edge foi rejeitada porque uma janela de tradução tapava o nome do portal.
+Em Windows 10.0.26100, o Chrome 158.0.8127.89 e o Edge 158.0.4370.45 forneceram oito capturas já inspecionadas e integradas. Duas capturas adicionais foram verificadas no Chrome 124.0.6367.219 em Android 15 emulado. O idioma das imagens é en-US. O perfil é descartável e mostra o início de sessão sem dados pessoais. No portal público o nome a confirmar será TLA Events. A primeira tentativa de fotografar a confirmação do Edge foi rejeitada porque uma janela de tradução tapava o nome do portal.
 
 | Sistema e browser | Evidência integrada | Falta para a publicação |
 | --- | --- | --- |
 | Windows · Chrome | Menu inicial, submenu de partilha e comando de instalação | Confirmação e resultado final |
-| Windows · Edge | Botão do menu, Mais ferramentas, comando de instalação e confirmação | Resultado da instalação na lista de aplicações |
-| Android · Chrome | Demonstração do componente, emulação | Finalizar e inspecionar a sequência no Chrome para Android |
+| Windows · Edge | Botão do menu, Mais ferramentas, comando de instalação, confirmação e entrada instalada em edge://apps | Percurso concluído no Windows de teste |
+| Android · Chrome | Menu e opção Instalar app no navegador nativo do emulador Android 15 | Confirmar botão de instalação e ícone no ecrã principal |
 | iPhone · Safari | Demonstração do componente em WebKit | Finalizar e inspecionar a sequência nativa do Safari |
 
 [Capturas antes e depois em desktop, Android, iOS e macOS](https://github.com/toplinkagency/portal/actions/runs/48345875305/artifacts/16304014898). O artefacto contém capturas do componente. O comparativo anterior está identificado por `antes-admin`. [Prova de instalação real em Chromium e testes cruzados](https://github.com/toplinkagency/portal/actions/runs/48345875305). O teste instala cada manifesto, abre a janela autónoma e verifica a identidade da aplicação no perfil isolado. Estes resultados não comprovam a instalação num telefone físico.
 
 ## Desempenho e manutenção
 
-Nesta revisão, o controlador ocupa 9 783 bytes e o CSS 5 207 bytes. Os textos dos guias ocupam 17 571 bytes e são carregados apenas ao abrir a ajuda. As medidas gzip locais são, respetivamente, 3 843, 1 664 e 4 704 bytes. Uma imagem só é pedida ao abrir o passo a que pertence. A compilação calcula hashes a partir dos conteúdos. Não há precache global nem utilização de Supabase Storage.
+Nesta revisão, o controlador ocupa 9 783 bytes e o CSS 5 207 bytes. Os textos dos guias ocupam 18 654 bytes e são carregados apenas ao abrir a ajuda. Medidos com gzip, o controlador ocupa 3 843 bytes e o CSS 1 664 bytes. Uma imagem só é pedida ao abrir o passo a que pertence. A compilação calcula hashes a partir dos conteúdos. Não há precache global nem utilização de Supabase Storage.
 
-| Captura WebP em Windows | Bytes |
+| Captura WebP | Bytes |
 | --- | ---: |
 | Chrome · Abrir menu | 25 720 |
 | Chrome · Abrir submenu | 39 462 |
@@ -65,8 +65,11 @@ Nesta revisão, o controlador ocupa 9 783 bytes e o CSS 5 207 bytes. Os textos d
 | Edge · Mais ferramentas | 41 920 |
 | Edge · Instalar o portal | 52 132 |
 | Edge · Confirmar | 36 816 |
+| Edge · Aplicação instalada | 15 928 |
+| Android · Menu do Chrome | 51 852 |
+| Android · Instalar app | 68 464 |
 
-As imagens totalizam 262 330 bytes antes de compressão HTTP. Os scripts e estilos do assistente somam 32 561 bytes antes de gzip. Cada passo pede apenas a sua imagem.
+As imagens totalizam 398 574 bytes antes de compressão HTTP. Os scripts e estilos do assistente somam 33 644 bytes antes de gzip. Cada passo pede apenas a sua imagem.
 
 Os componentes partilhados são `tla-install-assistant.js`, `tla-install-assistant.css` e `tla-install-guides.js`. Os pontos de entrada são `index.html` e `admin.html`. Os controladores preexistentes deixaram de capturar a mesma ação. Os testes incluem `install-guides.test.cjs`, `smart-install-browser.cjs`, a instalação PWA na suite do portal público e a recolha de capturas nativas. [Ficheiros modificados no PR](https://github.com/toplinkagency/portal/pull/62/files).
 
