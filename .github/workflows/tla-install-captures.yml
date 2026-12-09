@@ -41,9 +41,15 @@ jobs:
           "$sdk/sdkmanager" --install 'emulator' 'platform-tools' 'system-images;android-35;google_apis_playstore;x86_64' >/dev/null
           echo no | "$sdk/avdmanager" create avd -n tla-guide -k 'system-images;android-35;google_apis_playstore;x86_64' -d pixel_6
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm
-          "$ANDROID_HOME/emulator/emulator" -avd tla-guide -no-window -no-audio -no-snapshot -gpu swiftshader_indirect >/tmp/tla-emulator.log 2>&1 &
-          adb wait-for-device
-          for i in $(seq 1 155); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 2; done
+          "$ANDROID_HOME/emulator/emulator" -avd tla-guide -no-window -no-audio -no-snapshot -no-boot-anim -cores 2 -memory 2048 -gpu auto >/tmp/tla-emulator.log 2>&1 &
+          emulator_pid=$!
+          trap 'if ! kill -0 "$emulator_pid" 2>/dev/null; then tail -n 25 /tmp/tla-emulator.log; fi' EXIT
+          for i in $(seq 1 120); do
+            kill -0 "$emulator_pid" 2>/dev/null || { tail -n 25 /tmp/tla-emulator.log; exit 1; }
+            if [ "$(timeout 5 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" = 1 ]; then break; fi
+            sleep 2
+          done
+          [ "$(timeout 5 adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || { tail -n 25 /tmp/tla-emulator.log; exit 1; }
           adb shell input keyevent 82
           python3 -m http.server 8765 --bind 127.0.0.1 --directory events >/tmp/tla-native-http.log 2>&1 &
           python3 -m venv "$RUNNER_TEMP/guide-venv"

@@ -59,13 +59,30 @@ def capture(name,exe):
             ImageDraw.Draw(image).rounded_rectangle(rect,radius=4,outline="#f7c853",width=3)
             file=name+"-"+step+".webp";image.save(OUT/file,"WEBP",quality=86,method=6)
             report["captured"].append({"step":step,"file":file,"control":target.window_text(),"bytes":(OUT/file).stat().st_size})
+        # Do not photograph the white startup frame; wait until the clean TLA login is painted.
+        if not locate(r"Entrar no painel|Enter the panel",("Button",)):raise RuntimeError("The reference login did not become visible")
+        time.sleep(.4)
         menu=locate(r"customi[sz]e and control|settings and more",("Button",))
         if menu:
             snap("menu",menu);menu.click_input()
         else:
             # The menu shortcut is localized by the browser and works without a toolbar label.
-            send_keys("%f")
-            if not locate(r"new (tab|window)",("MenuItem",)):raise RuntimeError("No accessible main menu after Alt+F")
+            box=win.rectangle()
+            try:
+                # The command button is at the far end of the address toolbar. Confirm its action before retaining a frame.
+                ref=locate(r"address and search|search or type|address bar",("Edit","ComboBox"))
+                if ref:
+                    bar=ref.rectangle()
+                    at=desktop.from_point(box.right-22,(bar.top+bar.bottom)//2)
+                    if at.element_info.process_id==process.pid and at.element_info.control_type=="Button":
+                        snap("menu",at);at.click_input()
+                    else:send_keys("%f")
+                else:send_keys("%f")
+            except RuntimeError:send_keys("%f")
+            if not locate(r"new (tab|window)",("MenuItem",)):
+                (OUT/(name+"-menu.webp")).unlink(missing_ok=True)
+                report["captured"]=[x for x in report["captured"] if x["step"]!="menu"]
+                raise RuntimeError("No accessible main menu after Alt+F")
         if name=="chrome":
             branch=locate(r"cast,? save(,| and)|save and share",("MenuItem",))
             if not branch:raise RuntimeError("Chrome sharing submenu was not found")
@@ -79,17 +96,30 @@ def capture(name,exe):
         action=locate(r"install (this|page|site|TLA)|install.*as an app",("MenuItem",))
         if not action:raise RuntimeError("The browser did not expose a manual install action")
         snap("install",action);action.click_input()
-        confirm=locate(r"^Install$",("Button",))
+        confirm=locate(r"^Install( app)?$|^Install .+Admin",("Button",))
+        if not confirm:
+            print(name,"confirmation controls",[(c.element_info.control_type,c.window_text()[:70]) for w in windows() for c in w.descendants(control_type="Button") if c.is_visible() and re.search("install|add|create|cancel|open app|confirm",c.window_text(),re.I)][:12])
+            # Keyboard activation reaches some Chrome transient dialogs more reliably than a mouse click.
+            send_keys("{ESC}");win.set_focus();send_keys("%f")
+            branch=locate(r"cast,? save(,| and)|save and share",("MenuItem",))
+            if branch:
+                branch.set_focus();send_keys("{RIGHT}")
+                item=locate(r"install (this|page|site|TLA)|install.*as an app",("MenuItem",))
+                if item:item.set_focus();send_keys("{ENTER}")
+            confirm=locate(r"^Install( app)?$|^Install .+Admin",("Button",))
         if not confirm:raise RuntimeError("Native confirmation was not exposed")
         snap("confirm",confirm)
         confirm.click_input()
         time.sleep(3)
-        win.set_focus()
-        send_keys("^l")
-        send_keys(("edge" if name=="edge" else "chrome")+"://apps",with_spaces=True)
-        send_keys("{ENTER}")
+        # Launch the apps center directly with the exact ephemeral profile.
+        apps_url=("edge" if name=="edge" else "chrome")+"://apps"
+        subprocess.Popen([str(exe),"--user-data-dir="+profile,"--new-window",apps_url])
+        for _ in range(25):
+            center=next((x for x in windows() if re.search(r"Apps|Applications",x.window_text(),re.I)),None)
+            if center:win=center;win.set_focus();break
+            time.sleep(.3)
         time.sleep(1)
-        app=locate(r"^TLA (Admin|Events.*Administra)",("Button","Hyperlink","ListItem","Text"))
+        app=locate(r"^TLA (Admin|Events.*Administra)",("Button","Hyperlink","ListItem","Text","Group","Custom","Image","DataItem"))
         if app:snap("apps",app)
     except Exception as error:
         report["stopped"]=type(error).__name__+": "+str(error).splitlines()[0][:130]

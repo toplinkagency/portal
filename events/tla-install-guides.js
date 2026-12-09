@@ -22,7 +22,8 @@ const variants={
  linux:{chrome:"chromeDesk",edge:"edgeDesk",firefox:"bookmark"},chromeos:{chrome:"chromeDesk"},other:{internal:"internal",other:"unknown"}};
 const steps={
  menu:["more","Abra o menu","Abra o menu","No navegador, abra Mais, junto à barra de endereço.","No browser, abra o menu Mais, junto à barra de endereço."],
- chromeMenu:["download","Localize a instalação","Localize a instalação","No Chrome, abra Transmitir, salvar e compartilhar e escolha Instalar esta página como um app. Também pode aparecer um ícone de instalação na barra de endereço.","No Chrome, abra Transmitir, guardar e partilhar e escolha instalar a página como aplicação. Também pode surgir um ícone de instalação na barra de endereço."],
+ chromeTools:["more","Abra as opções de compartilhamento","Abra as opções de partilha","Abra Transmitir, salvar e compartilhar. O nome varia com a versão do Chrome.","Abra Transmitir, guardar e partilhar. A designação pode variar com a versão do Chrome."],
+ chromeMenu:["download","Localize a instalação","Localize a instalação","Escolha Instalar junto do nome do portal ou Instalar esta página como um app. Também pode aparecer um ícone de instalação na barra de endereço.","Escolha Instalar junto do nome do portal ou instalar a página como aplicação. Também pode surgir um ícone de instalação na barra de endereços."],
  edgeTools:["more","Abra Mais ferramentas","Abra Mais ferramentas","No menu do Edge, escolha Mais ferramentas.","No menu do Edge, escolha Mais ferramentas."],
  edgeMenu:["download","Abra Aplicativos","Abra Aplicações","No Edge, escolha Mais ferramentas e depois Aplicativos. Selecione a opção para instalar este site como aplicativo.","No Edge, abra Mais ferramentas e depois Aplicações. Escolha instalar este site como aplicação."],
  braveMenu:["download","Localize a instalação","Localize a instalação","Em Salvar e compartilhar, escolha a opção Instalar com o nome do site. Se disponível, use o ícone de instalação na barra de endereço.","Em Guardar e partilhar, escolha Instalar junto ao nome do site. Se disponível, use o ícone de instalação na barra de endereço."],
@@ -54,7 +55,7 @@ const steps={
  backBookmark:["globe","Volte ao portal","Volte ao portal","Abra os favoritos para voltar ao portal. Para instalar um aplicativo, consulte o guia de um navegador compatível.","Abra os favoritos para voltar ao portal. Para instalar uma aplicação, consulte o guia de um browser compatível."]
 };
 const guides={
- chromeDesk:["application","chrome","menu chromeMenu confirm desk"],edgeDesk:["application","edge","menu edgeTools edgeMenu confirm edgeApps"],
+ chromeDesk:["application","chrome","menu chromeTools chromeMenu confirm desk"],edgeDesk:["application","edge","menu edgeTools edgeMenu confirm edgeApps"],
  braveDesk:["application","brave","menu braveMenu confirm desk"],chromeAndroid:["application","chrome","menu chromeAndroid confirm home"],
  safariPhone:["application","iphone","safariShare iosAdd iosConfirm home"],safariPad:["application","ipad","padShare iosAdd iosConfirm home"],
  chromeIOS:["system","chrome","shareChrome iosAdd iosConfirm home"],iosShare:["conditional","iphone","iosOptional iosConfirm home"],
@@ -62,17 +63,22 @@ const guides={
  firefoxAndroid:["application","firefoxAndroid","menu firefoxPhone home"],samsung:["conditional","samsung","menu samsung home"],
  operaAndroid:["shortcut","opera","menu opera home"],androidOffer:["conditional","mdn","menu androidOffer home"],
  internal:["external","mdn","external copy reopen"],unknown:["alternative","mdn","unknown bookmark backBookmark"],bookmark:["bookmark","mdn","menu bookmark backBookmark"]};
-const cues={edgeTools:["Mais ferramentas","Mais ferramentas"],
+const cues={chromeTools:["Transmitir, salvar e compartilhar","Transmitir, guardar e partilhar"],edgeTools:["Mais ferramentas","Mais ferramentas"],
  menu:["Mais","Mais"],chromeMenu:["Transmitir, salvar e compartilhar → Instalar esta página como um app","Transmitir, guardar e partilhar → Instalar página como aplicação"],edgeMenu:["Mais ferramentas → Aplicativos","Mais ferramentas → Aplicações"],braveMenu:["Salvar e compartilhar → Instalar","Guardar e partilhar → Instalar"],chromeAndroid:["Instalar e criar atalho → Instalar","Instalar e criar atalho → Instalar"],confirm:["{app} → Instalar","{app} → Instalar"],desk:["Aplicativos → {app}","Aplicações → {app}"],edgeApps:["edge://apps → {app}","edge://apps → {app}"],home:["Tela inicial → {app}","Ecrã principal → {app}"],safariShare:["Menu da página → Compartilhar","Menu da página → Partilhar"],padShare:["Compartilhar","Partilhar"],iosAdd:["Adicionar à Tela de Início","Adicionar ao ecrã principal"],iosConfirm:["Abrir como App da Web → Adicionar","Abrir como aplicação web → Adicionar"],shareChrome:["Compartilhar","Partilhar"],iosOptional:["Compartilhar → Adicionar à Tela de Início","Partilhar → Adicionar ao ecrã principal"],macShare:["Compartilhar","Partilhar"],macDock:["Adicionar ao Dock → Adicionar","Adicionar à Dock → Adicionar"],dock:["Dock → {app}","Dock → {app}"],firefoxPin:["Barra de endereço → Aplicativos web","Barra de endereço → Aplicações web"],firefoxOk:["Fixar na barra de tarefas","Fixar na barra de tarefas"],firefoxPhone:["Instalar → Adicionar","Instalar → Adicionar"],samsung:["Adicionar página a → Tela inicial","Adicionar página a → Ecrã principal"],opera:["Adicionar a → Tela inicial","Adicionar a → Ecrã principal"],androidOffer:["Instalar / Adicionar à tela inicial","Instalar / Adicionar ao ecrã principal"],external:["Menu → Abrir no navegador","Menu → Abrir no browser"],copy:["Copiar link → Colar no navegador","Copiar ligação → Colar no browser"],reopen:["{app} → Instalar","{app} → Instalar"],unknown:["Dispositivo → Navegador","Dispositivo → Browser"],bookmark:["Favoritos → Adicionar","Favoritos → Adicionar"],backBookmark:["Favoritos → {app}","Favoritos → {app}"]};
-function edgePhoto(src,br,pt){return Object.freeze({src,label:"Windows · Edge · TLA Admin · EN-US",alt:{"pt-BR":br,"pt-PT":pt}});}
+function nativePhoto(label,src,br,pt){return Object.freeze({src,label,alt:{"pt-BR":br,"pt-PT":pt}});}
+const edgePhoto=(...args)=>nativePhoto("Windows · Edge · TLA Admin · EN-US",...args);
+const chromePhoto=(...args)=>nativePhoto("Windows · Chrome · TLA Admin · EN-US",...args);
 const photos=Object.freeze({
+ "windows-chrome-chromeTools":chromePhoto("./tla-guide-windows-chrome-open-tools.webp","Menu do Chrome com as opções de compartilhamento destacadas.","Menu do Chrome com as opções de partilha destacadas."),
+ "windows-chrome-chromeMenu":chromePhoto("./tla-guide-windows-chrome-install.webp","O Chrome mostra Instalar ao lado do nome do portal e uma opção separada para criar atalho.","O Chrome apresenta Instalar junto ao nome do portal e uma opção separada para criar atalho."),
+ "windows-edge-confirm":edgePhoto("./tla-guide-windows-edge-confirm.webp","Confirmação do Edge com o nome do portal e o botão Instalar destacado.","Confirmação do Edge com o nome do portal e o botão Instalar destacado."),
  "windows-edge-menu":edgePhoto("./tla-guide-windows-edge-menu.webp","Botão de três pontos destacado no canto superior direito do Edge.","Botão de três pontos destacado no canto superior direito do Edge."),
  "windows-edge-edgeTools":edgePhoto("./tla-guide-windows-edge-open-tools.webp","Menu do Edge com Mais ferramentas destacado.","Menu do Edge com Mais ferramentas destacado."),
  "windows-edge-edgeMenu":edgePhoto("./tla-guide-windows-edge-install.webp","Menu Aplicativos com a opção de instalar este site destacada.","Menu Aplicações com a opção de instalar este site destacada.")
 });
 function guide(os,browser,locale,app){
   const key=variants[os]?.[browser]||"unknown",[type,ref,sequence]=guides[key],pt=locale==="pt-PT";
-  return {id:os+"-"+browser,kind:type,source:documentation[ref],reviewed:"2026-12-09",testedBrowser:null,steps:sequence.split(" ").map(id=>{
+  return {id:os+"-"+browser,kind:type,source:documentation[ref],reviewed:"2026-12-09",testedBrowser:os==="windows"?({chrome:"158.0.8127.89",edge:"158.0.4370.45"}[browser]||null):null,steps:sequence.split(" ").map(id=>{
     const v=steps[id];return {id,glyph:v[0],cue:cues[id][pt?1:0].replaceAll('{app}',app),title:v[pt?2:1],description:v[pt?4:3].replaceAll("{app}",app),photo:photos[os+"-"+browser+"-"+id]||null};
   })};
 }
