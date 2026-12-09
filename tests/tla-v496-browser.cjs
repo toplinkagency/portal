@@ -123,6 +123,7 @@ function setup(){
  try{
   const page=await browser.newPage({viewport:{width:1440,height:900}});
   await page.setContent(fixture,{waitUntil:"domcontentloaded"});
+  await page.addScriptTag({url:BASE+"/tla-v415-admin-design.js"});
   await page.addScriptTag({content:"("+setup.toString()+")();\n"+production});
   await page.evaluate(()=>loadAdminEvents());
   assert.equal(await page.locator("#admin-events .event-card").count(),0);
