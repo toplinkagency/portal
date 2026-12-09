@@ -96,6 +96,8 @@ jobs:
         run: node tests/tla-v419-browser.cjs
       - name: V4.20 Super Admin lifecycle, retryable Storage and responsive QA
         run: node tests/tla-v420-browser.cjs
+      - name: Device sessions and searchable changelog across 27 browser configurations
+        run: node tests/session-layout.cjs
       - name: V4.10.0 mobile, banner and Super Admin capacity QA
         run: node tests/tla-v410-browser.cjs
       - name: V4.10.1 public registration accordion and responsive QA
@@ -113,6 +115,7 @@ jobs:
             test-results/v51-*
             test-results/v54-*.png
             test-results/v55-*.png
+            test-results/v56-*.png
             test-results/v5-dashboard-*.png
             test-results/pilar02-*.png
             test-results/v49*.png

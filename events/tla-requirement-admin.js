@@ -118,9 +118,9 @@
     box.section.ontoggle=()=>{if(box.section.open&&!loaded)void load();};
   }
   function appendInfo(container,info,eid,client){
-    if(!info)return;
+    if (!info || info.state === "exempt" || !Object.hasOwn(states, info.state)) return;
     const details=el("details"),summary=el("summary"),body=el("div");
-    details.className="req-indicator";summary.append(icon(),el("span",states[info.state]||states.exempt));
+    details.className="req-indicator";summary.append(icon(),el("span",states[info.state]));
     details.append(summary,body);container.append(details);
     details.ontoggle=async()=>{
       if(!details.open)return;

@@ -101,7 +101,8 @@ async function erase(event){
  try{
   await run(event.event_id,"delete",async()=>{
    const result=await rpc("tla_v420_delete_event",{
-    p_event_id:event.event_id,p_confirm_slug:"SIM"
+    p_event_id:event.event_id,p_confirm_slug:"SIM",
+    p_proof:await window.TLASecurity.proof("delete_event",event.event_id,"Eliminar definitivamente "+event.event_name)
    });
    // The DB deletion succeeded. Remove every rendering of the event NOW,
    // before an unrelated Storage failure could leave a stale card on screen.

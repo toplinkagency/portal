@@ -1,4 +1,5 @@
 
+import { sessionStatus } from "../_shared/admin-session.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const ORIGIN = "https://toplinkagency.github.io";
@@ -68,6 +69,9 @@ Deno.serve(async (req) => {
   if (authError || !user) {
     return reply({ error: "Sessao invalida" }, 401);
   }
+
+  const permission = await sessionStatus(req, true);
+  if (permission !== 200) return reply({error:"Sessão indisponível."}, permission);
 
   // Primeiro acesso obrigatório OU troca voluntária por conta ativa.
   const { data: profile, error: profileError } =
@@ -157,6 +161,9 @@ Deno.serve(async (req) => {
   ) {
     return reply({ error: "Credenciais invalidas" }, 401);
   }
+
+  const cleanup = await authClient.auth.signOut({scope:"local"});
+  if (cleanup.error) return reply({error:"Verificação indisponível."},503);
 
   // Ações ficam associadas à identidade e nunca expõem passwords.
   if (activeAdmin) {

@@ -41,4 +41,7 @@
 .req-fields fieldset {min-width:0;border:0;margin:0;padding:0}
 .req-tools button,.req-indicator summary {min-height:44px}
 .req-indicator summary {display:flex;align-items:center;gap:.4rem;font-size:.85rem;cursor:pointer}
+details.req-indicator {width:fit-content;max-width:100%;margin:.2rem 0 0;padding:0;border:0;background:transparent;overflow-wrap:anywhere}
+details.req-indicator>summary {padding:.2rem .35rem;line-height:1.35}
+details.req-indicator>summary:focus-visible {outline:2px solid #f4dba3;outline-offset:2px}
 @media(max-width:480px){.req-dialog{padding:.75rem;max-height:calc(100dvh - max(1.5rem,env(safe-area-inset-bottom)))}.req-dialog>div[style]{padding:12px!important}}

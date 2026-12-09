@@ -1,0 +1,1028 @@
+{
+  "format": 1,
+  "series": {
+    "1": "Fundação da plataforma",
+    "2": "Identidade visual",
+    "3": "Administração e contas",
+    "4": "Gestão de eventos",
+    "5": "Operação e automatização"
+  },
+  "releases": [
+    {
+      "version": "5.6.0",
+      "title": "Segurança de sessões e histórico de versões",
+      "changes": [
+        {
+          "type": "security",
+          "text": "Cada sessão administrativa tem limites de inatividade e duração, revogação por dispositivo e confirmação de identidade em operações críticas."
+        },
+        {
+          "type": "feature",
+          "text": "O Super Admin pode pesquisar o histórico de versões e consultar as referências de publicação."
+        },
+        {
+          "type": "fix",
+          "text": "A lista de participantes e a fila de espera ocultam a indicação de requisito quando este não se aplica."
+        }
+      ],
+      "prs": [
+        57
+      ],
+      "commits": [],
+      "integrated": null,
+      "publication": null
+    },
+    {
+      "version": "5.5.0",
+      "title": "Requisito de participação",
+      "changes": [
+        {
+          "type": "feature",
+          "text": "O organizador passou a definir requisitos por categoria e a consultar a declaração registada pelo participante."
+        }
+      ],
+      "prs": [
+        56
+      ],
+      "commits": [
+        "75a92bcd0836b6a112834e2e200cfdcdd192a068"
+      ],
+      "integrated": "2026-12-08T23:39:49Z",
+      "publication": {
+        "run": 48188828592,
+        "date": "2026-12-08T23:40:21Z"
+      }
+    },
+    {
+      "version": "5.4.1",
+      "title": "Catálogo e navegação",
+      "changes": [
+        {
+          "type": "fix",
+          "text": "O portal passou a recuperar de falhas de ligação e a manter a navegação no navegador ou aplicação em uso."
+        }
+      ],
+      "prs": [
+        55
+      ],
+      "commits": [
+        "ead02290f40e28322378dc0d0137fe3f21bdc58b"
+      ],
+      "integrated": "2026-12-08T22:56:22Z",
+      "publication": {
+        "run": 48181637329,
+        "date": "2026-12-08T22:56:55Z"
+      }
+    },
+    {
+      "version": "5.4.0",
+      "title": "Gestão compacta e comprovativos",
+      "changes": [
+        {
+          "type": "design",
+          "text": "O portal recebeu comprovativos com som e controlos administrativos compactos."
+        }
+      ],
+      "prs": [
+        54
+      ],
+      "commits": [
+        "79e18d5e90f69ff78017d456b28a3729b208de09"
+      ],
+      "integrated": "2026-12-08T22:14:52Z",
+      "publication": {
+        "run": 48174273285,
+        "date": "2026-12-08T22:15:21Z"
+      }
+    },
+    {
+      "version": "5.3.0",
+      "title": "Patrocinadores por evento",
+      "changes": [
+        {
+          "type": "feature",
+          "text": "Os eventos passaram a suportar patrocinadores independentes e contactos opcionais na fila de espera."
+        }
+      ],
+      "prs": [
+        52,
+        53
+      ],
+      "commits": [
+        "c21ec5670af055cab272595a35697b3ddbac62dc",
+        "0433d7ee68f8742f5d78d5a15dc4f6bb813ee42b"
+      ],
+      "integrated": "2026-12-08T20:52:36Z",
+      "publication": {
+        "run": 48158762279,
+        "date": "2026-12-08T20:53:11Z"
+      }
+    },
+    {
+      "version": "5.2.0",
+      "title": "Inscrição manual e calendário",
+      "changes": [
+        {
+          "type": "feature",
+          "text": "O organizador passou a inscrever participantes manualmente, com melhorias de calendário em iOS e Android."
+        }
+      ],
+      "prs": [
+        51
+      ],
+      "commits": [
+        "dd278fb32deeefa9bf505d3e00bae809f8989bf5"
+      ],
+      "integrated": "2026-12-07T22:07:36Z",
+      "publication": {
+        "run": 47930612634,
+        "date": "2026-12-07T22:08:23Z"
+      }
+    },
+    {
+      "version": "5.1.0",
+      "title": "Portal público",
+      "changes": [
+        {
+          "type": "design",
+          "text": "O catálogo e as páginas de evento receberam a apresentação pública V5."
+        }
+      ],
+      "prs": [
+        50
+      ],
+      "commits": [
+        "2e1b4f568cd69dae483b059b4da7cfca42680156"
+      ],
+      "integrated": "2026-12-07T16:57:20Z",
+      "publication": {
+        "run": 47872793978,
+        "date": "2026-12-07T16:57:58Z"
+      }
+    },
+    {
+      "version": "5.0.0-alpha.2",
+      "title": "Automatização de eventos",
+      "changes": [
+        {
+          "type": "feature",
+          "text": "O organizador passou a programar ações de inscrição e a reutilizar configurações."
+        }
+      ],
+      "prs": [
+        49
+      ],
+      "commits": [
+        "89bd0485a056893068e027145d0525b22a3dcb54"
+      ],
+      "integrated": "2026-12-07T15:54:34Z",
+      "publication": {
+        "run": 47859822991,
+        "date": "2026-12-07T15:55:04Z"
+      }
+    },
+    {
+      "version": "5.0.0-alpha.1",
+      "title": "Dashboard executivo",
+      "changes": [
+        {
+          "type": "feature",
+          "text": "O painel passou a reunir métricas e operações numa vista executiva."
+        }
+      ],
+      "prs": [
+        48
+      ],
+      "commits": [
+        "fc34c43a161608238bd739eec58c105385a01a36"
+      ],
+      "integrated": "2026-12-07T14:25:21Z",
+      "publication": {
+        "run": 47841698701,
+        "date": "2026-12-07T14:25:51Z"
+      }
+    },
+    {
+      "version": "4.21.0",
+      "title": "Eliminação de arquivados",
+      "changes": [
+        {
+          "type": "fix",
+          "text": "A eliminação de eventos arquivados passou a aceitar a confirmação explícita SIM."
+        }
+      ],
+      "prs": [
+        47
+      ],
+      "commits": [
+        "8e61a7b3df404190d657d2d583132b8127823f8f"
+      ],
+      "integrated": "2026-12-07T12:48:16Z",
+      "publication": {
+        "run": 47823851324,
+        "date": "2026-12-07T12:48:48Z"
+      }
+    },
+    {
+      "version": "4.20.0",
+      "title": "Ciclo de vida de eventos",
+      "changes": [
+        {
+          "type": "feature",
+          "text": "O arquivo passou a conservar métricas e o Super Admin passou a poder eliminar eventos definitivamente."
+        }
+      ],
+      "prs": [
+        46
+      ],
+      "commits": [
+        "c8b0525552cf5e33b3c1121aebcff01c32838f5d"
+      ],
+      "integrated": "2026-12-07T12:24:30Z",
+      "publication": {
+        "run": 47819762306,
+        "date": "2026-12-07T12:24:55Z"
+      }
+    },
+    {
+      "version": "4.19.0",
+      "title": "Conclusão de eventos",
+      "changes": [
+        {
+          "type": "improvement",
+          "text": "O painel passou a facilitar a validação de eventos concluídos e a gestão de notificações."
+        }
+      ],
+      "prs": [
+        45
+      ],
+      "commits": [
+        "21e2eb57fd0805ebe7f1f3a890d93cdd7220d455"
+      ],
+      "integrated": "2026-12-07T01:52:21Z",
+      "publication": {
+        "run": 47731812333,
+        "date": "2026-12-07T01:52:48Z"
+      }
+    },
+    {
+      "version": "4.18.0",
+      "title": "Android Chrome",
+      "changes": [
+        {
+          "type": "fix",
+          "text": "Foram corrigidos problemas de layout e a abertura inesperada do teclado virtual."
+        }
+      ],
+      "prs": [
+        44
+      ],
+      "commits": [
+        "adc5a2649c33e4ef5591ef6358be1555a0791fdd"
+      ],
+      "integrated": "2026-12-07T01:21:24Z",
+      "publication": {
+        "run": 47728500331,
+        "date": "2026-12-07T01:21:54Z"
+      }
+    },
+    {
+      "version": "4.17.0",
+      "title": "Notificações por perfil",
+      "changes": [
+        {
+          "type": "feature",
+          "text": "Os avisos passaram a respeitar o perfil e as pendências de cada administrador."
+        }
+      ],
+      "prs": [
+        43
+      ],
+      "commits": [
+        "718a32bccc3c4b019e2e997e039956470aea1563"
+      ],
+      "integrated": "2026-12-07T00:24:41Z",
+      "publication": {
+        "run": 47722213899,
+        "date": "2026-12-07T00:25:08Z"
+      }
+    },
+    {
+      "version": "4.16.0",
+      "title": "Capacidade GitHub",
+      "changes": [
+        {
+          "type": "infra",
+          "text": "O Super Admin passou a consultar os indicadores do GitHub e os limites disponíveis."
+        }
+      ],
+      "prs": [
+        42
+      ],
+      "commits": [
+        "3a8232f9651adaaa9f9aee2b62dc4d8ec76c2a0f"
+      ],
+      "integrated": "2026-12-07T00:07:53Z",
+      "publication": {
+        "run": 47720337959,
+        "date": "2026-12-07T00:08:24Z"
+      }
+    },
+    {
+      "version": "4.15.2",
+      "title": "Transferência de cópias",
+      "changes": [
+        {
+          "type": "improvement",
+          "text": "O painel passou a permitir abrir diretamente a última cópia cifrada."
+        }
+      ],
+      "prs": [
+        41
+      ],
+      "commits": [
+        "c9410cbf7e4ba0d4c12da21d7d176d40b8e096d3"
+      ],
+      "integrated": "2026-12-06T23:46:40Z",
+      "publication": {
+        "run": 47718223409,
+        "date": "2026-12-06T23:47:07Z"
+      }
+    },
+    {
+      "version": "4.15.1",
+      "title": "Gestão de administradores",
+      "changes": [
+        {
+          "type": "fix",
+          "text": "O cabeçalho voltou a apresentar corretamente o ícone e o contador de contas."
+        }
+      ],
+      "prs": [
+        40
+      ],
+      "commits": [
+        "414ce08ef2b63cb78c83762ac83c163f1897951a"
+      ],
+      "integrated": "2026-12-06T23:13:08Z",
+      "publication": {
+        "run": 47714869817,
+        "date": "2026-12-06T23:13:39Z"
+      }
+    },
+    {
+      "version": "4.15.0",
+      "title": "Agendamento das cópias",
+      "changes": [
+        {
+          "type": "infra",
+          "text": "As cópias passaram a ser agendadas quatro vezes por semana às 04h00 de Lisboa."
+        }
+      ],
+      "prs": [
+        39
+      ],
+      "commits": [
+        "b95fffa240a7f442692ac26f1336318643c7d9a8"
+      ],
+      "integrated": "2026-12-06T22:53:38Z",
+      "publication": {
+        "run": 47712851321,
+        "date": "2026-12-06T22:54:06Z"
+      }
+    },
+    {
+      "version": "4.14.0",
+      "title": "Cópias de segurança e recuperação",
+      "changes": [
+        {
+          "type": "infra",
+          "text": "O Super Admin passou a dispor de controlos de cópia de segurança, com exportação cifrada e verificação de integridade."
+        }
+      ],
+      "prs": [
+        38
+      ],
+      "commits": [
+        "ec56b3f5b06e77a7c1ffc0d7451dac9cd3708869"
+      ],
+      "integrated": "2026-12-06T21:45:33Z",
+      "publication": {
+        "run": 47705865934,
+        "date": "2026-12-06T21:46:03Z"
+      }
+    },
+    {
+      "version": "4.13.0",
+      "title": "Consultar a inscrição",
+      "changes": [
+        {
+          "type": "feature",
+          "text": "Os participantes passaram a poder consultar a inscrição ou a posição na fila através do ID Poppo."
+        }
+      ],
+      "prs": [
+        37
+      ],
+      "commits": [
+        "2479484d700794e97f186022a76e212b648a47cc"
+      ],
+      "integrated": "2026-12-06T18:56:19Z",
+      "publication": {
+        "run": 47688297606,
+        "date": "2026-12-06T18:56:47Z"
+      }
+    },
+    {
+      "version": "4.10.2",
+      "title": "Datas e guia Poppo",
+      "changes": [
+        {
+          "type": "improvement",
+          "text": "O portal passou a apresentar datas curtas, disponibilidade global e um guia de identificação Poppo."
+        }
+      ],
+      "prs": [
+        35
+      ],
+      "commits": [
+        "cda006dc4e9c36bf0da941ec96f65c4013e6315e"
+      ],
+      "integrated": "2026-12-06T18:14:58Z",
+      "publication": {
+        "run": 47684065270,
+        "date": "2026-12-06T18:15:29Z"
+      }
+    },
+    {
+      "version": "4.10.1",
+      "title": "Formulário de inscrição",
+      "changes": [
+        {
+          "type": "design",
+          "text": "O formulário passou a abrir por pedido do participante, preservando os dados introduzidos."
+        }
+      ],
+      "prs": [
+        34
+      ],
+      "commits": [
+        "be7c6326b8ca20dbec368f3548be4417b9b232a6"
+      ],
+      "integrated": "2026-12-06T14:49:01Z",
+      "publication": {
+        "run": 47663095041,
+        "date": "2026-12-06T14:49:27Z"
+      }
+    },
+    {
+      "version": "4.10.0",
+      "title": "Capacidade Supabase",
+      "changes": [
+        {
+          "type": "infra",
+          "text": "O painel passou a apresentar indicadores de utilização da infraestrutura Supabase."
+        }
+      ],
+      "prs": [
+        33
+      ],
+      "commits": [
+        "6838a8e1cfe782e4828de4e3274f1dd51d16ebe5"
+      ],
+      "integrated": "2026-12-06T12:46:45Z",
+      "publication": {
+        "run": 47651180122,
+        "date": "2026-12-06T12:47:10Z"
+      }
+    },
+    {
+      "version": "4.9.9",
+      "title": "Deteção de versões",
+      "changes": [
+        {
+          "type": "fix",
+          "text": "A deteção automática de novas versões e a interação com os eventos foram corrigidas."
+        }
+      ],
+      "prs": [
+        32
+      ],
+      "commits": [
+        "d6b9002fe049f3b556334b9edaf6415e61c4d1f3"
+      ],
+      "integrated": "2026-12-06T11:32:13Z",
+      "publication": {
+        "run": 47644331998,
+        "date": "2026-12-06T11:32:37Z"
+      }
+    },
+    {
+      "version": "4.9.8",
+      "title": "Navegação acessível",
+      "changes": [
+        {
+          "type": "design",
+          "text": "As ligações dos eventos e os horários ficaram mais legíveis e acessíveis."
+        }
+      ],
+      "prs": [
+        31
+      ],
+      "commits": [
+        "63d44e30002bdad28f2327033a45b0feabd3b3f0"
+      ],
+      "integrated": "2026-12-06T03:43:13Z",
+      "publication": {
+        "run": 47604675104,
+        "date": "2026-12-06T03:43:36Z"
+      }
+    },
+    {
+      "version": "4.9.7",
+      "title": "Atualização automática",
+      "changes": [
+        {
+          "type": "fix",
+          "text": "A atualização do portal e a gestão compacta de participantes e da fila foram corrigidas."
+        }
+      ],
+      "prs": [
+        30
+      ],
+      "commits": [
+        "55405f648fac2b24a8995bd7c5d93a88c9eee650"
+      ],
+      "integrated": "2026-12-06T03:21:17Z",
+      "publication": {
+        "run": 47602819259,
+        "date": "2026-12-06T03:21:46Z"
+      }
+    },
+    {
+      "version": "4.9.6",
+      "title": "Arquivo e notificações",
+      "changes": [
+        {
+          "type": "feature",
+          "text": "O Super Admin passou a dispor de arquivo e notificações, com confirmação da conversão irreversível de vagas."
+        }
+      ],
+      "prs": [
+        29
+      ],
+      "commits": [
+        "ced3a4a217e52310584a969f28e1b42d483e0137"
+      ],
+      "integrated": "2026-12-06T02:07:58Z",
+      "publication": {
+        "run": 47596617379,
+        "date": "2026-12-06T02:08:26Z"
+      }
+    },
+    {
+      "version": "4.9.5",
+      "title": "Grelha de grupos",
+      "changes": [
+        {
+          "type": "fix",
+          "text": "A grelha móvel e a seleção de opções complexas foram corrigidas."
+        }
+      ],
+      "prs": [
+        28
+      ],
+      "commits": [
+        "869702ba52ca1998b80c6c61d4b95e1621e1f08d"
+      ],
+      "integrated": "2026-12-06T01:31:12Z",
+      "publication": {
+        "run": 47593494568,
+        "date": "2026-12-06T01:31:39Z"
+      }
+    },
+    {
+      "version": "4.9.4",
+      "title": "Capacidade e transferências",
+      "changes": [
+        {
+          "type": "improvement",
+          "text": "A configuração passou a suportar grupos de uma a oito vagas com transferência de participantes."
+        }
+      ],
+      "prs": [
+        27
+      ],
+      "commits": [
+        "1c214d3b8a9ec45cbec8868df151ffccec1e2bb2"
+      ],
+      "integrated": "2026-12-05T23:53:47Z",
+      "publication": {
+        "run": 47584843522,
+        "date": "2026-12-05T23:54:17Z"
+      }
+    },
+    {
+      "version": "4.9.3",
+      "title": "NEO e apresentação de banners",
+      "changes": [
+        {
+          "type": "feature",
+          "text": "O portal passou a apresentar diferentes poses da mascote e banners em slideshow."
+        }
+      ],
+      "prs": [
+        26
+      ],
+      "commits": [
+        "858d5d298d04f5b00b18aefe8478c0803e157c98"
+      ],
+      "integrated": "2026-12-05T17:28:11Z",
+      "publication": null
+    },
+    {
+      "version": "4.9.2",
+      "title": "Catálogo móvel",
+      "changes": [
+        {
+          "type": "design",
+          "text": "O catálogo e os banners foram adaptados aos ecrãs pequenos."
+        }
+      ],
+      "prs": [
+        25
+      ],
+      "commits": [
+        "41003fa597ee7ed3a3f2f2d5987954d6e25b762e"
+      ],
+      "integrated": "2026-12-05T16:48:57Z",
+      "publication": null
+    },
+    {
+      "version": "4.9.1",
+      "title": "Carregamento de imagens",
+      "changes": [
+        {
+          "type": "fix",
+          "text": "Foram corrigidos o envio de imagens e os indicadores de vagas disponíveis."
+        }
+      ],
+      "prs": [
+        24
+      ],
+      "commits": [
+        "1cd6a64fad2f0b199b5fed0647d5081f71e4880b"
+      ],
+      "integrated": "2026-12-05T16:30:39Z",
+      "publication": null
+    },
+    {
+      "version": "4.9.0",
+      "title": "Disponibilidade e banners",
+      "changes": [
+        {
+          "type": "design",
+          "text": "O portal recebeu indicadores de vagas, banners quadrados e testes de layout em navegador."
+        }
+      ],
+      "prs": [
+        23
+      ],
+      "commits": [
+        "16865879d9555846f0b1a9c187dae91af33fe8dd"
+      ],
+      "integrated": "2026-12-05T16:13:18Z",
+      "publication": null
+    },
+    {
+      "version": "4.8.1",
+      "title": "Operações sobre participantes",
+      "changes": [
+        {
+          "type": "improvement",
+          "text": "O painel passou a facilitar a transferência de participantes e a libertação de vagas em lote."
+        }
+      ],
+      "prs": [
+        22
+      ],
+      "commits": [
+        "81af555d0402a8af744d76e79eab57c712230ff3"
+      ],
+      "integrated": "2026-12-05T15:16:02Z",
+      "publication": null
+    },
+    {
+      "version": "4.8.0",
+      "title": "Segurança e regressão",
+      "changes": [
+        {
+          "type": "security",
+          "text": "Os testes passaram a cobrir o ciclo dos participantes e a prioridade da fila por categoria."
+        }
+      ],
+      "prs": [
+        20,
+        21
+      ],
+      "commits": [
+        "21e797cb356a3d12a0fdfbf7d060eb56eac31f69",
+        "d44a29d3747da47460727e4adb6e87fa20d3c7f6"
+      ],
+      "integrated": "2026-12-05T02:36:06Z",
+      "publication": null
+    },
+    {
+      "version": "4.7.2",
+      "title": "Ordem da fila e horários",
+      "changes": [
+        {
+          "type": "improvement",
+          "text": "A lista passou a identificar os horários dos grupos na gestão e nas exportações."
+        }
+      ],
+      "prs": [
+        19
+      ],
+      "commits": [
+        "f01bfdddc93b00bc5af2c57712b9e6fbba793139"
+      ],
+      "integrated": "2026-12-03T17:41:00Z",
+      "publication": null
+    },
+    {
+      "version": "4.7.1",
+      "title": "Gestão móvel e exportações",
+      "changes": [
+        {
+          "type": "fix",
+          "text": "Foram corrigidas a apresentação da fila e a exportação dos estados de pagamento."
+        }
+      ],
+      "prs": [
+        18
+      ],
+      "commits": [
+        "45a148f99086ddf22b207010233c509310c38522"
+      ],
+      "integrated": "2026-12-03T16:46:52Z",
+      "publication": null
+    },
+    {
+      "version": "4.7.0",
+      "title": "Lista de espera e pagamentos",
+      "changes": [
+        {
+          "type": "feature",
+          "text": "O painel passou a gerir a fila de espera e o estado de pagamento."
+        }
+      ],
+      "prs": [
+        17
+      ],
+      "commits": [
+        "6554ab6f8e2c7eeeda26963f28cda53b9839ae0c"
+      ],
+      "integrated": "2026-12-03T15:48:28Z",
+      "publication": null
+    },
+    {
+      "version": "4.6.0",
+      "title": "Informação da taxa",
+      "changes": [
+        {
+          "type": "fix",
+          "text": "O formulário passou a apresentar o texto aprovado para a taxa de inscrição."
+        }
+      ],
+      "prs": [
+        16
+      ],
+      "commits": [
+        "56768a65426f2e6422e13a21b6ab792d86e05bea"
+      ],
+      "integrated": "2026-12-03T00:32:49Z",
+      "publication": null
+    },
+    {
+      "version": "4.5.1",
+      "title": "Taxa opcional",
+      "changes": [
+        {
+          "type": "improvement",
+          "text": "A configuração da taxa e a seleção de opções ficaram mais compactas."
+        }
+      ],
+      "prs": [
+        14
+      ],
+      "commits": [
+        "3c135ab7e95477a885cbd3618c2c8b9724818153"
+      ],
+      "integrated": "2026-12-03T00:30:57Z",
+      "publication": null
+    },
+    {
+      "version": "4.5.0",
+      "title": "Taxa de participação",
+      "changes": [
+        {
+          "type": "feature",
+          "text": "O organizador passou a poder associar uma taxa à categoria Público."
+        }
+      ],
+      "prs": [
+        13
+      ],
+      "commits": [
+        "cb9150c86d66c1b1e801e839f5694abadd91ef69"
+      ],
+      "integrated": "2026-12-02T23:50:27Z",
+      "publication": null
+    },
+    {
+      "version": "4.4.0",
+      "title": "Aprovação e perfil",
+      "changes": [
+        {
+          "type": "feature",
+          "text": "O painel passou a destacar inscrições pendentes e a permitir a atualização de dados do administrador."
+        }
+      ],
+      "prs": [
+        12
+      ],
+      "commits": [
+        "9db7e6451e9519b4775a871a3bdf6f2d183df9c4"
+      ],
+      "integrated": "2026-12-02T21:06:56Z",
+      "publication": null
+    },
+    {
+      "version": "4.3.0",
+      "title": "Confirmação de inscrições",
+      "changes": [
+        {
+          "type": "fix",
+          "text": "O Turnstile passou a validar a submissão na confirmação final."
+        }
+      ],
+      "prs": [
+        11
+      ],
+      "commits": [
+        "d1ee8e8eb4526823584271d479b627571d4d30ad"
+      ],
+      "integrated": "2026-12-02T19:59:56Z",
+      "publication": null
+    },
+    {
+      "version": "4.2.0",
+      "title": "Gestão em massa",
+      "changes": [
+        {
+          "type": "feature",
+          "text": "O painel passou a controlar inscrições gerais e grupos em lote."
+        }
+      ],
+      "prs": [
+        9,
+        10
+      ],
+      "commits": [
+        "0aeaf569f5ffb30fd34df5c074270a987556c55a",
+        "2ff5d21be666b2533e3f0e7ac0dfec64da0a3e3a"
+      ],
+      "integrated": "2026-12-02T17:37:09Z",
+      "publication": null
+    },
+    {
+      "version": "4.1.0",
+      "title": "Geração de grupos",
+      "changes": [
+        {
+          "type": "feature",
+          "text": "O organizador passou a poder criar até vinte rondas automaticamente."
+        }
+      ],
+      "prs": [
+        8
+      ],
+      "commits": [
+        "4a6b8ccbe6e3b845ae5521d75e583c815cde311a"
+      ],
+      "integrated": "2026-12-02T16:18:11Z",
+      "publication": null
+    },
+    {
+      "version": "4.0.0",
+      "title": "Gestão de eventos",
+      "changes": [
+        {
+          "type": "feature",
+          "text": "As inscrições passaram a respeitar grupos, categorias e permissões do evento."
+        }
+      ],
+      "prs": [
+        7
+      ],
+      "commits": [
+        "012cffdc9bde3e72f973fbbddf170ac772aef8f4"
+      ],
+      "integrated": "2026-12-02T14:40:06Z",
+      "publication": null
+    },
+    {
+      "version": "3.0.0",
+      "title": "Contas administrativas",
+      "changes": [
+        {
+          "type": "security",
+          "text": "O painel passou a gerir contas de organizadores, início de sessão por username e alteração da palavra-passe."
+        }
+      ],
+      "prs": [
+        5,
+        6
+      ],
+      "commits": [
+        "06143b5b191a7a7107b1c8c1e24a3599870f6e59",
+        "bca299cd01f974a496bf6d6fb93cec612c0d28b5"
+      ],
+      "integrated": "2026-12-01T23:57:56Z",
+      "publication": null
+    },
+    {
+      "version": "2.2.0",
+      "title": "Interface administrativa",
+      "changes": [
+        {
+          "type": "design",
+          "text": "O painel recebeu a interface premium e a correção da folha de estilos."
+        }
+      ],
+      "prs": [
+        4,
+        3
+      ],
+      "commits": [
+        "2c3f1f5c54a1f3517717d8ec02d8c46fb52725ef",
+        "1d2fd1caa924a73a298d91036cdb93f50f59a01a"
+      ],
+      "integrated": "2026-11-28T00:00:59Z",
+      "publication": null
+    },
+    {
+      "version": "2.1.0",
+      "title": "Refinamentos do portal",
+      "changes": [
+        {
+          "type": "design",
+          "text": "A apresentação do portal público foi refinada."
+        }
+      ],
+      "prs": [
+        2
+      ],
+      "commits": [
+        "974aee422d1f7bb779b014bcf748c24dd86f8662"
+      ],
+      "integrated": "2026-11-27T23:24:35Z",
+      "publication": null
+    },
+    {
+      "version": "2.0.0",
+      "title": "Identidade visual TLA",
+      "changes": [
+        {
+          "type": "design",
+          "text": "O portal recebeu a identidade visual oficial da agência."
+        }
+      ],
+      "prs": [
+        1
+      ],
+      "commits": [
+        "b1ff058ce3ae934d77fac7167cade4aaa453b86a"
+      ],
+      "integrated": "2026-11-27T22:50:11Z",
+      "publication": null
+    },
+    {
+      "version": "1.0.0",
+      "title": "Fundação do TLA Events",
+      "changes": [
+        {
+          "type": "feature",
+          "text": "Criação da página inicial do TLA Events."
+        }
+      ],
+      "commits": [
+        "b3d799abb0e6048dd5adef959df77d55107b33ca"
+      ],
+      "prs": [],
+      "integrated": null,
+      "publication": null
+    }
+  ]
+}

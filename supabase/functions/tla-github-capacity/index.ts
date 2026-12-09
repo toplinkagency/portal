@@ -4,6 +4,7 @@
  * No GitHub token is required for public metrics; optional read-only token
  * in backend secret TLA_GITHUB_MONITOR_TOKEN permits richer official metrics.
  */
+import { sessionStatus } from "../_shared/admin-session.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
 import {
   GITHUB_REPO,GITHUB_OWNER,GITHUB_API,PAGES_ORIGIN,LIMITS,REFERENCE_VERIFIED_AT,
@@ -47,6 +48,8 @@ async function authenticate(req){
  if(!token)return {error:json({error:"Sessão obrigatória."},401,req.headers.get("Origin")||"")};
  const {data:auth,error:authError}=await client.auth.getUser(token);
  if(authError||!auth?.user)return {error:json({error:"Sessão inválida."},401,req.headers.get("Origin")||"")};
+ const permission=await sessionStatus(req);
+ if(permission!==200)return {error:json({error:"Sessão indisponível."},permission,req.headers.get("Origin")||"")};
  const {data:actor,error:roleError}=await client.from("admin_users")
   .select("user_id,role,is_active,account_status,must_change_password")
   .eq("user_id",auth.user.id).maybeSingle();

@@ -12,6 +12,9 @@ on:
       - "tests/event_automation.py"
       - "tests/manual_registration.py"
       - "tests/sponsor_integration.py"
+      - "tests/session_policy.py"
+      - "tests/session-auth-browser.cjs"
+      - "tests/fixtures/session-auth.sql"
       - "tests/fixtures/registration-contract.sql"
       - "tests/fixtures/sponsor-legacy-lifecycle.sql"
       - ".github/workflows/tla-registration-concurrency.yml"
@@ -21,6 +24,44 @@ permissions:
   contents: read
 
 jobs:
+  device-sessions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Start disposable Supabase Auth and PostgREST
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/auth-test"
+          cd "$RUNNER_TEMP/auth-test"
+          supabase init
+          cp -r "$GITHUB_WORKSPACE/supabase/functions" supabase/
+          printf '\n[functions.tla-security]\nverify_jwt = false\n' >> supabase/config.toml
+          supabase start -x studio,postgres-meta,logflare,vector,supavisor,imgproxy,realtime >"$RUNNER_TEMP/auth-start.log" 2>&1 || { sed -n '/Error:/p' "$RUNNER_TEMP/auth-start.log" | tail -3; exit 1; }
+          umask 077
+          supabase status -o env >"$RUNNER_TEMP/auth-test.env"
+          psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -v ON_ERROR_STOP=1 -f "$GITHUB_WORKSPACE/tests/fixtures/session-auth.sql"
+          psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -v ON_ERROR_STOP=1 -1 -f "$GITHUB_WORKSPACE/supabase/migrations/20261208235229_admin_session_policy.sql"
+      - name: Exercise five profiles, token renewal, revocation and security panels
+        run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund @supabase/supabase-js@2.95.0 playwright@1.65.2 esbuild@0.25.12
+          npx playwright install --with-deps chromium
+          node tests/session-auth-browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tla-session-layout
+          path: test-results/v56-*.png
+          if-no-files-found: ignore
+          retention-days: 7
   isolated-postgres:
     runs-on: ubuntu-latest
     timeout-minutes: 8
@@ -64,6 +105,8 @@ jobs:
         env:
           TLA_TEST_POSTGRES_PORT: ${{ job.services.postgres.ports[5432] }}
       - name: Validate sponsor migration, isolation, contact consent and competing bookings
-        run: python tests/sponsor_integration.py
+        run: |
+          python tests/sponsor_integration.py
+          python tests/session_policy.py
         env:
           TLA_TEST_POSTGRES_PORT: ${{ job.services.postgres.ports[5432] }}

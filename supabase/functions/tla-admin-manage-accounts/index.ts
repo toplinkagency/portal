@@ -9,6 +9,7 @@
  *
  * Reuses existing public.admin_users and public.audit_logs tables.
  */
+import { caller, sessionStatus } from "../_shared/admin-session.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
@@ -139,6 +140,8 @@ Deno.serve(async (req) => {
     return reply({ success: false, error: "Sessão inválida." }, 401, origin);
   }
 
+  const permission = await sessionStatus(req);
+  if (permission !== 200) return reply({error:"Sessão indisponível."},permission,origin);
   const { data: actor, error: actorError } = await adminClient
     .from("admin_users")
     .select("user_id, role, is_active, account_status, must_change_password")
@@ -207,6 +210,8 @@ Deno.serve(async (req) => {
     // Never reset the Super Admin account via this endpoint.
     return reply({ success: false, error: "Administrador não elegível." }, 404, origin);
   }
+  const {error:proofError}=await caller(authHeader).rpc("tla_security_consume",{p_proof:payload.proof||null,p_operation:payload.action,p_target:targetUserId});
+  if(proofError)return reply({error:"Confirmação de palavra-passe necessária."},403,origin);
   if (payload.action === "delete_account") {
     // Deletion is explicit and permanent. Never allow Super Admin, self,
     // or a username mismatch (confirming the account in the UI is not enough).
