@@ -3,6 +3,7 @@ import UIKit
 
 final class InstallGuide: XCTestCase {
     let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+    private var evidenceApp = "admin"
     func element(_ root: XCUIApplication, _ labels: [String]) -> XCUIElement? {
         for label in labels {
             let items = root.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] %@ OR identifier ==[c] %@", label, label))
@@ -37,11 +38,14 @@ final class InstallGuide: XCTestCase {
             path.stroke()
         }
         let attachment = XCTAttachment(image: image)
-        attachment.name = "tla-safari-"+name
+        attachment.name = "tla-safari-"+evidenceApp+"-"+name
         attachment.lifetime = .keepAlways
         add(attachment)
     }
-    func testNativeInstallFlow() throws {
+    func testNativeInstallFlow() throws { try nativeInstallFlow(publicPortal: false) }
+    func testPublicNativeInstallFlow() throws { try nativeInstallFlow(publicPortal: true) }
+    private func nativeInstallFlow(publicPortal: Bool) throws {
+        evidenceApp = publicPortal ? "events" : "admin"
         safari.activate()
         for _ in 0..<4 {
             if let dismiss = element(safari, ["Continue","Not Now","Got It","Use Safari"]) { dismiss.tap() }
@@ -98,7 +102,8 @@ final class InstallGuide: XCTestCase {
         save("confirm",confirm);confirm.tap()
         _ = springboard.wait(for: .runningForeground, timeout: 4)
         if springboard.state != .runningForeground { XCUIDevice.shared.press(.home) }
-        let icon = springboard.icons.matching(NSPredicate(format:"label BEGINSWITH[c] %@", "TLA")).firstMatch
+        let iconName = publicPortal ? "TLA Events" : "TLA Admin"
+        let icon = springboard.icons.matching(NSPredicate(format:"label ==[c] %@", iconName)).firstMatch
         let deadline = Date().addingTimeInterval(15)
         repeat {
             if icon.exists && icon.isHittable { save("home",icon); return }
