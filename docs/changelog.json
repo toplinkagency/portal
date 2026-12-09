@@ -18,16 +18,19 @@
         },
         {
           "type": "improvement",
-          "text": "O guia do Safari público mostra o menu compacto, a opção Ver Mais e a alternativa de partilha da barra clássica."
+          "text": "O Safari apresenta o percurso compacto e clássico, a ação Ver Mais e instruções equivalentes no portal público e na Administração."
         },
         {
           "type": "infra",
           "text": "A recolha nativa distingue idioma e aplicação, reforça a confirmação visual do iOS e repete apenas falhas de inicialização do simulador."
         }
       ],
-      "prs": [],
+      "prs": [
+        64
+      ],
       "commits": [
-        "be969c6ca8c2bcd43ac4ef88eb847ef032cf55f3"
+        "be969c6ca8c2bcd43ac4ef88eb847ef032cf55f3",
+        "95f261a73988652651c9c66591e8c97cc7e344ff"
       ],
       "integrated": null,
       "publication": null,

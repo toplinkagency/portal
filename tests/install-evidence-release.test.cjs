@@ -34,7 +34,7 @@ test("Only the five named 5.7.1 documentation gaps may use textual instructions"
  assert.equal(status({missing:[...allowed],invalid:[]},true,allowed),0);
  assert.equal(status({missing:[...allowed,"TLA Events/android/chrome/menu"],invalid:[]},true,allowed),1);
  assert.equal(status({missing:[allowed[0]],invalid:[allowed[0]]},true,allowed),1);
- assert.equal(allowedFallbacks("5.7.2").length,4);assert.equal(status({missing:[allowed[0]],invalid:[]},true,allowedFallbacks("5.7.2")),0);assert.equal(status({missing:["TLA Events/windows/chrome/pt-BR/menu"],invalid:[]},true,allowedFallbacks("5.7.2")),1);assert.equal(status({missing:[allowed[0]],invalid:[]},true,allowedFallbacks("5.7.3")),1);
+ assert.equal(allowedFallbacks("5.7.2").length,3);assert.equal(status({missing:[allowed[0]],invalid:[]},true,allowedFallbacks("5.7.2")),1);assert.equal(status({missing:[allowed[1]],invalid:[]},true,allowedFallbacks("5.7.2")),0);assert.equal(status({missing:["TLA Events/windows/chrome/pt-BR/menu"],invalid:[]},true,allowedFallbacks("5.7.2")),1);assert.equal(status({missing:[allowed[0]],invalid:[]},true,allowedFallbacks("5.7.3")),1);
  const incomplete=inspect({guide:()=>({steps:[]})},__dirname,{});assert.equal(status(incomplete,true,allowed),1);
 });
 

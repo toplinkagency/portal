@@ -64,3 +64,5 @@ body.tla-public .topbar-inner .tla-wordmark{white-space:nowrap;overflow:visible;
  body.tla-public .topbar-inner .tla-brand{flex-direction:row;align-items:center;justify-content:flex-start;gap:8px;flex-wrap:wrap}
  body.tla-public .topbar-inner .install-entry{justify-self:start}
 }
+
+.install-assistant .install-compact-hint{margin-bottom:10px;padding:10px;border:1px solid #756380;border-radius:10px;overflow-wrap:anywhere}.install-assistant .install-compact-bar{display:flex;align-items:center;gap:8px;min-width:0;margin:6px 0;padding:8px;border-radius:24px;background:#42374e;color:#fff}.install-assistant .install-compact-bar span:nth-child(2){min-width:0;flex:1;font-size:.8rem;overflow-wrap:anywhere}.install-assistant .install-compact-mark{display:grid;place-items:center;flex:none;min-width:32px;min-height:32px;border:2px solid #f5d378;border-radius:8px;font-size:1.4rem;line-height:1}.install-assistant .install-compact-hint p{font-weight:600}

@@ -67,9 +67,9 @@ async function run(browser,device,label,admin){
    await guide.locator(".install-env summary").click();await guide.locator("#install-os").selectOption("iphone");
    await guide.locator("#install-browser").selectOption("safari");await guide.locator(".install-env summary").click();
    assert.match(await guide.locator("h3").innerText(),admin?/Partilhar/:/Compartilhar/);assert.ok(await guide.locator("footer button").first().isDisabled());
-   if(!admin){assert.match(await guide.locator(".install-visual>img").first().getAttribute("src"),/compact-menu/);}
+   if(!admin){assert.match(await guide.locator(".install-visual>img").first().getAttribute("src"),/compact-menu/);}else{assert.ok(await guide.locator(".install-compact-hint").isVisible());}
    await guide.locator(".install-next").click();assert.match(await guide.locator(".install-counter").innerText(),/2 de 4/);
-   if(!admin){assert.match(await guide.locator(".install-visual>img").first().getAttribute("src"),/more-pt-br/);assert.ok(await guide.locator("figure details").evaluate(e=>e.open));assert.match(await guide.locator("figure details img").getAttribute("src"),/add-br/);}
+   assert.match(await guide.locator(".install-visual>img").first().getAttribute("src"),/more-pt-br/);assert.ok(await guide.locator("figure details").evaluate(e=>e.open));assert.match(await guide.locator("figure details img").getAttribute("src"),admin?/safari-add-to-home/:/add-br/);
    await guide.locator("#install-zoom").click();assert.equal(await guide.locator("#install-zoom").getAttribute("aria-expanded"),"true");
    await page.keyboard.press("Escape");assert.ok(await guide.isVisible());assert.match(await guide.locator(".install-counter").innerText(),/2 de 4/);
    for(const width of widths){await page.setViewportSize({width,height:width===768?360:800});assert.ok(await guide.evaluate(d=>d.scrollWidth<=d.clientWidth+1&&d.getBoundingClientRect().right<=innerWidth+1),label+" "+width);}
