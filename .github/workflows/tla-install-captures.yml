@@ -73,7 +73,7 @@ jobs:
         if: always()
         with: { name: native-install-android, path: test-results/smart-native-android/, retention-days: 14 }
   ios:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4

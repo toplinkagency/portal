@@ -80,6 +80,8 @@ Para alterar o número de passos, ajuste a sequência do percurso, que deve cont
 
 Para adicionar uma combinação, registe-a em `variants` com um percurso compatível. Defina os passos, a variante linguística, as indicações dos controlos, as fontes oficiais e a data de revisão. Para incluir uma captura, adicione o WebP ao diretório de recursos estáticos do portal e a referência literal em `photos` para o sistema, browser e passo exatos. Registe idioma da captura, versão, proveniência e texto alternativo em ambas as línguas. A compilação substitui o endereço pelo nome com hash. Os controlos podem ser destacados a dourado preservando o texto real. Se a imagem falhar, as instruções e o esquema mantêm-se disponíveis.
 
+Enquanto o PR é rascunho, a verificação de qualidade enumera os passos prioritários que ainda não têm fotografia. Ao passar para pronto para revisão e na integração, a mesma verificação falha se algum desses passos estiver incompleto. O teste não substitui a inspeção visual das imagens.
+
 Execute a validação de versões, o build, os testes de Node, os testes de instalação e todos os workflows antes de propor publicação. Verifique novamente as instruções quando os fabricantes alterarem os menus. Não foi agendada uma revisão automática.
 
 Para reverter antes da publicação, mantenha ou feche o PR de revisão. Após eventual publicação, reverta o commit de integração e publique uma nova compilação com os manifestos e os identificadores originais. A atualização não requer alterações na base de dados nem reposição de sessões.

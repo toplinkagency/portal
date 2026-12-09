@@ -7,8 +7,16 @@ out=Path("test-results/smart-native-android");out.mkdir(parents=True,exist_ok=Tr
 report={"platform":"Android emulator","browser":"Chrome","locale":"en-US","captured":[]}
 def adb(*args):return sp.check_output(["adb",*args],timeout=25)
 def screen():
-    adb("shell","uiautomator","dump","/sdcard/tla-guide.xml")
-    return ET.fromstring(adb("shell","cat","/sdcard/tla-guide.xml").strip())
+    # The launcher and first-run overlays may not have an idle accessibility window yet.
+    name="/data/local/tmp/tla-install-guide.xml"
+    for _ in range(3):
+        try:
+            adb("shell","rm","-f",name)
+            adb("shell","uiautomator","dump",name)
+            return ET.fromstring(adb("shell","cat",name).strip())
+        except (sp.SubprocessError,ET.ParseError):
+            time.sleep(.8)
+    return ET.Element("hierarchy")
 def match(query,packages=("com.android.chrome",),action=False):
     for node in screen().iter("node"):
         if packages and node.get("package") not in packages:continue

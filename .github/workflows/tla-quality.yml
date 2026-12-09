@@ -10,6 +10,7 @@ on:
       - "tools/validate-changelog.cjs"
       - ".github/workflows/tla-quality.yml"
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     branches: [main]
     paths:
       - "events/**"
@@ -32,6 +33,10 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
+      - name: Check native evidence for the Smart Install release
+        env:
+          TLA_RELEASE_REVIEW: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
+        run: node tools/validate-install-evidence.cjs
       - name: Validate release history
         run: node tools/validate-changelog.cjs
       - uses: actions/setup-node@v6
