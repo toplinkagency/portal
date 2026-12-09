@@ -1,10 +1,13 @@
 """On the new CI emulator only, record the real Chrome menu and installation UI."""
 from pathlib import Path
-import subprocess as sp, re, time, io, json
+import subprocess as sp, re, time, io, json, os
 from xml.etree import ElementTree as ET
 from PIL import Image,ImageDraw
 out=Path("test-results/smart-native-android");out.mkdir(parents=True,exist_ok=True)
-report={"platform":"Android emulator","browser":"Chrome","locale":"en-US","captured":[]}
+public=os.environ.get("TLA_QA_APP")=="events"
+origin="https://toplinkagency.github.io/portal/events/"+("" if public else "admin.html")
+prefix="events-" if public else ""
+report={"app":"TLA Events" if public else "TLA Admin","origin":origin,"platform":"Android emulator","browser":"Chrome","locale":"en-US","captured":[]}
 def adb(*args):return sp.check_output(["adb",*args],timeout=25)
 def screen():
     # The launcher and first-run overlays may not have an idle accessibility window yet.
@@ -28,17 +31,19 @@ def match(query,packages=("com.android.chrome",),action=False):
 def tap(hit):
     _,(l,t,r,b)=hit;adb("shell","input","tap",str((l+r)//2),str((t+b)//2));time.sleep(1)
 def snap(step,hit):
+    # The public catalogue can contain event images. Export only the clean launcher for this variant.
+    if public and step!="home":return
     label,xy=hit
     im=Image.open(io.BytesIO(adb("exec-out","screencap","-p"))).convert("RGB")
     l,t,r,b=xy;ImageDraw.Draw(im).rounded_rectangle([max(0,l-3),max(0,t-3),min(im.width-1,r+3),min(im.height-1,b+3)],radius=5,outline="#f7c853",width=4)
-    name=step+".webp";im.save(out/name,"WEBP",quality=84,method=6);report["captured"].append({"file":name,"step":step,"control":label,"bytes":(out/name).stat().st_size})
+    name=prefix+step+".webp";im.save(out/name,"WEBP",quality=84,method=6);report["captured"].append({"file":name,"step":step,"control":label,"bytes":(out/name).stat().st_size})
 try:
     packages=adb("shell","pm","list","packages","com.android.chrome").decode()
     if "package:com.android.chrome" not in packages:raise RuntimeError("The system image does not include Google Chrome")
     info=adb("shell","dumpsys","package","com.android.chrome").decode()
     report["version"]=re.search(r"versionName=([^\s]+)",info).group(1)
     report["osVersion"]=adb("shell","getprop","ro.build.version.release").decode().strip()
-    adb("shell","am","start","-a","android.intent.action.VIEW","-d","https://toplinkagency.github.io/portal/events/admin.html","com.android.chrome")
+    adb("shell","am","start","-a","android.intent.action.VIEW","-d",origin,"com.android.chrome")
     for _ in range(12):
         if match(r"More options|Customize and control"):break
         first=match(r"^(Use without an account|Accept & continue|Continue without an account|No thanks|Got it|Skip|Continue)$")
@@ -59,7 +64,6 @@ try:
     snap("install-option",choice);tap(choice)
     # Some Chrome editions show Install / Create shortcut before the real confirmation sheet.
     # Require the installation title, the exact Install action and Cancel together.
-    report["origin"]="https://toplinkagency.github.io/portal/events/admin.html"
     if match(r"^Create shortcut$",None) and not match(r"^Cancel$",None):
         installation=match(r"^Install$",None)
         if not installation:raise RuntimeError("The install/shortcut picker has no installation option")
@@ -78,6 +82,11 @@ try:
     if match(r"^Add to Home screen$",None):
         add=match(r"^Add automatically$|^Add$",None)
         if add:tap(add)
+    # The Play provider can finish after the confirmation has closed. Never alter device security or sideload a WebAPK.
+    def webapks():
+        return {p.strip() for p in adb("shell","pm","list","packages","org.chromium.webapk").decode().splitlines() if p.startswith("package:")}
+    deadline=time.monotonic()+70
+    while not webapks() and time.monotonic()<deadline:time.sleep(4)
     adb("shell","input","keyevent","KEYCODE_HOME");time.sleep(2)
     icon=None
     size=adb("shell","wm","size").decode()
@@ -86,8 +95,9 @@ try:
     homes=[v.strip().split("/",1)[0] for v in resolved if "/" in v and re.fullmatch(r"[a-zA-Z0-9._]+/[a-zA-Z0-9._]+",v.strip())]
     launchers=tuple(dict.fromkeys([*homes,"com.google.android.apps.nexuslauncher","com.android.launcher3"]))
     report["launcher"]=homes[0] if homes else None
+    wanted=r"^TLA Events(?:[,· ]+(?:app|application))?$" if public else r"^TLA (Admin|Events.*Administra).*"
     for attempt in range(12):
-        icon=match(r"^TLA (Admin|Events.*)",launchers)
+        icon=match(wanted,launchers)
         if icon:break
         if attempt==2:
             adb("shell","input","keyevent","KEYCODE_HOME");time.sleep(.7)
@@ -98,9 +108,11 @@ try:
             adb("shell","input","swipe",str(w//2),str(h*8//10),str(w//2),str(h*3//10),"400")
         time.sleep(4)
     report["installedWebApkCount"]=len([item for item in adb("shell","pm","list","packages","org.chromium.webapk").decode().splitlines() if item.startswith("package:")])
-    if icon:snap("home",icon)
+    if icon:
+        snap("home",icon);tap(icon)
+        report["launcherTap"]=True
     else:raise RuntimeError("The TLA icon was not visible on the launcher or in the app drawer")
 except Exception as error:
     report["stopped"]=type(error).__name__+": "+str(error).splitlines()[0][:130]
-(out/"capture.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
+(out/(prefix+"capture.json")).write_text(json.dumps(report,indent=2),encoding="utf-8")
 print(json.dumps(report))

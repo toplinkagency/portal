@@ -4,12 +4,30 @@ on:
     paths:
       - 'tests/capture-install-*.py'
       - 'tests/native-install-ios/**'
+      - 'tests/native-install-evidence.py'
+      - 'tools/native-install-scope.cjs'
+      - 'events/*webmanifest'
       - '.github/workflows/tla-install-captures.yml'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
+  scope:
+    runs-on: ubuntu-latest
+    outputs:
+      windows: ${{ steps.plan.outputs.windows }}
+      android: ${{ steps.plan.outputs.android }}
+      ios: ${{ steps.plan.outputs.ios }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: plan
+        run: node tools/native-install-scope.cjs
   windows:
+    needs: scope
+    if: needs.scope.outputs.windows == 'true'
     concurrency:
       group: native-install-windows-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: false
@@ -30,6 +48,8 @@ jobs:
         if: always()
         with: { name: native-install-windows, path: test-results/smart-native-windows/, retention-days: 14 }
   android:
+    needs: scope
+    if: needs.scope.outputs.android == 'true'
     concurrency:
       group: native-install-android-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: false
@@ -47,10 +67,10 @@ jobs:
           export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME" ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
           mkdir -p "$ANDROID_AVD_HOME"
           sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
-          "$sdk/sdkmanager" --install 'emulator' 'platform-tools' 'system-images;android-35;google_apis_playstore;x86_64' >/dev/null
-          echo no | "$sdk/avdmanager" create avd -n tla-guide -k 'system-images;android-35;google_apis_playstore;x86_64' -d pixel_6 --path "$ANDROID_AVD_HOME/tla-guide.avd"
+          "$sdk/sdkmanager" --install 'emulator' 'platform-tools' 'system-images;android-36;google_apis_playstore;x86_64' >/dev/null
+          echo no | "$sdk/avdmanager" create avd -n tla-guide -k 'system-images;android-36;google_apis_playstore;x86_64' -d pixel_6 --path "$ANDROID_AVD_HOME/tla-guide.avd"
           test -s "$ANDROID_AVD_HOME/tla-guide.avd/config.ini"
-          printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$ANDROID_AVD_HOME/tla-guide.avd" > "$ANDROID_AVD_HOME/tla-guide.ini"
+          printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-36\n' "$ANDROID_AVD_HOME/tla-guide.avd" > "$ANDROID_AVD_HOME/tla-guide.ini"
           "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx tla-guide
           adb start-server
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm
@@ -64,10 +84,10 @@ jobs:
           done
           [ "$(timeout 5 adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || { tail -n 25 /tmp/tla-emulator.log; exit 1; }
           adb shell input keyevent 82
-          python3 -m http.server 8765 --bind 127.0.0.1 --directory events >/tmp/tla-native-http.log 2>&1 &
           python3 -m venv "$RUNNER_TEMP/guide-venv"
           "$RUNNER_TEMP/guide-venv/bin/pip" -q install Pillow==11.3.0
-          PATH="$ANDROID_HOME/platform-tools:$PATH" "$RUNNER_TEMP/guide-venv/bin/python" tests/capture-install-android.py
+          "$RUNNER_TEMP/guide-venv/bin/python" tests/capture-install-android.py
+          TLA_QA_APP=events "$RUNNER_TEMP/guide-venv/bin/python" tests/capture-install-android.py
       - name: Record reviewed-frame candidates
         if: always()
         run: |
@@ -76,11 +96,13 @@ jobs:
         if: always()
         with: { name: native-install-android, path: test-results/smart-native-android/, retention-days: 14 }
   ios:
+    needs: scope
+    if: needs.scope.outputs.ios == 'true'
     concurrency:
       group: native-install-ios-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: false
-    runs-on: macos-26
-    timeout-minutes: 18
+    runs-on: macos-15-intel
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -90,10 +112,10 @@ jobs:
           command -v xcodegen >/dev/null || brew install xcodegen
           mkdir -p test-results/smart-native-ios
           device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for os,ds in json.load(sys.stdin)["devices"].items() if "iOS" in os for d in ds if "iPhone" in d["name"]))')
+          xcodebuild -version
           xcrun simctl boot "$device"
           xcrun simctl bootstatus "$device" -b
-          python3 -m http.server 8765 --bind 127.0.0.1 --directory events >"$RUNNER_TEMP/tla-ios-http.log" 2>&1 &
-          xcrun simctl openurl "$device" http://127.0.0.1:8765/admin.html
+          xcrun simctl openurl "$device" https://toplinkagency.github.io/portal/events/admin.html
           xcrun simctl list devices booted > test-results/smart-native-ios/environment.txt
           (cd tests/native-install-ios && xcodegen generate)
           xcodebuild -project tests/native-install-ios/InstallCapture.xcodeproj -scheme Capture -destination "id=$device" -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/capture.xcresult" test

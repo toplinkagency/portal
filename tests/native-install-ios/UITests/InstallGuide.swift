@@ -5,8 +5,8 @@ final class InstallGuide: XCTestCase {
     let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
     func element(_ root: XCUIApplication, _ labels: [String]) -> XCUIElement? {
         for label in labels {
-            let item = root.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] %@", label)).firstMatch
-            if item.exists && item.isHittable { return item }
+            let items = root.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] %@ OR identifier ==[c] %@", label, label))
+            if let item = items.allElementsBoundByIndex.first(where: { $0.exists && $0.isHittable }) { return item }
         }
         return nil
     }
@@ -29,9 +29,9 @@ final class InstallGuide: XCTestCase {
         for _ in 0..<4 {
             if let dismiss = element(safari, ["Continue","Not Now","Got It","Use Safari"]) { dismiss.tap() }
         }
-        var share = element(safari, ["Share","Share…"])
-        if share == nil, let more = element(safari, ["Page Menu","More","More Options"]) {
-            save("menu", more); more.tap(); share = element(safari, ["Share","Share…"])
+        var share = element(safari, ["Share","Share…","ShareButton","ShareButtonTab"])
+        if share == nil, let more = element(safari, ["Page Menu","PageMenuButton","More","More Options","MoreButton"]) {
+            save("menu", more); more.tap(); share = element(safari, ["Share","Share…","ShareButton","ShareButtonTab"])
         }
         let shareButton = try XCTUnwrap(share, "Safari did not expose a Share action")
         save("share",shareButton);shareButton.tap()
@@ -48,6 +48,11 @@ final class InstallGuide: XCTestCase {
         XCUIDevice.shared.press(.home)
         let springboard = XCUIApplication(bundleIdentifier:"com.apple.springboard")
         let icon = springboard.icons.matching(NSPredicate(format:"label BEGINSWITH[c] %@", "TLA")).firstMatch
-        if icon.waitForExistence(timeout:5) { save("home",icon) }
+        let deadline = Date().addingTimeInterval(15)
+        repeat {
+            if icon.exists && icon.isHittable { save("home",icon); return }
+            springboard.swipeLeft()
+        } while Date() < deadline
+        XCTFail("No TLA icon was visible on the iPhone Home Screen")
     }
 }
