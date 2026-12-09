@@ -146,14 +146,18 @@ def capture(name,exe):
             apps_url=("edge" if name=="edge" else "chrome")+"://apps/"
             page.goto(apps_url,wait_until="domcontentloaded",timeout=12000)
             if not page.url.startswith(apps_url):raise RuntimeError("Did not reach installed-apps page")
-            expected=re.compile(r"^TLA Events(?:\s*)$" if PUBLIC else r"^TLA (Admin|Events.*Administra)",re.I)
+            expected=re.compile(r"^\s*TLA Events(?:\s+app)?\s*$" if PUBLIC else r"^\s*TLA (Admin|Events.*Administra)(?:.*)$",re.I)
+            attr_names=["TLA Events"] if PUBLIC else ["TLA Admin","TLA Events · Administração"]
             labels=[page.get_by_text(expected),page.get_by_role("button",name=expected),page.get_by_role("link",name=expected)]
+            for app_name in attr_names:
+                labels.extend([page.get_by_label(app_name,exact=True),page.get_by_title(app_name,exact=True),page.locator('[aria-label="'+app_name+'"],[title="'+app_name+'"]')])
             entry=None
-            for _ in range(15):
+            for attempt in range(60):
                 entry=next((x for group in labels for x in group.all() if x.is_visible()),None)
                 if entry:break
-                time.sleep(.25)
-            if not entry:raise RuntimeError("No TLA entry visible on the installed-apps page")
+                if attempt==30:page.reload(wait_until="domcontentloaded",timeout=12000)
+                time.sleep(.5)
+            if not entry:raise RuntimeError("No verified "+APP+" entry visible on the installed-apps page")
             entry.scroll_into_view_if_needed()
             value=entry.bounding_box()
             if not value or min(value["height"],value["width"])<8:raise RuntimeError("Unusable app entry bounds")
