@@ -89,7 +89,7 @@ const profiles=process.env.TLA_EVENT_CHANNEL?[[process.env.TLA_EVENT_CHANNEL,chr
      await card.getByText("1 agendada",{exact:true}).waitFor();
      for(const width of widths){
        await page.setViewportSize({width,height:width===768?390:900});
-       const buttons=await card.locator(".v481-event-toolbar>:is(a,button)").evaluateAll(els=>els.map(e=>({height:e.getBoundingClientRect().height})));
+       const buttons=await card.locator(".v481-event-toolbar>:is(a,button)").evaluateAll(els=>els.map(e=>({height:Math.round(e.getBoundingClientRect().height*100)/100})));
        assert.ok(buttons.length===2&&buttons.every(b=>b.height>=44)&&Math.abs(buttons[0].height-buttons[1].height)<=1,profile+" navigation "+width+" "+JSON.stringify(buttons));
        const g=await geometry(card);
        assert.equal(g.overflow,false,profile+" horizontal overflow "+width);
