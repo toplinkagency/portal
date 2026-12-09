@@ -140,5 +140,65 @@
     "platform": "iphone",
     "reviewed": "2026-12-09",
     "app": "TLA Events"
+  },
+  "tla-guide-windows-events-chrome-menu.webp": {
+    "sha256": "9c347692a57b92b3882bfc157398a0c77e5c027f96ea92cc2a0e0d7a546bcb69",
+    "job": 148619893639,
+    "platform": "windows",
+    "app": "TLA Events"
+  },
+  "tla-guide-windows-events-chrome-open-tools.webp": {
+    "sha256": "8d55997977cb5a45e1025acda5a399058f9cc087730b85e9f086cadb7440818c",
+    "job": 148619893639,
+    "platform": "windows",
+    "app": "TLA Events"
+  },
+  "tla-guide-windows-events-chrome-install.webp": {
+    "sha256": "899269a906838c6c5d5be3b129feb2d8316328fb77bb6525ac313044e3a7ca61",
+    "job": 148619893639,
+    "platform": "windows",
+    "app": "TLA Events"
+  },
+  "tla-guide-windows-events-chrome-confirm.webp": {
+    "sha256": "2599fd54700dc7cd1fbb9bb27cefc5fcdc765817574cdf026f0183aefc8ffc20",
+    "job": 148619893639,
+    "platform": "windows",
+    "app": "TLA Events"
+  },
+  "tla-guide-windows-events-chrome-wizard.webp": {
+    "sha256": "f0be88be300f2765b148cd4ec7e611a706139a6cc2a2087a38507b324be1acbb",
+    "job": 148619893639,
+    "platform": "windows",
+    "app": "TLA Events"
+  },
+  "tla-guide-windows-events-chrome-apps.webp": {
+    "sha256": "d88dea4d0d7b1efe278f5a9f7893d7302dee56757634371dc2aed621f511b408",
+    "job": 148619893639,
+    "platform": "windows",
+    "app": "TLA Events"
+  },
+  "tla-guide-windows-events-edge-menu.webp": {
+    "sha256": "b2ad4fa062bb0f96ef4052dcc319c8bea59f65e68a71b4ae032485559ab98097",
+    "job": 148619893639,
+    "platform": "windows",
+    "app": "TLA Events"
+  },
+  "tla-guide-windows-events-edge-open-tools.webp": {
+    "sha256": "33ebe70eab6a56001e90dc63fd3c1750e3f124ef85abb79786a25e02e7975d24",
+    "job": 148619893639,
+    "platform": "windows",
+    "app": "TLA Events"
+  },
+  "tla-guide-windows-events-edge-install.webp": {
+    "sha256": "1518dd479a6f253710160c2cdd3b81b5fcca56ccf589b33e5832c2328bb24a11",
+    "job": 148619893639,
+    "platform": "windows",
+    "app": "TLA Events"
+  },
+  "tla-guide-windows-events-edge-confirm.webp": {
+    "sha256": "e26699e58909ab1ad97649bf4b63e37e18acfc549b627911ac9c763251a90341",
+    "job": 148619893639,
+    "platform": "windows",
+    "app": "TLA Events"
   }
 }
