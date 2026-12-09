@@ -17,7 +17,7 @@ test("Assistant does not retain credentials or identify an install from local fl
 test("Every primary and supplementary photo belongs to the requested portal",()=>{
  for(const [lang,app] of [["pt-BR","TLA Events"],["pt-PT","TLA Admin"]])for(const [os,pairs] of Object.entries(guides.variants))for(const browser of Object.keys(pairs))for(const step of guides.guide(os,browser,lang,app).steps)for(const photo of [step.photo,step.extraPhoto].filter(Boolean))assert.equal(photo.app,app);
  const publicAndroid=guides.guide("android","chrome","pt-BR","TLA Events").steps;
- assert.equal(publicAndroid[0].photo,null);assert.equal(publicAndroid[1].extraPhoto,null);assert.equal(publicAndroid[3].photo.app,"TLA Events");
+ assert.equal(publicAndroid[0].photo.app,"TLA Events");assert.equal(publicAndroid[1].extraPhoto.app,"TLA Events");assert.equal(publicAndroid[3].photo.app,"TLA Events");
  const adminIOS=guides.guide("iphone","safari","pt-PT","TLA Admin").steps;
  assert.equal(adminIOS.find(s=>s.id==="iosConfirm").photo,null);assert.equal(adminIOS.find(s=>s.id==="home").photo,null);
 });

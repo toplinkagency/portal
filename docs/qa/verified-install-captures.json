@@ -200,5 +200,29 @@
     "job": 148619893639,
     "platform": "windows",
     "app": "TLA Events"
+  },
+  "tla-guide-android-events-menu.webp": {
+    "sha256": "a9711e087dbba47f4ea38bb35d66ecfd44d50836d6ace6c731729bca153bc80e",
+    "job": 148617615179,
+    "platform": "android",
+    "app": "TLA Events"
+  },
+  "tla-guide-android-events-install-option.webp": {
+    "sha256": "ea4b0f5ded557005d3f1d00e4b63b50f52c8140199b40084d722915ffda33818",
+    "job": 148617615179,
+    "platform": "android",
+    "app": "TLA Events"
+  },
+  "tla-guide-android-events-picker.webp": {
+    "sha256": "832854c31350d785177a26dd08252069a37ad562f86735483e475e3bd6f55151",
+    "job": 148617615179,
+    "platform": "android",
+    "app": "TLA Events"
+  },
+  "tla-guide-android-events-confirm.webp": {
+    "sha256": "e8b8228642aad4faea08734fc01ee47121d126f3242c036e4069d8233847cd6e",
+    "job": 148617615179,
+    "platform": "android",
+    "app": "TLA Events"
   }
 }

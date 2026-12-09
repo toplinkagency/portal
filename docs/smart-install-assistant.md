@@ -100,3 +100,5 @@ Para reverter antes da publicação, mantenha ou feche o PR de revisão. Após e
 ## Hotfix 5.7.1 — separação de evidências (em preparação)
 
 A revisão anterior aceitou imagens de um portal para completar o percurso do outro. Essa interpretação está revogada. O registo SHA-256 inclui agora a aplicação de origem, e o guia e o validador recusam fotografias de outra aplicação, inclusive imagens suplementares. As capturas Windows e Android passam a ser recolhidas separadamente. A ausência de imagens mantém o bloqueio de publicação; o rascunho apresenta apenas instruções e pictogramas explicitamente identificados. Capturas novas exigem revisão visual independente. Não considerar a tabela de cobertura anterior uma prova de cobertura por aplicação.
+
+A recolha Android do job 148617615179 documenta menu, opção de instalação, escolha entre aplicação e atalho e confirmação do portal Events na versão pública 5.7.0. As imagens mostram os controlos reais e a identidade pública; o cabeçalho subjacente ainda antecede o hotfix. A prova de abertura no lançador do Admin continua em falta: o emulador não instalou um WebAPK verificável.
