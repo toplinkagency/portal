@@ -5,7 +5,7 @@
   const date = value => new Intl.DateTimeFormat("pt-PT",{dateStyle:"short",timeStyle:"short"}).format(new Date(value));
   const denial = reason=>({idle:"A sua sessão terminou após 7 dias de inatividade.",absolute:"A sua sessão atingiu o período máximo de 30 dias.",blocked:"O acesso à sua conta encontra-se suspenso.",revoked:"Esta sessão foi terminada por motivos de segurança."}[reason]||"A sessão terminou.")+" Inicie sessão novamente para continuar.";
   const historyLabels={idle_expired:"Expiração por inatividade",absolute_expired:"Duração máxima atingida",verification_success:"Identidade confirmada",verification_failed:"Confirmação de identidade recusada",login:"Início de sessão",logout:"Sessão terminada",revoke_one:"Sessão revogada",revoke_others:"Outras sessões terminadas",revoke_all:"Todos os acessos terminados",account_changed:"Estado ou permissões alterados",account_deleted:"Conta eliminada",password_changed:"Palavra-passe alterada",verification_requested:"Confirmação de identidade solicitada"};
-  let db, userId, generation=0, activityAt=0, timer, verifying=false;
+  let db, userId, generation=0, activityAt=0, timer, verifying=false, pendingActivity=false;
   const panels=new Set();
   function button(text,action){const b=el("button",text);b.type="button";b.className="secondary";b.onclick=action;return b;}
   function device(){
@@ -14,7 +14,8 @@
       p_platform:/Android/.test(ua)?"Android":/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1)?"iOS":/Windows/.test(ua)?"Windows":/Mac OS/.test(ua)?"macOS":/Linux/.test(ua)?"Linux":"Outro"};
   }
   async function check(active){
-    if(!userId||document.hidden||verifying)return;
+    if(!userId||document.hidden)return;
+    if(verifying){if(active)pendingActivity=true;return;}
     const token=generation;
     verifying=true;
     try{
@@ -24,14 +25,23 @@
         window.tlaEndAdminSession(denial(answer.error?.details));return;
       }
       if(!answer.error && active)activityAt=Date.now();
-      if(answer.error && byId("security-sessions")?.open)byId("security-status").textContent="Ligação temporariamente indisponível.";
+      const status=byId("security-status");
+      if(status && byId("security-sessions")?.open)status.textContent=answer.error?"Ligação temporariamente indisponível.":"";
     }catch{ /* A transport failure never revokes a session. */ }
-    finally{if(token===generation)verifying=false;}
+    finally{
+      if(token===generation){
+        verifying=false;
+        const retry=pendingActivity&&!active;
+        pendingActivity=false;
+        if(retry)void check(true);
+      }
+    }
   }
   function interaction(e){if(e.isTrusted&&!document.hidden&&Date.now()-activityAt>=300000)void check(true);}
   function visible(){if(!document.hidden)void check(false);}
   function stop(){
-    generation++;clearInterval(timer);userId=null;verifying=false;activityAt=0;
+    generation++;clearInterval(timer);userId=null;verifying=false;pendingActivity=false;activityAt=0;
+    if(byId("security-status"))byId("security-status").textContent="";
     for(const panel of panels){panel.ontoggle=null;panel.open=false;panel.querySelector(".security-content")?.replaceChildren();}
     panels.clear();
     document.removeEventListener("pointerdown",interaction,true);document.removeEventListener("keydown",interaction,true);

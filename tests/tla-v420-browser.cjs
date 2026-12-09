@@ -8,6 +8,8 @@ const OUT=path.resolve(__dirname,"../test-results");
 fs.mkdirSync(OUT,{recursive:true});
 const event={event_id:"11111111-1111-4111-8111-111111111111",
  event_slug:"chair-test",event_name:"Chair Challenge"};
+const admin=fs.readFileSync(path.resolve(__dirname,"../events/admin.html"),"utf8");
+const dialog=admin.match(/<dialog id="security-dialog"[\s\S]*?<\/dialog>/)[0];
 const fixture='<!doctype html><html lang="pt-PT"><head>'+
  '<meta name="viewport" content="width=device-width,initial-scale=1">'+
  '<link rel="stylesheet" href="'+BASE+'/tla-theme.css">'+
@@ -20,7 +22,8 @@ const fixture='<!doctype html><html lang="pt-PT"><head>'+
  '<section id="archive-section" class="panel">'+
  '<h2>Arquivo</h2><p id="v420-lifecycle-message" role="status" hidden></p>'+
  '<div id="v420-asset-cleanup" role="region" hidden></div>'+
- '</section></main></body></html>';
+ '</section><details id="security-sessions"><summary>Sessões</summary><div class="security-content"></div></details>'+
+ dialog+'</main></body></html>';
 
 function setup(){
  window.__calls=[];
@@ -35,9 +38,17 @@ function setup(){
  window.confirm=()=>{window.__confirmCalls++;return true;};
  window.loadAdminEvents=async()=>{window.__updates++};
  const record=(name,args)=>window.__calls.push({name,args});
+ window.TLAChangelog={start(){},stop(){}};
  window.tlaV4Supabase={
+  functions:{invoke:async(name,{body})=>{
+   record(name,{operation:body.operation,target:body.target});
+   return body.password==="fixture-password" && body.operation==="delete_event"
+    ? {data:{proof:"verified-test-operation"}}
+    : {error:{context:{json:async()=>({error:"Confirmação recusada."})}}};
+  }},
   rpc:async(name,args)=>{
    record(name,args);
+   if(name==="tla_session_touch")return {data:true};
    const id=args?.p_event_id;
    if(name==="tla_v420_archive_event"||name==="tla_v420_delete_event"){
     window.__jobs[id]=name.includes("delete")?"delete":"archive";
@@ -77,6 +88,8 @@ function setup(){
     page.on("pageerror",error=>errors.push(error.message));
     await page.setContent(fixture,{waitUntil:"load"});
     await page.evaluate(setup);
+    await page.addScriptTag({url:BASE+"/tla-security.js"});
+    await page.evaluate(()=>window.TLASecurity.start(window.tlaV4Supabase,"test-admin",true));
     await page.addScriptTag({url:BASE+"/tla-v420-lifecycle.js"});
     await page.evaluate(async e=>{
      window.__failStorage=true;
@@ -105,8 +118,17 @@ function setup(){
      document.getElementById("archive-section").append(card);
      window.__files[e.event_id]=[e.event_id+"/another.webp"];
      window.__failStorage=true;
-     await window.TLA_V420_LIFECYCLE.erase({...e,archived:true});
+     window.__deletion=window.TLA_V420_LIFECYCLE.erase({...e,archived:true});
     },event);
+    const modal=page.getByRole("dialog",{name:"Confirmar identidade"});
+    await modal.getByLabel("Palavra-passe atual").fill("incorrect");
+    await modal.getByRole("button",{name:"Confirmar e continuar"}).click();
+    await modal.getByText("Confirmação recusada.").waitFor();
+    assert.equal(await page.locator('.event-card[data-event-id]').count(),1);
+    assert.equal(await page.evaluate(()=>window.__calls.some(x=>x.name==="tla_v420_delete_event")),false);
+    await modal.getByLabel("Palavra-passe atual").fill("fixture-password");
+    await modal.getByRole("button",{name:"Confirmar e continuar"}).click();
+    await page.evaluate(()=>window.__deletion);
     assert.equal(await page.locator('.event-card[data-event-id]').count(),0);
     assert.match(await page.locator("#v420-lifecycle-message").textContent(),/Evento eliminado definitivamente e removido do painel/);
     assert.match(await page.locator("#v420-lifecycle-message").textContent(),/pendente/);
@@ -114,7 +136,7 @@ function setup(){
     assert.equal(confirms.prompts,1,"only one SIM prompt");
     assert.equal(confirms.confirm,0,"no second confirmation");
     assert.deepEqual(await page.evaluate(()=>window.__calls.findLast(x=>x.name==="tla_v420_delete_event").args),
-      {p_event_id:event.event_id,p_confirm_slug:"SIM"});
+      {p_event_id:event.event_id,p_confirm_slug:"SIM",p_proof:"verified-test-operation"});
     // Retry an archived event's orphan files without repeating the DB deletion.
     await page.evaluate(async()=>{
       window.__failStorage=false;

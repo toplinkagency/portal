@@ -55,7 +55,7 @@ const SECTIONS=[
  {id:"v410-capacity-panel",title:"Capacidade Supabase",icon:"database",area:"infrastructure"},
  {id:"v416-github-panel",title:"Capacidade GitHub",icon:"github",area:"infrastructure"},
  {id:"v411-recovery-panel",title:"Backup e recuperação",icon:"shield-check",area:"infrastructure"},
- {id:"version-history-panel",title:"Histórico de versões",icon:"archive",area:"infrastructure"}
+ {id:"version-history-panel",title:"Histórico de versões",icon:"clock",area:"infrastructure"}
 ];
 const areas=[
  ["operational","Gestão operacional"],
@@ -86,7 +86,7 @@ function decorate(entry,node){
  if(sum.dataset.tlaDsReady==="true")return;
  // Existing IDs are moved, never cloned, so JS notification/capacity updates
  // continue to own the exact same elements.
- const stats=[...sum.querySelectorAll("#v496-notifications-badge, #v496-notifications-zero, #archive-count, #v410-capacity-summary-state, #v416-github-summary, #v411-recovery-state")];
+ const stats=[...sum.querySelectorAll("#v496-notifications-badge, #v496-notifications-zero, #archive-count, #v410-capacity-summary-state, #v416-github-summary, #v411-recovery-state, #history-version")];
  let heading;
  if(entry.id==="events-section"){
    const previous=sum.textContent?.match(/\((\d+)\)/);

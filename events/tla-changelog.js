@@ -61,7 +61,7 @@
         }
         if(group.childElementCount>1){tree.append(group);setOpen(group,"series-"+major,query);}
       }
-      status.textContent=query?count+" atualizações encontradas":"";
+      status.textContent=query?(count===1?"1 atualização encontrada":count+" atualizações encontradas"):"";
       if(!count)tree.append(el("p","Nenhuma atualização corresponde à pesquisa."));
     }
     function setOpen(n,id,q){n.open=!!q||opened.has(id);n.ontoggle=()=>{if(!q&&n.isConnected){if(n.open)opened.add(id);else opened.delete(id);}};}
@@ -83,6 +83,10 @@
     finally{if(epoch===generation)running=false;}
   }
   function start(c,superAdmin){stop();if(!superAdmin)return;client=c;const p=panel();p.hidden=false;
+    const build=document.querySelector('meta[name="tla-build-id"]')?.content;
+    const version=document.querySelector('meta[name="tla-app-version"]')?.content;
+    const summary=p.querySelector("#history-version");
+    if(summary)summary.textContent=version && /^[a-f0-9]{12}-\d+-\d+$/.test(build||"")?"V"+version+" · neste painel":"Publicação por confirmar";
     p.ontoggle=()=>{if(p.open)void load();else{generation++;running=false;data=null;p.querySelector(".history-content").replaceChildren();}};
   }
   window.TLAChangelog={start,stop};
