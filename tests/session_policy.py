@@ -69,6 +69,10 @@ class SessionPolicy(unittest.TestCase):
         with self.assertRaises(psycopg.errors.InsufficientPrivilege):
             self.rpc("tla_admin_account_last_access")
         self.db.execute("UPDATE admin_users SET role='super_admin' WHERE user_id=%s",(self.actor,))
+        # Promotion invalidates previous sessions. Authenticate a fresh fixture session.
+        self.sid=uuid4()
+        self.db.execute("INSERT INTO auth.sessions VALUES(%s,%s,now(),NULL)",(self.sid,self.actor))
+        self.select(self.actor,self.sid)
         def current():
             return self.db.execute("SELECT accessed_at,access_source FROM public.tla_admin_account_last_access() WHERE account_id=%s",(self.actor,)).fetchone()
         self.assertEqual(current(),(None,"none"))
