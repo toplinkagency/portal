@@ -10,6 +10,23 @@ final class InstallGuide: XCTestCase {
         }
         return nil
     }
+    // The iOS share extension may own the confirmation sheet after Safari hands it off.
+    // Probe only running UI processes. Activating a service here would dismiss the sheet.
+    func confirmation(in roots: [XCUIApplication]) -> XCUIElement? {
+        let predicate = NSPredicate(format: "label IN[c] %@ OR identifier IN[c] %@",
+                                    ["Add", "Adicionar"], ["Add", "AddButton", "Adicionar"])
+        let deadline = Date().addingTimeInterval(22)
+        repeat {
+            for root in roots where root.state != .notRunning && root.state != .unknown {
+                let buttons = root.buttons.matching(predicate)
+                if let button = buttons.allElementsBoundByIndex.first(where: { $0.exists && $0.isHittable }) {
+                    return button
+                }
+            }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.35))
+        } while Date() < deadline
+        return nil
+    }
     func save(_ name: String, _ element: XCUIElement) {
         let shot = XCUIScreen.main.screenshot().image
         let image = UIGraphicsImageRenderer(size: shot.size).image { _ in
@@ -43,10 +60,34 @@ final class InstallGuide: XCTestCase {
         }
         let addToHome = try XCTUnwrap(add, "No native Add to Home Screen action")
         save("add-to-home",addToHome);addToHome.tap()
-        let confirm = try XCTUnwrap(element(safari,["Add"]), "No native Add confirmation")
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let roots = [safari, springboard, XCUIApplication(bundleIdentifier: "com.apple.SafariViewService"),
+                     XCUIApplication(bundleIdentifier: "com.apple.webapp")]
+        guard let confirm = confirmation(in: roots) else {
+            // Diagnostics belong to the isolated QA artefact, never to the install guide.
+            let diagnostic = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            diagnostic.name = "diagnostic-post-share"
+            diagnostic.lifetime = .keepAlways
+            self.add(diagnostic)
+            let size = CGSize(width: 290, height: 630)
+            let screen = XCUIScreen.main.screenshot().image
+            let preview = UIGraphicsImageRenderer(size: size).image { _ in screen.draw(in: CGRect(origin: .zero, size: size)) }
+            if let bytes = preview.jpegData(compressionQuality: 0.55) {
+                let encoded = bytes.base64EncodedString()
+                for offset in stride(from: 0, to: encoded.count, by: 1024) {
+                    print("TLA_QA_SHEET_PREVIEW", offset, String(encoded.dropFirst(offset).prefix(1024)))
+                }
+            }
+            for root in roots where root.state == .runningForeground {
+                let names = root.buttons.allElementsBoundByIndex.filter { $0.exists && $0.isHittable }.prefix(24).map { $0.label }
+                print("TLA_QA_SHEET_BUTTONS", names)
+            }
+            XCTFail("No hittable native Add confirmation in the Safari or system sheet")
+            return
+        }
         save("confirm",confirm);confirm.tap()
-        XCUIDevice.shared.press(.home)
-        let springboard = XCUIApplication(bundleIdentifier:"com.apple.springboard")
+        _ = springboard.wait(for: .runningForeground, timeout: 4)
+        if springboard.state != .runningForeground { XCUIDevice.shared.press(.home) }
         let icon = springboard.icons.matching(NSPredicate(format:"label BEGINSWITH[c] %@", "TLA")).firstMatch
         let deadline = Date().addingTimeInterval(15)
         repeat {

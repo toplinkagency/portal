@@ -69,7 +69,10 @@ function nativePhoto(label,src,br,pt){return Object.freeze({src,label,alt:{"pt-B
 const edgePhoto=(...args)=>nativePhoto("Windows · Edge · TLA Admin · EN-US",...args);
 const chromePhoto=(...args)=>nativePhoto("Windows · Chrome · TLA Admin · EN-US",...args);
 const androidPhoto=(...args)=>nativePhoto("Android 15 · Chrome 124 · TLA Admin · EN-US",...args);
+const iphonePhoto=(...args)=>nativePhoto("iPhone 16 Pro · Safari · TLA Admin · EN-US",...args);
 const photos=Object.freeze({
+ "iphone-safari-safariShare":iphonePhoto("./tla-guide-iphone-safari-share.webp","Botão Compartilhar destacado na barra inferior do Safari.","Botão Partilhar destacado na barra inferior do Safari."),
+ "iphone-safari-iosAdd":iphonePhoto("./tla-guide-iphone-safari-add-to-home.webp","Opção Adicionar à Tela de Início destacada na lista de ações do Safari.","Opção Adicionar ao ecrã principal destacada nas ações de partilha do Safari."),
  "windows-chrome-confirm":chromePhoto("./tla-guide-windows-chrome-confirm.webp","Confirmação do Chrome com Instalar destacado.","Confirmação do Chrome com Instalar destacado."),
  "windows-chrome-wizard":chromePhoto("./tla-guide-windows-chrome-wizard.webp","Primeira janela do Chrome com Avançar destacado e o nome do portal.","Primeira janela do Chrome com Seguinte destacado e o nome do portal."),
  "windows-chrome-desk":chromePhoto("./tla-guide-windows-chrome-apps.webp","Ícone do portal mostrado na página de aplicativos instalados do Chrome.","Ícone do portal apresentado na página das aplicações instaladas do Chrome."),

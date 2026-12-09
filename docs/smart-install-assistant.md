@@ -37,24 +37,24 @@ O workflow Browser Layout QA executa o guia em duas línguas e 12 larguras de 32
 
 As demonstrações do componente são guardadas no artefacto **smart-install-demonstrations**, incluindo a janela de instruções anterior e a nova. Windows usa os canais instalados de Chrome e Edge. Os perfis móveis e o perfil macOS WebKit são emulados. A confirmação de acessibilidade física, incluindo VoiceOver e TalkBack, permanece distinta dos testes de semântica, teclado, foco e movimento reduzido.
 
-O workflow separado **TLA native installation evidence** tenta fotografar apenas os controlos reais encontrados em Windows, no emulador Android e no simulador iOS. O perfil é limpo. Windows e iOS podem usar a autenticação local do Admin. Em Android, o navegador usa a página pública de início de sessão em HTTPS para que o serviço de instalação do dispositivo possa verificar o manifesto. Não inicia sessão, não preenche dados, não contacta contas de utilizadores e não altera dados do portal. Um registo incompleto indica onde o percurso parou. As imagens dos menus nativos exigem inspeção visual antes de entrarem no guia. O ficheiro de cada artefacto inclui a plataforma efetivamente utilizada. As capturas do componente e os pictogramas nunca são classificados como fotografias do sistema.
+O workflow separado **TLA native installation evidence** tenta fotografar apenas os controlos reais encontrados em Windows, no emulador Android e no simulador iOS. O perfil é limpo. Windows usa a autenticação local do Admin. O simulador iOS abre a página pública de autenticação do Admin em HTTPS. Em Android 16 são testados separadamente o endereço de início de sessão e o portal público publicado. Na variante pública, só se guarda o ícone visível no lançador. Não inicia sessão, não preenche dados, não contacta contas de utilizadores e não altera dados do portal. Um registo incompleto indica onde o percurso parou. As imagens dos menus nativos exigem inspeção visual antes de entrarem no guia. O ficheiro de cada artefacto inclui a plataforma efetivamente utilizada. As capturas do componente e os pictogramas nunca são classificados como fotografias do sistema.
 
 ### Evidência visual para a revisão
 
-Em Windows 10.0.26100, o Chrome 158.0.8127.89 e o Edge 158.0.4370.45 forneceram onze capturas já inspecionadas e integradas. Quatro capturas adicionais foram verificadas no Chrome 124.0.6367.219 em Android 15 emulado. O idioma das imagens é en-US. O perfil é descartável e mostra o início de sessão sem dados pessoais. No portal público o nome a confirmar será TLA Events. A primeira tentativa de fotografar a confirmação do Edge foi rejeitada porque uma janela de tradução tapava o nome do portal.
+Em Windows 10.0.26100, o Chrome 158.0.8127.89 e o Edge 158.0.4370.45 forneceram onze capturas já inspecionadas e integradas. Quatro capturas adicionais foram verificadas no Chrome 124.0.6367.219 em Android 15 emulado. Duas capturas do Safari no simulador iPhone 16 Pro documentam o botão Partilhar e a opção Adicionar ao ecrã principal. O idioma das imagens é en-US. O perfil é descartável e mostra o início de sessão sem dados pessoais. No portal público o nome a confirmar será TLA Events. A primeira tentativa de fotografar a confirmação do Edge foi rejeitada porque uma janela de tradução tapava o nome do portal.
 
 | Sistema e browser | Evidência integrada | Falta para a publicação |
 | --- | --- | --- |
 | Windows · Chrome | Menu inicial, partilha, instalação, janela Seguinte, confirmação e ícone na página de aplicações | Percurso concluído no Windows de teste |
 | Windows · Edge | Botão do menu, Mais ferramentas, comando de instalação, confirmação e entrada instalada em edge://apps | Percurso concluído no Windows de teste |
 | Android · Chrome | Menu, Adicionar ao ecrã principal, escolha entre Instalar/Criar atalho e confirmação no site HTTPS publicado | Ícone no lançador após confirmação |
-| iPhone · Safari | Demonstração do componente em WebKit | Finalizar e inspecionar a sequência nativa do Safari |
+| iPhone · Safari | Botão Partilhar e Adicionar ao ecrã principal no Safari do simulador iPhone 16 Pro | Confirmação Adicionar e ícone no ecrã principal |
 
 [Capturas antes e depois em desktop, Android, iOS e macOS](https://github.com/toplinkagency/portal/actions/runs/48345875305/artifacts/16304014898). O artefacto contém capturas do componente. O comparativo anterior está identificado por `antes-admin`. [Prova de instalação real em Chromium e testes cruzados](https://github.com/toplinkagency/portal/actions/runs/48345875305). O teste instala cada manifesto, abre a janela autónoma e verifica a identidade da aplicação no perfil isolado. Estes resultados não comprovam a instalação num telefone físico.
 
 ## Desempenho e manutenção
 
-Nesta revisão, o controlador ocupa 10 695 bytes e o CSS 5 207 bytes. Os textos dos guias ocupam 20 031 bytes e são carregados apenas ao abrir a ajuda. O CSS ocupa 1 664 bytes com gzip. O passo suplementar do Chrome só descarrega a figura quando é expandido. Uma imagem só é pedida ao abrir o passo a que pertence. A compilação calcula hashes a partir dos conteúdos. Não há precache global nem utilização de Supabase Storage.
+Nesta revisão, o controlador ocupa 10 695 bytes e o CSS 5 207 bytes. Os textos dos guias ocupam 20 578 bytes e são carregados apenas ao abrir a ajuda. O CSS ocupa 1 664 bytes com gzip. O passo suplementar do Chrome só descarrega a figura quando é expandido. Uma imagem só é pedida ao abrir o passo a que pertence. A compilação calcula hashes a partir dos conteúdos. Não há precache global nem utilização de Supabase Storage.
 
 | Captura WebP | Bytes |
 | --- | ---: |
@@ -73,8 +73,10 @@ Nesta revisão, o controlador ocupa 10 695 bytes e o CSS 5 207 bytes. Os textos 
 | Android · Adicionar ao ecrã principal | 70 394 |
 | Android · Instalar ou criar atalho | 47 514 |
 | Android · Confirmar | 44 196 |
+| iPhone · Partilhar | 65 990 |
+| iPhone · Adicionar ao ecrã principal | 59 062 |
 
-As imagens totalizam 547 842 bytes antes de compressão HTTP. Os scripts e estilos do assistente somam 35 933 bytes antes de gzip. Cada passo pede apenas a sua imagem.
+As imagens totalizam 672 894 bytes antes de compressão HTTP. Os scripts e estilos do assistente somam 36 480 bytes antes de gzip. Cada passo pede apenas a sua imagem.
 
 Os componentes partilhados são `tla-install-assistant.js`, `tla-install-assistant.css` e `tla-install-guides.js`. Os pontos de entrada são `index.html` e `admin.html`. Os controladores preexistentes deixaram de capturar a mesma ação. Os testes incluem `install-guides.test.cjs`, `smart-install-browser.cjs`, a instalação PWA na suite do portal público e a recolha de capturas nativas. [Ficheiros modificados no PR](https://github.com/toplinkagency/portal/pull/62/files).
 
@@ -82,7 +84,7 @@ Para alterar o número de passos, ajuste a sequência do percurso, que deve cont
 
 Para adicionar uma combinação, registe-a em `variants` com um percurso compatível. Defina os passos, a variante linguística, as indicações dos controlos, as fontes oficiais e a data de revisão. Para incluir uma captura, adicione o WebP ao diretório de recursos estáticos do portal e a referência literal em `photos` para o sistema, browser e passo exatos. Registe idioma da captura, versão, proveniência e texto alternativo em ambas as línguas. A compilação substitui o endereço pelo nome com hash. Os controlos podem ser destacados a dourado preservando o texto real. Se a imagem falhar, as instruções e o esquema mantêm-se disponíveis.
 
-Enquanto o PR é rascunho, a verificação de qualidade enumera os passos prioritários que ainda não têm fotografia. Ao passar para pronto para revisão e na integração, a mesma verificação falha se algum desses passos estiver incompleto. O teste não substitui a inspeção visual das imagens.
+Enquanto o PR é rascunho, a verificação de qualidade enumera os passos prioritários que ainda não têm fotografia. Ao passar para pronto para revisão e na integração, a mesma verificação falha se algum desses passos estiver incompleto. O SHA-256 de cada WebP aprovado e a proveniência (job de captura ou dispositivo físico identificado com data de revisão) estão em `docs/qa/verified-install-captures.json`. Se alguém substituir o ficheiro, o teste exige nova verificação. A verificação volta a correr antes de enviar o artefacto ao GitHub Pages. O teste não substitui a inspeção visual das imagens.
 
 Execute a validação de versões, o build, os testes de Node, os testes de instalação e todos os workflows antes de propor publicação. Verifique novamente as instruções quando os fabricantes alterarem os menus. Não foi agendada uma revisão automática.
 
