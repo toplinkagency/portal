@@ -33,7 +33,9 @@
           "text": "A regressão de browser verifica o cabeçalho, os dois perfis administrativos, a instalação e a disposição em onze larguras."
         }
       ],
-      "prs": [],
+      "prs": [
+        60
+      ],
       "commits": [
         "fcd7b402b3d483afe4f02c06e331122dd62e753a"
       ],
