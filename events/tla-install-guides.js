@@ -32,7 +32,7 @@ const steps={
  desk:["grid","Abra pelo novo ícone","Abra pelo novo ícone","Após instalar, procure {app} nos aplicativos do sistema ou do navegador. Você pode fixar o ícone quando o sistema oferecer essa opção.","Depois de instalar, procure {app} nas aplicações do sistema ou do browser. Pode fixar o ícone quando essa opção estiver disponível."],
  edgeApps:["grid","Encontre o aplicativo","Encontre a aplicação","Digite edge://apps na barra de endereço do Edge. Abra {app}. Em Detalhes, veja as opções para fixar ou criar um atalho.","Escreva edge://apps na barra de endereço do Edge. Abra {app}. Em Detalhes, consulte as opções para fixar ou criar um atalho."],
  home:["home","Abra pela tela inicial","Abra pelo ecrã principal","Depois de adicionar, procure o ícone de {app} na tela inicial ou na lista de aplicativos.","Depois de adicionar, procure o ícone de {app} no ecrã principal ou na lista de aplicações."],
- safariShare:["share","Abra Compartilhar","Abra Partilhar","No Safari, toque em Compartilhar. No layout compacto, abra o menu da página ou Mais para encontrar Compartilhar.","No Safari, toque em Partilhar. Na disposição compacta, abra o menu da página ou Mais para encontrar Partilhar."],
+ safariShare:["share","Abra Compartilhar","Abra Partilhar","No Safari, toque no menu à esquerda da barra de endereço (como mostra a seta), depois em Compartilhar. Se o botão Compartilhar já estiver visível, toque diretamente nele.","No Safari, toque no Menu Página à esquerda da barra de endereços, depois em Partilhar. Se o botão Partilhar já estiver visível, toque diretamente nele."],
  padShare:["share","Compartilhe a página","Partilhe a página","No Safari do iPad, toque em Compartilhar na barra de ferramentas. Se necessário, expanda a lista de ações.","No Safari do iPad, toque em Partilhar na barra de ferramentas. Se necessário, expanda a lista de ações."],
  iosAdd:["app-add","Adicione à Tela de Início","Adicione ao ecrã principal","Se aparecer Ver Mais, toque nele. Role a lista e toque em Adicionar à Tela de Início. No Safari, se a ação estiver oculta, procure Editar Ações.","Se aparecer Ver mais, toque nessa opção. Percorra a lista e toque em Adicionar ao ecrã principal. No Safari, se a ação estiver oculta, procure Editar ações."],
  iosConfirm:["check-circle","Confira e adicione","Confirme e adicione","Confira o nome {app}. Se aparecer Abrir como app web, deixe a opção ativada. Toque em Adicionar.","Confirme o nome {app}. Se surgir Abrir como aplicação web, ative a opção. Toque em Adicionar."],
@@ -65,23 +65,26 @@ const guides={
  internal:["external","mdn","external copy reopen"],unknown:["alternative","mdn","unknown bookmark backBookmark"],bookmark:["bookmark","mdn","menu bookmark backBookmark"]};
 const cues={chromeTools:["Transmitir, salvar e compartilhar","Transmitir, guardar e partilhar"],edgeTools:["Mais ferramentas","Mais ferramentas"],
  menu:["Mais","Mais"],chromeMenu:["Transmitir, salvar e compartilhar → Instalar esta página como um app","Transmitir, guardar e partilhar → Instalar página como aplicação"],edgeMenu:["Mais ferramentas → Aplicativos","Mais ferramentas → Aplicações"],braveMenu:["Salvar e compartilhar → Instalar","Guardar e partilhar → Instalar"],chromeAndroid:["Instalar e criar atalho → Instalar","Instalar e criar atalho → Instalar"],confirm:["{app} → Instalar","{app} → Instalar"],desk:["Aplicativos → {app}","Aplicações → {app}"],edgeApps:["edge://apps → {app}","edge://apps → {app}"],home:["Tela inicial → {app}","Ecrã principal → {app}"],safariShare:["Menu da página → Compartilhar","Menu da página → Partilhar"],padShare:["Compartilhar","Partilhar"],iosAdd:["Adicionar à Tela de Início","Adicionar ao ecrã principal"],iosConfirm:["Abrir como App da Web → Adicionar","Abrir como aplicação web → Adicionar"],shareChrome:["Compartilhar","Partilhar"],iosOptional:["Compartilhar → Adicionar à Tela de Início","Partilhar → Adicionar ao ecrã principal"],macShare:["Compartilhar","Partilhar"],macDock:["Adicionar ao Dock → Adicionar","Adicionar à Dock → Adicionar"],dock:["Dock → {app}","Dock → {app}"],firefoxPin:["Barra de endereço → Aplicativos web","Barra de endereço → Aplicações web"],firefoxOk:["Fixar na barra de tarefas","Fixar na barra de tarefas"],firefoxPhone:["Instalar → Adicionar","Instalar → Adicionar"],samsung:["Adicionar página a → Tela inicial","Adicionar página a → Ecrã principal"],opera:["Adicionar a → Tela inicial","Adicionar a → Ecrã principal"],androidOffer:["Instalar / Adicionar à tela inicial","Instalar / Adicionar ao ecrã principal"],external:["Menu → Abrir no navegador","Menu → Abrir no browser"],copy:["Copiar link → Colar no navegador","Copiar ligação → Colar no browser"],reopen:["{app} → Instalar","{app} → Instalar"],unknown:["Dispositivo → Navegador","Dispositivo → Browser"],bookmark:["Favoritos → Adicionar","Favoritos → Adicionar"],backBookmark:["Favoritos → {app}","Favoritos → {app}"]};
-function nativePhoto(label,src,br,pt,app="TLA Admin"){return Object.freeze({src,label,app,alt:{"pt-BR":br,"pt-PT":pt}});}
+function nativePhoto(label,src,br,pt,app="TLA Admin",captureLocale=null){return Object.freeze({src,label,app,captureLocale,alt:{"pt-BR":br,"pt-PT":pt}});}
 const edgePhoto=(...args)=>nativePhoto("Windows · Edge · TLA Admin · EN-US",...args);
-const chromePhoto=(...args)=>nativePhoto("Windows · Chrome · TLA Admin · EN-US",...args);
+const chromePhoto=(src,br,pt)=>nativePhoto("Windows · Chrome · TLA Admin · EN-US",src,br,pt,"TLA Admin","en-US");
 const androidPhoto=(...args)=>nativePhoto("Android 15 · Chrome 124 · TLA Admin · EN-US",...args);
 const iphonePhoto=(...args)=>nativePhoto("iPhone 16 Pro · Safari · TLA Admin · EN-US",...args);
-const eventsExample=(device,src,br,pt)=>Object.freeze({...nativePhoto(device+" · TLA Events",src,br,pt,"TLA Events"),exampleApp:"TLA Events"});
+const eventsExample=(device,src,br,pt,captureLocale=null)=>Object.freeze({...nativePhoto(device+" · TLA Events",src,br,pt,"TLA Events",captureLocale),exampleApp:"TLA Events"});
 const photos=Object.freeze({
+ "events-iphone-safari-safariShare":eventsExample("iPhone · Safari · barra compacta","./tla-guide-iphone-events-compact-menu.webp","Menu da página à esquerda do endereço, destacado pela seta vermelha.","Menu Página à esquerda do endereço, destacado pela seta vermelha."),
+ "events-iphone-safari-classicShare":eventsExample("iPhone · Safari · barra clássica","./tla-guide-iphone-events-classic-share.webp","Botão Compartilhar na barra inferior do Safari.","Botão Partilhar na barra inferior do Safari."),
+ "events-iphone-safari-iosMore":eventsExample("iPhone · Safari · PT-BR","./tla-guide-iphone-events-more-pt-br.webp","Botão Ver Mais à direita das opções de compartilhamento.","Botão Ver Mais à direita das opções de partilha."),
  "events-android-chrome-menu":eventsExample("Android 16 · Chrome 133 · EN-US","./tla-guide-android-events-menu.webp","Menu Mais no canto superior direito do Chrome; pode aparecer um ícone de atualização.","Menu Mais no canto superior direito do Chrome; pode surgir um ícone de atualização.") ,
  "events-android-chrome-chromeAndroid":eventsExample("Android 16 · Chrome 133 · EN-US","./tla-guide-android-events-install-option.webp","Menu do Chrome com Adicionar à tela inicial destacado.","Menu do Chrome com Adicionar ao ecrã principal destacado.") ,
  "events-android-chrome-picker":eventsExample("Android 16 · Chrome 133 · EN-US","./tla-guide-android-events-picker.webp","Na janela Adicionar à tela inicial, Instalar e Criar atalho aparecem separadamente.","Na janela Adicionar ao ecrã principal, Instalar e Criar atalho aparecem em separado.") ,
  "events-android-chrome-confirm":eventsExample("Android 16 · Chrome 133 · EN-US","./tla-guide-android-events-confirm.webp","Confirmação do Chrome para Android com o nome da aplicação e o botão Instalar destacado.","Confirmação do Chrome para Android com o nome da aplicação e o botão Instalar destacado.") ,
- "events-windows-chrome-menu":eventsExample("Windows · Chrome · EN-US","./tla-guide-windows-events-chrome-menu.webp","Botão de três pontos destacado no canto superior direito do Chrome.","Botão de três pontos destacado no canto superior direito do Chrome.") ,
- "events-windows-chrome-chromeTools":eventsExample("Windows · Chrome · EN-US","./tla-guide-windows-events-chrome-open-tools.webp","Menu do Chrome com as opções de compartilhamento destacadas.","Menu do Chrome com as opções de partilha destacadas.") ,
- "events-windows-chrome-chromeMenu":eventsExample("Windows · Chrome · EN-US","./tla-guide-windows-events-chrome-install.webp","O Chrome mostra Instalar ao lado do nome do portal e uma opção separada para criar atalho.","O Chrome apresenta Instalar junto ao nome do portal e uma opção separada para criar atalho.") ,
- "events-windows-chrome-confirm":eventsExample("Windows · Chrome · EN-US","./tla-guide-windows-events-chrome-confirm.webp","Confirmação do Chrome com Instalar destacado.","Confirmação do Chrome com Instalar destacado.") ,
- "events-windows-chrome-wizard":eventsExample("Windows · Chrome · EN-US","./tla-guide-windows-events-chrome-wizard.webp","Primeira janela do Chrome com Avançar destacado e o nome do portal.","Primeira janela do Chrome com Seguinte destacado e o nome do portal.") ,
- "events-windows-chrome-desk":eventsExample("Windows · Chrome · EN-US","./tla-guide-windows-events-chrome-apps.webp","Ícone do portal mostrado na página de aplicativos instalados do Chrome.","Ícone do portal apresentado na página das aplicações instaladas do Chrome.") ,
+ "events-windows-chrome-menu":eventsExample("Windows · Chrome · EN-US","./tla-guide-windows-events-chrome-menu.webp","Botão de três pontos destacado no canto superior direito do Chrome.","Botão de três pontos destacado no canto superior direito do Chrome.","en-US"),
+ "events-windows-chrome-chromeTools":eventsExample("Windows · Chrome · EN-US","./tla-guide-windows-events-chrome-open-tools.webp","Menu do Chrome com as opções de compartilhamento destacadas.","Menu do Chrome com as opções de partilha destacadas.","en-US"),
+ "events-windows-chrome-chromeMenu":eventsExample("Windows · Chrome · EN-US","./tla-guide-windows-events-chrome-install.webp","O Chrome mostra Instalar ao lado do nome do portal e uma opção separada para criar atalho.","O Chrome apresenta Instalar junto ao nome do portal e uma opção separada para criar atalho.","en-US"),
+ "events-windows-chrome-confirm":eventsExample("Windows · Chrome · EN-US","./tla-guide-windows-events-chrome-confirm.webp","Confirmação do Chrome com Instalar destacado.","Confirmação do Chrome com Instalar destacado.","en-US"),
+ "events-windows-chrome-wizard":eventsExample("Windows · Chrome · EN-US","./tla-guide-windows-events-chrome-wizard.webp","Primeira janela do Chrome com Avançar destacado e o nome do portal.","Primeira janela do Chrome com Seguinte destacado e o nome do portal.","en-US"),
+ "events-windows-chrome-desk":eventsExample("Windows · Chrome · EN-US","./tla-guide-windows-events-chrome-apps.webp","Ícone do portal mostrado na página de aplicativos instalados do Chrome.","Ícone do portal apresentado na página das aplicações instaladas do Chrome.","en-US"),
  "events-windows-edge-menu":eventsExample("Windows · Edge · EN-US","./tla-guide-windows-events-edge-menu.webp","Botão de três pontos destacado no canto superior direito do Edge.","Botão de três pontos destacado no canto superior direito do Edge.") ,
  "events-windows-edge-edgeTools":eventsExample("Windows · Edge · EN-US","./tla-guide-windows-events-edge-open-tools.webp","Menu do Edge com Mais ferramentas destacado.","Menu do Edge com Mais ferramentas destacado.") ,
  "events-windows-edge-edgeMenu":eventsExample("Windows · Edge · EN-US","./tla-guide-windows-events-edge-install.webp","Menu Aplicativos com a opção de instalar este site destacada.","Menu Aplicações com a opção de instalar este site destacada.") ,
@@ -109,12 +112,39 @@ const photos=Object.freeze({
  "windows-edge-edgeTools":edgePhoto("./tla-guide-windows-edge-open-tools.webp","Menu do Edge com Mais ferramentas destacado.","Menu do Edge com Mais ferramentas destacado."),
  "windows-edge-edgeMenu":edgePhoto("./tla-guide-windows-edge-install.webp","Menu Aplicativos com a opção de instalar este site destacada.","Menu Aplicações com a opção de instalar este site destacada.")
 });
-function guide(os,browser,locale,app){
-  const matchingPhoto=key=>{const photo=app==="TLA Events"?(photos["events-"+key]||photos[key]):photos["admin-"+key]||photos[key];return photo?.app===app?photo:null;};
+const captureLanguages=Object.freeze({"pt-BR":"Português (Brasil)","pt-PT":"Português (Portugal)","en-US":"English","other":"Outro idioma"});
+function browserLanguage(value,fallback="pt-BR"){
+  const lang=String(value||"").toLowerCase();
+  if(lang==="pt-br")return "pt-BR";
+  if(lang==="pt-pt")return "pt-PT";
+  if(lang==="pt")return fallback==="pt-PT"?"pt-PT":"pt-BR";
+  if(/^en(?:-|$)/.test(lang))return "en-US";
+  return lang?"other":fallback==="pt-PT"?"pt-PT":"pt-BR";
+}
+const chromeLabels=Object.freeze({
+ "pt-BR":{tools:"Transmitir, salvar e compartilhar",install:"Instalar",next:"Avançar"},
+ "pt-PT":{tools:"Transmitir, guardar e partilhar",install:"Instalar",next:"Seguinte"},
+ "en-US":{tools:"Cast, save, and share",install:"Install",next:"Next"}
+});
+function guide(os,browser,locale,app,uiLanguage=locale){
+  const chromeWindows=os==="windows"&&browser==="chrome",ui=browserLanguage(uiLanguage,locale),prefix=app==="TLA Events"?"events-":"admin-";
+  const matchingPhoto=key=>{
+    const photo=chromeWindows&&ui!=="en-US"?(ui==="other"?null:photos[prefix+key+"-"+ui.toLowerCase()]):photos[prefix+key]||photos[key];
+    return photo?.app===app&&(!chromeWindows||photo.captureLocale===ui)?photo:null;
+  };
   const key=variants[os]?.[browser]||"unknown",[type,ref,sequence]=guides[key],pt=locale==="pt-PT";
   return {id:os+"-"+browser,kind:type,source:documentation[ref],reviewed:"2026-12-09",testedBrowser:os==="android"&&browser==="chrome"?"124.0.6367.219":os==="windows"?({chrome:"158.0.8127.89",edge:"158.0.4370.45"}[browser]||null):null,steps:sequence.split(" ").map(id=>{
-    const v=steps[id];return {id,glyph:v[0],cue:cues[id][pt?1:0].replaceAll('{app}',app),title:v[pt?2:1],description:v[pt?4:3].replaceAll("{app}",app==="TLA Admin"&&["confirm","iosConfirm","edgeApps","home","desk","dock"].includes(id)?"TLA Events · Administração (TLA Admin)":app),extraPhoto:os==="windows"&&browser==="chrome"&&id==="confirm"?matchingPhoto("windows-chrome-wizard"):os==="android"&&browser==="chrome"&&id==="chromeAndroid"?matchingPhoto("android-chrome-picker"):os==="iphone"&&browser==="safari"&&id==="iosAdd"?matchingPhoto("iphone-safari-iosMore"):null,photo:os==="iphone"&&browser==="safari"&&id==="iosAdd"&&app==="TLA Events"?matchingPhoto("iphone-safari-iosAddBR"):matchingPhoto(os+"-"+browser+"-"+id)};
+    const v=steps[id],appName=app==="TLA Admin"&&["confirm","iosConfirm","edgeApps","home","desk","dock"].includes(id)?"TLA Events · Administração (TLA Admin)":app;
+    let cue=cues[id][pt?1:0].replaceAll("{app}",app),description=v[pt?4:3].replaceAll("{app}",appName);
+    const labels=chromeWindows?chromeLabels[ui]:null;
+    if(labels&&id==="chromeTools"){cue=labels.tools;description=pt?"Abra «"+labels.tools+"». A designação pode variar com a versão do Chrome.":"Abra “"+labels.tools+"”. O nome pode variar com a versão do Chrome.";}
+    if(labels&&id==="chromeMenu"){cue=labels.install+" "+app;description=pt?"Escolha «"+labels.install+"» junto ao nome do portal. Não confunda com a opção de criar um atalho.":"Escolha “"+labels.install+"” junto ao nome do portal. Não confunda com a opção de criar atalho.";}
+    if(labels&&id==="confirm"){cue=app+" → "+labels.install;description=(pt?"Confirme o nome ":"Confira o nome ")+appName+". "+(pt?"Se surgir «":"Se aparecer “")+labels.next+(pt?"», selecione essa opção e depois «":"”, selecione essa opção e depois “")+labels.install+(pt?"».":"”.");}
+    const publicSafari=os==="iphone"&&browser==="safari"&&app==="TLA Events";
+    const photo=publicSafari&&id==="iosAdd"?matchingPhoto("iphone-safari-iosMore"):matchingPhoto(os+"-"+browser+"-"+id);
+    const extraPhoto=chromeWindows&&id==="confirm"?matchingPhoto("windows-chrome-wizard"):os==="android"&&browser==="chrome"&&id==="chromeAndroid"?matchingPhoto("android-chrome-picker"):publicSafari&&id==="safariShare"?matchingPhoto("iphone-safari-classicShare"):publicSafari&&id==="iosAdd"?matchingPhoto("iphone-safari-iosAddBR"):null;
+    return {id,glyph:v[0],cue,title:v[pt?2:1],description,extraPhoto,photo};
   })};
 }
-window.TLAInstallGuides=Object.freeze({osNames,browserNames,variants,guide});
+window.TLAInstallGuides=Object.freeze({osNames,browserNames,variants,guide,browserLanguage,captureLanguages,chromeLabels});
 })();

@@ -9,14 +9,18 @@ const FALLBACKS_571=Object.freeze([
   "TLA Admin/iphone/safari/iosConfirm",
   "TLA Admin/iphone/safari/home"
 ]);
-function allowedFallbacks(version){return version==="5.7.1"?FALLBACKS_571:[];}
+// The same four previously accepted documentation gaps remain in the maintenance hotfix; no localized Chrome gaps are exempt.
+const FALLBACKS_572=Object.freeze(FALLBACKS_571.filter(key=>key!=="TLA Events/iphone/safari/safariShare"));
+function allowedFallbacks(version){return version==="5.7.1"?FALLBACKS_571:version==="5.7.2"?FALLBACKS_572:[];}
 function hasProvenance(record){
  return (Number.isSafeInteger(record.job)&&record.job>0)||(record.origin==="physical"&&typeof record.device==="string"&&record.device.trim().length>0&&/^\d{4}-\d{2}-\d{2}$/.test(record.reviewed));
 }
-function inspect(guides,dir,approved){
+function inspect(guides,dir,approved,{localizedChrome=false}={}){
  const missing=new Set(),invalid=new Set(),hashes=new Map();
  for(const [os,browser,required] of P0)for(const [locale,app] of [["pt-PT","TLA Admin"],["pt-BR","TLA Events"]]){
-   const guide=guides.guide(os,browser,locale,app),scope=app+"/"+os+"/"+browser;
+   const chrome=os==="windows"&&browser==="chrome";
+   for(const ui of chrome&&localizedChrome?["en-US","pt-BR","pt-PT"]:["en-US"]){
+   const guide=guides.guide(os,browser,locale,app,ui),scope=app+"/"+os+"/"+browser+(chrome&&ui!=="en-US"?"/"+ui:"");
    const ids=new Set(guide.steps.map(s=>s.id));
    for(const id of required)if(!ids.has(id)){missing.add(scope+"/"+id);invalid.add(scope+"/"+id);}
    if(ids.size!==guide.steps.length)invalid.add(scope+"/duplicate-step");
@@ -26,13 +30,14 @@ function inspect(guides,dir,approved){
        const name=(photo.src||"").replace(/^\.\//,""),key=scope+"/"+step.id;
        if(!/^tla-guide-[a-z0-9-]+\.webp$/.test(name)||!photo.alt?.[locale]||!photo.label){invalid.add(key);continue;}
        const record=approved[name];
-       if(photo.app!==app||!record||record.app!==app||record.platform!==os||!hasProvenance(record)){invalid.add(key);continue;}
+       if(photo.app!==app||!record||record.app!==app||record.platform!==os||!hasProvenance(record)||(chrome&&localizedChrome&&(photo.captureLocale!==ui||record.locale!==ui))){invalid.add(key);continue;}
        if(!hashes.has(name)){
          try{const b=fs.readFileSync(path.join(dir,name));hashes.set(name,b.toString("ascii",0,4)==="RIFF"&&b.toString("ascii",8,12)==="WEBP"?crypto.createHash("sha256").update(b).digest("hex"):null);}
          catch(e){if(e.code!=="ENOENT")throw e;hashes.set(name,null);}
        }
        if(!hashes.get(name)||hashes.get(name)!==record.sha256)invalid.add(key);
      }
+   }
    }
  }
  return {missing:[...missing],invalid:[...invalid]};
@@ -42,10 +47,10 @@ module.exports={inspect,status,allowedFallbacks};
 if(require.main===module){
  const root=path.resolve(__dirname,".."),events=path.join(root,"events"),ctx={window:{}};
  vm.runInNewContext(fs.readFileSync(path.join(events,"tla-install-guides.js"),"utf8"),ctx);
- const r=inspect(ctx.window.TLAInstallGuides,events,JSON.parse(fs.readFileSync(path.join(root,"docs/qa/verified-install-captures.json"),"utf8")));
+ const version=JSON.parse(fs.readFileSync(path.join(events,"app-version.json"),"utf8")).appVersion;
+ const r=inspect(ctx.window.TLAInstallGuides,events,JSON.parse(fs.readFileSync(path.join(root,"docs/qa/verified-install-captures.json"),"utf8")),{localizedChrome:version!=="5.7.1"});
  console.log(r.missing.length?"Capturas ainda por verificar: "+r.missing.join(", "):"Todos os passos prioritários têm capturas integradas.");
  if(r.invalid.length)console.error("Capturas inválidas ou sem correspondência com a revisão visual: "+r.invalid.join(", "));
- const version=JSON.parse(fs.readFileSync(path.join(events,"app-version.json"),"utf8")).appVersion;
  const allowed=allowedFallbacks(version);
  const deferred=r.missing.filter(key=>allowed.includes(key));
  if(deferred.length)console.log("Passos com instruções textuais autorizadas nesta revisão: "+deferred.join(", "));

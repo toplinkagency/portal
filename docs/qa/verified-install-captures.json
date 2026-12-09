@@ -21,13 +21,15 @@
     "sha256": "ec5906e193b32d77e3c21e7dd247ac2edbdfd1c09f18404e29d13eb5dacfcf4d",
     "job": 148452680103,
     "platform": "windows",
-    "app": "TLA Admin"
+    "app": "TLA Admin",
+    "locale": "en-US"
   },
   "tla-guide-windows-chrome-install.webp": {
     "sha256": "f3c6e9c04d7d94fcb6d262160ed5279730f79d1126191e93c0b10da9ed3b502c",
     "job": 148452680103,
     "platform": "windows",
-    "app": "TLA Admin"
+    "app": "TLA Admin",
+    "locale": "en-US"
   },
   "tla-guide-windows-edge-confirm.webp": {
     "sha256": "e38dd9e7b054ac4699a932370f18652c4a2bd43958f25a92954becf3a7c080a6",
@@ -39,25 +41,29 @@
     "sha256": "6b6aa8036c6b6ac9fde78a5f18b0b80a0dd4be0be73cfa8d98434dda185366ca",
     "job": 148461925066,
     "platform": "windows",
-    "app": "TLA Admin"
+    "app": "TLA Admin",
+    "locale": "en-US"
   },
   "tla-guide-windows-chrome-wizard.webp": {
     "sha256": "549aee4e6972adb73c58f047206d4b801dec224a6ae825b1bea29a4b73b2a259",
     "job": 148472758116,
     "platform": "windows",
-    "app": "TLA Admin"
+    "app": "TLA Admin",
+    "locale": "en-US"
   },
   "tla-guide-windows-chrome-apps.webp": {
     "sha256": "db0598c6b54ae3ad8b89c5a46d99eac3cc3adeed209a51d90210434528088ef0",
     "job": 148472758116,
     "platform": "windows",
-    "app": "TLA Admin"
+    "app": "TLA Admin",
+    "locale": "en-US"
   },
   "tla-guide-windows-chrome-confirm.webp": {
     "sha256": "736968b4914bd5c805234bff2e6827ecd860031fd4fed984cbf53fe0557447f6",
     "job": 148472758116,
     "platform": "windows",
-    "app": "TLA Admin"
+    "app": "TLA Admin",
+    "locale": "en-US"
   },
   "tla-guide-windows-edge-apps.webp": {
     "sha256": "ee7fa8026ec3202ea0662ac8efea87acd13f5e65ed947e6dae0cf9a20fa19f15",
@@ -145,37 +151,43 @@
     "sha256": "9c347692a57b92b3882bfc157398a0c77e5c027f96ea92cc2a0e0d7a546bcb69",
     "job": 148619893639,
     "platform": "windows",
-    "app": "TLA Events"
+    "app": "TLA Events",
+    "locale": "en-US"
   },
   "tla-guide-windows-events-chrome-open-tools.webp": {
     "sha256": "8d55997977cb5a45e1025acda5a399058f9cc087730b85e9f086cadb7440818c",
     "job": 148619893639,
     "platform": "windows",
-    "app": "TLA Events"
+    "app": "TLA Events",
+    "locale": "en-US"
   },
   "tla-guide-windows-events-chrome-install.webp": {
     "sha256": "899269a906838c6c5d5be3b129feb2d8316328fb77bb6525ac313044e3a7ca61",
     "job": 148619893639,
     "platform": "windows",
-    "app": "TLA Events"
+    "app": "TLA Events",
+    "locale": "en-US"
   },
   "tla-guide-windows-events-chrome-confirm.webp": {
     "sha256": "2599fd54700dc7cd1fbb9bb27cefc5fcdc765817574cdf026f0183aefc8ffc20",
     "job": 148619893639,
     "platform": "windows",
-    "app": "TLA Events"
+    "app": "TLA Events",
+    "locale": "en-US"
   },
   "tla-guide-windows-events-chrome-wizard.webp": {
     "sha256": "f0be88be300f2765b148cd4ec7e611a706139a6cc2a2087a38507b324be1acbb",
     "job": 148619893639,
     "platform": "windows",
-    "app": "TLA Events"
+    "app": "TLA Events",
+    "locale": "en-US"
   },
   "tla-guide-windows-events-chrome-apps.webp": {
     "sha256": "d88dea4d0d7b1efe278f5a9f7893d7302dee56757634371dc2aed621f511b408",
     "job": 148619893639,
     "platform": "windows",
-    "app": "TLA Events"
+    "app": "TLA Events",
+    "locale": "en-US"
   },
   "tla-guide-windows-events-edge-menu.webp": {
     "sha256": "b2ad4fa062bb0f96ef4052dcc319c8bea59f65e68a71b4ae032485559ab98097",
@@ -224,5 +236,29 @@
     "job": 148617615179,
     "platform": "android",
     "app": "TLA Events"
+  },
+  "tla-guide-iphone-events-more-pt-br.webp": {
+    "sha256": "37dacde5da2b4ad88bf2e760bc452393f52c5b0cf204a89e6d33db09ff4b93a2",
+    "app": "TLA Events",
+    "platform": "iphone",
+    "origin": "physical",
+    "device": "iPhone (modelo não fornecido; recorte enviado pelo utilizador, WebP 520 px)",
+    "reviewed": "2026-12-09",
+    "locale": "pt-BR"
+  },
+  "tla-guide-iphone-events-compact-menu.webp": {
+    "sha256": "f39d1662e02f4003ba5e19698b3864d23bf60095f7dd6ce7e5cb30070c8df380",
+    "app": "TLA Events",
+    "platform": "iphone",
+    "origin": "physical",
+    "device": "iPhone (modelo não fornecido; recorte enviado pelo utilizador, WebP 520 px)",
+    "reviewed": "2026-12-09",
+    "locale": "pt-BR"
+  },
+  "tla-guide-iphone-events-classic-share.webp": {
+    "sha256": "0968b817e2c0338a1a1d667ddf71e4ce9664b0956225ebcfe65c734ad65c0bce",
+    "app": "TLA Events",
+    "platform": "iphone",
+    "job": 148619892926
   }
 }
