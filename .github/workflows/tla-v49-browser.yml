@@ -57,6 +57,23 @@ jobs:
           git archive 8a2936cd186ce4f9aafc66969c2402bdebaa9bde events | tar -x -C "$RUNNER_TEMP/tla-admin-before"
           python3 -m http.server 8767 --bind 127.0.0.1 --directory "$RUNNER_TEMP/tla-admin-before/events" > /tmp/tla-admin-baseline-http.log 2>&1 &
           curl --retry 8 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8767/admin.html >/dev/null
+      - name: Responsive administrative header, keyboard and account drafts
+        env:
+          TLA_HEADER_BASELINE: http://127.0.0.1:8768
+        run: |
+          git fetch --no-tags --depth=1 origin 8aa83f04d8e248e379d5a26eb123ab9ed5cccf99
+          mkdir -p "$RUNNER_TEMP/tla-header-562"
+          git archive 8aa83f04d8e248e379d5a26eb123ab9ed5cccf99 events | tar -x -C "$RUNNER_TEMP/tla-header-562"
+          python3 -m http.server 8768 --bind 127.0.0.1 --directory "$RUNNER_TEMP/tla-header-562/events" > /tmp/tla-header-562-http.log 2>&1 &
+          curl --retry 8 --retry-connrefused --retry-delay 1 -fsS "$TLA_HEADER_BASELINE/admin.html" >/dev/null
+          node tests/admin-header-browser.cjs
+      - name: Preserve administrative header evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tla-admin-header-563
+          path: test-results/admin-header/
+          retention-days: 14
       - name: Event management order, keyboard, role visibility and comparative screenshots
         run: node tests/event-management-browser.cjs
       - name: Public portal, calendar, PWA, layouts and comparative timings
@@ -170,6 +187,8 @@ jobs:
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             foreach ($channel in @('chrome','msedge')) {
               $env:TLA_EVENT_CHANNEL = $channel
+              node tests/admin-header-browser.cjs
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
               node tests/event-management-browser.cjs
               if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             }
@@ -190,6 +209,7 @@ jobs:
         with:
           name: tla-public-windows
           path: |
+            test-results/admin-header/
             test-results/event-management/
             test-results/v51-*.png
             test-results/v54-*.png

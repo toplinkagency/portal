@@ -8,7 +8,7 @@ fs.mkdirSync(root,{recursive:true});
 const current="http://127.0.0.1:8765",baseline="http://127.0.0.1:8767";
 const widths=[320,360,375,390,412,430,768,1024,1280,1440,1920,2560];
 const names=["Gestão rápida de inscrições e vagas","Resumo de ocupação","Gerir participantes e grupos","Libertar vagas TLA/Sponsor para Público","Automatizações do evento","Banner do evento","Requisito mínimo para participar","Configuração de patrocinadores","Configuração · Auditoria avançada"];
-async function open(page,origin,superAdmin){
+async function open(page,origin,superAdmin,management=true){
  await page.addInitScript(superAdmin=>{
    const id="00000000-0000-4000-8000-000000000001";
    const event={event_id:id,event_name:"Chair Challenge · Edição especial com convidados internacionais",event_slug:"chair-qa",event_status:"open",event_date:"2026-12-09",archived:false,rounds_count:8,registrations_count:14};
@@ -21,7 +21,13 @@ async function open(page,origin,superAdmin){
      from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:null})})})}),functions:{invoke:async()=>({error:{message:"Indisponível"}})},
      rpc:async(name,args)=>{
        let data=[];
-       if(name==="tla_admin_login_state_v2")data=[{role:superAdmin?"super_admin":"organizer",is_active:true,account_status:"active",must_change_password:false}];
+       if(name==="tla_admin_login_state_v2")data=[{display_name:"Conta de demonstração",role:superAdmin?"super_admin":"organizer",is_active:true,account_status:"active",must_change_password:false}];
+       if(name==="tla_v5_dashboard"){
+         const sample={id,name:"Chair Challenge",day:event.event_date,first_time:"2026-12-09T22:00:00Z",capacity:32,confirmed:12,pending:2,waiting:0,archived:false,status:"open"};
+         data={as_of:"2026-12-09T12:00:00Z",from:event.event_date,to:"2026-12-16",totals:{events:1,capacity:32,confirmed:12,reserved:14,pending:2,waiting:0,tla:6,sponsor:2,public:4},events:[sample],operations:[{...sample,kind:"pending"}],agenda:[sample],trend:{current:12,previous:8}};
+       }
+       if(name==="tla_security_sessions")data={devices:[],history:[]};
+       if(name==="tla_v44_update_own_name")data={success:true,display_name:args.p_display_name};
        if(name==="tla_admin_list_events")data=[event];
        if(name==="tla_requirement_settings")data=window.qaRequirement;
        if(name==="tla_sponsor_config")data=window.qaSponsors;
@@ -45,6 +51,7 @@ async function open(page,origin,superAdmin){
    return route.abort();
  });
  await page.goto(origin+"/admin.html");
+ if(!management){await page.locator("#admin-profile-menu:not([hidden])").waitFor();return;}
  await page.locator('#v5-nav [data-view="management"]').click();
  const events=page.locator("#events-section");
  if(!await events.evaluate(n=>n.open))await events.locator(":scope > summary").click();
@@ -63,7 +70,8 @@ function geometry(card){return card.evaluate(c=>{
  });}
 const profiles=process.env.TLA_EVENT_CHANNEL?[[process.env.TLA_EVENT_CHANNEL,chromium,{},process.env.TLA_EVENT_CHANNEL]]:
  [["desktop",chromium,{}],["android-chrome",chromium,devices["Pixel 7"]],["ios-safari",webkit,devices["iPhone 13"]],["ios-chrome-webkit",webkit,{...devices["iPhone 13"],userAgent:devices["iPhone 13"].userAgent.replace("Version/","CriOS/")}],["firefox",firefox,{}],["desktop-webkit",webkit,{}]];
-(async()=>{
+module.exports={open};
+if(require.main===module)(async()=>{
  const results=[];
  for(const [profile,engine,device,channel] of profiles){
    const browser=await engine.launch(channel?{channel}:{});

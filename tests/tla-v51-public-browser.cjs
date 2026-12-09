@@ -269,7 +269,7 @@ async function desktopChrome(){
    const {sessionId}=await send("Target.attachToTarget",{targetId,flatten:true});
    const call=(method,params)=>send(method,params,sessionId);
    async function state(){
-     const v=await call("Runtime.evaluate",{expression:'JSON.stringify({url:location.href,standalone:matchMedia("(display-mode: standalone)").matches,build:window.TLA_APP_UPDATES?.currentBuild,cards:document.querySelectorAll(".catalog-card").length})',returnByValue:true});
+     const v=await call("Runtime.evaluate",{expression:'JSON.stringify({url:location.href,standalone:matchMedia("(display-mode: standalone)").matches,build:window.TLA_APP_UPDATES?.currentBuild,shortcutHidden:document.querySelector("#install-admin")?.hidden,cards:document.querySelectorAll(".catalog-card").length})',returnByValue:true});
      return JSON.parse(v.result.value);
    }
    async function waitFor(build,standalone){
@@ -379,7 +379,7 @@ async function installedApp(){
      const {targetInfos}=await browser.send("Target.getTargets",{filter:[{type:"page"}]});
      for(const target of targetInfos.filter(t=>t.url===adminUrl)){
        const state=await (await browser.page(target.targetId)).state();
-       if(state.standalone){adminWindow=true;break;}
+       if(state.standalone&&state.build&&state.shortcutHidden===true){adminWindow=true;break;}
      }
      if(!adminWindow)await new Promise(resolve=>setTimeout(resolve,150));
    }

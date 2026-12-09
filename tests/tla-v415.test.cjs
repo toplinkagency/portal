@@ -65,7 +65,8 @@ test("V4.15: a single accessible premium SVG system owns the administrative layo
  assert.ok(css.includes("@media(max-width:540px)"));
  assert.ok(css.includes("@media(prefers-reduced-motion:reduce)"));
  assert.ok(css.includes("focus-visible"));
- assert.ok(css.includes("tla-ds-mobile-tools"));
+ assert.match(admin,/id="admin-tools-popover"/);
+ assert.doesNotMatch(js,/tla-ds-mobile-tools/);
  assert.match(admin,/<details id="admin-profile-menu"/);
 });
 
@@ -77,7 +78,7 @@ test("V4.15: update watcher remains automatic but hides routine success",()=>{
  assert.ok(update.includes('manualFeedbackUntil=Date.now()+6000'));
  assert.ok(update.includes('const INTERVAL_MS=60000'));
  assert.ok(update.includes('void check(true)'));
- assert.match(admin,/TLA EVENTS · ADMIN/);
+ assert.match(admin,/TLA Events · Admin/i);
  assert.match(admin,/tla-update-header/);
  assert.match(admin,/admin-profile-menu/);
 });

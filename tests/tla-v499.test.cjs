@@ -32,7 +32,8 @@ test("V4.9.9: version control sits outside the account dropdown",()=>{
  const profile=html.indexOf('id="admin-profile-menu"');
  const tools=html.indexOf('id="v47-account-tools"');
  assert.ok(start>0&&start<profile&&profile<tools);
- assert.ok(html.includes('$("tla-update-header").hidden = true;'));
+ assert.ok(html.includes('id="admin-tools-popover"'));
+ assert.equal((html.match(/id="tla-update-check"/g)||[]).length,1);
  assert.ok(html.includes('$("tla-update-header").hidden = false;'));
  const update=read("events/tla-v494-update.js");
  assert.doesNotThrow(()=>new vm.Script(update));

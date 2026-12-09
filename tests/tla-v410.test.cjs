@@ -52,8 +52,8 @@ test("V4.21.0: mobile admin repair does not replace existing management RPC logi
  assert.ok(css.includes('grid-template-columns:none!important'));
  assert.ok(css.includes("grid-template-columns:minmax(0,1fr)"));
  assert.ok(css.includes("word-break:normal!important"));
- assert.ok(css.includes("v410-profile-x"));
- assert.ok(code.includes("positionProfile()"));
+ assert.ok(read("events/tla-admin-header.css").includes("overscroll-behavior:contain"));
+ assert.ok(read("events/tla-admin-header.js").includes("function position(menu)"));
  assert.ok(code.includes('v410-filter-picker'));
  assert.ok(code.includes('role","menuitemradio'));
  assert.ok(code.includes('select.dispatchEvent(new Event("change"'));

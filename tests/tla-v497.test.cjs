@@ -23,7 +23,8 @@ test("V4.9.7: app update checks deployment proof, supports unknown old build, av
  assert.match(js,/const INTERVAL_MS=60000/);
  assert.match(js,/window\.addEventListener\("online"/);
  assert.match(js,/visibilitychange/);
- assert.match(js,/Verificar atualizações/);
+ assert.match(read("events/admin.html"),/id="tla-update-check"[^>]*>Verificar atualizações</);
+ assert.match(js,/getElementById\("tla-update-check"\)/);
 });
 test("V4.9.7: public catalog silently refreshes and live availability respects unsaved edits",()=>{
  const html=read("events/index.html");

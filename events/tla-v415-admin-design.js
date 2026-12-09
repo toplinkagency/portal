@@ -7,6 +7,10 @@
 const $=id=>document.getElementById(id);
 const NS="http://www.w3.org/2000/svg";
 const I={
+ "portal-menu":[["path",{d:"M4 6h16M4 12h16M4 18h16"}]],
+ "account-edit":[["path",{d:"M13 20H3v-2a5 5 0 0 1 5-5h3m5 7 5-5-3-3-5 5-1 4z"}],["circle",{cx:9,cy:7,r:4}]],
+ "app-add":[["rect",{x:3,y:3,width:18,height:18,rx:3}],["path",{d:"M12 8v8m-4-4h8"}]],
+ "log-out":[["path",{d:"M10 3H4v18h6m-2-9h13m-5-5 5 5-5 5"}]],
  "sliders":[["path",{d:"M3 6h18M3 18h18M8 3v6m8 6v6"}]],
  "chart":[["path",{d:"M3 21h18M6 17v-6m6 6V3m6 14V8"}]],
  "exchange":[["path",{d:"M3 7h17m-4-4 4 4-4 4M21 17H4m4-4-4 4 4 4"}]],
@@ -163,46 +167,9 @@ function decorate(entry,node){
    sum.setAttribute("aria-expanded",String(node.open));
  });
 }
-function updateHeadIcons(){
- const trigger=$("admin-profile-trigger");
- if(trigger && !trigger.querySelector(".tla-ds-icon")){
-   trigger.replaceChildren(icon("circle-user-round"),
-     document.createTextNode("Definições de conta"));
- }
- const updates=$("tla-update-check");
- if(updates && !updates.querySelector(".tla-ds-icon")){
-   updates.replaceChildren(icon("refresh-cw"),document.createTextNode("Atualizações"));
- }
- const publicLink=document.querySelector("body.admin-page>header .v47-topnav>a[href='./']");
- if(publicLink&&!publicLink.querySelector(".tla-ds-icon")){
-   publicLink.prepend(icon("external-link"));
- }
- const menu=$("admin-profile-menu");
- const box=menu?.querySelector(".v47-profile-dropdown");
- if(box&&!box.querySelector("#tla-ds-mobile-tools")){
-   const mobile=document.createElement("div");
-   mobile.id="tla-ds-mobile-tools";
-   const check=document.createElement("button");
-   check.type="button";
-   check.className="secondary";
-   check.append(icon("refresh-cw"),document.createTextNode("Verificar atualizações"));
-   check.addEventListener("click",()=>{
-     menu.open=false;
-     $("tla-update-check")?.click();
-   });
-   const link=document.createElement("a");
-   link.href="./";
-   link.append(icon("external-link"),document.createTextNode("Portal público"));
-   mobile.append(check,link);
-   const logout=$("logout-button");
-   box.insertBefore(mobile,logout);
- }
- const brand=document.querySelector("body.admin-page>header .tla-wordmark");
- if(brand)brand.textContent="TLA EVENTS · ADMIN";
-}
 function decorateSecondary(){
  for(const selector of [
-   "#create-admin-details","#own-account-details",
+   "#create-admin-details",
    "#v411-recovery-panel .v411-restore",
    "#v411-recovery-panel .v415-backup-help"
  ]){
@@ -260,7 +227,7 @@ function syncAreas(){
    if(counter?.textContent!=="("+loadedCount+")")adminCount(loadedCount);
  }
  decorateSecondary();
- updateHeadIcons();
+
 }
 function schedule(){
  if(pending)return;
@@ -281,10 +248,6 @@ function init(){
    if(records.some(r=>r.type==="childList"||r.attributeName==="hidden"))schedule();
  });
  rootObserver.observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:["hidden"]});
- const trigger=$("admin-profile-trigger");
- if(trigger)new MutationObserver(()=>{
-   if(!trigger.querySelector(".tla-ds-icon"))schedule();
- }).observe(trigger,{childList:true});
  window.TLA_V415_ADMIN_DESIGN=Object.freeze({
    counts:Object.freeze({accounts:adminCount}),
    icon,
