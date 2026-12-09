@@ -51,6 +51,11 @@
           "type": "string",
           "minLength": 1
         },
+        "organizerSummary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
         "note": {
           "type": "string"
         },

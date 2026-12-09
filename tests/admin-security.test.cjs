@@ -8,6 +8,16 @@ const root=path.join(__dirname,"..");
 const read=name=>fs.readFileSync(path.join(root,name),"utf8");
 const {validate}=require("../tools/validate-changelog.cjs");
 const history=JSON.parse(read("docs/changelog.json"));
+test("Organizer release notes expose only reviewed copy, version and publication date",async()=>{
+ const {organizerHistory}=await import("../supabase/functions/tla-security/organizer-history.mjs");
+ const current=history.releases[0].version;
+ const {releases}=organizerHistory({version:current,date:"2026-12-09",history});
+ assert.equal(releases.length,history.releases.filter(entry=>entry.organizerSummary).length);
+ assert.ok(releases.length>5);
+ for(const entry of releases)assert.deepEqual(Object.keys(entry).sort(),["date","summary","version"]);
+ assert.equal(releases[0].date,"2026-12-09");
+ assert.deepEqual(organizerHistory({version:current,date:null,history:{releases:[{version:current,title:"interno",changes:[],prs:[58]}]}}),{releases:[]});
+});
 test("Release completeness, categories, links and semantic ordering",()=>{
  const current=JSON.parse(read("events/app-version.json")).appVersion;
  assert.equal(validate(history,current),history.releases.length);

@@ -19,6 +19,10 @@ function validate(doc,current){
     previous=v;versions.add(r.version);assert.ok(r.title.trim()&&r.changes.length);
     assert.equal(new Set(r.changes.map(c=>c.text.trim())).size,r.changes.length);
     for(const c of r.changes)assert.ok(types.has(c.type)&&c.text.trim()&&!/[<>]/.test(c.text));
+    if(r.organizerSummary!==undefined){
+      const s=r.organizerSummary;
+      assert.ok(typeof s==="string" && s.trim() && s.length<=240 && !/(?:https?:|www\.|[<>]|\b(?:github|supabase|jwt|rpc)\b|\b[a-f\d]{40}\b)/i.test(s),"Resumo para organizadores inválido em "+r.version);
+    }
     assert.ok(r.prs.length+r.commits.length);assert.ok(r.prs.every(n=>Number.isSafeInteger(n)&&n>0));
     assert.ok(r.commits.every(id=>/^[a-f0-9]{40}$/.test(id)));
     for(const dt of [r.integrated,r.publication?.date])if(dt)assert.ok(/^\d{4}-\d{2}-\d{2}T/.test(dt)&&Number.isFinite(Date.parse(dt)));

@@ -1,5 +1,6 @@
 import {createClient} from "npm:@supabase/supabase-js@2.95.0";
 import {caller} from "../_shared/admin-session.ts";
+import {organizerHistory} from "./organizer-history.mjs";
 
 const site = "https://toplinkagency.github.io";
 const headers = {"Access-Control-Allow-Origin":site,"Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info",
@@ -7,7 +8,8 @@ const headers = {"Access-Control-Allow-Origin":site,"Access-Control-Allow-Header
 const reply = (value:unknown,status=200) => new Response(JSON.stringify(value),{status,headers});
 const options={auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}};
 const repo="toplinkagency/portal";
-type Publication={version:string,sha:string,date:string|null,history:unknown};
+type Release={version:string,organizerSummary?:string,publication?:{date:string}|null};
+type Publication={version:string,sha:string,date:string|null,history:{format:number,releases:Release[]}};
 let cached:{until:number,value:Publication}|undefined;
 
 async function json(url:string) {
@@ -43,10 +45,16 @@ Deno.serve(async(request:Request)=>{
     const db=caller(authorization);
     const raw=await request.text();if(raw.length>2048)return reply({error:"Pedido demasiado grande."},413);
     const body=JSON.parse(raw);
-    if(body.action==="history"){
+    if(body.action==="history" || body.action==="organizer-history"){
       const {data,error}=await db.rpc("tla_admin_login_state_v2");
-      if(error||data?.length!==1||data[0].role!=="super_admin"||!data[0].is_active||data[0].account_status!=="active"||data[0].must_change_password)return reply({error:"Acesso reservado ao Super Admin."},403);
-      return reply(await published());
+      const profile=data?.length===1?data[0]:null;
+      if(error||!profile?.is_active||profile.account_status!=="active"||profile.must_change_password)return reply({error:"Acesso indisponível."},403);
+      if(body.action==="history"){
+        if(profile.role!=="super_admin")return reply({error:"Acesso reservado ao Super Admin."},403);
+        return reply(await published());
+      }
+      if(!["organizer","super_admin"].includes(profile.role))return reply({error:"Acesso indisponível."},403);
+      return reply(organizerHistory(await published()));
     }
     if(body.action!=="verify" || typeof body.password!=="string" || !body.password.length || body.password.length>256)return reply({error:"Pedido inválido."},400);
     const {data:attempt,error}=await db.rpc("tla_security_begin",{p_operation:body.operation,p_target:body.target});

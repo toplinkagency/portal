@@ -24,6 +24,16 @@ async function verify(){
   assert.equal(manifest.id,"/portal/events/");
   for(const field of ["start_url","scope"])assert.equal(manifest[field],"./");
   assert.equal(manifest.display,"standalone");
+  if(base){
+    const endpoint=html.match(/const CATALOG_API_URL\s*=\s*"(https:\/\/[^"]+)"/);
+    assert.ok(endpoint,"Missing public catalog endpoint");
+    const response=await fetch(endpoint[1],{headers:{Origin:base.origin},signal:AbortSignal.timeout(10000),cache:"no-store"});
+    assert.equal(response.status,200,"Public catalog must load without authentication");
+    assert.equal(response.headers.get("access-control-allow-origin"),base.origin);
+    const {events}=await response.json();
+    assert.ok(Array.isArray(events) && events.every(e=>typeof e.slug==="string" && typeof e.name==="string"));
+    console.log("Public catalog verified:",events.length,"events");
+  }
   const refs=manifest.icons.map(icon=>icon.src.replace(/^\.\//,""));
   for(const pattern of ["tla-public-actions","tla-public-catalog","tla-public","tla-calendar"]){
     const hit=html.match(new RegExp("\\./("+pattern+"\\.[0-9a-f]{14}\\.(?:js|css|svg))"));assert.ok(hit,pattern);refs.push(hit[1]);
