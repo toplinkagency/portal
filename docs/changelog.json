@@ -21,7 +21,7 @@
           "text": "O pedido nativo mantém prioridade. A ajuda distingue instalação, atalhos e favoritos e permite escolher outro browser quando necessário."
         }
       ],
-      "prs": [],
+      "prs": [62],
       "commits": [
         "ee38311a015d109bc4de5a9b1f033b2c86e71443"
       ],

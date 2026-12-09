@@ -31,7 +31,8 @@ dialog.install-assistant .install-next{background:#f5d378;color:#201725;border-c
 .install-assistant .install-visual>svg{width:44px;height:44px;color:#f5d378}
 .install-assistant img{display:block;width:100%;height:auto;max-height:360px;object-fit:contain}
 .install-assistant .install-grid:has(.install-large){grid-template-columns:1fr}
-.install-assistant .install-large img{max-height:none}.install-assistant .install-large .install-visual{min-height:190px}
+.install-assistant .install-large .install-visual:has(img){display:block;max-height:65dvh;overflow:auto;overscroll-behavior:contain}
+.install-assistant .install-large img{max-height:none;max-width:none;width:max(100%,min(1000px,170vw))}.install-assistant .install-large .install-visual{min-height:190px}
 .install-assistant footer{justify-content:space-between;border-top:1px solid #51445d;padding-top:12px}
 .install-assistant a{color:#f5d378;overflow-wrap:anywhere}.install-assistant section small{display:block;margin-top:8px}
 @media(max-width:600px){.install-assistant .install-grid{grid-template-columns:1fr;gap:8px} .install-assistant img{max-height:48dvh}

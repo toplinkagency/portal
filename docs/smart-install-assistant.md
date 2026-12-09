@@ -39,9 +39,11 @@ As demonstrações do componente são guardadas no artefacto **smart-install-dem
 
 O workflow separado **TLA native installation evidence** tenta fotografar apenas os controlos reais encontrados em Windows, no emulador Android e no simulador iOS. O perfil é limpo e a página de referência é a autenticação local do Admin. Um registo incompleto indica onde o percurso parou. As imagens dos menus nativos exigem inspeção visual antes de entrarem no guia. O ficheiro de cada artefacto inclui a plataforma efetivamente utilizada. As capturas do componente e os pictogramas nunca são classificados como fotografias do sistema.
 
+Três capturas reais do Edge em Windows estão integradas no guia: o botão do menu, Mais ferramentas e a ação de instalação. Foram obtidas num perfil de testes do Admin, com os controlos em inglês, e inspecionadas visualmente. Uma primeira imagem da confirmação foi excluída porque uma janela de tradução tapava o nome da aplicação. Os restantes passos conservam as instruções e as ilustrações identificadas. A publicação requer as sequências completas dos quatro percursos prioritários.
+
 ## Desempenho e manutenção
 
-Na primeira versão em revisão, o controlador ocupa 9 783 bytes e o CSS 5 025 bytes. Os textos dos guias ocupam 15 128 bytes e são carregados apenas ao abrir a ajuda. As medidas gzip locais são, respetivamente, 3 843, 1 616 e 4 202 bytes. Uma imagem só é pedida ao abrir o passo a que pertence. A compilação calcula hashes a partir dos conteúdos. Não há precache global nem utilização de Supabase Storage.
+Nesta revisão, o controlador ocupa 9 783 bytes e o CSS 5 207 bytes. Os textos dos guias ocupam 16 076 bytes e são carregados apenas ao abrir a ajuda. As medidas gzip locais são, respetivamente, 3 843, 1 664 e 4 444 bytes. Uma imagem só é pedida ao abrir o passo a que pertence. A compilação calcula hashes a partir dos conteúdos. Não há precache global nem utilização de Supabase Storage.
 
 Para adicionar uma combinação, registe-a em `variants` com um percurso compatível. Defina os passos, a variante linguística, as indicações dos controlos, as fontes oficiais e a data de revisão. Para incluir uma captura, adicione o WebP ao diretório de recursos estáticos do portal e a referência literal em `photos` para o sistema, browser e passo exatos. Registe idioma da captura, versão, proveniência e texto alternativo em ambas as línguas. A compilação substitui o endereço pelo nome com hash. Os controlos podem ser destacados a dourado preservando o texto real. Se a imagem falhar, as instruções e o esquema mantêm-se disponíveis.
 

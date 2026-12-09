@@ -4,6 +4,25 @@ const {chromium,webkit,devices}=require("playwright");
 const root=path.resolve(__dirname,"../events"),out=path.resolve(__dirname,"../test-results/smart-install");fs.mkdirSync(out,{recursive:true});
 const widths=[320,360,375,390,412,430,768,1024,1280,1440,1920,2560],origin="http://127.0.0.1:8765";
 const profiles=process.env.TLA_EVENT_CHANNEL?[["windows",chromium,{},process.env.TLA_EVENT_CHANNEL],["android",chromium,devices["Pixel 7"],process.env.TLA_EVENT_CHANNEL]]:[["desktop",chromium,{}],["android",chromium,devices["Pixel 7"]],["ios",webkit,devices["iPhone 13"]],["mac",webkit,devices["Desktop Safari"]]];
+async function integrated(browser,device,label,admin){
+ const ctx=await browser.newContext({...device,viewport:{width:device.isMobile?390:1440,height:device.isMobile?844:920},reducedMotion:"reduce"});
+ try{
+  const page=await ctx.newPage();
+  await page.route("**/*",route=>{
+    const u=new URL(route.request().url()),p=u.pathname.slice(1)||"index.html";
+    if(u.origin===origin&&/^[a-zA-Z0-9._-]+$/.test(p)&&fs.existsSync(path.join(root,p))){
+      return route.fulfill({path:path.join(root,p),contentType:({".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".svg":"image/svg+xml",".json":"application/json"})[path.extname(p)]});
+    }
+    if(u.pathname.endsWith("/t-la-public-catalog"))return route.fulfill({json:{events:[]}});
+    return route.abort();
+  });
+  await page.goto(origin+(admin?"/admin.html":"/index.html"));if(admin)await page.locator("#admin-portal-menu>summary").click();
+  await page.locator("#install-guide-help").click();const dialog=page.locator("#smart-install[open]");await dialog.locator(".install-counter").waitFor();
+  assert.ok(await dialog.evaluate(e=>e.scrollWidth<=e.clientWidth+1&&e.getBoundingClientRect().right<=innerWidth+1));
+  assert.ok(await dialog.locator("footer button").first().evaluate(e=>getComputedStyle(e).backgroundImage==="none"),"secondary navigation picked up a primary gradient");
+  await page.screenshot({path:path.join(out,label+"-"+(admin?"admin":"events")+".png")});
+ }finally{await ctx.close();}
+}
 async function before(browser,device,label){
  const url=process.env.TLA_SMART_INSTALL_BEFORE;if(!url)return;
  const page=await browser.newPage({...device,viewport:{width:device.isMobile?390:1440,height:device.isMobile?844:920}});
@@ -49,9 +68,14 @@ async function run(browser,device,label,admin){
    await guide.getByRole("button",{name:admin?"Copiar ligação":"Copiar link"}).waitFor();
    await guide.locator(".install-dots button").last().click();await guide.getByRole("button",{name:"Rever instruções"}).click();assert.match(await guide.locator(".install-counter").innerText(),/1 de 3/);
    await guide.locator(".install-dots button").last().click();await guide.getByRole("button",{name:"Entendi"}).click();
+   if(label==="windows"||label==="desktop"){
+     await page.evaluate(()=>{const original=window.TLAInstallGuides;window.TLAInstallGuides={...original,guide(...args){const result=original.guide(...args);result.steps[0].photo={src:"./fixture-only-missing.webp",label:"QA",alt:{"pt-BR":"Imagem de teste","pt-PT":"Imagem de teste"}};return result;}};});
+     await help.click();await guide.getByText(/^Imagem indisponível/).waitFor();assert.equal(await guide.locator("img").count(),0);
+     await guide.locator(".install-next").click();assert.match(await guide.locator(".install-counter").innerText(),/2 de/);await page.keyboard.press("Escape");
+   }
    for(const outcome of ["accepted","dismissed"]){await page.evaluate(outcome=>{const e=new Event("beforeinstallprompt",{cancelable:true});e.prompt=async()=>{window.used=(window.used||0)+1;};e.userChoice=Promise.resolve({outcome});dispatchEvent(e);},outcome);await primary.click();assert.equal(await guide.isVisible(),outcome==="dismissed");if(outcome==="dismissed")await page.keyboard.press("Escape");}
    assert.equal(await page.evaluate(()=>window.used),2);assert.ok(await primary.isVisible());
    await page.evaluate(()=>dispatchEvent(new Event("appinstalled")));assert.ok(await primary.isHidden()&&await help.isHidden());assert.deepEqual(errors,[]);
  }catch(e){console.error(label,admin,errors,await page.locator('#install-body').innerText().catch(()=>''));throw e;}finally{await context.close();}
 }
-(async()=>{for(const [label,engine,device,channel] of profiles){const browser=await engine.launch(channel?{channel}:{});try{await before(browser,device,label);for(const admin of [false,true])await run(browser,device,label,admin);}finally{await browser.close();}console.log(label+": 2 locales, 12 widths, manual choice, progress, zoom, focus, recovery and install states passed.");}})().catch(e=>{console.error(e);process.exitCode=1;});
+(async()=>{for(const [label,engine,device,channel] of profiles){const browser=await engine.launch(channel?{channel}:{});try{await before(browser,device,label);for(const admin of [false,true]){await run(browser,device,label,admin);await integrated(browser,device,label,admin);}}finally{await browser.close();}console.log(label+": 2 locales, 12 widths, manual choice, progress, zoom, focus, recovery and install states passed.");}})().catch(e=>{console.error(e);process.exitCode=1;});

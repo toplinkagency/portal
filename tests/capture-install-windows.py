@@ -1,5 +1,5 @@
 """Capture actual browser menus on an isolated Windows runner. Never capture the desktop or a personal profile."""
-import json, os, re, subprocess, sys, tempfile, time
+import json, os, platform, re, subprocess, sys, tempfile, time
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageGrab, ImageStat
 from pywinauto import Desktop
@@ -20,10 +20,16 @@ def find(items,pattern,kinds=("MenuItem","Button","Text")):
 def capture(name,exe):
     desktop=Desktop(backend="uia")
     profile=tempfile.mkdtemp(prefix="tla-guide-")
+    pref=Path(profile)/"Default"
+    pref.mkdir()
+    (pref/"Preferences").write_text(json.dumps({"translate":{"enabled":False},"translate_enabled":False,"intl":{"accept_languages":"pt-PT,pt-BR,en-US"}}),encoding="utf-8")
     process=subprocess.Popen([str(exe),"--user-data-dir="+profile,"--no-first-run","--no-default-browser-check",
-        "--disable-sync","--disable-default-apps","--force-renderer-accessibility","--lang=en-US",
+        "--disable-sync","--disable-features=Translate,TranslateUI","--disable-translate","--disable-default-apps","--force-renderer-accessibility","--lang=en-US",
         "--window-size=1040,740","--window-position=0,0","--new-window",URL])
     report={"browser":name,"os":"Windows runner","locale":"en-US","captured":[],"stopped":None}
+    report["osVersion"]=platform.version()
+    report["browserVersion"]=subprocess.run(["powershell","-NoProfile","-Command","(Get-Item -LiteralPath '"+str(exe).replace("'","''")+"').VersionInfo.ProductVersion"],capture_output=True,text=True).stdout.strip()
+    print(name,report["browserVersion"],report["osVersion"])
     try:
         # Restrict the frame and every UIA lookup to the new browser process.
         def windows():
@@ -54,8 +60,12 @@ def capture(name,exe):
             file=name+"-"+step+".webp";image.save(OUT/file,"WEBP",quality=86,method=6)
             report["captured"].append({"step":step,"file":file,"control":target.window_text(),"bytes":(OUT/file).stat().st_size})
         menu=locate(r"customi[sz]e and control|settings and more",("Button",))
-        if not menu:raise RuntimeError("Browser menu was not found")
-        snap("menu",menu);menu.click_input()
+        if menu:
+            snap("menu",menu);menu.click_input()
+        else:
+            # The menu shortcut is localized by the browser and works without a toolbar label.
+            send_keys("%f")
+            if not locate(r"new (tab|window)",("MenuItem",)):raise RuntimeError("No accessible main menu after Alt+F")
         if name=="chrome":
             branch=locate(r"cast,? save(,| and)|save and share",("MenuItem",))
             if not branch:raise RuntimeError("Chrome sharing submenu was not found")
@@ -72,8 +82,15 @@ def capture(name,exe):
         confirm=locate(r"^Install$",("Button",))
         if not confirm:raise RuntimeError("Native confirmation was not exposed")
         snap("confirm",confirm)
-        # No OS install is needed to photograph confirmation. Independent PWA tests install both manifests.
-        send_keys("{ESC}")
+        confirm.click_input()
+        time.sleep(3)
+        win.set_focus()
+        send_keys("^l")
+        send_keys(("edge" if name=="edge" else "chrome")+"://apps",with_spaces=True)
+        send_keys("{ENTER}")
+        time.sleep(1)
+        app=locate(r"^TLA (Admin|Events.*Administra)",("Button","Hyperlink","ListItem","Text"))
+        if app:snap("apps",app)
     except Exception as error:
         report["stopped"]=type(error).__name__+": "+str(error).splitlines()[0][:130]
     finally:
