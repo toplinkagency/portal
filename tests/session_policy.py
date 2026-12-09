@@ -14,7 +14,7 @@ class SessionPolicy(unittest.TestCase):
             db.execute("""
                 CREATE ROLE authenticator;
                 CREATE TABLE auth.sessions(id uuid primary key,user_id uuid,created_at timestamptz,not_after timestamptz);
-                CREATE TABLE auth.users(id uuid primary key,encrypted_password text);
+                CREATE TABLE auth.users(id uuid primary key,encrypted_password text,last_sign_in_at timestamptz);
                 CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $$
                   SELECT coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb $$;
                 CREATE SCHEMA IF NOT EXISTS storage;
@@ -37,6 +37,7 @@ class SessionPolicy(unittest.TestCase):
             db.execute("INSERT INTO admin_users VALUES(%s,'organizer',true,'active',false)",(cls.legacy_owner,))
             db.execute("INSERT INTO auth.sessions VALUES(%s,%s,now()-interval '6 days',NULL)",(cls.legacy_session,cls.legacy_owner))
             db.execute((ROOT/"supabase/migrations/20261208235229_admin_session_policy.sql").read_text(encoding="utf-8"))
+            db.execute((ROOT/"supabase/migrations/20261209154500_admin_account_last_access.sql").read_text(encoding="utf-8"))
 
     def setUp(self):
         self.db=connect()
@@ -63,6 +64,28 @@ class SessionPolicy(unittest.TestCase):
         self.assertTrue(self.rpc("tla_session_allowed"))
         row=self.rpc("tla_security_sessions")["devices"][0]
         self.assertEqual(row["started"],row["activity"])
+
+    def test_account_last_access(self):
+        with self.assertRaises(psycopg.errors.InsufficientPrivilege):
+            self.rpc("tla_admin_account_last_access")
+        self.db.execute("UPDATE admin_users SET role='super_admin' WHERE user_id=%s",(self.actor,))
+        def current():
+            return self.db.execute("SELECT accessed_at,access_source FROM public.tla_admin_account_last_access() WHERE account_id=%s",(self.actor,)).fetchone()
+        self.assertEqual(current(),(None,"none"))
+        login=clock(self.db)-timedelta(days=2)
+        self.db.execute("UPDATE auth.users SET last_sign_in_at=%s WHERE id=%s",(login,self.actor))
+        self.assertEqual(current(),(login,"login"))
+        self.rpc("tla_session_touch",False)
+        self.assertEqual(current(),(login,"login"))
+        self.db.execute("UPDATE tla_security.devices SET started_at=%s,active_at=%s WHERE id=%s",(login,login+timedelta(hours=2),self.sid))
+        self.assertEqual(current(),(login+timedelta(hours=2),"activity"))
+        self.assertFalse(self.db.execute("SELECT has_function_privilege('anon','public.tla_admin_account_last_access()','execute')").fetchone()[0])
+        hidden=uuid4()
+        self.db.execute("INSERT INTO admin_users VALUES(%s,'organizer',false,'blocked',false)",(hidden,))
+        self.assertIsNone(self.db.execute("SELECT 1 FROM public.tla_admin_account_last_access() WHERE account_id=%s",(hidden,)).fetchone())
+        self.db.execute("UPDATE tla_security.devices SET revoked_at=now() WHERE id=%s",(self.sid,))
+        with self.assertRaises(psycopg.errors.InsufficientPrivilege):
+            self.rpc("tla_admin_account_last_access")
 
     def test_expiry_boundaries_and_hit_throttling(self):
         self.assertTrue(self.rpc("tla_session_touch",False,"Chrome","Windows"))
