@@ -63,7 +63,9 @@ async function exercise(browser,engine,width){
     assert.equal(await panel.isVisible(),true);
     assert.equal(await panel.locator(".history-content").innerText(),"");
     await panel.locator("summary").first().click();
-    await panel.getByText(history.releases[0].organizerSummary,{exact:true}).waitFor();
+    const publicRelease=history.releases.find(r=>r.organizerSummary);
+    await panel.getByText(publicRelease.organizerSummary,{exact:true}).waitFor();
+    if(!history.releases[0].organizerSummary)assert.equal(await panel.getByText(history.releases[0].title,{exact:true}).count(),0);
     assert.equal(await panel.locator("a").count(),0);
     assert.equal(await panel.locator("li").count(),5);
     await panel.getByRole("button",{name:"Ver versões anteriores"}).click();
