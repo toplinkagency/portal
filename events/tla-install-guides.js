@@ -70,6 +70,9 @@ const edgePhoto=(...args)=>nativePhoto("Windows · Edge · TLA Admin · EN-US",.
 const chromePhoto=(...args)=>nativePhoto("Windows · Chrome · TLA Admin · EN-US",...args);
 const androidPhoto=(...args)=>nativePhoto("Android 15 · Chrome 124 · TLA Admin · EN-US",...args);
 const photos=Object.freeze({
+ "windows-chrome-confirm":chromePhoto("./tla-guide-windows-chrome-confirm.webp","Confirmação do Chrome com Instalar destacado.","Confirmação do Chrome com Instalar destacado."),
+ "windows-chrome-wizard":chromePhoto("./tla-guide-windows-chrome-wizard.webp","Primeira janela do Chrome com Avançar destacado e o nome do portal.","Primeira janela do Chrome com Seguinte destacado e o nome do portal."),
+ "windows-chrome-desk":chromePhoto("./tla-guide-windows-chrome-apps.webp","Ícone do portal mostrado na página de aplicativos instalados do Chrome.","Ícone do portal apresentado na página das aplicações instaladas do Chrome."),
  "android-chrome-menu":androidPhoto("./tla-guide-android-chrome-menu.webp","Menu de três pontos no canto superior direito do Chrome para Android.","Menu de três pontos no canto superior direito do Chrome para Android."),
  "android-chrome-chromeAndroid":androidPhoto("./tla-guide-android-chrome-install.webp","Menu com a opção Instalar app destacada.","Menu com a opção Instalar aplicação destacada."),
  "windows-edge-edgeApps":edgePhoto("./tla-guide-windows-edge-apps.webp","TLA Events · Administração aparece na lista de aplicativos instalados com a ação Abrir.","TLA Events · Administração aparece na lista de aplicações instaladas com a ação Abrir."),
@@ -84,7 +87,7 @@ const photos=Object.freeze({
 function guide(os,browser,locale,app){
   const key=variants[os]?.[browser]||"unknown",[type,ref,sequence]=guides[key],pt=locale==="pt-PT";
   return {id:os+"-"+browser,kind:type,source:documentation[ref],reviewed:"2026-12-09",testedBrowser:os==="android"&&browser==="chrome"?"124.0.6367.219":os==="windows"?({chrome:"158.0.8127.89",edge:"158.0.4370.45"}[browser]||null):null,steps:sequence.split(" ").map(id=>{
-    const v=steps[id];return {id,glyph:v[0],cue:cues[id][pt?1:0].replaceAll('{app}',app),title:v[pt?2:1],description:v[pt?4:3].replaceAll("{app}",app==="TLA Admin"&&["confirm","iosConfirm","edgeApps","home","desk","dock"].includes(id)?"TLA Events · Administração (TLA Admin)":app),photo:photos[os+"-"+browser+"-"+id]||null};
+    const v=steps[id];return {id,glyph:v[0],cue:cues[id][pt?1:0].replaceAll('{app}',app),title:v[pt?2:1],description:v[pt?4:3].replaceAll("{app}",app==="TLA Admin"&&["confirm","iosConfirm","edgeApps","home","desk","dock"].includes(id)?"TLA Events · Administração (TLA Admin)":app),extraPhoto:os==="windows"&&browser==="chrome"&&id==="confirm"?photos["windows-chrome-wizard"]:null,photo:photos[os+"-"+browser+"-"+id]||null};
   })};
 }
 window.TLAInstallGuides=Object.freeze({osNames,browserNames,variants,guide});

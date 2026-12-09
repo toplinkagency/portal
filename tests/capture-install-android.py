@@ -39,11 +39,18 @@ try:
         else:time.sleep(1)
     menu=match(r"More options|Customize and control")
     if not menu:raise RuntimeError("Native Chrome menu unavailable")
+    time.sleep(5)
     snap("menu",menu);tap(menu)
     choice=match(r"install app|install and create shortcut|add to home screen|install page")
+    for _ in range(3):
+        if choice and re.search("install",choice[0],re.I):break
+        adb("shell","input","keyevent","KEYCODE_BACK");time.sleep(3)
+        menu=match(r"More options|Customize and control")
+        if not menu:break
+        tap(menu);choice=match(r"install app|install and create shortcut|add to home screen|install page")
     if not choice:raise RuntimeError("No install action exposed in this Chrome build")
     snap("install-option",choice);tap(choice)
-    confirm=match(r"^Install$",None,True) or match(r"^Install app$",None,True)
+    confirm=match(r"^Install$",None) or match(r"^Install app$",None,True)
     if not confirm:raise RuntimeError("No native installation confirmation")
     snap("confirm",confirm);tap(confirm)
     # The highlighted confirmation must be a tappable control. Wait for the launcher, including the second home page.

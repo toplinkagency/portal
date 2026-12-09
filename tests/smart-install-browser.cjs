@@ -57,6 +57,11 @@ async function run(browser,device,label,admin){
      const photo=guide.locator("figure img");await photo.evaluate(img=>img.decode());assert.ok(await photo.evaluate(img=>img.naturalWidth>600&&img.alt.length>12));assert.match(await guide.locator("figcaption").innerText(),/Windows.*Edge/);
      await guide.locator("#install-zoom").click();await guide.locator("figure img").evaluate(img=>img.decode());await page.keyboard.press("Escape");
    }
+   if(label==="windows"||label==="desktop"){
+     await guide.locator(".install-env summary").click();await guide.locator("#install-browser").selectOption("chrome");await guide.locator(".install-env summary").click();
+     await guide.locator(".install-dots button").nth(3).click();const extra=guide.locator("figure details");
+     assert.equal(await extra.locator("img").count(),0);await extra.locator("summary").click();await extra.locator("img").evaluate(img=>img.decode());assert.ok(await extra.locator("img").evaluate(img=>img.naturalWidth>600));
+   }
    await guide.locator(".install-env summary").click();await guide.locator("#install-os").selectOption("iphone");
    await guide.locator("#install-browser").selectOption("safari");await guide.locator(".install-env summary").click();
    assert.match(await guide.locator("h3").innerText(),admin?/Partilhar/:/Compartilhar/);assert.ok(await guide.locator("footer button").first().isDisabled());
