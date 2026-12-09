@@ -25,7 +25,9 @@
           "text": "O ambiente isolado de testes distingue falhas de configuração e de arranque, com recuperação limitada a falhas transitórias."
         }
       ],
-      "prs": [],
+      "prs": [
+        59
+      ],
       "commits": [
         "37eb510b83a19271ce1c863b6aff97853a47e876"
       ],
