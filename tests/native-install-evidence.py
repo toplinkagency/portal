@@ -27,3 +27,15 @@ for file in sorted(root.glob("*.webp")):
     print("TLA_FRAME",file.name,len(data),hashlib.sha256(data).hexdigest())
     value=base64.b64encode(data).decode()
     for pos in range(0,len(value),2048):print("TLA_FRAME_DATA",file.name,pos//2048,value[pos:pos+2048])
+
+    # A small derivative is solely for inspecting the original byte-verified frame.
+    import io
+    with Image.open(file) as preview:
+        preview=preview.convert("RGB")
+        preview.thumbnail((560,580))
+        output=io.BytesIO()
+        preview.save(output,"JPEG",quality=62)
+        miniature=output.getvalue()
+    print("TLA_REVIEW",file.name,len(miniature),hashlib.sha256(miniature).hexdigest())
+    value=base64.b64encode(miniature).decode()
+    for pos in range(0,len(value),2048):print("TLA_REVIEW_DATA",file.name,pos//2048,value[pos:pos+2048])

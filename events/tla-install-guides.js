@@ -69,6 +69,7 @@ function nativePhoto(label,src,br,pt){return Object.freeze({src,label,alt:{"pt-B
 const edgePhoto=(...args)=>nativePhoto("Windows · Edge · TLA Admin · EN-US",...args);
 const chromePhoto=(...args)=>nativePhoto("Windows · Chrome · TLA Admin · EN-US",...args);
 const photos=Object.freeze({
+ "windows-chrome-menu":chromePhoto("./tla-guide-windows-chrome-menu.webp","Botão de três pontos destacado no canto superior direito do Chrome.","Botão de três pontos destacado no canto superior direito do Chrome."),
  "windows-chrome-chromeTools":chromePhoto("./tla-guide-windows-chrome-open-tools.webp","Menu do Chrome com as opções de compartilhamento destacadas.","Menu do Chrome com as opções de partilha destacadas."),
  "windows-chrome-chromeMenu":chromePhoto("./tla-guide-windows-chrome-install.webp","O Chrome mostra Instalar ao lado do nome do portal e uma opção separada para criar atalho.","O Chrome apresenta Instalar junto ao nome do portal e uma opção separada para criar atalho."),
  "windows-edge-confirm":edgePhoto("./tla-guide-windows-edge-confirm.webp","Confirmação do Edge com o nome do portal e o botão Instalar destacado.","Confirmação do Edge com o nome do portal e o botão Instalar destacado."),

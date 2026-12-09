@@ -5,7 +5,7 @@ final class InstallGuide: XCTestCase {
     let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
     func element(_ root: XCUIApplication, _ labels: [String]) -> XCUIElement? {
         for label in labels {
-            let item = root.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] %@", label)).first
+            let item = root.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] %@", label)).firstMatch
             if item.exists && item.isHittable { return item }
         }
         return nil
@@ -47,7 +47,7 @@ final class InstallGuide: XCTestCase {
         save("confirm",confirm);confirm.tap()
         XCUIDevice.shared.press(.home)
         let springboard = XCUIApplication(bundleIdentifier:"com.apple.springboard")
-        let icon = springboard.icons.containing(NSPredicate(format:"label BEGINSWITH[c] %@", "TLA")).first
+        let icon = springboard.icons.matching(NSPredicate(format:"label BEGINSWITH[c] %@", "TLA")).firstMatch
         if icon.waitForExistence(timeout:5) { save("home",icon) }
     }
 }

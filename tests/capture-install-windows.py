@@ -6,6 +6,7 @@ from pywinauto import Desktop
 from pywinauto.keyboard import send_keys
 from pywinauto import mouse
 from pywinauto.win32structures import RECT
+from playwright.sync_api import sync_playwright
 
 OUT=Path("test-results/smart-native-windows")
 OUT.mkdir(parents=True,exist_ok=True)
@@ -26,7 +27,7 @@ def capture(name,exe):
     pref.mkdir()
     (pref/"Preferences").write_text(json.dumps({"translate":{"enabled":False},"translate_enabled":False,"intl":{"accept_languages":"pt-PT,pt-BR,en-US"}}),encoding="utf-8")
     process=subprocess.Popen([str(exe),"--user-data-dir="+profile,"--no-first-run","--no-default-browser-check",
-        "--disable-sync","--disable-features=Translate,TranslateUI","--disable-translate","--disable-default-apps","--force-renderer-accessibility","--lang=en-US",
+        "--remote-debugging-address=127.0.0.1","--remote-debugging-port=0","--disable-sync","--disable-features=Translate,TranslateUI","--disable-translate","--disable-default-apps","--force-renderer-accessibility","--lang=en-US",
         "--window-size=1040,740","--window-position=0,0","--new-window",URL])
     report={"browser":name,"os":"Windows runner","locale":"en-US","captured":[],"stopped":None}
     report["osVersion"]=platform.version()
@@ -110,35 +111,51 @@ def capture(name,exe):
                 print(name,"confirmation buttons",labels[:9])
                 confirm=find(parent.descendants(),r"^Install( app)?$|^Install .+Admin|^Install now$",("Button",))
                 if confirm:break
+        if not confirm and cancel and name=="chrome":
+            # Some builds show an introduction before the installation confirmation.
+            parent=cancel.parent()
+            for _ in range(3):
+                if not parent or parent.rectangle().width()>win.rectangle().width()*.83:break
+                next_button=find(parent.descendants(),r"^Next$",("Button",))
+                if next_button:next_button.click_input();time.sleep(.7);break
+                parent=parent.parent()
+            cancel=locate(r"^(Cancel|Not now)$",("Button",))
+            if cancel:
+                parent=cancel.parent()
+                for _ in range(4):
+                    if not parent or parent.rectangle().width()>win.rectangle().width()*.83:break
+                    confirm=find(parent.descendants(),r"^Install( app)?$|^Install now$",("Button",))
+                    if confirm:break
+                    parent=parent.parent()
         if not confirm:raise RuntimeError("Native confirmation was not exposed")
         snap("confirm",confirm)
         confirm.click_input()
         time.sleep(3)
-        # Launch the apps center directly with the exact ephemeral profile.
-        apps_url=("edge" if name=="edge" else "chrome")+"://apps"
-        subprocess.Popen([str(exe),"--user-data-dir="+profile,"--new-window",apps_url])
-        for _ in range(25):
-            center=next((x for x in windows() if re.search(r"Apps|Applications",x.window_text(),re.I)),None)
-            if center:win=center;win.set_focus();break
-            time.sleep(.3)
-        app=None
-        for _ in range(12):
-            for doc in win.descendants(control_type="Document"):
-                if not re.search("apps|applications",doc.window_text(),re.I):continue
-                app=find(doc.descendants(),r"^TLA (Admin|Events.*Administra)",("Button","Hyperlink","ListItem","Text","Group","Custom","Image","DataItem"))
-                if app:
-                    r=app.rectangle()
-                    if r.top < win.rectangle().top+85 or r.height()<10:app=None
-                if app:break
-            if app:break
-            time.sleep(.4)
-        if app:
-            win.set_focus();time.sleep(.4)
-            r=app.rectangle()
-            visible=desktop.from_point((r.left+r.right)//2,(r.top+r.bottom)//2)
-            if visible.element_info.process_id!=process.pid:raise RuntimeError("The apps center was not in the foreground")
-            snap("apps",app)
-        else:raise RuntimeError("Installed application entry was not exposed in the apps center")
+        # Read only the installed-apps page of this disposable profile. A verified app entry is required.
+        port=int((Path(profile)/"DevToolsActivePort").read_text().splitlines()[0])
+        if not 0<port<65536:raise RuntimeError("No disposable browser port")
+        with sync_playwright() as pw:
+            browser=pw.chromium.connect_over_cdp("http://127.0.0.1:"+str(port))
+            page=browser.contexts[0].new_page()
+            apps_url=("edge" if name=="edge" else "chrome")+"://apps/"
+            page.goto(apps_url,wait_until="domcontentloaded",timeout=12000)
+            if not page.url.startswith(apps_url):raise RuntimeError("Did not reach installed-apps page")
+            labels=[page.get_by_text(re.compile(r"^TLA (Admin|Events.*Administra)",re.I)),page.locator('[aria-label^="TLA"],[title^="TLA"]')]
+            entry=None
+            for _ in range(15):
+                entry=next((x for group in labels for x in group.all() if x.is_visible()),None)
+                if entry:break
+                time.sleep(.25)
+            if not entry:raise RuntimeError("No TLA entry visible on the installed-apps page")
+            entry.scroll_into_view_if_needed()
+            value=entry.bounding_box()
+            if not value or min(value["height"],value["width"])<8:raise RuntimeError("Unusable app entry bounds")
+            import io
+            img=Image.open(io.BytesIO(page.screenshot())).convert("RGB")
+            x,y,w,h=[int(value[k]) for k in ("x","y","width","height")]
+            ImageDraw.Draw(img).rounded_rectangle([max(0,x-3),max(0,y-3),min(img.width-1,x+w+3),min(img.height-1,y+h+3)],radius=5,outline="#f7c853",width=3)
+            file=name+"-apps.webp";img.save(OUT/file,"WEBP",quality=86,method=6)
+            report["captured"].append({"step":"apps","file":file,"control":"TLA entry on "+apps_url,"bytes":(OUT/file).stat().st_size})
     except Exception as error:
         report["stopped"]=type(error).__name__+": "+str(error).splitlines()[0][:130]
     finally:

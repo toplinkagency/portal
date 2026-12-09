@@ -41,11 +41,11 @@ O workflow separado **TLA native installation evidence** tenta fotografar apenas
 
 ### Evidência visual para a revisão
 
-Em Windows 10.0.26100, o Chrome 158.0.8127.89 e o Edge 158.0.4370.45 forneceram seis capturas já inspecionadas e integradas. O idioma das imagens é en-US. O perfil é descartável e mostra o início de sessão sem dados pessoais. No portal público o nome a confirmar será TLA Events. A primeira tentativa de fotografar a confirmação do Edge foi rejeitada porque uma janela de tradução tapava o nome do portal.
+Em Windows 10.0.26100, o Chrome 158.0.8127.89 e o Edge 158.0.4370.45 forneceram sete capturas já inspecionadas e integradas. O idioma das imagens é en-US. O perfil é descartável e mostra o início de sessão sem dados pessoais. No portal público o nome a confirmar será TLA Events. A primeira tentativa de fotografar a confirmação do Edge foi rejeitada porque uma janela de tradução tapava o nome do portal.
 
 | Sistema e browser | Evidência integrada | Falta para a publicação |
 | --- | --- | --- |
-| Windows · Chrome | Submenu de partilha e comando de instalação | Menu inicial, confirmação e resultado final |
+| Windows · Chrome | Menu inicial, submenu de partilha e comando de instalação | Confirmação e resultado final |
 | Windows · Edge | Botão do menu, Mais ferramentas, comando de instalação e confirmação | Resultado da instalação na lista de aplicações |
 | Android · Chrome | Demonstração do componente, emulação | Finalizar e inspecionar a sequência no Chrome para Android |
 | iPhone · Safari | Demonstração do componente em WebKit | Finalizar e inspecionar a sequência nativa do Safari |
@@ -54,10 +54,11 @@ Em Windows 10.0.26100, o Chrome 158.0.8127.89 e o Edge 158.0.4370.45 forneceram 
 
 ## Desempenho e manutenção
 
-Nesta revisão, o controlador ocupa 9 783 bytes e o CSS 5 207 bytes. Os textos dos guias ocupam 17 351 bytes e são carregados apenas ao abrir a ajuda. As medidas gzip locais são, respetivamente, 3 843, 1 664 e 4 689 bytes. Uma imagem só é pedida ao abrir o passo a que pertence. A compilação calcula hashes a partir dos conteúdos. Não há precache global nem utilização de Supabase Storage.
+Nesta revisão, o controlador ocupa 9 783 bytes e o CSS 5 207 bytes. Os textos dos guias ocupam 17 571 bytes e são carregados apenas ao abrir a ajuda. As medidas gzip locais são, respetivamente, 3 843, 1 664 e 4 704 bytes. Uma imagem só é pedida ao abrir o passo a que pertence. A compilação calcula hashes a partir dos conteúdos. Não há precache global nem utilização de Supabase Storage.
 
 | Captura WebP em Windows | Bytes |
 | --- | ---: |
+| Chrome · Abrir menu | 25 720 |
 | Chrome · Abrir submenu | 39 462 |
 | Chrome · Instalar o portal | 44 126 |
 | Edge · Abrir menu | 22 154 |
@@ -65,7 +66,7 @@ Nesta revisão, o controlador ocupa 9 783 bytes e o CSS 5 207 bytes. Os textos d
 | Edge · Instalar o portal | 52 132 |
 | Edge · Confirmar | 36 816 |
 
-As imagens totalizam 236 610 bytes antes de compressão HTTP. Os scripts e estilos do assistente somam 32 341 bytes antes de gzip. Cada passo pede apenas a sua imagem.
+As imagens totalizam 262 330 bytes antes de compressão HTTP. Os scripts e estilos do assistente somam 32 561 bytes antes de gzip. Cada passo pede apenas a sua imagem.
 
 Os componentes partilhados são `tla-install-assistant.js`, `tla-install-assistant.css` e `tla-install-guides.js`. Os pontos de entrada são `index.html` e `admin.html`. Os controladores preexistentes deixaram de capturar a mesma ação. Os testes incluem `install-guides.test.cjs`, `smart-install-browser.cjs`, a instalação PWA na suite do portal público e a recolha de capturas nativas. [Ficheiros modificados no PR](https://github.com/toplinkagency/portal/pull/62/files).
 
