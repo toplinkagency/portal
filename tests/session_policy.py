@@ -29,6 +29,10 @@ class SessionPolicy(unittest.TestCase):
                 start=legacy.index("CREATE OR REPLACE FUNCTION public."+name+"(")
                 end=legacy.index("REVOKE ALL ON FUNCTION public."+name,start)
                 db.execute(legacy[start:end])
+            hardened=(ROOT/"supabase/migrations/20261205162000_tla_events_v48_legacy_auth_hardening.sql").read_text(encoding="utf-8")
+            start=hardened.index("CREATE OR REPLACE FUNCTION public.tla_v4_set_organizer_access(")
+            end=hardened.index("END $function$;",start)+len("END $function$;")
+            db.execute(hardened[start:end])
             cls.legacy_owner,cls.legacy_session=uuid4(),uuid4()
             db.execute("INSERT INTO admin_users VALUES(%s,'organizer',true,'active',false)",(cls.legacy_owner,))
             db.execute("INSERT INTO auth.sessions VALUES(%s,%s,now()-interval '6 days',NULL)",(cls.legacy_session,cls.legacy_owner))
@@ -71,6 +75,13 @@ class SessionPolicy(unittest.TestCase):
         self.db.execute("UPDATE tla_security.devices SET active_at=now()-interval '168 hours' WHERE id=%s",(self.sid,))
         self.assertFalse(self.rpc("tla_session_touch",True))
         self.assertEqual(self.rpc("tla_session_denial"),"idle")
+        self.db.execute("SELECT tla_security.cleanup()")
+        self.select(self.actor,self.other)
+        devices=self.rpc("tla_security_sessions")["devices"]
+        self.assertEqual(next(d for d in devices if d["id"]==str(self.sid))["status"],"expired")
+
+    def test_absolute_limit_ignores_recent_activity(self):
+        self.assertTrue(self.rpc("tla_session_touch",True))
         self.db.execute("UPDATE auth.sessions SET created_at=now()-interval '720 hours' WHERE id=%s",(self.sid,))
         self.db.execute("UPDATE tla_security.devices SET active_at=now() WHERE id=%s",(self.sid,))
         self.assertFalse(self.rpc("tla_session_allowed"))

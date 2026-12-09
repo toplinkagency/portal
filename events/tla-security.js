@@ -7,6 +7,8 @@
   const historyLabels={idle_expired:"Expiração por inatividade",absolute_expired:"Duração máxima atingida",verification_success:"Identidade confirmada",verification_failed:"Confirmação de identidade recusada",login:"Início de sessão",logout:"Sessão terminada",revoke_one:"Sessão revogada",revoke_others:"Outras sessões terminadas",revoke_all:"Todos os acessos terminados",account_changed:"Estado ou permissões alterados",account_deleted:"Conta eliminada",password_changed:"Palavra-passe alterada",verification_requested:"Confirmação de identidade solicitada"};
   let db, userId, generation=0, activityAt=0, timer, verifying=false, pendingActivity=false;
   const panels=new Set();
+  Object.assign(historyLabels,{account_blocked:"Conta bloqueada",account_suspended:"Conta suspensa",
+    account_activated:"Conta ativada",permissions_changed:"Permissões alteradas",password_reset:"Solicitada nova palavra-passe"});
   function button(text,action){const b=el("button",text);b.type="button";b.className="secondary";b.onclick=action;return b;}
   function device(){
     const ua=navigator.userAgent;
@@ -117,7 +119,7 @@
         controls.append(button("Atualizar",render));
         if(other&&active.length)controls.append(act("revoke_all",owner,"Terminar todos os acessos desta conta"));
         if(!other&&active.some(d=>!d.current))controls.append(act("revoke_others",owner,"Terminar todas as outras sessões"));
-        area.replaceChildren(el("p",active.length+" sessões ativas"),controls,note);
+        area.replaceChildren(el("p",active.length===1?"1 sessão ativa":active.length+" sessões ativas"),controls,note);
         for(const d of data.devices){
           const row=el("div");row.className="security-device";
           row.append(el("strong",(d.browser||"Navegador desconhecido")+" · "+(d.platform||"Sistema desconhecido")+(d.current?" · Este dispositivo":"")),
@@ -128,7 +130,29 @@
         }
         const history=el("details");history.append(el("summary","Histórico de segurança · 30 dias"));
         if(!data.history.length)history.append(el("p","Sem atividade de segurança registada."));
-        else {const list=el("ul");for(const h of data.history)list.append(el("li",date(h.happened_at)+" · "+(historyLabels[h.event]||(h.event.startsWith("authorized_")?"Operação crítica autorizada":"Alteração de segurança"))));history.append(list);}
+        else {
+          const list=el("ul");history.append(list);
+          function appendPage(items){
+            for(const h of items.slice(0,50)){
+              const label=historyLabels[h.event]||(h.event.startsWith("authorized_")?"Operação crítica autorizada":"Alteração de segurança");
+              list.append(el("li",date(h.happened_at)+" · "+label));
+            }
+            if(items.length<=50)return;
+            const last=items[49];
+            const more=button("Ver registos anteriores",async()=>{
+              more.disabled=true;
+              try{
+                const result=await db.rpc("tla_security_history",{p_owner:owner,p_before:last.happened_at,p_before_id:last.id});
+                if(!valid())return;
+                if(result.error)throw Error();
+                more.remove();appendPage(result.data);note.textContent="";
+              }catch{if(valid())note.textContent="Não foi possível carregar os registos anteriores. Tente novamente.";}
+              finally{more.disabled=false;}
+            });
+            history.append(more);
+          }
+          appendPage(data.history);
+        }
         area.append(history);
       }catch(e){if(valid())area.replaceChildren(el("p",e.message),button("Tentar novamente",render));}
     }

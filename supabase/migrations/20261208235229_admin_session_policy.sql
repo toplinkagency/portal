@@ -12,7 +12,7 @@ create table tla_security.history (
   id bigint generated always as identity primary key, happened_at timestamptz not null default now(),
   owner_id uuid not null, actor uuid, session_id uuid, event text not null
 );
-create index history_owner_time on tla_security.history(owner_id,happened_at desc);
+create index history_owner_time on tla_security.history(owner_id,happened_at desc,id desc);
 create index history_time on tla_security.history(happened_at);
 create table tla_security.proofs (
   id uuid primary key default gen_random_uuid(), owner_id uuid not null, session_id uuid not null,
@@ -92,6 +92,19 @@ begin
  return true;
 end $$;
 
+create function public.tla_security_history(p_owner uuid,p_before timestamptz default null,p_before_id bigint default null) returns jsonb
+language plpgsql stable security definer set search_path='' as $$
+begin
+ if p_owner is null or not public.tla_session_allowed() or (p_owner<>auth.uid() and not exists
+   (select from public.admin_users where user_id=auth.uid() and role='super_admin')) then raise insufficient_privilege; end if;
+ return (select coalesce(jsonb_agg(to_jsonb(h) order by h.happened_at desc,h.id desc),'[]') from (
+   select happened_at,event,id from tla_security.history where owner_id=p_owner and happened_at>now()-interval '30 days'
+   and (p_before is null or (happened_at,id)<(p_before,p_before_id))
+   order by happened_at desc,id desc limit 51) h);
+end $$;
+revoke all on function public.tla_security_history(uuid,timestamptz,bigint) from public,anon;
+grant execute on function public.tla_security_history(uuid,timestamptz,bigint) to authenticated;
+
 create function public.tla_security_sessions(p_owner uuid default null) returns jsonb
 language plpgsql stable security definer set search_path='' as $$
 declare owner uuid:=coalesce(p_owner,auth.uid()); devices jsonb; history jsonb;
@@ -100,7 +113,8 @@ begin
  then raise insufficient_privilege; end if;
  with all_devices as (
  select s.id,s.created_at,coalesce(d.active_at,s.created_at) active_at,d.browser,d.platform,
- d.revoked_at is not null or coalesce(c.since>=s.created_at,false) revoked,s.not_after
+ case when d.reason in ('idle_expired','absolute_expired') then false
+      else d.revoked_at is not null or coalesce(c.since>=s.created_at,false) end revoked,s.not_after
  from auth.sessions s left join tla_security.devices d on d.id=s.id
  left join tla_security.cutoffs c on c.owner_id=s.user_id where s.user_id=owner and s.created_at>now()-interval '30 days'
  union all
@@ -110,8 +124,7 @@ begin
  select coalesce(jsonb_agg(jsonb_build_object('id',id,'current',id=tla_security.sid(),'started',created_at,'activity',active_at,
  'expires',expires,'browser',browser,'platform',platform,'status',case when revoked then 'revoked' when expires<=now() then 'expired' else 'active' end)
  order by (id=tla_security.sid()) desc,active_at desc),'[]') into devices from states;
- select coalesce(jsonb_agg(to_jsonb(h) order by h.happened_at desc),'[]') into history from
- (select happened_at,event from tla_security.history where owner_id=owner and happened_at>now()-interval '30 days' order by happened_at desc limit 200) h;
+ history:=public.tla_security_history(owner);
  return jsonb_build_object('devices',devices,'history',history);
 end $$;
 
@@ -119,8 +132,9 @@ create function public.tla_security_begin(p_operation text,p_target uuid) return
 language plpgsql security definer set search_path='' as $$
 declare n int; owner uuid:=auth.uid();
 begin
- if not public.tla_session_allowed() or p_target is null or p_operation is null or p_operation not in
- ('delete_event','delete_account','reset_password','status_active','status_suspended','status_blocked','revoke_one','revoke_others','revoke_all') then raise insufficient_privilege; end if;
+ if not public.tla_session_allowed() or p_target is null or p_operation is null or (p_operation not in
+ ('delete_event','delete_account','reset_password','status_active','status_suspended','status_blocked','revoke_one','revoke_others','revoke_all')
+ and p_operation !~ '^(grant|revoke)_event_access:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$') then raise insufficient_privilege; end if;
  if not exists(select from public.admin_users where user_id=owner and role='super_admin') and not (
  (p_operation='revoke_others' and p_target=owner) or (p_operation='revoke_one' and exists(select from auth.sessions where id=p_target and user_id=owner))) then raise insufficient_privilege; end if;
  insert into tla_security.attempts as a values(owner,now(),1) on conflict(owner_id) do update set
@@ -181,7 +195,15 @@ declare owner uuid; why text;
 begin
  if tg_table_schema='auth' then owner:=new.id; why:='password_changed';
  elsif tg_op='DELETE' then owner:=old.user_id; why:='account_deleted';
- else owner:=new.user_id; why:='account_changed'; end if;
+ else
+  owner:=new.user_id;
+  why:=case when new.account_status is distinct from old.account_status then
+    case new.account_status when 'blocked' then 'account_blocked' when 'suspended' then 'account_suspended'
+      when 'active' then 'account_activated' when 'pending_password' then 'password_reset' else 'account_changed' end
+    when new.role is distinct from old.role then 'permissions_changed'
+    when new.must_change_password and not old.must_change_password then 'password_reset'
+    else 'account_changed' end;
+ end if;
  if tg_table_schema='auth' and not exists(select from public.admin_users where user_id=owner) then return null; end if;
  perform pg_advisory_xact_lock(hashtextextended(owner::text,56));
  insert into tla_security.cutoffs values(owner,clock_timestamp()) on conflict(owner_id) do update set since=excluded.since;
@@ -199,6 +221,12 @@ when (old.encrypted_password is distinct from new.encrypted_password) execute fu
 alter function public.tla_v420_delete_event(uuid,text) set schema tla_security;
 alter function public.tla_v42_delete_draft_event(uuid,text) set schema tla_security;
 alter function public.tla_v42_set_admin_status(uuid,text,text) set schema tla_security;
+alter function public.tla_v4_set_organizer_access(uuid,uuid,boolean) set schema tla_security;
+create function public.tla_v4_set_organizer_access(p_event_id uuid,p_user_id uuid,p_can_manage boolean,p_proof uuid default null) returns jsonb
+language plpgsql security definer set search_path='' as $$begin
+ if p_user_id is null or p_can_manage is null then raise insufficient_privilege; end if;
+ perform public.tla_security_consume(p_proof,(case when p_can_manage then 'grant' else 'revoke' end)||'_event_access:'||p_user_id::text,p_event_id);
+ return tla_security.tla_v4_set_organizer_access(p_event_id,p_user_id,p_can_manage); end$$;
 create function public.tla_v420_delete_event(p_event_id uuid,p_confirm_slug text,p_proof uuid default null) returns jsonb
 language plpgsql security definer set search_path='' as $$begin
  perform public.tla_security_consume(p_proof,'delete_event',p_event_id);
@@ -216,7 +244,8 @@ do $$declare f regprocedure;begin
  foreach f in array array['public.tla_session_touch(boolean,text,text)'::regprocedure,'public.tla_security_sessions(uuid)'::regprocedure,
  'public.tla_security_begin(text,uuid)'::regprocedure,'public.tla_security_consume(uuid,text,uuid)'::regprocedure,
  'public.tla_security_revoke(text,uuid,uuid)'::regprocedure,'public.tla_v420_delete_event(uuid,text,uuid)'::regprocedure,
- 'public.tla_v42_delete_draft_event(uuid,text,uuid)'::regprocedure,'public.tla_v42_set_admin_status(uuid,text,text,uuid)'::regprocedure]
+ 'public.tla_v42_delete_draft_event(uuid,text,uuid)'::regprocedure,'public.tla_v42_set_admin_status(uuid,text,text,uuid)'::regprocedure,
+ 'public.tla_v4_set_organizer_access(uuid,uuid,boolean,uuid)'::regprocedure]
  loop execute format('revoke all on function %s from public, anon',f);execute format('grant execute on function %s to authenticated',f);end loop;
 end$$;
 -- Restrictive policies compose with every existing permissive Storage policy.

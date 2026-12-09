@@ -11,5 +11,6 @@ grant select,insert on public.admin_users to service_role;
 create function public.tla_v420_delete_event(uuid,text) returns jsonb language sql as $$select '{}'::jsonb$$;
 create function public.tla_v42_delete_draft_event(uuid,text) returns jsonb language sql as $$select '{}'::jsonb$$;
 create function public.tla_v42_set_admin_status(uuid,text,text) returns jsonb language sql as $$select '{}'::jsonb$$;
+create function public.tla_v4_set_organizer_access(uuid,uuid,boolean) returns jsonb language sql as $$select '{}'::jsonb$$;
 create function public.tla_admin_login_state_v2() returns setof public.admin_users
 language sql stable security definer set search_path='' as $$select * from public.admin_users where user_id=auth.uid()$$;

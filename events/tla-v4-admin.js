@@ -210,7 +210,9 @@
                 grant.disabled = true;
                 try {
                   await rpc("tla_v4_set_organizer_access", {
-                    p_event_id: eventId, p_user_id: person.user_id, p_can_manage: allow
+                    p_event_id: eventId, p_user_id: person.user_id, p_can_manage: allow,
+                    p_proof: await window.TLASecurity.proof((allow?"grant":"revoke")+"_event_access:"+person.user_id,
+                      eventId,(allow?"Autorizar ":"Revogar o acesso de ")+(person.display_name||person.username)+" neste evento")
                   });
                   person.assigned = allow;
                   refreshLabel();
