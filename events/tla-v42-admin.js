@@ -42,7 +42,7 @@
     const identifier = [...card.querySelectorAll(":scope > p")].find(p=>p.textContent.includes("Identificador:"));
     const slug = identifier?.textContent?.split("Identificador:")[1]?.trim() || "";
     const meta = card.querySelector(":scope > p")?.textContent || "";
-    const status = (meta.match(/Estado:\s*([^|]+)/)?.[1] || "").trim();
+    const status = card.dataset.statusLabel || (meta.match(/Estado:\s*([^|]+)/)?.[1] || "").trim();
     const archived = status==="Arquivado";
     const display = el("div",undefined,"tla-v42-management");
     const state = el("p", "Consultando controles do evento...", "tla-v42-state");
@@ -232,10 +232,11 @@
     expandable.append(summary,display);
     // Advanced group controls follow the single top toolbar and public-page link.
     const toolbar=card.querySelector(":scope > .v481-event-toolbar");
-    const anchor=toolbar||card.querySelector(":scope > button");
+    const anchor=card.querySelector('[data-event-area="operations"]')||toolbar||card.querySelector(":scope > button");
     if (anchor) anchor.insertAdjacentElement("afterend",expandable);
     else card.append(expandable);
     expandable.classList.add("v49-advanced-groups");
+    window.TLAEventManagement?.section(expandable,"sliders","Gestão rápida de inscrições e vagas");
     expandable.addEventListener("toggle",()=>{
       if(expandable.open) refresh();
     });

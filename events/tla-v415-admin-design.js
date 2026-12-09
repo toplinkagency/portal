@@ -7,6 +7,14 @@
 const $=id=>document.getElementById(id);
 const NS="http://www.w3.org/2000/svg";
 const I={
+ "sliders":[["path",{d:"M3 6h18M3 18h18M8 3v6m8 6v6"}]],
+ "chart":[["path",{d:"M3 21h18M6 17v-6m6 6V3m6 14V8"}]],
+ "exchange":[["path",{d:"M3 7h17m-4-4 4 4-4 4M21 17H4m4-4-4 4 4 4"}]],
+ "zap":[["path",{d:"M13 2 4 14h7l-1 8 10-13h-8z"}]],
+ "image":[["rect",{x:3,y:3,width:18,height:18,rx:2}],["path",{d:"m3 17 6-6 4 4 3-3 5 5M15 8h.1"}]],
+ "clipboard-check":[["rect",{x:4,y:4,width:16,height:18,rx:2}],["rect",{x:8,y:2,width:8,height:4,rx:1}],["path",{d:"m8 13 3 3 5-6"}]],
+ "handshake":[["path",{d:"m2 12 4-7 4 1 4-2 4 2 4 6-3 3m-13-2 7 6q2 1 3-1m-6-5 6 5q2 0 2-2m-5-5 5 5q2 0 2-2l-6-6-3 2q-3 1-3-1l3-3M2 12l4 3"}]],
+ "layers":[["path",{d:"m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"}]],
  "bell-off":[["path",{d:"M8.94 3.06A6 6 0 0 1 18 8c0 7 3 7 3 9H7M3 3l18 18M10 21h4"}]],
  "clock":[["circle",{cx:12,cy:12,r:10}],["path",{d:"M12 6v6l4 2"}]],
  "check-check":[["path",{d:"m18 6-7 7-4-4M22 10l-7 7-4-4M2 12l4 4"}]],
@@ -46,6 +54,38 @@ function icon(name,cls="tla-ds-icon"){
  }
  return svg;
 }
+// Event modules retain their forms, listeners and authorization checks.
+function eventSection(panel,symbol,label,badge=null){
+ const head=panel.querySelector(":scope > summary");
+ const title=head.querySelector(".v491-overview-summary-title")||document.createElement("span");
+ title.classList.add("event-section-title");
+ title.textContent=label;
+ const legacyToggle=head.querySelector(".v491-overview-summary-toggle");
+ const parts=[icon(symbol),title];
+ if(badge){badge.classList.add("event-section-state");parts.push(badge);}
+ if(legacyToggle)parts.push(legacyToggle);
+ parts.push(icon("chevron-down","tla-ds-chevron"));
+ head.replaceChildren(...parts);
+ panel.classList.add("event-section");
+ if(panel.children.length===2 && head.nextElementSibling){
+   const region=head.nextElementSibling;
+   if(!region.id)region.id="event-panel-"+crypto.randomUUID();
+   head.setAttribute("aria-controls",region.id);
+ }
+ head.setAttribute("aria-expanded",String(panel.open));
+ panel.addEventListener("toggle",()=>head.setAttribute("aria-expanded",String(panel.open)));
+}
+function areaHeading(key,label){
+ const h=document.createElement("h4");
+ h.className="event-area-heading";h.dataset.eventArea=key;h.textContent=label;return h;
+}
+function metric(symbol,text){
+ const row=document.createElement("span"), value=document.createElement("span");
+ value.textContent=text;
+ if(symbol)row.append(icon(symbol));else{const dot=document.createElement("i");dot.className="event-state-dot";row.append(dot);}
+ row.append(value);return row;
+}
+window.TLAEventManagement=Object.freeze({section:eventSection,areaHeading,metric});
 const SECTIONS=[
  {id:"v496-notifications-panel",title:"Notificações",icon:"bell",area:"operational"},
  {id:"events-section",title:"Gestão de eventos",icon:"calendar-days",area:"operational"},

@@ -193,7 +193,7 @@ body.admin-page>header .v47-profile-dropdown #own-account-panel{
   background:#1b172d;
   overflow:visible;
 }
-#admin-panel .event-card > :is(.v49-advanced-groups,.v49-overview-panel,.v49-admin-media) > summary{
+#admin-panel .event-card > :where(:not(.event-section)):is(.v49-advanced-groups,.v49-overview-panel,.v49-admin-media) > summary{
   display:flex!important;
   align-items:center!important;
   gap:10px;
@@ -210,8 +210,8 @@ body.admin-page>header .v47-profile-dropdown #own-account-panel{
   list-style:none;
   user-select:none;
 }
-#admin-panel .event-card > :is(.v49-advanced-groups,.v49-overview-panel,.v49-admin-media) > summary::-webkit-details-marker{display:none}
-#admin-panel .event-card > :is(.v49-advanced-groups,.v49-overview-panel,.v49-admin-media) > summary::before{
+#admin-panel .event-card > :where(:not(.event-section)):is(.v49-advanced-groups,.v49-overview-panel,.v49-admin-media) > summary::-webkit-details-marker{display:none}
+#admin-panel .event-card > :where(:not(.event-section)):is(.v49-advanced-groups,.v49-overview-panel,.v49-admin-media) > summary::before{
   display:inline-grid;
   place-items:center;
   flex:0 0 22px;
@@ -219,10 +219,10 @@ body.admin-page>header .v47-profile-dropdown #own-account-panel{
   font-size:17px;
   color:#e3ba69;
 }
-#admin-panel .event-card > .v49-advanced-groups > summary::before{content:"⚙"}
-#admin-panel .event-card > .v49-overview-panel > summary::before{content:"▥"}
-#admin-panel .event-card > .v49-admin-media > summary::before{content:"▧"}
-#admin-panel .event-card > :is(.v49-advanced-groups,.v49-overview-panel,.v49-admin-media) > summary::after{
+#admin-panel .event-card > :where(:not(.event-section)).v49-advanced-groups > summary::before{content:"⚙"}
+#admin-panel .event-card > :where(:not(.event-section)).v49-overview-panel > summary::before{content:"▥"}
+#admin-panel .event-card > :where(:not(.event-section)).v49-admin-media > summary::before{content:"▧"}
+#admin-panel .event-card > :where(:not(.event-section)):is(.v49-advanced-groups,.v49-overview-panel,.v49-admin-media) > summary::after{
   content:"⌄"!important;
   display:inline-block;
   flex:0 0 auto;
@@ -233,11 +233,11 @@ body.admin-page>header .v47-profile-dropdown #own-account-panel{
   line-height:1;
   transition:transform .15s ease;
 }
-#admin-panel .event-card > :is(.v49-advanced-groups,.v49-overview-panel,.v49-admin-media)[open] > summary::after{
+#admin-panel .event-card > :where(:not(.event-section)):is(.v49-advanced-groups,.v49-overview-panel,.v49-admin-media)[open] > summary::after{
   content:"⌄"!important;
   transform:rotate(180deg);
 }
-#admin-panel .event-card > :is(.v49-advanced-groups,.v49-overview-panel,.v49-admin-media) > summary:focus-visible{
+#admin-panel .event-card > :where(:not(.event-section)):is(.v49-advanced-groups,.v49-overview-panel,.v49-admin-media) > summary:focus-visible{
   outline:3px solid #ddbc82;
   outline-offset:2px;
 }
@@ -449,17 +449,17 @@ body.admin-page>header .v47-profile-dropdown #own-account-panel{
    grid-template-columns:minmax(0,1fr);
    gap:10px;
  }
- #admin-panel .event-card > .v49-admin-media > summary.v492-banner-summary{
+ #admin-panel .event-card > :where(:not(.event-section)).v49-admin-media > summary.v492-banner-summary{
    flex-wrap:nowrap!important;
    gap:6px!important;
    padding:9px 10px!important;
  }
- #admin-panel .event-card > .v49-admin-media > summary.v492-banner-summary::before{
+ #admin-panel .event-card > :where(:not(.event-section)).v49-admin-media > summary.v492-banner-summary::before{
    flex:0 0 17px;
    width:17px;
    font-size:15px;
  }
- #admin-panel .event-card > .v49-admin-media > summary.v492-banner-summary > span:first-child{
+ #admin-panel .event-card > :where(:not(.event-section)).v49-admin-media > summary.v492-banner-summary > span:first-child{
    flex:1 1 auto;
    min-width:0;
    font-size:12px;
@@ -467,13 +467,13 @@ body.admin-page>header .v47-profile-dropdown #own-account-panel{
    white-space:normal;
    overflow-wrap:normal;
  }
- #admin-panel .event-card > .v49-admin-media > summary.v492-banner-summary .v492-banner-state{
+ #admin-panel .event-card > :where(:not(.event-section)).v49-admin-media > summary.v492-banner-summary .v492-banner-state{
    flex:0 0 auto;
    margin-left:0!important;
    padding:4px 7px;
    font-size:10px;
  }
- #admin-panel .event-card > .v49-admin-media > summary.v492-banner-summary::after{
+ #admin-panel .event-card > :where(:not(.event-section)).v49-admin-media > summary.v492-banner-summary::after{
    flex:0 0 15px;
    margin-left:0!important;
  }
@@ -500,7 +500,7 @@ body.admin-page>header .v47-profile-dropdown #own-account-panel{
  #admin-panel .v498-group-item{grid-template-columns:minmax(0,1fr) minmax(115px,auto)}
 }
 @media(prefers-reduced-motion:reduce){
- #admin-panel .event-card > :is(.v49-advanced-groups,.v49-overview-panel,.v49-admin-media) > summary::after{
+ #admin-panel .event-card > :where(:not(.event-section)):is(.v49-advanced-groups,.v49-overview-panel,.v49-admin-media) > summary::after{
    transition:none;
  }
 }

@@ -26,7 +26,7 @@
     const token=generation,client=api;if(!client)throw Error("Sessão terminada");
     const {data,error}=await client.rpc(name,args);
     if(token!==generation)throw Error("Sessão alterada");
-    if(error){if(error.code==="42501"||error.code==="PGRST301"){dialog?.close();catalog=[];counts={};byId("v5a-overview").replaceChildren();window.TLA_V496_NOTIFICATIONS?.automations?.([]);}const friendly=error.code==="P0001"?error.message:error.code==="23505"?"Já existe uma programação equivalente.":error.code==="42501"?"Sem permissão para esta operação.":"Não foi possível concluir o pedido. Atualize e tente novamente.";
+    if(error){if(error.code==="42501"||error.code==="PGRST301"){dialog?.close();catalog=[];counts={};countsLoaded=false;byId("v5a-overview").replaceChildren();window.TLA_V496_NOTIFICATIONS?.automations?.([]);}const friendly=error.code==="P0001"?error.message:error.code==="23505"?"Já existe uma programação equivalente.":error.code==="42501"?"Sem permissão para esta operação.":"Não foi possível concluir o pedido. Atualize e tente novamente.";
       throw Error(friendly);}return data;
   }
   function modal(title) {
@@ -44,7 +44,7 @@
     if(!api||fetching||document.hidden)return;let token=generation;fetching=true;
     try{
       const data=await view();if(!data||!Array.isArray(data.top))throw Error("Resumo indisponível. Tente atualizar.");
-      if(Array.isArray(data.events))catalog=data.events;counts=data.event_counts||{};
+      if(Array.isArray(data.events))catalog=data.events;counts=data.event_counts||{};countsLoaded=true;countsFailed=false;
       for(const summary of document.querySelectorAll("summary[data-automation-event]"))summarize(summary);
       const box=byId("v5a-overview");box.replaceChildren();message(box,data.scheduled+" agendadas · "+data.done7+" executadas nos últimos 7 dias · "+data.failed+" por resolver");
       for(const op of data.top)row(box,op,()=>operation(op));
@@ -53,7 +53,11 @@
         infra.textContent=(e.enabled?(e.last?(Date.now()-Date.parse(e.last)>180000?"Última execução em atraso":"Agendador operacional"):"A aguardar a primeira execução"):"Agendador desativado")+" · "+stamp(e.last)+" · "+e.overdue+" em atraso";}
       byId("v5a-feedback").textContent="";
       const notes=await rpc("tla_v5_automation_notices",{p_read:null});window.TLA_V496_NOTIFICATIONS?.automations?.(notes||[]);
-    }catch(e){if(token===generation)issue(e);}finally{if(token===generation)fetching=false;}
+    }catch(e){if(token===generation){
+      countsFailed=true;
+      for(const badge of document.querySelectorAll(".automation-count")){badge.dataset.status="error";badge.textContent="Estado indisponível";}
+      issue(e);
+    }}finally{if(token===generation)fetching=false;}
   }
   function localValue(iso){const parts=Object.fromEntries(new Intl.DateTimeFormat("sv-SE",{timeZone:scope,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date(iso)).map(p=>[p.type,p.value]));
     return parts.year+"-"+parts.month+"-"+parts.day+"T"+parts.hour+":"+parts.minute;}
@@ -120,16 +124,27 @@
         await mutate(id,o?"edit":"create",{id:requestId,revision:o?.revision,kind:kind.value,...target(),local_at:when.value,preserve_rule:!!o?.suggested_at&&when.value===localValue(o.suggested_at)});
         void refresh();await manager(id);}));};
   }
-  function summarize(summary){const x=counts[summary.dataset.automationEvent];summary.textContent="Automatizações do evento · "+(x?.paused?"Pausadas":x?.failed?x.failed+" por resolver":x?.scheduled?x.scheduled+" agendadas":"Sem automatizações");}
-  function mount(card,event){const panel=el("details",undefined,"v5a-event");const summary=el("summary","Automatizações do evento");summary.dataset.automationEvent=event.event_id;summarize(summary);panel.append(summary);
+  let countsLoaded=false,countsFailed=false;
+  function summarize(summary,x=counts[summary.dataset.automationEvent]){
+    const badge=summary.querySelector(".automation-count");
+    if(!badge)return;
+    if(countsFailed&&!x){badge.textContent="Estado indisponível";badge.dataset.status="error";return;}
+    badge.textContent=x?.paused?"Pausadas":x?.failed?x.failed+" por resolver":x?.scheduled===1?"1 agendada":
+      x?.scheduled?x.scheduled+" agendadas":countsLoaded||x?"Sem agendamentos":"A consultar…";
+    badge.dataset.status=x?.paused||x?.failed?"attention":x?.scheduled?"info":"inactive";
+  }
+  function mount(card,event){const panel=el("details",undefined,"v5a-event");const summary=el("summary","Automatizações do evento");
+    const badge=el("span","A consultar…","automation-count");summary.append(badge);panel.append(summary);
+    window.TLAEventManagement?.section(panel,"zap","Automatizações do evento",badge);
+    summary.dataset.automationEvent=event.event_id;summarize(summary);
     const area=el("div");panel.append(area);card.append(panel);
     area.append(button("Duplicar evento",()=>copyWizard("event",{event:event.event_id})));
     if(superUser)area.append(button("Guardar como template",()=>copyWizard("template",{event:event.event_id})));
     if(!event.archived){area.append(button("Ver cronograma",()=>manager(event.event_id,event.event_name)),button("Agendar operação",()=>schedule(event.event_id)));}
     const status=message(area,"");panel.addEventListener("toggle",async()=>{if(!panel.open||!api)return;try{const d=await view(event.event_id);
-      summary.textContent="Automatizações do evento · "+(d.paused?"Pausadas":d.failed?d.failed+" por resolver":d.scheduled?d.scheduled+" agendadas":"Sem automatizações");
+      summarize(summary,d);
       status.textContent=d.items.filter(o=>o.state==="scheduled").map(o=>stamp(o.due_at)+" · "+titleOf(o)).slice(0,5).join(" / ");
-    }catch(e){status.textContent=e.message;}});}
+    }catch(e){badge.dataset.status="error";badge.textContent="Estado indisponível";status.textContent=e.message;}});}
   function configEditor(host,config){
     const base=field(host,"Nome base do evento",input("text",config.base||""));
     function area(label,key){const x=el("textarea");x.rows=2;x.value=config[key]||"";return field(host,label,x);}
@@ -235,7 +250,7 @@
         button("Gerir programações",()=>{resolve(false);return manager(id);}));
     });if(!proceed)throw Error("Alteração manual interrompida.");
   }
-  function stop(){generation++;api=null;superUser=false;reloadEvents=null;catalog=[];counts={};fetching=false;dialog?.close();
+  function stop(){generation++;api=null;superUser=false;reloadEvents=null;catalog=[];counts={};countsLoaded=false;countsFailed=false;fetching=false;dialog?.close();
     for(const id of ["v5a-overview","v5a-engine","v5a-feedback","v5a-notices"])byId(id)?.replaceChildren();}
   function start(client,role,loader){stop();api=client;superUser=role;reloadEvents=loader;void refresh();}
   byId("v5a-all").onclick=()=>manager().catch(issue);byId("v5a-manage").onclick=()=>manager().catch(issue);
