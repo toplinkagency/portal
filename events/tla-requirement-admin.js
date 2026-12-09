@@ -14,10 +14,20 @@
     choices.push({key:"public",label:"Público"});
     return choices;
   }
+  function scopeLabel(enabled,scope,options){
+    if(!enabled)return "Desativado";
+    const general=options.filter(o=>["public","sponsor","tla"].includes(o.key));
+    const named=scope.filter(k=>!["public","sponsor","tla"].includes(k));
+    const label=scope.length===1?({tla:"TLA",sponsor:"Sponsor",public:"Público"}[scope[0]]||"1 patrocinador"):
+      general.length&&general.every(o=>scope.includes(o.key))?"Todas as categorias":
+      named.length===scope.length?named.length+" patrocinadores":named.length?"Seleção mista":scope.length+" categorias";
+    return "Ativado · "+label;
+  }
   function shell(root) {
     const section=el("details"), summary=el("summary"), badge=el("span","Desativado"), area=el("div");
     section.className="req-editor sponsor-admin-section"; badge.className="req-summary";
     summary.append(icon(),el("span",title),badge);section.append(summary,area);root.append(section);
+    if(root.matches(".event-card"))window.TLAEventManagement?.section(section,"clipboard-check",title,badge);
     return {section,badge,area};
   }
   function editor(box,initial,getOptions) {
@@ -60,9 +70,8 @@
         };
         const item=el("label");item.className="req-check";item.append(check,el("span",label));options.append(item);
       }
-      const all=available.filter(o=>["public","sponsor","tla"].includes(o.key)).every(o=>selected.has(o.key));
-      const first=available.find(o=>selected.has(o.key))?.label;
-      badge.textContent=!enabled.checked?"Desativado": "Ativado · "+(selected.size===1?first:all?"Todas as categorias":selected.size+" categorias");
+      // In an existing event the header describes the saved configuration.
+      if(!box.section.closest(".event-card"))badge.textContent=scopeLabel(enabled.checked,[...selected],available);
       fields.hidden=!enabled.checked;
     }
     enabled.onchange=()=>{if(enabled.checked&&!seeded){text.value=example;seeded=true;updateCount();}refresh();};
@@ -89,11 +98,11 @@
     function summary(){return initial??=client.rpc("tla_requirement_settings",{p_event_id:eid}).then(result=>{
       if(!result.error){
         const c=result.data, scope=c.audience||[], options=c.options||[];
-        const full=options.length && options.filter(o=>["public","sponsor","tla"].includes(o.key)).every(o=>scope.includes(o.key));
-        box.badge.textContent=!c.enabled?"Desativado":"Ativado · "+(scope.length===1?(options.find(o=>o.key===scope[0])?.label || ({tla:"TLA",public:"Público",sponsor:"Sponsor"})[scope[0]] || "1 patrocinador"):full?"Todas as categorias":scope.length+" categorias");
-      }else box.badge.textContent="Estado indisponível";
+        box.badge.textContent=scopeLabel(c.enabled,scope,options);
+        box.badge.dataset.status=c.enabled?"active":"inactive";
+      }else {box.badge.dataset.status="error";box.badge.textContent="Estado indisponível";}
       return result;
-    }).catch(error=>{box.badge.textContent="Estado indisponível";return {error};});}
+    }).catch(error=>{box.badge.dataset.status="error";box.badge.textContent="Estado indisponível";return {error};});}
     card.querySelector(".v481-event-toggle")?.addEventListener("click",summary,{once:true});
     let first=true;
     let busy=false,loaded=false;
@@ -103,6 +112,8 @@
         const {data,error}=await (first?summary():client.rpc("tla_requirement_settings",{p_event_id:eid}));first=false;
         if(error)throw error;
         const opts=data.options.length?data.options:planned(await window.TLASponsorAdmin.configFor(client,eid));
+        box.badge.textContent=scopeLabel(data.enabled,data.audience||[],opts);
+        box.badge.dataset.status=data.enabled?"active":"inactive";
         const ui=editor(box,data,()=>opts);
         if(!data.options.length)box.area.append(el("p","Rascunho. Defina as vagas dos grupos antes de abrir as inscrições ou a lista de espera."));
         const save=button("Guardar requisito",async()=>{

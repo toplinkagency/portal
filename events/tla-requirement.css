@@ -33,8 +33,8 @@
 .req-dialog button:disabled {opacity:.55}
 .req-dialog :focus-visible,.req-editor :focus-visible {outline:2px solid #f4dba3;outline-offset:3px}
 .req-editor {min-width:0;margin-block:.6rem;overflow-wrap:anywhere}
-.req-editor>summary {display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
-.req-summary {font-size:.82rem;color:#d4c7df;margin-inline-start:auto}
+.req-editor:not(.event-section)>summary {display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.req-summary:not(.event-section-state) {font-size:.82rem;color:#d4c7df;margin-inline-start:auto}
 .req-fields {display:grid;gap:.65rem;padding-block:.75rem}
 .req-editor [hidden] {display:none!important}
 .req-fields textarea {box-sizing:border-box;width:100%;min-height:8rem;font:inherit}

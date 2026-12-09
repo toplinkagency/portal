@@ -83,11 +83,25 @@
     const head=el("summary","Configuração de patrocinadores");
     const content=el("div"),status=el("p");status.setAttribute("role","status");
     section.append(head,content,status);card.append(section);
-    let loaded=false;
+    const badge=el("span","A consultar…");
+    head.append(badge);
+    window.TLAEventManagement?.section(section,"handshake","Configuração de patrocinadores",badge);
+    let loaded=false,pending=null;
+    function settings(){
+      if(pending)return pending;
+      pending=configFor(client,event.event_id).then(cfg=>{
+        if(!["none","single","multiple"].includes(cfg.mode))throw Error("Configuração indisponível.");
+        badge.dataset.status=cfg.mode==="none"?"inactive":"info";
+        badge.textContent=cfg.mode==="none"?"Sem patrocinadores":cfg.mode==="single"?"Sponsor único":cfg.members.length+" patrocinadores";
+        return cfg;
+      }).catch(e=>{badge.dataset.status="error";badge.textContent="Estado indisponível";throw e;}).finally(()=>{pending=null;});
+      return pending;
+    }
+    card.querySelector(".v481-event-toggle")?.addEventListener("click",()=>void settings().catch(()=>{}),{once:true});
     async function render(){
       loaded=false;content.replaceChildren();status.textContent="A consultar patrocinadores…";
       try {
-        const cfg=await configFor(client,event.event_id);
+        const cfg=await settings();
         const area=el("div"),editor=createEditor(area,cfg);
         const save=action("Guardar configuração",async()=>{
           try{const changes=editor.read();save.disabled=true;

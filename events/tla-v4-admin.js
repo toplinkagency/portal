@@ -50,6 +50,7 @@
     const area = el("div");
     area.style.cssText = "display:grid;gap:14px;padding-top:14px;";
     details.append(area);
+    window.TLAEventManagement?.section(details,"shield-check","Configuração · Auditoria avançada");
     card.insertBefore(details,card.querySelector(":scope > .v420-lifecycle-actions"));
     details.addEventListener("toggle", () => { if (details.open) render(); });
 

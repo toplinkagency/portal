@@ -13,6 +13,8 @@ on:
       - "tests/manual_registration.py"
       - "tests/sponsor_integration.py"
       - "tests/session_policy.py"
+      - "tools/start-session-qa.sh"
+      - "tests/session-qa-start.sh"
       - "tests/session-auth-browser.cjs"
       - "tests/fixtures/session-auth.sql"
       - "tests/fixtures/registration-contract.sql"
@@ -46,7 +48,8 @@ jobs:
           cp -r "$GITHUB_WORKSPACE/supabase/functions" supabase/
           cp "$GITHUB_WORKSPACE/tests/fixtures/local-published.ts" supabase/functions/tla-security/published.ts
           printf '\n[functions.tla-security]\nverify_jwt = false\n' >> supabase/config.toml
-          supabase start -x studio,postgres-meta,logflare,vector,supavisor,imgproxy,realtime >"$RUNNER_TEMP/auth-start.log" 2>&1 || { sed -n '/Error:/p' "$RUNNER_TEMP/auth-start.log" | tail -3; exit 1; }
+          bash "$GITHUB_WORKSPACE/tests/session-qa-start.sh"
+          bash "$GITHUB_WORKSPACE/tools/start-session-qa.sh"
           umask 077
           supabase status -o env >"$RUNNER_TEMP/auth-test.env"
           psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -v ON_ERROR_STOP=1 -f "$GITHUB_WORKSPACE/tests/fixtures/session-auth.sql"

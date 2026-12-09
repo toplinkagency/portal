@@ -99,7 +99,8 @@ test("event toolbar and counters satisfy collapsed/expanded states",()=>{
   assert.match(admin,/Recolher evento/);
   assert.match(admin,/Gerir evento/);
   assert.match(admin,/v481-event-toolbar/);
-  assert.match(admin,/card\.insertBefore\(toolbar,details\)/);
+  assert.match(admin,/card\.append\(title, details, identifier\)/);
+  assert.match(admin,/card\.append\(toolbar,ui\.areaHeading\("operations"/);
   assert.match(admin,/\.v481-manage-groups/);
   assert.match(admin,/shortcuts\.append\(participantsButton\)/);
   assert.match(admin,/shortcuts\.append\(groupsButton\)/);

@@ -8,7 +8,7 @@ const originalActions=new WeakMap();
 function quick(card){
  const panel=card.querySelector(":scope > .v49-advanced-groups");
  const root=panel?.querySelector(".tla-v42-button-grid");if(!root)return;
- set(panel.querySelector(":scope > summary"),"Gestão rápida de inscrições e vagas");
+ set(panel.querySelector(".event-section-title")||panel.querySelector(":scope > summary"),"Gestão rápida de inscrições e vagas");
  const own=originalActions.get(card)||card.querySelector(":scope > .actions");
  if(own&&!originalActions.has(card))originalActions.set(card,own);
  const loose=[...root.children].filter(x=>x.tagName==="BUTTON");
@@ -124,7 +124,7 @@ function eventCard(card){
  const ps=[...card.querySelectorAll(":scope > p")];
  if(!toolbar||!heading||ps.length<2)return;
  card.dataset.v498Event="1";card.classList.add("v498-event");
- ps[0].classList.add("v498-event-meta");ps[1].classList.add("v498-event-stats");
+ if(!card.querySelector(".event-header-summary")){ps[0].classList.add("v498-event-meta");ps[1].classList.add("v498-event-stats");}
  toolbar.classList.add("v498-event-actions");
  const open=toolbar.querySelector(".v481-event-toggle");
  if(open)open.addEventListener("click",()=>queueMicrotask(()=>
@@ -188,7 +188,7 @@ function applyFilters(){
  for(const card of events?.querySelectorAll(":scope > .event-card[data-event-id]")||[]){
    const name=card.querySelector(":scope > h3")?.textContent.toLocaleLowerCase()||"";
    const meta=card.querySelector(".v498-event-meta")?.textContent||"";
-   card.hidden=!(name.includes(term)&&(state==="all"||meta.includes("Estado: "+state)));
+   card.hidden=!(name.includes(term)&&(state==="all"||(card.dataset.statusLabel?card.dataset.statusLabel===state:meta.includes("Estado: "+state))));
  }
  const eventsSummary=$("events-section")?.querySelector(":scope > summary");
  const eventsLabel=eventsSummary?.querySelector(":scope > .tla-ds-title");

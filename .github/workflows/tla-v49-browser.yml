@@ -50,6 +50,15 @@ jobs:
           mkdir -p "$RUNNER_TEMP/tla-before"
           git archive 89bd0485a056893068e027145d0525b22a3dcb54 events | tar -x -C "$RUNNER_TEMP/tla-before"
           python3 -m http.server 8766 --bind 127.0.0.1 --directory "$RUNNER_TEMP/tla-before/events" > /tmp/tla-baseline-http.log 2>&1 &
+      - name: Serve the published administrative baseline for screenshot comparison
+        run: |
+          git fetch --no-tags --depth=1 origin 8a2936cd186ce4f9aafc66969c2402bdebaa9bde
+          mkdir -p "$RUNNER_TEMP/tla-admin-before"
+          git archive 8a2936cd186ce4f9aafc66969c2402bdebaa9bde events | tar -x -C "$RUNNER_TEMP/tla-admin-before"
+          python3 -m http.server 8767 --bind 127.0.0.1 --directory "$RUNNER_TEMP/tla-admin-before/events" > /tmp/tla-admin-baseline-http.log 2>&1 &
+          curl --retry 8 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8767/admin.html >/dev/null
+      - name: Event management order, keyboard, role visibility and comparative screenshots
+        run: node tests/event-management-browser.cjs
       - name: Public portal, calendar, PWA, layouts and comparative timings
         run: xvfb-run -a node tests/tla-v51-public-browser.cjs
       - name: Named sponsors and optional waiting-list contact across browsers
@@ -112,6 +121,7 @@ jobs:
         with:
           name: tla-v49-browser-screenshots
           path: |
+            test-results/event-management/
             test-results/v51-*
             test-results/v54-*.png
             test-results/v55-*.png
@@ -157,7 +167,13 @@ jobs:
               try { Invoke-WebRequest http://127.0.0.1:8765/ -TimeoutSec 2 | Out-Null; break } catch { Start-Sleep -Seconds 1 }
             }
             node tests/tla-v51-public-browser.cjs
-            exit $LASTEXITCODE
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            foreach ($channel in @('chrome','msedge')) {
+              $env:TLA_EVENT_CHANNEL = $channel
+              node tests/event-management-browser.cjs
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            }
+            exit 0
           } finally { Stop-Process -Id $httpServer.Id -ErrorAction SilentlyContinue }
       - name: Validate receipts and controls in Windows Chrome and Edge
         shell: pwsh
@@ -174,6 +190,7 @@ jobs:
         with:
           name: tla-public-windows
           path: |
+            test-results/event-management/
             test-results/v51-*.png
             test-results/v54-*.png
             test-results/v55-*.png

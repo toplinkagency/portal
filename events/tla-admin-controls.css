@@ -35,8 +35,6 @@ body.admin-page #admin-panel .v49-advanced-groups .v498-group-button{width:auto!
 body.admin-page #admin-panel .v49-advanced-groups .v498-bulk-block button{width:auto!important;min-width:0!important;margin:0!important}
 .quick-sponsors{grid-column:1/-1}.quick-sponsors>summary{cursor:pointer;color:#d1bee7}
 .quick-sponsor-row{display:flex;align-items:center;gap:8px;padding:4px 0}.quick-sponsor-row>span{flex:1;min-width:0;overflow-wrap:anywhere}.quick-sponsor-row small{color:#d8d0e0}
-body.admin-page #admin-panel details.v49-advanced-groups>summary::after{content:""!important;display:inline-block!important;position:static!important;width:8px!important;height:8px!important;margin-inline-start:auto;border:solid #cebedc!important;border-width:0 2px 2px 0!important;background:none!important;mask:none!important;transform:rotate(45deg)!important}
-body.admin-page #admin-panel details.v49-advanced-groups[open]>summary::after{transform:rotate(225deg)!important}
 @media(max-width:760px){body.admin-page #admin-panel .v49-advanced-groups [data-block=groups] .v498-block-actions{grid-template-columns:1fr!important}
 body.admin-page #admin-panel .v49-advanced-groups .v498-bulk-block{grid-template-columns:minmax(0,1fr) auto!important}
 body.admin-page #admin-panel .v49-advanced-groups .v498-block-actions{grid-column:1/-1;justify-content:flex-start}

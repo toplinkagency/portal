@@ -93,6 +93,7 @@
     const note=status("Expanda para consultar a ocupação atual.");
     area.append(note);
     overview.append(title,area);
+    window.TLAEventManagement?.section(overview,"chart","Resumo de ocupação");
     anchor.after(overview);
     let requestId=0;
     const addInfo=(parent,txt)=>parent.append(el("p",txt,"v49-overview-note"));
@@ -237,6 +238,7 @@
     editor.append(choose,fileName,requirements,description,actions,feedback);
     body.append(previews,editor);
     details.append(heading,body);
+    window.TLAEventManagement?.section(details,"image","Banner do evento",bannerBadge);
     anchor.after(details);
     let remotePath=null;
     let pendingUrl=null;
@@ -653,8 +655,9 @@
       if(!overview)overview=makeOverview(card,eventId,advanced);
       else if(overview.previousElementSibling!==advanced)advanced.after(overview);
       let media=card.querySelector(":scope > .v49-admin-media");
-      if(!media)media=makeEventBanner(card,eventId,overview);
-      else if(media.previousElementSibling!==overview)overview.after(media);
+      const config=card.querySelector(':scope > [data-event-area="configuration"]')||overview;
+      if(!media)media=makeEventBanner(card,eventId,config);
+      else if(media.previousElementSibling!==config)config.after(media);
     }
     mountNeoImporter();
   }

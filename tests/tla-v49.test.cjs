@@ -128,7 +128,8 @@ test("V4.9: overview separates occupied, blocked, free and loads only expanded",
   assert.match(admin,/overview\.addEventListener\("toggle",\(\)=>\{/);
   assert.match(admin,/summaryToggle\.textContent=overview\.open/);
   assert.match(admin,/anchor\.after\(overview\)/);
-  assert.match(admin,/overview\.after\(media\)/);
+  assert.match(admin,/data-event-area="configuration"/);
+  assert.match(admin,/config\.after\(media\)/);
   assert.match(admin,/v491-capacity-bar/);
   assert.match(admin,/v491-capacity-segment/);
   assert.match(admin,/section\.style\.flexGrow=String\(total\)/);

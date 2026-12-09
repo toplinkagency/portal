@@ -9,6 +9,33 @@
   },
   "releases": [
     {
+      "version": "5.6.2",
+      "title": "Organização da gestão de cada evento",
+      "changes": [
+        {
+          "type": "design",
+          "text": "As operações, a configuração e as ações críticas ficam separadas. O cabeçalho reúne o estado, a data, os grupos e as inscrições ativas."
+        },
+        {
+          "type": "improvement",
+          "text": "Os painéis de banner, requisito, patrocinadores e automatizações apresentam estados compactos e acessíveis."
+        },
+        {
+          "type": "infra",
+          "text": "O ambiente isolado de testes distingue falhas de configuração e de arranque, com recuperação limitada a falhas transitórias."
+        }
+      ],
+      "prs": [
+        59
+      ],
+      "commits": [
+        "37eb510b83a19271ce1c863b6aff97853a47e876"
+      ],
+      "integrated": null,
+      "publication": null,
+      "organizerSummary": "Na gestão de cada evento, veja logo o estado, a data, os grupos e as inscrições ativas. O banner, o requisito de participação e os patrocinadores estão juntos em Configuração do evento."
+    },
+    {
       "version": "5.6.1",
       "title": "Catálogo público e novidades para organizadores",
       "changes": [
@@ -27,8 +54,11 @@
       "commits": [
         "c59eade192c306dd0726ff25f583496423dadfe7"
       ],
-      "integrated": null,
-      "publication": null,
+      "integrated": "2026-12-09T01:37:58Z",
+      "publication": {
+        "run": 48206474555,
+        "date": "2026-12-09T01:38:41Z"
+      },
       "organizerSummary": "O catálogo voltou a apresentar os eventos. Pode consultar aqui as novidades que afetam a organização dos seus eventos."
     },
     {
