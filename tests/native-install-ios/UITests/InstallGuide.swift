@@ -3,6 +3,7 @@ import UIKit
 
 final class InstallGuide: XCTestCase {
     let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+    private var evidenceApp = "admin"
     func element(_ root: XCUIApplication, _ labels: [String]) -> XCUIElement? {
         for label in labels {
             let items = root.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] %@ OR identifier ==[c] %@", label, label))
@@ -37,11 +38,14 @@ final class InstallGuide: XCTestCase {
             path.stroke()
         }
         let attachment = XCTAttachment(image: image)
-        attachment.name = "tla-safari-"+name
+        attachment.name = "tla-safari-"+evidenceApp+"-"+name
         attachment.lifetime = .keepAlways
         add(attachment)
     }
-    func testNativeInstallFlow() throws {
+    func testNativeInstallFlow() throws { try nativeInstallFlow(publicPortal: false) }
+    func testPublicNativeInstallFlow() throws { try nativeInstallFlow(publicPortal: true) }
+    private func nativeInstallFlow(publicPortal: Bool) throws {
+        evidenceApp = publicPortal ? "events" : "admin"
         safari.activate()
         for _ in 0..<4 {
             if let dismiss = element(safari, ["Continue","Not Now","Got It","Use Safari"]) { dismiss.tap() }
@@ -52,11 +56,21 @@ final class InstallGuide: XCTestCase {
         }
         let shareButton = try XCTUnwrap(share, "Safari did not expose a Share action")
         save("share",shareButton);shareButton.tap()
-        var add = element(safari,["Add to Home Screen"])
-        for _ in 0..<4 where add == nil {
-            if let more = element(safari,["View More","More Actions"]) { more.tap() }
-            else { safari.swipeUp() }
-            add=element(safari,["Add to Home Screen"])
+        let addLabels = ["Add to Home Screen", "Adicionar à Tela de Início", "Adicionar ao ecrã principal"]
+        let shareRoots = [safari, XCUIApplication(bundleIdentifier: "com.apple.springboard"), XCUIApplication(bundleIdentifier: "com.apple.SafariViewService")]
+        func visibleAdd() -> XCUIElement? {
+            for root in shareRoots where root.state != .notRunning && root.state != .unknown {
+                if let action = element(root, addLabels) { return action }
+            }
+            return nil
+        }
+        var add = visibleAdd()
+        for _ in 0..<6 where add == nil {
+            let active = shareRoots.first(where: { $0.state == .runningForeground }) ?? safari
+            if let more = element(active,["View More","More Actions","Ver Mais","Ver mais","More"]) { more.tap() }
+            else { active.swipeUp() }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+            add=visibleAdd()
         }
         let addToHome = try XCTUnwrap(add, "No native Add to Home Screen action")
         save("add-to-home",addToHome);addToHome.tap()
@@ -88,7 +102,8 @@ final class InstallGuide: XCTestCase {
         save("confirm",confirm);confirm.tap()
         _ = springboard.wait(for: .runningForeground, timeout: 4)
         if springboard.state != .runningForeground { XCUIDevice.shared.press(.home) }
-        let icon = springboard.icons.matching(NSPredicate(format:"label BEGINSWITH[c] %@", "TLA")).firstMatch
+        let iconName = publicPortal ? "TLA Events" : "TLA Admin"
+        let icon = springboard.icons.matching(NSPredicate(format:"label ==[c] %@", iconName)).firstMatch
         let deadline = Date().addingTimeInterval(15)
         repeat {
             if icon.exists && icon.isHittable { save("home",icon); return }

@@ -9,6 +9,39 @@
   },
   "releases": [
     {
+      "version": "5.7.1",
+      "title": "Correção de cabeçalho e guia de instalação",
+      "changes": [
+        {
+          "type": "fix",
+          "text": "O cabeçalho público preserva o logótipo completo e a identificação TLA Events, incluindo ecrãs móveis estreitos."
+        },
+        {
+          "type": "fix",
+          "text": "Os guias de instalação apresentam apenas capturas do portal correspondente, com instruções próprias para Events e Administração."
+        },
+        {
+          "type": "improvement",
+          "text": "As instruções de instalação em dispositivos móveis apresentam o texto antes da imagem e melhoram a leitura das capturas."
+        },
+        {
+          "type": "infra",
+          "text": "A validação distingue as evidências dos dois portais, rejeita capturas inválidas e exige os percursos completos. Cinco passos documentais desta revisão têm instruções textuais identificadas; os testes funcionais permanecem obrigatórios."
+        }
+      ],
+      "prs": [
+        63
+      ],
+      "commits": [
+        "8242a2e5ea617eb6a54bffc0d21bf038d69e4c64",
+        "dc55147af971c8f848cdbd86249f4b680752ef34",
+        "7fd4df6d846bee27f637e78aa3a289e00dc1c6f2"
+      ],
+      "integrated": null,
+      "publication": null,
+      "organizerSummary": "Melhorámos o cabeçalho em telemóveis e corrigimos as imagens dos guias de instalação. Cada portal apresenta instruções e capturas próprias."
+    },
+    {
       "version": "5.7.0",
       "title": "Smart Install Assistant",
       "changes": [
@@ -25,7 +58,9 @@
           "text": "A publicação verifica a integridade e a cobertura das capturas nativas nos quatro percursos prioritários. A recolha por plataforma fica separada dos testes funcionais."
         }
       ],
-      "prs": [62],
+      "prs": [
+        62
+      ],
       "commits": [
         "ee38311a015d109bc4de5a9b1f033b2c86e71443",
         "bc88e962ca485e6ced73a115b2f86aeae90c595e"

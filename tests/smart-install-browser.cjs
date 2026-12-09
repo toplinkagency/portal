@@ -17,6 +17,7 @@ async function integrated(browser,device,label,admin){
     return route.abort();
   });
   await page.goto(origin+(admin?"/admin.html":"/index.html"));if(admin)await page.locator("#admin-portal-menu>summary").click();
+  if(!admin){for(const width of widths){await page.setViewportSize({width,height:844});const geometry=await page.locator(".topbar-inner").evaluate(e=>{const brand=e.querySelector(".tla-brand"),logo=e.querySelector(".tla-logo-window"),title=e.querySelector(".tla-wordmark"),actions=e.querySelector(".install-entry"),a=brand.getBoundingClientRect(),b=actions.getBoundingClientRect(),r=logo.getBoundingClientRect(),t=title.getBoundingClientRect();const fits=(x,y)=>x.left>=y.left-1&&x.right<=y.right+1&&x.top>=y.top-1&&x.bottom<=y.bottom+1;return {noOverflow:e.scrollWidth<=e.clientWidth+1,logoWidth:logo.clientWidth,titleFits:title.scrollWidth<=title.clientWidth+1&&fits(t,a),logoFits:fits(r,a),noOverlap:a.right<=b.left+1||a.bottom<=b.top+1,brandFits:fits(a,e.getBoundingClientRect()),actionsFit:fits(b,e.getBoundingClientRect()),brand:a.toJSON(),actions:b.toJSON(),logo:r.toJSON(),title:t.toJSON()};});assert.ok(geometry.noOverflow&&geometry.logoWidth>=150&&geometry.titleFits&&geometry.logoFits&&geometry.noOverlap&&geometry.brandFits&&geometry.actionsFit,label+" header "+width+" "+JSON.stringify(geometry));}await page.setViewportSize({width:device.isMobile?390:1440,height:device.isMobile?844:920});}
   await page.locator("#install-guide-help").click();const dialog=page.locator("#smart-install[open]");await dialog.locator(".install-counter").waitFor();
   assert.ok(await dialog.evaluate(e=>e.scrollWidth<=e.clientWidth+1&&e.getBoundingClientRect().right<=innerWidth+1));
   assert.ok(await dialog.locator("footer button").first().evaluate(e=>getComputedStyle(e).backgroundImage==="none"),"secondary navigation picked up a primary gradient");
@@ -54,13 +55,13 @@ async function run(browser,device,label,admin){
    assert.equal(await page.evaluate(()=>document.activeElement.tagName),"BUTTON");
    if(label==="windows"||label==="desktop"){
      await guide.locator(".install-env summary").click();await guide.locator("#install-os").selectOption("windows");await guide.locator("#install-browser").selectOption("edge");await guide.locator(".install-env summary").click();
-     const photo=guide.locator("figure img");await photo.evaluate(img=>img.decode());assert.ok(await photo.evaluate(img=>img.naturalWidth>600&&img.alt.length>12));assert.match(await guide.locator("figcaption").innerText(),/Windows.*Edge/);
-     await guide.locator("#install-zoom").click();await guide.locator("figure img").evaluate(img=>img.decode());await page.keyboard.press("Escape");
+     const photo=guide.locator("figure img");if(admin){await photo.evaluate(img=>img.decode());assert.ok(await photo.evaluate(img=>img.naturalWidth>600&&img.alt.length>12));assert.match(await guide.locator("figcaption").innerText(),/Windows.*Edge.*TLA Admin/);}else if(await photo.count()){await photo.evaluate(img=>img.decode());assert.match(await guide.locator("figcaption").innerText(),/TLA Events/);}else{assert.match(await guide.locator("figcaption").innerText(),/sem captura/);}
+     await guide.locator("#install-zoom").click();if(await photo.count())await photo.evaluate(img=>img.decode());await page.keyboard.press("Escape");
    }
    if(label==="windows"||label==="desktop"){
      await guide.locator(".install-env summary").click();await guide.locator("#install-browser").selectOption("chrome");await guide.locator(".install-env summary").click();
      await guide.locator(".install-dots button").nth(3).click();const extra=guide.locator("figure details");
-     assert.equal(await extra.locator("img").count(),0);await extra.locator("summary").click();await extra.locator("img").evaluate(img=>img.decode());assert.ok(await extra.locator("img").evaluate(img=>img.naturalWidth>600));
+     if(admin||await extra.count()){assert.equal(await extra.locator("img").count(),0);await extra.locator("summary").click();await extra.locator("img").evaluate(img=>img.decode());assert.ok(await extra.locator("img").evaluate(img=>img.naturalWidth>600));}else assert.equal(await extra.count(),0);
    }
    await guide.locator(".install-env summary").click();await guide.locator("#install-os").selectOption("iphone");
    await guide.locator("#install-browser").selectOption("safari");await guide.locator(".install-env summary").click();
@@ -79,7 +80,7 @@ async function run(browser,device,label,admin){
    await guide.locator(".install-dots button").last().click();await guide.getByRole("button",{name:"Rever instruções"}).click();assert.match(await guide.locator(".install-counter").innerText(),/1 de 3/);
    await guide.locator(".install-dots button").last().click();await guide.getByRole("button",{name:"Entendi"}).click();
    if(label==="windows"||label==="desktop"){
-     await page.evaluate(()=>{const original=window.TLAInstallGuides;window.TLAInstallGuides={...original,guide(...args){const result=original.guide(...args);result.steps[0].photo={src:"./fixture-only-missing.webp",label:"QA",alt:{"pt-BR":"Imagem de teste","pt-PT":"Imagem de teste"}};return result;}};});
+     await page.evaluate(()=>{const original=window.TLAInstallGuides;window.TLAInstallGuides={...original,guide(...args){const result=original.guide(...args);result.steps[0].photo={src:"./fixture-only-missing.webp",label:"QA",app:args[3],alt:{"pt-BR":"Imagem de teste","pt-PT":"Imagem de teste"}};return result;}};});
      await help.click();await guide.getByText(/^Imagem indisponível/).waitFor();assert.equal(await guide.locator("img").count(),0);
      await guide.locator(".install-next").click();assert.match(await guide.locator(".install-counter").innerText(),/2 de/);await page.keyboard.press("Escape");
    }

@@ -32,7 +32,7 @@ jobs:
       group: native-install-windows-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: false
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -40,7 +40,7 @@ jobs:
       - shell: pwsh
         run: |
           $http = Start-Process python -ArgumentList '-m','http.server','8765','--bind','127.0.0.1','--directory','events' -WindowStyle Hidden -PassThru
-          try { python tests/capture-install-windows.py; exit $LASTEXITCODE } finally { Stop-Process -Id $http.Id -ErrorAction SilentlyContinue }
+          try { python tests/capture-install-windows.py; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; $env:TLA_QA_APP = "events"; python tests/capture-install-windows.py; exit $LASTEXITCODE } finally { Stop-Process -Id $http.Id -ErrorAction SilentlyContinue }
       - name: Record reviewed-frame candidates
         if: always()
         run: python tests/native-install-evidence.py windows
@@ -102,7 +102,7 @@ jobs:
       group: native-install-ios-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: false
     runs-on: macos-15-intel
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -115,16 +115,29 @@ jobs:
           xcodebuild -version
           xcrun simctl boot "$device"
           xcrun simctl bootstatus "$device" -b
-          xcrun simctl openurl "$device" https://toplinkagency.github.io/portal/events/admin.html
           xcrun simctl list devices booted > test-results/smart-native-ios/environment.txt
           (cd tests/native-install-ios && xcodegen generate)
-          xcodebuild -project tests/native-install-ios/InstallCapture.xcodeproj -scheme Capture -destination "id=$device" -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/capture.xcresult" test
+          result=0
+          for app in admin events; do
+            if [ "$app" = admin ]; then
+              url=https://toplinkagency.github.io/portal/events/admin.html
+              method=testNativeInstallFlow
+            else
+              url=https://toplinkagency.github.io/portal/events/
+              method=testPublicNativeInstallFlow
+            fi
+            xcrun simctl openurl "$device" "$url"
+            xcodebuild -project tests/native-install-ios/InstallCapture.xcodeproj -scheme Capture -destination "id=$device" -parallel-testing-enabled NO -only-testing:CaptureTests/InstallGuide/"$method" -resultBundlePath "$RUNNER_TEMP/capture-$app.xcresult" test || result=1
+          done
+          exit "$result"
       - name: Export verified native frames
         if: always()
         run: |
-          if [ -d "$RUNNER_TEMP/capture.xcresult" ]; then
-            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/capture.xcresult" --output-path test-results/smart-native-ios/frames
-          fi
+          for app in admin events; do
+            if [ -d "$RUNNER_TEMP/capture-$app.xcresult" ]; then
+              xcrun xcresulttool export attachments --path "$RUNNER_TEMP/capture-$app.xcresult" --output-path "test-results/smart-native-ios/frames/$app"
+            fi
+          done
       - name: Record reviewed-frame candidates
         if: always()
         run: |

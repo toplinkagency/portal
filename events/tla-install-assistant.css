@@ -38,3 +38,29 @@ dialog.install-assistant .install-next{background:#f5d378;color:#201725;border-c
 @media(max-width:600px){.install-assistant .install-grid{grid-template-columns:1fr;gap:8px} .install-assistant img{max-height:48dvh}
  body.tla-public .topbar-inner:has(.install-entry){flex-wrap:wrap;column-gap:4px}.install-entry .public-tool{min-height:44px}}
 @media(prefers-reduced-motion:no-preference){.install-assistant[open] .install-grid{animation:install-enter .18s ease-out}@keyframes install-enter{from{opacity:.7}to{opacity:1}}}
+
+/* Public shell owns its brand geometry; legacy admin header rules must not shrink the logo. */
+body.tla-public .topbar-inner .tla-brand{min-width:0;flex:0 0 auto;overflow:visible}
+body.tla-public .topbar-inner .tla-logo-window{flex:0 0 auto;min-width:0;max-width:none}
+body.tla-public .topbar-inner .tla-wordmark{white-space:nowrap;overflow:visible;text-overflow:clip;max-width:none;flex:0 0 auto}
+@media(max-width:760px){
+ body.tla-public .topbar-inner{width:100%;margin-inline:auto;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}
+ body.tla-public .topbar-inner:has(#install-app:not([hidden])){grid-template-columns:minmax(0,1fr) auto;gap:8px}
+ body.tla-public .topbar-inner .header-label{display:none}
+ body.tla-public .topbar-inner .tla-brand{width:auto;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;max-width:100%}
+ body.tla-public .topbar-inner .tla-logo-window{width:153px;max-width:153px;height:48px;flex:0 0 auto}
+ body.tla-public .topbar-inner .tla-logo-window img{width:420px;max-width:none}
+ body.tla-public .topbar-inner .tla-wordmark{border:0;padding:0;font-size:.75rem;line-height:1.2}
+ body.tla-public .topbar-inner .install-entry{justify-self:end;gap:4px}
+ body.tla-public .topbar-inner #install-app{min-height:44px}
+ .install-assistant .install-grid{display:flex;flex-direction:column;align-items:stretch}
+ .install-assistant .install-grid>section{order:-1}
+ .install-assistant .install-visual{padding:6px}
+ .install-assistant .install-visual img{max-height:58dvh}
+ .install-assistant .install-large .install-visual img{max-height:none}
+}
+@media(max-width:380px){
+ body.tla-public .topbar-inner,body.tla-public .topbar-inner:has(#install-app:not([hidden])){grid-template-columns:minmax(0,1fr)}
+ body.tla-public .topbar-inner .tla-brand{flex-direction:row;align-items:center;justify-content:flex-start;gap:8px;flex-wrap:wrap}
+ body.tla-public .topbar-inner .install-entry{justify-self:start}
+}

@@ -5,11 +5,11 @@ from PIL import Image
 root=Path("test-results")/("smart-native-"+sys.argv[1])
 if not root.is_dir():sys.exit(0)
 if sys.argv[1]=="ios":
-    for p in (root/"frames").glob("*"):
+    for p in (root/"frames").rglob("*"):
         if not p.is_file():continue
         if p.suffix.lower() not in (".png",".jpg",".jpeg",".heic"):continue
         # The XCResult attachment manifest maps UUID filenames to our own TLA step names.
-        maps=list((root/"frames").glob("*.json"))
+        maps=list(p.parent.glob("*.json"))
         def names(v):
             if isinstance(v,list):
                 for i in v:yield from names(i)
@@ -17,9 +17,9 @@ if sys.argv[1]=="ios":
                 if str(v.get("exportedFileName",""))==p.name:yield str(v.get("suggestedHumanReadableName",v.get("name","")))
                 for i in v.values():yield from names(i)
         labels=[n for doc in maps for n in names(json.loads(doc.read_text()))]
-        step=re.search(r"tla-safari-(add-to-home|menu|share|confirm|home)",p.name+" "+" ".join(labels))
+        step=re.search(r"tla-safari-(admin|events)-(add-to-home|menu|share|confirm|home)",p.name+" "+" ".join(labels))
         if step:
-            with Image.open(p) as im:im.convert("RGB").save(root/(step[1]+".webp"),"WEBP",quality=84,method=6)
+            with Image.open(p) as im:im.convert("RGB").save(root/(step[1]+"-"+step[2]+".webp"),"WEBP",quality=84,method=6)
 for file in sorted(root.glob("*.webp")):
     if not re.fullmatch(r"[a-z0-9-]+\.webp",file.name):continue
     data=file.read_bytes()

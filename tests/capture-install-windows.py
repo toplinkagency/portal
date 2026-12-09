@@ -10,7 +10,10 @@ from playwright.sync_api import sync_playwright
 
 OUT=Path("test-results/smart-native-windows")
 OUT.mkdir(parents=True,exist_ok=True)
-URL="http://127.0.0.1:8765/admin.html"
+PUBLIC=os.environ.get("TLA_QA_APP")=="events"
+APP="TLA Events" if PUBLIC else "TLA Admin"
+PREFIX="events-" if PUBLIC else ""
+URL="http://127.0.0.1:8765/"+("index.html" if PUBLIC else "admin.html")
 def find(items,pattern,kinds=("MenuItem","Button","Text")):
     for item in items:
         try:
@@ -29,7 +32,7 @@ def capture(name,exe):
     process=subprocess.Popen([str(exe),"--user-data-dir="+profile,"--no-first-run","--no-default-browser-check",
         "--remote-debugging-address=127.0.0.1","--remote-debugging-port=0","--disable-sync","--disable-features=Translate,TranslateUI","--disable-translate","--disable-default-apps","--force-renderer-accessibility","--lang=en-US",
         "--window-size=1040,740","--window-position=0,0","--new-window",URL])
-    report={"browser":name,"os":"Windows runner","locale":"en-US","captured":[],"stopped":None}
+    report={"app":APP,"origin":URL,"browser":name,"os":"Windows runner","locale":"en-US","captured":[],"stopped":None}
     report["osVersion"]=platform.version()
     report["browserVersion"]=subprocess.run(["powershell","-NoProfile","-Command","(Get-Item -LiteralPath '"+str(exe).replace("'","''")+"').VersionInfo.ProductVersion"],capture_output=True,text=True).stdout.strip()
     print(name,report["browserVersion"],report["osVersion"])
@@ -60,10 +63,12 @@ def capture(name,exe):
             if max(ImageStat.Stat(image).stddev)<8:raise RuntimeError("Native desktop did not supply visible pixels")
             rect=[max(1,marked.left-box.left-2),max(1,marked.top-box.top-2),min(image.width-2,marked.right-box.left+2),min(image.height-2,marked.bottom-box.top+2)]
             ImageDraw.Draw(image).rounded_rectangle(rect,radius=4,outline="#f7c853",width=3)
-            file=name+"-"+step+".webp";image.save(OUT/file,"WEBP",quality=86,method=6)
+            file=PREFIX+name+"-"+step+".webp";image.save(OUT/file,"WEBP",quality=86,method=6)
             report["captured"].append({"step":step,"file":file,"control":target.window_text(),"bytes":(OUT/file).stat().st_size})
         # Do not photograph the white startup frame; wait until the clean TLA login is painted.
-        if not locate(r"Entrar no painel|Enter the panel",("Button",)):raise RuntimeError("The reference login did not become visible")
+        if PUBLIC:
+            if not locate(r"Pesquisar eventos|Próximos eventos TLA|Atualizar eventos",("Text","Button","Edit")):raise RuntimeError("The public Events catalogue did not become visible")
+        elif not locate(r"Entrar no painel|Enter the panel",("Button",)):raise RuntimeError("The reference login did not become visible")
         time.sleep(.4)
         menu=locate(r"customi[sz]e and control|settings and more",("Button",))
         if menu:
@@ -80,7 +85,7 @@ def capture(name,exe):
             snap("menu",MenuPoint())
             mouse.click(coords=(x,y))
             if not locate(r"new (tab|window)",("MenuItem",)):
-                (OUT/(name+"-menu.webp")).unlink(missing_ok=True)
+                (OUT/(PREFIX+name+"-menu.webp")).unlink(missing_ok=True)
                 report["captured"]=[x for x in report["captured"] if x["step"]!="menu"]
                 send_keys("%f")
                 if not locate(r"new (tab|window)",("MenuItem",)):raise RuntimeError("Browser menu could not be opened")
@@ -109,7 +114,7 @@ def capture(name,exe):
                 if box.width()>win.rectangle().width()*.83:break
                 labels=[(x.window_text() or "")[:64] for x in parent.descendants(control_type="Button")]
                 print(name,"confirmation buttons",labels[:9])
-                confirm=find(parent.descendants(),r"^Install( app)?$|^Install .+Admin|^Install now$",("Button",))
+                confirm=find(parent.descendants(),r"^Install( app)?$|^Install .+TLA|^Install .+Admin|^Install now$",("Button",))
                 if confirm:break
         if not confirm and cancel and name=="chrome":
             # Some builds show an introduction before the installation confirmation.
@@ -141,13 +146,18 @@ def capture(name,exe):
             apps_url=("edge" if name=="edge" else "chrome")+"://apps/"
             page.goto(apps_url,wait_until="domcontentloaded",timeout=12000)
             if not page.url.startswith(apps_url):raise RuntimeError("Did not reach installed-apps page")
-            labels=[page.get_by_text(re.compile(r"^TLA (Admin|Events.*Administra)",re.I)),page.locator('[aria-label^="TLA"],[title^="TLA"]')]
+            expected=re.compile(r"^\s*TLA Events(?:\s+app)?\s*$" if PUBLIC else r"^\s*TLA (Admin|Events.*Administra)(?:.*)$",re.I)
+            attr_names=["TLA Events"] if PUBLIC else ["TLA Admin","TLA Events · Administração"]
+            labels=[page.get_by_text(expected),page.get_by_role("button",name=expected),page.get_by_role("link",name=expected)]
+            for app_name in attr_names:
+                labels.extend([page.get_by_label(app_name,exact=True),page.get_by_title(app_name,exact=True),page.locator('[aria-label="'+app_name+'"],[title="'+app_name+'"]')])
             entry=None
-            for _ in range(15):
+            for attempt in range(60):
                 entry=next((x for group in labels for x in group.all() if x.is_visible()),None)
                 if entry:break
-                time.sleep(.25)
-            if not entry:raise RuntimeError("No TLA entry visible on the installed-apps page")
+                if attempt==30:page.reload(wait_until="domcontentloaded",timeout=12000)
+                time.sleep(.5)
+            if not entry:raise RuntimeError("No verified "+APP+" entry visible on the installed-apps page")
             entry.scroll_into_view_if_needed()
             value=entry.bounding_box()
             if not value or min(value["height"],value["width"])<8:raise RuntimeError("Unusable app entry bounds")
@@ -155,13 +165,13 @@ def capture(name,exe):
             img=Image.open(io.BytesIO(page.screenshot())).convert("RGB")
             x,y,w,h=[int(value[k]) for k in ("x","y","width","height")]
             ImageDraw.Draw(img).rounded_rectangle([max(0,x-3),max(0,y-3),min(img.width-1,x+w+3),min(img.height-1,y+h+3)],radius=5,outline="#f7c853",width=3)
-            file=name+"-apps.webp";img.save(OUT/file,"WEBP",quality=86,method=6)
+            file=PREFIX+name+"-apps.webp";img.save(OUT/file,"WEBP",quality=86,method=6)
             report["captured"].append({"step":"apps","file":file,"control":"TLA entry on "+apps_url,"bytes":(OUT/file).stat().st_size})
     except Exception as error:
         report["stopped"]=type(error).__name__+": "+str(error).splitlines()[0][:130]
     finally:
         subprocess.run(["taskkill","/PID",str(process.pid),"/T","/F"],capture_output=True,check=False)
-        (OUT/(name+"-capture.json")).write_text(json.dumps(report,indent=2),encoding="utf-8")
+        (OUT/(PREFIX+name+"-capture.json")).write_text(json.dumps(report,indent=2),encoding="utf-8")
         print(name,len(report["captured"]),"verified native controls",report["stopped"] or "complete")
 
 for name,folder,file in [("chrome","Google/Chrome/Application","chrome.exe"),("edge","Microsoft/Edge/Application","msedge.exe")]:

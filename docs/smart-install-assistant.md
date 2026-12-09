@@ -96,3 +96,13 @@ Enquanto o PR é rascunho, a verificação de qualidade enumera os passos priori
 Execute a validação de versões, o build, os testes de Node, os testes de instalação e todos os workflows antes de propor publicação. Verifique novamente as instruções quando os fabricantes alterarem os menus. Não foi agendada uma revisão automática.
 
 Para reverter antes da publicação, mantenha ou feche o PR de revisão. Após eventual publicação, reverta o commit de integração e publique uma nova compilação com os manifestos e os identificadores originais. A atualização não requer alterações na base de dados nem reposição de sessões.
+
+## Hotfix 5.7.1 — separação de evidências (em preparação)
+
+A revisão anterior aceitou imagens de um portal para completar o percurso do outro. Essa interpretação está revogada. O registo SHA-256 inclui agora a aplicação de origem, e o guia e o validador recusam fotografias de outra aplicação, inclusive imagens suplementares. As capturas Windows e Android passam a ser recolhidas separadamente. A ausência de imagens mantém o bloqueio de publicação; o rascunho apresenta apenas instruções e pictogramas explicitamente identificados. Capturas novas exigem revisão visual independente. Não considerar a tabela de cobertura anterior uma prova de cobertura por aplicação.
+
+A recolha Android do job 148617615179 documenta menu, opção de instalação, escolha entre aplicação e atalho e confirmação do portal Events na versão pública 5.7.0. As imagens mostram os controlos reais e a identidade pública; o cabeçalho subjacente ainda antecede o hotfix. A prova de abertura no lançador do Admin continua em falta: o emulador não instalou um WebAPK verificável.
+
+### Decisão de revisão da 5.7.1
+
+Para não atrasar o hotfix funcional por cinco fotografias documentais, a 5.7.1 admite exclusivamente os seguintes passos com instruções e pictogramas identificados, sem fotografia: TLA Events/windows/edge/edgeApps; TLA Admin/android/chrome/home; TLA Events/iphone/safari/safariShare; TLA Admin/iphone/safari/iosConfirm; TLA Admin/iphone/safari/home. A exceção não abrange falhas de instalação, testes funcionais, fotografias inválidas, fotografias do portal errado ou outros passos. A verificação estrita volta a aplicar-se a versões posteriores. A imagem de confirmação iOS do job 148617615093 foi rejeitada porque o nome da aplicação não está visível. Não se considera o resultado do simulador prova de instalação em dispositivos físicos.
