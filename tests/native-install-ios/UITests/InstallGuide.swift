@@ -131,12 +131,27 @@ final class InstallGuide: XCTestCase {
         save("confirm",confirm);confirm.tap()
         _ = springboard.wait(for: .runningForeground, timeout: 4)
         if springboard.state != .runningForeground { XCUIDevice.shared.press(.home) }
-        let icon = springboard.icons.matching(NSPredicate(format:"label IN[c] %@", expectedNames)).firstMatch
-        let deadline = Date().addingTimeInterval(15)
+        let icons = springboard.icons.matching(NSPredicate(format:"label IN[c] %@", expectedNames))
+        func visibleIcon() -> XCUIElement? {
+            icons.allElementsBoundByIndex.first { $0.exists && $0.isHittable }
+        }
+        // Installation may finish after SpringBoard first appears. Check before paging.
+        let settle = Date().addingTimeInterval(12)
         repeat {
-            if icon.exists && icon.isHittable { save("home",icon); return }
-            springboard.swipeLeft()
-        } while Date() < deadline
+            if let icon = visibleIcon() { save("home",icon); return }
+            RunLoop.current.run(until: Date().addingTimeInterval(1))
+        } while Date() < settle
+        // Search both directions; the initial page need not precede the installed icon.
+        for direction in [true, false] {
+            for _ in 0..<4 {
+                if direction { springboard.swipeRight() } else { springboard.swipeLeft() }
+                if let icon = visibleIcon() { save("home",icon); return }
+            }
+        }
+        let diagnostic = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        diagnostic.name = "diagnostic-home-"+evidenceApp
+        diagnostic.lifetime = .keepAlways
+        self.add(diagnostic)
         XCTFail("No TLA icon was visible on the iPhone Home Screen")
     }
 }

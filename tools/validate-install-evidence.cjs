@@ -9,9 +9,13 @@ const FALLBACKS_571=Object.freeze([
   "TLA Admin/iphone/safari/iosConfirm",
   "TLA Admin/iphone/safari/home"
 ]);
-// The same four previously accepted documentation gaps remain in the maintenance hotfix; no localized Chrome gaps are exempt.
-const FALLBACKS_572=Object.freeze(FALLBACKS_571.filter(key=>!["TLA Events/iphone/safari/safariShare","TLA Events/windows/edge/edgeApps"].includes(key)));
-function allowedFallbacks(version){return version==="5.7.1"?FALLBACKS_571:version==="5.7.2"?FALLBACKS_572:[];}
+// Explicitly approved public examples, not evidence that Admin was installed.
+const ADMIN_EXAMPLES=Object.freeze({
+ "TLA Admin/android/chrome/home":"tla-guide-android-home.webp",
+ "TLA Admin/iphone/safari/iosConfirm":"tla-guide-iphone-confirm-br.webp",
+ "TLA Admin/iphone/safari/home":"tla-guide-iphone-home.webp"
+});
+function allowedFallbacks(version){return version==="5.7.1"?FALLBACKS_571:[];}
 function hasProvenance(record){
  return (Number.isSafeInteger(record.job)&&record.job>0)||(record.origin==="physical"&&typeof record.device==="string"&&record.device.trim().length>0&&/^\d{4}-\d{2}-\d{2}$/.test(record.reviewed));
 }
@@ -31,7 +35,8 @@ function inspect(guides,dir,approved,{localizedChrome=false}={}){
        if(!/^tla-guide-[a-z0-9-]+\.webp$/.test(name)||!photo.alt?.[locale]||!photo.label){invalid.add(key);continue;}
        const record=approved[name];
        const sharedUI=app==="TLA Admin"&&os==="iphone"&&browser==="safari"&&step.id==="iosAdd"&&name==="tla-guide-iphone-events-more-pt-br.webp"&&photo.sharedBrowserUI===true&&record?.sharedBrowserUI===true&&record.app==="TLA Events";
-       if(photo.app!==app||!record||(!sharedUI&&record.app!==app)||record.platform!==os||!hasProvenance(record)||(chrome&&localizedChrome&&(photo.captureLocale!==ui||record.locale!==ui))){invalid.add(key);continue;}
+       const sharedExample=ADMIN_EXAMPLES[key]===name&&photo.exampleApp==="TLA Events"&&record?.app==="TLA Events"&&photo.label.includes("Exemplo visual")&&photo.label.includes("TLA Admin");
+       if(photo.app!==app||!record||(!sharedUI&&!sharedExample&&record.app!==app)||record.platform!==os||!hasProvenance(record)||(chrome&&localizedChrome&&(photo.captureLocale!==ui||record.locale!==ui))){invalid.add(key);continue;}
        if(!hashes.has(name)){
          try{const b=fs.readFileSync(path.join(dir,name));hashes.set(name,b.toString("ascii",0,4)==="RIFF"&&b.toString("ascii",8,12)==="WEBP"?crypto.createHash("sha256").update(b).digest("hex"):null);}
          catch(e){if(e.code!=="ENOENT")throw e;hashes.set(name,null);}

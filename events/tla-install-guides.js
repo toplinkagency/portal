@@ -167,7 +167,10 @@ function guide(os,browser,locale,app,uiLanguage=locale){
     if(labels&&id==="confirm"){cue=app+" → "+labels.install;description=(pt?"Confirme o nome ":"Confira o nome ")+appName+". "+(pt?"Se surgir «":"Se aparecer “")+labels.next+(pt?"», selecione essa opção e depois «":"”, selecione essa opção e depois “")+labels.install+(pt?"».":"”.");}
     const safariPhone=os==="iphone"&&browser==="safari",publicSafari=safariPhone&&app==="TLA Events";
     const sharedMore=()=>Object.freeze({...photos["events-iphone-safari-iosMore"],app,sharedBrowserUI:true,label:"iPhone · Safari · menu de partilha (recorte comum)"});
-    const photo=safariPhone&&id==="iosAdd"?(publicSafari?matchingPhoto("iphone-safari-iosMore"):sharedMore()):matchingPhoto(os+"-"+browser+"-"+id);
+    const sharedExampleKey=app==="TLA Admin"&&((os==="android"&&browser==="chrome"&&id==="home")||(safariPhone&&["iosConfirm","home"].includes(id)))?os+"-"+browser+"-"+id:null;
+    const sharedExample=sharedExampleKey?photos[sharedExampleKey]:null;
+    const ownPhoto=safariPhone&&id==="iosAdd"?(publicSafari?matchingPhoto("iphone-safari-iosMore"):sharedMore()):matchingPhoto(os+"-"+browser+"-"+id);
+    const photo=ownPhoto||(sharedExample?.app==="TLA Events"?Object.freeze({...sharedExample,app,exampleApp:"TLA Events",label:pt?"Exemplo visual · TLA Events · no Admin, procure TLA Admin":"Exemplo visual · TLA Events · no Admin, procure TLA Admin"}):null);
     const extraPhoto=chromeWindows&&id==="confirm"?matchingPhoto("windows-chrome-wizard"):os==="android"&&browser==="chrome"&&id==="chromeAndroid"?matchingPhoto("android-chrome-picker"):publicSafari&&id==="safariShare"?matchingPhoto("iphone-safari-classicShare"):safariPhone&&id==="iosAdd"?(publicSafari?matchingPhoto("iphone-safari-iosAddBR"):matchingPhoto("iphone-safari-iosAdd")):null;
     return {id,glyph:v[0],cue,title:v[pt?2:1],description,extraPhoto,photo,compactMenu:safariPhone&&!publicSafari&&id==="safariShare"};
   })};

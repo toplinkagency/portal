@@ -34,7 +34,7 @@ test("Only the five named 5.7.1 documentation gaps may use textual instructions"
  assert.equal(status({missing:[...allowed],invalid:[]},true,allowed),0);
  assert.equal(status({missing:[...allowed,"TLA Events/android/chrome/menu"],invalid:[]},true,allowed),1);
  assert.equal(status({missing:[allowed[0]],invalid:[allowed[0]]},true,allowed),1);
- assert.equal(allowedFallbacks("5.7.2").length,3);assert.equal(status({missing:[allowed[0]],invalid:[]},true,allowedFallbacks("5.7.2")),1);assert.equal(status({missing:[allowed[1]],invalid:[]},true,allowedFallbacks("5.7.2")),0);assert.equal(status({missing:["TLA Events/windows/chrome/pt-BR/menu"],invalid:[]},true,allowedFallbacks("5.7.2")),1);assert.equal(status({missing:[allowed[0]],invalid:[]},true,allowedFallbacks("5.7.3")),1);
+ assert.equal(allowedFallbacks("5.7.2").length,0);assert.equal(status({missing:[allowed[0]],invalid:[]},true,allowedFallbacks("5.7.2")),1);assert.equal(status({missing:[allowed[1]],invalid:[]},true,allowedFallbacks("5.7.2")),1);assert.equal(status({missing:["TLA Events/windows/chrome/pt-BR/menu"],invalid:[]},true,allowedFallbacks("5.7.2")),1);assert.equal(status({missing:[allowed[0]],invalid:[]},true,allowedFallbacks("5.7.3")),1);
  const incomplete=inspect({guide:()=>({steps:[]})},__dirname,{});assert.equal(status(incomplete,true,allowed),1);
 });
 
@@ -42,4 +42,15 @@ test("Chrome localized evidence cannot reuse a differently labeled capture",()=>
  const required={windows:{chrome:["menu","chromeTools","chromeMenu","confirm","desk"],edge:["menu","edgeTools","edgeMenu","confirm","edgeApps"]},android:{chrome:["menu","chromeAndroid","confirm","home"]},iphone:{safari:["safariShare","iosAdd","iosConfirm","home"]}};
  const fake={guide:(os,browser,locale,app,ui)=>({steps:required[os][browser].map(id=>({id,title:"Menu",description:"Abra o menu",cue:"Mais",glyph:"more",photo:os==="windows"&&browser==="chrome"&&ui==="pt-BR"&&app==="TLA Events"&&id==="menu"?{app,src:"./tla-guide-english.webp",alt:{"pt-BR":"Menu"},label:"English",captureLocale:"en-US"}:null}))})};
  const result=inspect(fake,__dirname,{"tla-guide-english.webp":{app:"TLA Events",platform:"windows",locale:"en-US",job:1,sha256:"x"}},{localizedChrome:true});assert.ok(result.invalid.includes("TLA Events/windows/chrome/pt-BR/menu"));
+});
+
+test("Admin examples are explicit, hash-verified and limited to the approved three steps",()=>{
+ const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
+ const root=path.resolve(__dirname,".."),dir=path.join(root,"events"),ctx={window:{}};
+ vm.runInNewContext(fs.readFileSync(path.join(dir,"tla-install-guides.js"),"utf8"),ctx);
+ const guides=ctx.window.TLAInstallGuides,approved=JSON.parse(fs.readFileSync(path.join(root,"docs/qa/verified-install-captures.json"),"utf8"));
+ const options={localizedChrome:true};
+ assert.deepEqual(inspect(guides,dir,approved,options),{missing:[],invalid:[]});
+ const altered={guide(...args){const result=guides.guide(...args);if(args[0]==="iphone"&&args[1]==="safari"&&args[3]==="TLA Admin"){const home=result.steps.find(s=>s.id==="home");home.photo={...home.photo,label:"TLA Admin"};}return result;}};
+ assert.ok(inspect(altered,dir,approved,options).invalid.includes("TLA Admin/iphone/safari/home"));
 });

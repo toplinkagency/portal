@@ -19,7 +19,10 @@ test("Every primary and supplementary photo belongs to the requested portal",()=
  const publicAndroid=guides.guide("android","chrome","pt-BR","TLA Events").steps;
  assert.equal(publicAndroid[0].photo.app,"TLA Events");assert.equal(publicAndroid[1].extraPhoto.app,"TLA Events");assert.equal(publicAndroid[3].photo.app,"TLA Events");
  const adminIOS=guides.guide("iphone","safari","pt-PT","TLA Admin").steps;
- assert.equal(adminIOS.find(s=>s.id==="iosConfirm").photo,null);assert.equal(adminIOS.find(s=>s.id==="home").photo,null);
+ const adminAndroid=guides.guide("android","chrome","pt-PT","TLA Admin").steps;
+ for(const step of [adminAndroid.find(s=>s.id==="home"),adminIOS.find(s=>s.id==="iosConfirm"),adminIOS.find(s=>s.id==="home")]){
+  assert.equal(step.photo.app,"TLA Admin");assert.equal(step.photo.exampleApp,"TLA Events");assert.match(step.photo.label,/Exemplo visual.*TLA Events.*TLA Admin/);assert.match(step.description,/TLA Admin/);
+ }
 });
 
 test("Windows Chrome capture language is independent of the portal language",()=>{
