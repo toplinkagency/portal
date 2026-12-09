@@ -4,6 +4,8 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageGrab, ImageStat
 from pywinauto import Desktop
 from pywinauto.keyboard import send_keys
+from pywinauto import mouse
+from pywinauto.win32structures import RECT
 
 OUT=Path("test-results/smart-native-windows")
 OUT.mkdir(parents=True,exist_ok=True)
@@ -68,21 +70,19 @@ def capture(name,exe):
         else:
             # The menu shortcut is localized by the browser and works without a toolbar label.
             box=win.rectangle()
-            try:
-                # The command button is at the far end of the address toolbar. Confirm its action before retaining a frame.
-                ref=locate(r"address and search|search or type|address bar",("Edit","ComboBox"))
-                if ref:
-                    bar=ref.rectangle()
-                    at=desktop.from_point(box.right-22,(bar.top+bar.bottom)//2)
-                    if at.element_info.process_id==process.pid and at.element_info.control_type=="Button":
-                        snap("menu",at);at.click_input()
-                    else:send_keys("%f")
-                else:send_keys("%f")
-            except RuntimeError:send_keys("%f")
+            # This alternate point is retained only after the actual click exposes the browser's New tab menu.
+            x=box.right-22
+            y=box.top+62
+            class MenuPoint:
+                def rectangle(self):return RECT(x-12,y-12,x+12,y+12)
+                def window_text(self):return "Main menu (verified by opening)"
+            snap("menu",MenuPoint())
+            mouse.click(coords=(x,y))
             if not locate(r"new (tab|window)",("MenuItem",)):
                 (OUT/(name+"-menu.webp")).unlink(missing_ok=True)
                 report["captured"]=[x for x in report["captured"] if x["step"]!="menu"]
-                raise RuntimeError("No accessible main menu after Alt+F")
+                send_keys("%f")
+                if not locate(r"new (tab|window)",("MenuItem",)):raise RuntimeError("Browser menu could not be opened")
         if name=="chrome":
             branch=locate(r"cast,? save(,| and)|save and share",("MenuItem",))
             if not branch:raise RuntimeError("Chrome sharing submenu was not found")
@@ -96,17 +96,20 @@ def capture(name,exe):
         action=locate(r"install (this|page|site|TLA)|install.*as an app",("MenuItem",))
         if not action:raise RuntimeError("The browser did not expose a manual install action")
         snap("install",action);action.click_input()
-        confirm=locate(r"^Install( app)?$|^Install .+Admin",("Button",))
-        if not confirm:
-            print(name,"confirmation controls",[(c.element_info.control_type,c.window_text()[:70]) for w in windows() for c in w.descendants(control_type="Button") if c.is_visible() and re.search("install|add|create|cancel|open app|confirm",c.window_text(),re.I)][:12])
-            # Keyboard activation reaches some Chrome transient dialogs more reliably than a mouse click.
-            send_keys("{ESC}");win.set_focus();send_keys("%f")
-            branch=locate(r"cast,? save(,| and)|save and share",("MenuItem",))
-            if branch:
-                branch.set_focus();send_keys("{RIGHT}")
-                item=locate(r"install (this|page|site|TLA)|install.*as an app",("MenuItem",))
-                if item:item.set_focus();send_keys("{ENTER}")
-            confirm=locate(r"^Install( app)?$|^Install .+Admin",("Button",))
+        # A toolbar may also have an Install button. Only accept a sibling of the dialog's Cancel/Not now action.
+        cancel=locate(r"^(Cancel|Not now)$",("Button",))
+        confirm=None
+        if cancel:
+            parent=cancel
+            for _ in range(4):
+                parent=parent.parent()
+                if not parent or parent.element_info.control_type in ("Window","Document","ToolBar"):break
+                box=parent.rectangle()
+                if box.width()>win.rectangle().width()*.83:break
+                labels=[(x.window_text() or "")[:64] for x in parent.descendants(control_type="Button")]
+                print(name,"confirmation buttons",labels[:9])
+                confirm=find(parent.descendants(),r"^Install( app)?$|^Install .+Admin|^Install now$",("Button",))
+                if confirm:break
         if not confirm:raise RuntimeError("Native confirmation was not exposed")
         snap("confirm",confirm)
         confirm.click_input()
@@ -118,9 +121,24 @@ def capture(name,exe):
             center=next((x for x in windows() if re.search(r"Apps|Applications",x.window_text(),re.I)),None)
             if center:win=center;win.set_focus();break
             time.sleep(.3)
-        time.sleep(1)
-        app=locate(r"^TLA (Admin|Events.*Administra)",("Button","Hyperlink","ListItem","Text","Group","Custom","Image","DataItem"))
-        if app:snap("apps",app)
+        app=None
+        for _ in range(12):
+            for doc in win.descendants(control_type="Document"):
+                if not re.search("apps|applications",doc.window_text(),re.I):continue
+                app=find(doc.descendants(),r"^TLA (Admin|Events.*Administra)",("Button","Hyperlink","ListItem","Text","Group","Custom","Image","DataItem"))
+                if app:
+                    r=app.rectangle()
+                    if r.top < win.rectangle().top+85 or r.height()<10:app=None
+                if app:break
+            if app:break
+            time.sleep(.4)
+        if app:
+            win.set_focus();time.sleep(.4)
+            r=app.rectangle()
+            visible=desktop.from_point((r.left+r.right)//2,(r.top+r.bottom)//2)
+            if visible.element_info.process_id!=process.pid:raise RuntimeError("The apps center was not in the foreground")
+            snap("apps",app)
+        else:raise RuntimeError("Installed application entry was not exposed in the apps center")
     except Exception as error:
         report["stopped"]=type(error).__name__+": "+str(error).splitlines()[0][:130]
     finally:

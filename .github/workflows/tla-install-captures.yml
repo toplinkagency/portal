@@ -37,9 +37,15 @@ jobs:
         run: |
           set -euo pipefail
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          export ANDROID_USER_HOME="$RUNNER_TEMP/tla-android"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME" ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
           "$sdk/sdkmanager" --install 'emulator' 'platform-tools' 'system-images;android-35;google_apis_playstore;x86_64' >/dev/null
-          echo no | "$sdk/avdmanager" create avd -n tla-guide -k 'system-images;android-35;google_apis_playstore;x86_64' -d pixel_6
+          echo no | "$sdk/avdmanager" create avd -n tla-guide -k 'system-images;android-35;google_apis_playstore;x86_64' -d pixel_6 --path "$ANDROID_AVD_HOME/tla-guide.avd"
+          test -s "$ANDROID_AVD_HOME/tla-guide.avd/config.ini"
+          printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$ANDROID_AVD_HOME/tla-guide.avd" > "$ANDROID_AVD_HOME/tla-guide.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx tla-guide
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm
           "$ANDROID_HOME/emulator/emulator" -avd tla-guide -no-window -no-audio -no-snapshot -no-boot-anim -cores 2 -memory 2048 -gpu auto >/tmp/tla-emulator.log 2>&1 &
           emulator_pid=$!
