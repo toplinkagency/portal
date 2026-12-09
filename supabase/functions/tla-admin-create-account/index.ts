@@ -1,4 +1,5 @@
 
+import { sessionStatus } from "../_shared/admin-session.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const allowedOrigin = "https://toplinkagency.github.io";
@@ -63,6 +64,9 @@ Deno.serve(async (req) => {
   if (authError || !actor) {
     return reply({ error: "Sessao invalida" }, 401);
   }
+
+  const permission = await sessionStatus(req);
+  if (permission !== 200) return reply({error:"Sessão indisponível."}, permission);
 
   // Verificar permissoes reais na base de dados
   const { data: profile, error: profileError } = await db

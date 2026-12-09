@@ -12,6 +12,7 @@ on:
       - "tests/event_automation.py"
       - "tests/manual_registration.py"
       - "tests/sponsor_integration.py"
+      - "tests/session_policy.py"
       - "tests/fixtures/registration-contract.sql"
       - "tests/fixtures/sponsor-legacy-lifecycle.sql"
       - ".github/workflows/tla-registration-concurrency.yml"
@@ -64,6 +65,8 @@ jobs:
         env:
           TLA_TEST_POSTGRES_PORT: ${{ job.services.postgres.ports[5432] }}
       - name: Validate sponsor migration, isolation, contact consent and competing bookings
-        run: python tests/sponsor_integration.py
+        run: |
+          python tests/sponsor_integration.py
+          python tests/session_policy.py
         env:
           TLA_TEST_POSTGRES_PORT: ${{ job.services.postgres.ports[5432] }}

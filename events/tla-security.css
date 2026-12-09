@@ -1,0 +1,16 @@
+#security-dialog {max-width:min(28rem,90vw);border:1px solid #aa91c1;border-radius:1rem;background:#231b31;color:#f8f3ff;padding:1.2rem}
+#security-dialog::backdrop {background:#100c19bd}
+.security-actions,.history-tools {display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.security-content,.history-content {display:grid;gap:.65rem;min-width:0;overflow-wrap:anywhere}
+.security-device {display:grid;grid-template-columns:1fr auto;gap:.35rem .7rem;border-top:1px solid #51455f;padding:.65rem 0}
+.security-device small,.security-device button {grid-column:1/-1}
+.security-device button {justify-self:start}
+.security-content button,.history-content button,#security-dialog button {min-height:44px}
+.security-content :focus-visible,.history-content :focus-visible,#security-dialog :focus-visible {outline:2px solid #f3cb78;outline-offset:2px}
+.history-content details {margin:0;padding:.4rem;border:0;border-bottom:1px solid #51455f;background:transparent}
+.history-content summary {cursor:pointer;min-height:44px;align-content:center}
+.history-content mark {background:#edd192;color:#1c1329}
+.history-content a {display:inline-flex;align-items:center;gap:.35rem;min-height:44px;margin-right:.65rem}
+.history-content svg {width:1em;height:1em}
+.history-tools input {flex:1 1 12rem;min-width:0}
+@media(max-width:480px){.security-device{grid-template-columns:1fr}.history-content details{padding-inline:.15rem}}

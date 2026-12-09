@@ -40,7 +40,7 @@ class SponsorIntegration(unittest.TestCase):
             db.execute((ROOT / "tests/fixtures/sponsor-legacy-lifecycle.sql").read_text(encoding="utf-8"))
             for name in ("20261207123000_tla_v420_event_lifecycle.sql","20261207143000_tla_v421_archived_permanent_delete_guard.sql"):
                 db.execute((MIGRATIONS / name).read_text(encoding="utf-8"))
-            for path in sorted(MIGRATIONS.glob("20261208*.sql")):
+            for path in sorted(p for p in MIGRATIONS.glob("20261208*.sql") if p.name <= "20261208230749_participation_requirement.sql"):
                 db.execute(path.read_text(encoding="utf-8"))
 
     def setUp(self):

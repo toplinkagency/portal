@@ -54,7 +54,8 @@ const SECTIONS=[
  {selector:".v492-design-panel",title:"Aparência do portal",icon:"palette",area:"personalization"},
  {id:"v410-capacity-panel",title:"Capacidade Supabase",icon:"database",area:"infrastructure"},
  {id:"v416-github-panel",title:"Capacidade GitHub",icon:"github",area:"infrastructure"},
- {id:"v411-recovery-panel",title:"Backup e recuperação",icon:"shield-check",area:"infrastructure"}
+ {id:"v411-recovery-panel",title:"Backup e recuperação",icon:"shield-check",area:"infrastructure"},
+ {id:"version-history-panel",title:"Histórico de versões",icon:"archive",area:"infrastructure"}
 ];
 const areas=[
  ["operational","Gestão operacional"],
