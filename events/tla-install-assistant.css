@@ -1,0 +1,40 @@
+/* The native modal is shared by the public portal and the administrative shell. */
+.install-entry{display:inline-flex;align-items:center;gap:4px;flex-shrink:0}
+.install-entry [hidden],#install-guide-help[hidden]{display:none!important}
+.install-entry:has(>[hidden]:first-child){display:none}
+body .install-entry .install-help{display:inline-grid;place-items:center;box-sizing:border-box;min-width:44px;min-height:44px;padding:8px;color:#f5d378;background:transparent;border:1px solid #62566f;border-radius:8px}
+.install-help svg,.install-assistant svg{width:20px;height:20px;fill:none;stroke:currentColor;flex:none}
+.admin-bar .install-entry{display:flex}.admin-bar .install-entry .header-action{flex:1}
+dialog.install-assistant{color-scheme:dark;box-sizing:border-box;width:min(760px,calc(100% - 24px));max-width:100%;max-height:calc(100dvh - max(24px,env(safe-area-inset-top)) - env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain;color:#f7f3fa;background:#1a1424;border:1px solid #756380;border-radius:16px;padding:clamp(12px,3vw,24px);font:400 1rem/1.45 system-ui;text-align:start;}
+.install-assistant::backdrop{background:#100b19b8}
+.install-assistant header,.install-assistant footer,.install-assistant .install-env{position:static;display:flex;align-items:center;gap:12px;flex-wrap:wrap;width:auto;min-width:0;margin:0;padding:0;border:0;background:transparent;box-shadow:none}
+.install-assistant header>div{flex:1;min-width:8rem}.install-assistant header>svg{color:#f5d378}
+.install-assistant header h2,.install-assistant h3{margin:0;color:#fff4d6;line-height:1.2;font-size:clamp(1.05rem,3vw,1.35rem)}
+.install-assistant p,.install-assistant figure{margin:8px 0}.install-assistant header p,.install-assistant figcaption,.install-assistant small{font-size:.875rem;color:#d9cedd}
+.install-assistant #install-body{margin-top:16px}
+.install-assistant .install-env{justify-content:space-between;border-block:1px solid #51445d;padding:8px 0}
+.install-assistant .install-env details{box-sizing:border-box;max-width:100%;margin:0;padding:0;background:transparent;border:0}.install-assistant .install-env details[open]{flex:1 0 100%}
+.install-assistant summary{display:flex;align-items:center;min-height:44px;color:#f5d378;cursor:pointer}
+.install-assistant label{display:inline-grid;gap:4px;max-width:100%;padding:4px 8px 8px 0}
+.install-assistant select{box-sizing:border-box;min-height:44px;max-width:100%;width:100%;padding:4px 8px;color:#fff;background:#2c2237;border:1px solid #ac97b7;border-radius:8px}
+dialog.install-assistant button,.install-assistant footer button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;min-width:44px;padding:8px 12px;color:#f7f3fa;background:#2b2235;border:1px solid #83738c;border-radius:8px;font:600 .9rem/1.2 system-ui;cursor:pointer;box-shadow:none}
+dialog.install-assistant button:disabled{opacity:.55;cursor:default}
+dialog.install-assistant .install-next{background:#f5d378;color:#201725;border-color:#f5d378}
+.install-assistant :is(button,summary,select,a):focus-visible,.install-help:focus-visible{outline:2px solid #f5d378;outline-offset:2px}
+@media(hover:hover){.install-assistant button:not(:disabled):hover{filter:brightness(1.13)}}
+.install-assistant .install-counter{color:#f5d378;font-weight:650;font-size:.875rem}
+.install-assistant .install-dots{display:flex;gap:4px;flex-wrap:wrap;position:static;background:none;padding:0;margin:0}
+.install-assistant .install-dots button[aria-current]{background:#f5d378;color:#201725}
+.install-assistant .install-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:center;gap:16px;margin-block:12px}
+.install-assistant figure{min-width:0;margin:0}.install-assistant figcaption{margin-block:4px}
+.install-assistant .install-visual{display:grid;place-items:center;align-content:center;gap:12px;min-height:112px;padding:12px;background:#282031;border-radius:12px;text-align:center;border:1px solid #584864}
+.install-assistant .install-visual>svg{width:44px;height:44px;color:#f5d378}
+.install-assistant img{display:block;width:100%;height:auto;max-height:360px;object-fit:contain}
+.install-assistant .install-grid:has(.install-large){grid-template-columns:1fr}
+.install-assistant .install-large .install-visual:has(img){display:block;max-height:65dvh;overflow:auto;overscroll-behavior:contain}
+.install-assistant .install-large img{max-height:none;max-width:none;width:max(100%,min(1000px,170vw))}.install-assistant .install-large .install-visual{min-height:190px}
+.install-assistant footer{justify-content:space-between;border-top:1px solid #51445d;padding-top:12px}
+.install-assistant a{color:#f5d378;overflow-wrap:anywhere}.install-assistant section small{display:block;margin-top:8px}
+@media(max-width:600px){.install-assistant .install-grid{grid-template-columns:1fr;gap:8px} .install-assistant img{max-height:48dvh}
+ body.tla-public .topbar-inner:has(.install-entry){flex-wrap:wrap;column-gap:4px}.install-entry .public-tool{min-height:44px}}
+@media(prefers-reduced-motion:no-preference){.install-assistant[open] .install-grid{animation:install-enter .18s ease-out}@keyframes install-enter{from{opacity:.7}to{opacity:1}}}

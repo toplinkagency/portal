@@ -187,10 +187,13 @@ async function testEngine(engine,name){
        const safari=await iphone.newPage();
        await safari.goto(origin+"/");
        await safari.locator("#install-app").click();
-       const dialog=safari.locator("#public-dialog");
-       assert.equal(await dialog.locator(".install-steps li").count(),3);
+       const dialog=safari.locator("#smart-install[open]");
+       await dialog.locator("#install-step-title").waitFor();
        assert.match(await dialog.innerText(),/Compartilhar/);
+       await dialog.getByRole("button",{name:"Próximo",exact:true}).click();
        assert.match(await dialog.innerText(),/Adicionar à Tela de Início/);
+       await dialog.getByRole("button",{name:"Próximo",exact:true}).click();
+       assert.match(await dialog.innerText(),/Abrir como app web, deixe a opção ativada/);
        assert.ok(await safari.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
      }finally{await iphone.close();}
    }

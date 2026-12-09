@@ -35,7 +35,7 @@
   ];
   const cleaned=new WeakMap();
   function decorate(control){
-    if(control.classList.contains("header-action"))return;
+    if(control.matches(".header-action,.install-help")||control.closest(".install-assistant"))return;
     const text=control.textContent.trim();
     const label=(control.getAttribute("aria-label")||text).trim();
     const quick=control.closest(".v498-bulk-block")?.dataset.block||"";

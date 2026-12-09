@@ -1,0 +1,29 @@
+name: InstallCapture
+targets:
+  CaptureHost:
+    type: application
+    platform: iOS
+    sources: [Host]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: org.tla.qa.capturehost
+      GENERATE_INFOPLIST_FILE: YES
+      CODE_SIGNING_ALLOWED: NO
+  CaptureTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: CaptureHost
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: org.tla.qa.capturetests
+      GENERATE_INFOPLIST_FILE: YES
+      TEST_TARGET_NAME: CaptureHost
+      CODE_SIGNING_ALLOWED: NO
+schemes:
+  Capture:
+    build:
+      targets:
+        CaptureHost: all
+        CaptureTests: [test]
+    test:
+      targets: [CaptureTests]

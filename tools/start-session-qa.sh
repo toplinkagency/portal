@@ -12,8 +12,12 @@ for attempt in 1 2; do
   # Print only fixed diagnostic categories and container states. CLI output
   # can contain credentials, even when startup fails.
   transient=0
-  if grep -Eiq 'invalid config|failed to parse|unknown (flag|option)|address already in use|permission denied' "$log"; then
-    reason='configuration, permissions or port conflict'
+  if grep -Eiq 'invalid config|failed to parse|unknown (flag|option)' "$log"; then
+    reason='invalid CLI configuration or option'
+  elif grep -Eiq 'address already in use|port is already allocated' "$log"; then
+    reason='local test port in use'; transient=1
+  elif grep -Eiq 'permission denied|access denied' "$log"; then
+    reason='local or registry access denied'
   elif grep -Eiq 'too many requests|toomanyrequests|rate limit|429' "$log"; then
     reason='registry rate limit'; transient=1
   elif grep -Eiq 'timed? ?out|timeout|context deadline exceeded|unhealthy|health check|not ready' "$log"; then

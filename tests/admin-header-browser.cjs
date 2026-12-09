@@ -69,7 +69,7 @@ async function checkGeometry(page,context){
      await security.click();await edit.click();await page.locator("#own-name").fill("Nome por guardar");
      await portal.click();assert.equal(await account.getAttribute("aria-expanded"),"false");assert.equal(await page.locator(".admin-menu[open]").count(),1);
      assert.ok(await page.evaluate(()=>window.TLA_APP_UPDATES.isDirty()));
-     assert.deepEqual(await page.locator("#admin-tools-popover .header-action").allTextContents(),["Verificar atualizações","Criar atalho","Portal público"]);
+     assert.deepEqual(await page.locator("#admin-tools-popover .header-action").allTextContents(),["Verificar atualizações","Instalar","Portal público"]);
      assert.equal(await page.locator("#admin-tools-popover a").getAttribute("href"),"./");
      assert.ok(await page.locator(".admin-bar .header-action").evaluateAll(els=>els.every(el=>getComputedStyle(el).backgroundImage==="none")),"Header actions must remain secondary");
      const contrast=await page.locator(".admin-bar .header-action").evaluateAll(els=>els.map(el=>{
@@ -84,10 +84,10 @@ async function checkGeometry(page,context){
      await page.locator("#own-name-save").click();await page.getByText("Nome atualizado com sucesso.",{exact:true}).waitFor();assert.equal(await page.locator("#admin-email").innerText(),"Nome por guardar");
      await portal.click();await updates.click();await page.waitForFunction(()=>!document.querySelector("#tla-update-check").disabled);
      await page.locator("#tla-update-status:not([hidden])").waitFor();
-     await install.click();await page.locator("#admin-install-help[open]").waitFor();
-     const help=await page.locator("#admin-install-help p").innerText();
-     assert.match(help,device.isMobile?(name==="ios"?/Safari.*ecrã principal/:/Android.*ecrã principal/):name==="msedge"?/Edge/:name==="firefox"?/não disponibiliza/:/Chrome/);
-     await page.getByRole("button",{name:"Entendi",exact:true}).click();
+     await install.click();const assistant=page.locator("#smart-install[open]");await assistant.locator(".install-counter").waitFor();
+     const platform=await assistant.locator(".install-env>strong").innerText();
+     assert.match(platform,device.isMobile?(name==="ios"?/iPhone.*Safari/:/Android.*Chrome/):name==="msedge"?/Edge/:name==="firefox"?/Firefox/:/Chrome/);
+     await assistant.getByRole("button",{name:"Fechar",exact:true}).click();
      await page.waitForFunction(()=>document.activeElement.id==="install-admin");
      await page.evaluate(()=>{const e=new Event("beforeinstallprompt",{cancelable:true});e.prompt=async()=>{window.qaPrompt=true;};e.userChoice=Promise.resolve({outcome:"dismissed"});dispatchEvent(e);});
      await install.click();assert.ok(await page.evaluate(()=>window.qaPrompt));assert.ok(await install.isVisible());

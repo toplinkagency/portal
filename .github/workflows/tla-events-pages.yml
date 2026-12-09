@@ -7,6 +7,8 @@ on:
       - "events/**"
       - "docs/changelog*.json"
       - "tools/validate-changelog.cjs"
+      - "tools/validate-install-evidence.cjs"
+      - "docs/qa/verified-install-captures.json"
       - "tools/build-events.cjs"
       - ".github/workflows/tla-events-pages.yml"
       - "tests/**"
@@ -16,6 +18,8 @@ on:
       - "events/**"
       - "docs/changelog*.json"
       - "tools/validate-changelog.cjs"
+      - "tools/validate-install-evidence.cjs"
+      - "docs/qa/verified-install-captures.json"
       - "tools/build-events.cjs"
       - ".github/workflows/tla-events-pages.yml"
       - "tests/**"
@@ -49,6 +53,11 @@ jobs:
         run: node --test tests/tla-v494-build.test.cjs
       - name: Confirm public manifest and matching PWA assets
         run: node tests/tla-v51-assets.cjs
+      - name: Require reviewed native captures before publishing
+        if: github.event_name != 'pull_request'
+        env:
+          TLA_RELEASE_REVIEW: "true"
+        run: node tools/validate-install-evidence.cjs
       - name: Upload Pages artifact
         if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v4
