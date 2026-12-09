@@ -38,8 +38,7 @@ try:
     info=adb("shell","dumpsys","package","com.android.chrome").decode()
     report["version"]=re.search(r"versionName=([^\s]+)",info).group(1)
     report["osVersion"]=adb("shell","getprop","ro.build.version.release").decode().strip()
-    adb("reverse","tcp:8765","tcp:8765")
-    adb("shell","am","start","-a","android.intent.action.VIEW","-d","http://127.0.0.1:8765/admin.html","com.android.chrome")
+    adb("shell","am","start","-a","android.intent.action.VIEW","-d","https://toplinkagency.github.io/portal/events/admin.html","com.android.chrome")
     for _ in range(12):
         if match(r"More options|Customize and control"):break
         first=match(r"^(Use without an account|Accept & continue|Continue without an account|No thanks|Got it|Skip|Continue)$")
@@ -58,20 +57,42 @@ try:
         tap(menu);choice=match(r"install app|install and create shortcut|add to home screen|install page")
     if not choice:raise RuntimeError("No install action exposed in this Chrome build")
     snap("install-option",choice);tap(choice)
-    confirm=match(r"^Install$",None) or match(r"^Install app$",None,True)
-    if not confirm:raise RuntimeError("No native installation confirmation")
+    # Some Chrome editions show Install / Create shortcut before the real confirmation sheet.
+    # Require the installation title, the exact Install action and Cancel together.
+    report["origin"]="https://toplinkagency.github.io/portal/events/admin.html"
+    if match(r"^Create shortcut$",None) and not match(r"^Cancel$",None):
+        installation=match(r"^Install$",None)
+        if not installation:raise RuntimeError("The install/shortcut picker has no installation option")
+        snap("picker",installation);tap(installation)
+    confirm=None
+    for _ in range(4):
+        title=match(r"^Install app$|^Install application$",None)
+        cancel=match(r"^Cancel$",None)
+        if title and cancel:
+            confirm=match(r"^Install$",None)
+            if confirm:break
+        time.sleep(1)
+    if not confirm:raise RuntimeError("No verified native installation confirmation")
     snap("confirm",confirm);tap(confirm)
-    # The highlighted confirmation must be a tappable control. Wait for the launcher, including the second home page.
-    time.sleep(8);adb("shell","input","keyevent","KEYCODE_HOME");time.sleep(2)
+    time.sleep(4)
+    if match(r"^Add to Home screen$",None):
+        add=match(r"^Add automatically$|^Add$",None)
+        if add:tap(add)
+    adb("shell","input","keyevent","KEYCODE_HOME");time.sleep(2)
     icon=None
-    for _ in range(3):
-        icon=match(r"^TLA (Admin|Events.*)",("com.google.android.apps.nexuslauncher","com.android.launcher3"))
+    size=adb("shell","wm","size").decode()
+    w,h=map(int,re.findall(r"(\d+)x(\d+)",size)[-1])
+    launchers=("com.google.android.apps.nexuslauncher","com.android.launcher3")
+    for attempt in range(6):
+        icon=match(r"^TLA (Admin|Events.*)",launchers)
         if icon:break
-        size=adb("shell","wm","size").decode()
-        w,h=map(int,re.findall(r"(\d+)x(\d+)",size)[-1])
-        adb("shell","input","swipe",str(w*8//10),str(h//2),str(w//5),str(h//2),"400");time.sleep(1)
+        if attempt==2:
+            adb("shell","input","keyevent","KEYCODE_HOME");time.sleep(.7)
+            adb("shell","input","swipe",str(w//2),str(h*8//10),str(w//2),str(h//6),"500")
+        elif attempt<2:adb("shell","input","swipe",str(w*8//10),str(h//2),str(w//5),str(h//2),"400")
+        time.sleep(3)
     if icon:snap("home",icon)
-    else:raise RuntimeError("The installed icon was not visible on the launcher")
+    else:raise RuntimeError("The TLA icon was not visible on the launcher or in the app drawer")
 except Exception as error:
     report["stopped"]=type(error).__name__+": "+str(error).splitlines()[0][:130]
 (out/"capture.json").write_text(json.dumps(report,indent=2),encoding="utf-8")

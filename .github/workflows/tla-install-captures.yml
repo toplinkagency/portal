@@ -6,13 +6,13 @@ on:
       - 'tests/native-install-ios/**'
       - '.github/workflows/tla-install-captures.yml'
   workflow_dispatch:
-concurrency:
-  group: native-install-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
   windows:
+    concurrency:
+      group: native-install-windows-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: false
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
@@ -30,6 +30,9 @@ jobs:
         if: always()
         with: { name: native-install-windows, path: test-results/smart-native-windows/, retention-days: 14 }
   android:
+    concurrency:
+      group: native-install-android-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -73,6 +76,9 @@ jobs:
         if: always()
         with: { name: native-install-android, path: test-results/smart-native-android/, retention-days: 14 }
   ios:
+    concurrency:
+      group: native-install-ios-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: false
     runs-on: macos-26
     timeout-minutes: 18
     steps:
