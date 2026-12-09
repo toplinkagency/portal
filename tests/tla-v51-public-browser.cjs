@@ -193,7 +193,7 @@ async function testEngine(engine,name){
        await dialog.getByRole("button",{name:"Próximo",exact:true}).click();
        assert.match(await dialog.innerText(),/Adicionar à Tela de Início/);
        await dialog.getByRole("button",{name:"Próximo",exact:true}).click();
-       assert.match(await dialog.innerText(),/Abrir como App da Web/);
+       assert.match(await dialog.innerText(),/Abrir como app web, deixe a opção ativada/);
        assert.ok(await safari.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
      }finally{await iphone.close();}
    }
