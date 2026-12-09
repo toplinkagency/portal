@@ -28,6 +28,32 @@ def match(query,packages=("com.android.chrome",),action=False):
         if re.search(query,label,re.I):
             x=list(map(int,re.findall(r"\d+",node.get("bounds",""))))
             if len(x)==4 and x[2]>x[0] and x[3]>x[1]:return (label,x)
+def observed_outcome():
+    # Report only fixed installer outcomes from a disposable profile. No URLs or full logs.
+    raw=adb("logcat","-d","-t","2000","-v","brief").decode(errors="replace")
+    patterns={
+        "insufficient-storage":r"INSUFFICIENT_STORAGE|insufficient (?:disk )?space",
+        "play-account-required":r"ACCOUNT_NOT_FOUND|ACCOUNT_MISSING|authentication is required",
+        "signing-service-timeout":r"(?:webapk|mint).*(?:timed? out|timeout)",
+        "signing-service-http-error":r"(?:webapk|mint).*(?:HTTP[^0-9]{0,8}[45][0-9]{2})",
+        "install-rejected":r"INSTALL_FAILED_[A-Z_]+",
+        "network-unavailable":r"ERR_(?:NAME_NOT_RESOLVED|INTERNET_DISCONNECTED|CONNECTION_TIMED_OUT)",
+    }
+    relevant=[line for line in raw.splitlines() if re.search(r"webapk|WebApkInstaller|cr_WebApk|WebApkInstall",line,re.I)]
+    return [key for key,pattern in patterns.items() if any(re.search(pattern,line,re.I) for line in relevant)]
+def histogram_buckets():
+    # Read the stock browser's own diagnostic UI. Return only numeric bucket/count pairs.
+    adb("shell","am","start","-a","android.intent.action.VIEW","-d",origin,"com.android.chrome")
+    time.sleep(1)
+    address=match(r"^Search or type web address$|^Address bar$|toplinkagency.github.io")
+    if not address:return []
+    tap(address)
+    adb("shell","input","keycombination","KEYCODE_CTRL_LEFT","KEYCODE_A")
+    adb("shell","input","text","chrome://histograms/WebApk.Install.InstallResult")
+    adb("shell","input","keyevent","KEYCODE_ENTER");time.sleep(2)
+    texts=[n.get("text","") for n in screen().iter("node") if n.get("package")=="com.android.chrome"]
+    if not any("WebApk.Install.InstallResult" in t and "recorded" in t.lower() for t in texts):return []
+    return sorted({(int(i),int(n)) for t in texts for i,n in re.findall(r"(?m)^\s*(\d+)\s+[-O\.]+\s*\(\s*(\d+)\s*=",t) if int(n)>0})
 def tap(hit):
     _,(l,t,r,b)=hit;adb("shell","input","tap",str((l+r)//2),str((t+b)//2));time.sleep(1)
 def snap(step,hit):
@@ -77,6 +103,7 @@ try:
             if confirm:break
         time.sleep(1)
     if not confirm:raise RuntimeError("No verified native installation confirmation")
+    prior_packages=set(adb("shell","pm","list","packages","org.chromium.webapk").decode().splitlines())
     snap("confirm",confirm);tap(confirm)
     time.sleep(4)
     if match(r"^Add to Home screen$",None):
@@ -85,8 +112,12 @@ try:
     # The Play provider can finish after the confirmation has closed. Never alter device security or sideload a WebAPK.
     def webapks():
         return {p.strip() for p in adb("shell","pm","list","packages","org.chromium.webapk").decode().splitlines() if p.startswith("package:")}
-    deadline=time.monotonic()+70
-    while not webapks() and time.monotonic()<deadline:time.sleep(4)
+    deadline=time.monotonic()+75
+    # Some launchers request pinning later than the initial four-second check.
+    while not (webapks()-prior_packages) and time.monotonic()<deadline:
+        pin=match(r"^Add automatically$",("com.google.android.apps.nexuslauncher","com.android.launcher3"))
+        if pin:tap(pin)
+        time.sleep(3)
     adb("shell","input","keyevent","KEYCODE_HOME");time.sleep(2)
     icon=None
     size=adb("shell","wm","size").decode()
@@ -108,10 +139,20 @@ try:
             adb("shell","input","swipe",str(w//2),str(h*8//10),str(w//2),str(h*3//10),"400")
         time.sleep(4)
     report["installedWebApkCount"]=len([item for item in adb("shell","pm","list","packages","org.chromium.webapk").decode().splitlines() if item.startswith("package:")])
-    if icon:
+    if icon and (webapks()-prior_packages):
         snap("home",icon);tap(icon)
         report["launcherTap"]=True
-    else:raise RuntimeError("The TLA icon was not visible on the launcher or in the app drawer")
+        state=adb("shell","dumpsys","activity","activities").decode(errors="replace")
+        report["standaloneActivityObserved"]=any(re.search(r"org\.chromium\.webapk\.|WebappActivity|WebApkActivity",line,re.I) for line in state.splitlines() if re.search(r"topResumedActivity|mResumedActivity",line))
+        if not report["standaloneActivityObserved"]:
+            (out/(prefix+"home.webp")).unlink(missing_ok=True)
+            report["captured"]=[entry for entry in report["captured"] if entry["step"]!="home"]
+            raise RuntimeError("The launcher icon did not open a verified standalone activity")
+    else:
+        report["installerSignals"]=observed_outcome()
+        try:report["chromeInstallResultBuckets"]=histogram_buckets()
+        except (sp.SubprocessError,ValueError):report["chromeInstallResultBuckets"]=[]
+        raise RuntimeError("No verified installed TLA app was found on the launcher or in the app drawer")
 except Exception as error:
     report["stopped"]=type(error).__name__+": "+str(error).splitlines()[0][:130]
 (out/(prefix+"capture.json")).write_text(json.dumps(report,indent=2),encoding="utf-8")

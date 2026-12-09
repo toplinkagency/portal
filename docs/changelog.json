@@ -19,11 +19,16 @@
         {
           "type": "improvement",
           "text": "O pedido nativo mantém prioridade. A ajuda distingue instalação, atalhos e favoritos e permite escolher outro browser quando necessário."
+        },
+        {
+          "type": "infra",
+          "text": "A publicação verifica a integridade e a cobertura das capturas nativas nos quatro percursos prioritários. A recolha por plataforma fica separada dos testes funcionais."
         }
       ],
       "prs": [62],
       "commits": [
-        "ee38311a015d109bc4de5a9b1f033b2c86e71443"
+        "ee38311a015d109bc4de5a9b1f033b2c86e71443",
+        "bc88e962ca485e6ced73a115b2f86aeae90c595e"
       ],
       "integrated": null,
       "publication": null,
