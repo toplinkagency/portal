@@ -52,6 +52,7 @@ function pendingNotices(rows){
   });
 }
 function display(n){
+  if(n.kind==="withdrawal_requested")return {title:"Pedido de desistência",detail:n.event_name||"Evento TLA",icon:"clipboard-list"};
   if(n.automation)return {title:n.kind==="full"?"Evento lotado":"Falha na automatização",detail:n.event_name,icon:n.kind==="full"?"users-round":"alert-circle"};
   const title=n.kind==="pending_review"
     ?(n.pending_count>0?n.pending_count+" "+
@@ -147,6 +148,29 @@ function row(notice){
     read.addEventListener("click",()=>void markRead(notice.id));
     actions.append(read);
   }
+  if(notice.kind==="withdrawal_requested"){
+    const feature=window.TLA_V576_ADMIN;
+    if(feature){
+      const detail=node("div","v576-admin");
+      detail.append(feature.renderItem(notice,api(),async result=>{
+        await feature.resolve(findEvent(notice.event_id),result);
+        await refresh();
+        status.hidden=false;status.textContent=feature.messageFor(result);
+      }));
+      body.append(detail);
+    }
+    if(unread){
+      const read=node("button","secondary","Marcar como lida");read.type="button";
+      read.addEventListener("click",async()=>{
+        read.disabled=true;
+        try{
+          const {error}=await api().rpc("tla_v576_mark_withdrawal_read",{p_request_id:notice.id});
+          if(error)throw error;
+          await refresh();
+        }catch{status.hidden=false;status.textContent="Não foi possível marcar como lida.";read.disabled=false;}
+      });actions.append(read);
+    }
+  }
   item.append(lead,body,actions);
   return item;
 }
@@ -162,7 +186,7 @@ function paint(){
   // Read receipts leave the active inbox immediately, but the history remains
   // accessible until Super Admin explicitly clears it on the server.
   const history=role==="super"?lastData.items.filter(n=>isDurable(n)&&Boolean(n.read_at)):[];
-  const items=autoNotices.concat(lastData.items.filter(n=>n.kind==="pending_review"||!n.read_at)
+  const items=autoNotices.concat(lastData.items.filter(n=>n.kind==="pending_review"||n.kind==="withdrawal_requested"||!n.read_at)
     .concat(historyOpen?history:[]));
   list.replaceChildren();
   if(!items.length){
@@ -234,6 +258,7 @@ async function navigateTo(notice){
       }
     }
   }
+  if(notice.kind==="withdrawal_requested"){const people=card.querySelector(".v52-event-people");if(people)people.open=true;window.TLA_V576_ADMIN?.open(card);}
   card.scrollIntoView({block:"start",behavior:"smooth"});
   toggle?.focus({preventScroll:true});
 }
@@ -258,7 +283,14 @@ async function refresh(){
       const pendingResponse=await client.rpc("tla_v44_pending_summary");
       if(pendingResponse.error)throw pendingResponse.error;
       const pending=pendingNotices(pendingResponse.data);
-      let durable=[],durableUnread=0,partial="";
+      let durable=[],durableUnread=0,partial="",withdrawals=[],withdrawalTotal=0;
+      try{
+        const {data,error}=await client.rpc("tla_v576_pending_withdrawals");
+        if(error||!Array.isArray(data?.items))throw error||new Error("invalid response");
+        withdrawals=data.items.map(item=>({...item,kind:"withdrawal_requested"}));
+        withdrawalTotal=Number(data.pending_count)||withdrawals.length;
+        if(active()&&epoch===current)window.TLA_V576_ADMIN?.updateSummaries(data.summaries);
+      }catch{partial="Não foi possível atualizar os pedidos de desistência.";}
       if(role==="super"){
         const stream=await client.rpc("tla_v496_notifications",{p_limit:50});
         if(stream.error)throw stream.error;
@@ -283,12 +315,12 @@ async function refresh(){
       durable.sort((a,b)=>Date.parse(b.created_at||0)-Date.parse(a.created_at||0));
       // Active work remains first; all other records retain reverse chronology.
       lastData={
-        items:[...pending,...durable],
-        unread_count:pending.length+durableUnread,durable_unread:durableUnread,partial
+        items:[...pending,...withdrawals,...durable],
+        unread_count:pending.length+withdrawalTotal+durableUnread,durable_unread:durableUnread,partial
       };
       if(!firstResult){
         firstResult=true;
-        if(role==="organizer")panel.open=pending.length>0;
+        if(role==="organizer")panel.open=pending.length+withdrawalTotal>0;
       }
       paint();
     }catch(error){
