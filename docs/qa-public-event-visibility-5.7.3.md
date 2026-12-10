@@ -1,0 +1,7 @@
+# Hotfix — consulta de eventos até conclusão administrativa
+
+A migração 20261210105448 foi aplicada ao Supabase de produção em 10/12/2026. A data de Brasília deixou de ser critério de visibilidade do catálogo e do detalhe: os estados open, paused e closed permanecem consultáveis enquanto o evento não for concluído ou arquivado. Rascunhos e a exclusão histórica de slugs de teste do catálogo mantêm-se. O limite de 30 entradas foi removido para não ocultar eventos ainda por concluir.
+
+Depois da data oficial, a resposta pública apresenta inscrições encerradas, sem inscrições nem lista de espera disponíveis, incluindo as categorias de patrocinadores. A data e o estado administrativo persistidos não mudam. As cinco vias públicas de submissão verificam o limite temporal no servidor, mantendo consentimentos, requisitos, permissões e operações administrativas existentes.
+
+A migração inclui verificações transacionais de visibilidade e bloqueio das submissões. A consulta posterior em produção confirmou dois eventos passados novamente presentes, ambos apenas para consulta. A interface e a verificação de HTTP independente continuam sujeitas ao teste de publicação. Para reverter, restaurar as definições anteriores das sete funções a partir da cópia de pré-migração em ambiente controlado; não alterar registos de eventos para simular conclusão. A reversão repõe a filtragem temporal antiga e deve ser usada apenas para incidente confirmado.
