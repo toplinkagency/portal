@@ -127,7 +127,7 @@ function render(){
   for(const b of $("view-switch").children)b.setAttribute("aria-pressed",String(b.dataset.view===view));
   for(const b of $("event-filters").children)b.setAttribute("aria-pressed",String(b.dataset.filter===filter));
   $("clear-search").hidden=!$("event-search").value;
-  $("catalog-result").textContent=loaded&&!events.length?(items.length?"Nenhum evento corresponde à pesquisa ou ao filtro.":"Ainda não existem próximos eventos públicos disponíveis."):"";
+  $("catalog-result").textContent=loaded&&!events.length?(items.length?"Nenhum evento corresponde à pesquisa ou ao filtro.":"Ainda não há eventos públicos disponíveis."):"";
   list.replaceChildren();if(calendar){drawCalendar(events);}else{cal.replaceChildren();list.append(...events.map(makeCard));}
   const dock=$("mobile-agenda");dock.toggleAttribute("aria-current",calendar);
   if(calendar)dock.setAttribute("aria-current","page");
