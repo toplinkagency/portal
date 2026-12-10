@@ -87,8 +87,9 @@ test("V4.9: approved NEO originals rotate by visit with a safe fallback",()=>{
   assert.match(neo,/sessionStorage\.setItem/);
   assert.match(neo,/crypto\.getRandomValues/);
   assert.match(neo,/tla-neo-poses/);
-  assert.match(neo,/const fallback=img\.getAttribute\("src"\)/);
-  assert.match(neo,/wrapper\.classList\.remove\("tla-v49-mascot"\)/);
+  assert.match(neo,/const fallback=new URL\("\.\/tla-neo-hero\.png",document\.baseURI\)\.href/);
+  assert.match(neo,/wrapper\.classList\.add\("tla-v49-mascot"\)/);
+  assert.doesNotMatch(neo,/tla-neo-grid\.png/);
   assert.doesNotMatch(neo,/canvas\.|toDataURL|toBlob|filter\s*:/);
 });
 
@@ -165,3 +166,148 @@ test("V4.9.1: upload panel supports banner replacement and deletes old Storage o
   assert.match(admin,/client\.storage\.from\("tla-event-banners"\)\.remove\(\[old\]\)/);
   assert.match(admin,/Imagem substituída\. O ficheiro anterior foi eliminado/);
 });
+
+
+// V5.7.4: exercise the real mascot script with isolated DOM/network doubles.
+async function exerciseNeo(run,scenario){
+  const fallback="https://example.test/events/tla-neo-hero.png";
+  const classes=new Set();
+  let ready, errorHandler, loads=0, requests=0;
+  let stored=scenario.cached||null;
+  const img={src:"https://example.test/events/tla-neo-grid.png",alt:"legacy",addEventListener(type,fn){if(type==="error")errorHandler=fn;}};
+  const wrapper={dataset:{},isConnected:true,querySelector:()=>img,classList:{add:name=>classes.add(name)}};
+  class MockImage{
+    set src(value){
+      loads++;
+      if(scenario.image==="pending")return;
+      if(scenario.image==="error"){this.onerror();return;}
+      this.naturalWidth=scenario.image==="invalid"?0:200;
+      this.naturalHeight=285;
+      this.onload();
+    }
+  }
+  class LocalURL{constructor(path,base){this.href=base.slice(0,base.lastIndexOf("/")+1)+path.slice(2);}}
+  const env={
+    URL:LocalURL,document:{baseURI:"https://example.test/events/",readyState:"loading",body:{classList:{contains:()=>false}},querySelectorAll:()=>[wrapper],addEventListener(type,fn){ready=fn;}},
+    location:{search:""},URLSearchParams:class{has(){return false;}},
+    sessionStorage:{getItem:()=>stored,setItem:(key,value)=>{stored=value;}},
+    crypto:{getRandomValues:bytes=>{bytes[0]=scenario.random||0;return bytes;}},
+    Image:MockImage,fetch:async()=>{requests++;if(scenario.network)throw Error("network");return {ok:!scenario.http,status:scenario.http?503:200,json:async()=>scenario.files};},
+    AbortController:class{constructor(){this.signal={};}abort(){}},
+    setTimeout:()=>1,clearTimeout:()=>{},window:{}
+  };
+  run(env);
+  const pending=ready();
+  const duringLoad=img.src;
+  await pending;
+  if(scenario.finalError&&errorHandler)errorHandler();
+  return {duringLoad,src:img.src,pose:wrapper.dataset.v49Pose||null,visible:classes.has("tla-v49-mascot"),loads,requests,stored,fallback};
+}
+function verifyNeo(result,scenario,check){
+  check(result.duringLoad===result.fallback,"local individual pose before inventory completes");
+  check(result.visible,"mascot has stable presentation class");
+  check(result.pose===scenario.pose,"selected pose");
+  check(scenario.pose?result.src.endsWith("/"+scenario.pose):result.src===result.fallback,"presented asset");
+  check(result.requests===1,"one inventory request");
+  if(scenario.loads!==undefined)check(result.loads===scenario.loads,"no unnecessary remote image");
+}
+const neoFallbackScenarios=[
+  {
+    "name": "valid manifest",
+    "files": [
+      "neo-hi.png"
+    ],
+    "pose": "neo-hi.png"
+  },
+  {
+    "name": "session selection",
+    "files": [
+      "neo-hi.png",
+      "neo-heart.png"
+    ],
+    "cached": "neo-heart.png",
+    "pose": "neo-heart.png"
+  },
+  {
+    "name": "random selection",
+    "files": [
+      "neo-hi.png",
+      "neo-heart.png"
+    ],
+    "random": 1,
+    "pose": "neo-heart.png"
+  },
+  {
+    "name": "empty inventory",
+    "files": [],
+    "pose": null,
+    "loads": 0
+  },
+  {
+    "name": "invalid inventory",
+    "files": {
+      "invalid": true
+    },
+    "pose": null,
+    "loads": 0
+  },
+  {
+    "name": "unsafe filenames",
+    "files": [
+      "tla-neo-grid.png",
+      "../neo-hi.png"
+    ],
+    "pose": null,
+    "loads": 0
+  },
+  {
+    "name": "HTTP error",
+    "http": true,
+    "pose": null,
+    "loads": 0
+  },
+  {
+    "name": "network error",
+    "network": true,
+    "pose": null,
+    "loads": 0
+  },
+  {
+    "name": "image not found",
+    "files": [
+      "neo-hi.png"
+    ],
+    "image": "error",
+    "pose": null
+  },
+  {
+    "name": "invalid dimensions",
+    "files": [
+      "neo-hi.png"
+    ],
+    "image": "invalid",
+    "pose": null
+  },
+  {
+    "name": "slow image",
+    "files": [
+      "neo-hi.png"
+    ],
+    "image": "pending",
+    "pose": null
+  },
+  {
+    "name": "displayed image error",
+    "files": [
+      "neo-hi.png"
+    ],
+    "finalError": true,
+    "pose": null
+  }
+];
+for(const scenario of neoFallbackScenarios){
+  test('V5.7.4 NEO: '+scenario.name,async()=>{
+    const result=await exerciseNeo(env=>vm.runInNewContext(read('events/tla-v49-neo.js'),env),scenario);
+    verifyNeo(result,scenario,(ok,why)=>assert.ok(ok,why));
+  });
+}
