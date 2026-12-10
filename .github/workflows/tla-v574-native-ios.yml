@@ -17,6 +17,10 @@ jobs:
   native-safari:
     runs-on: macos-15-intel
     timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        phase: [before, after]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -40,12 +44,23 @@ jobs:
           xcrun simctl list devices booted > test-results/v574-native-ios/environment.txt
           cp tests/tla-v574-native-ios.swift tests/native-install-ios/UITests/NativeCatalogQA.swift
           (cd tests/native-install-ios && xcodegen generate)
-          for phase in before after; do
-            if [ "$phase" = before ]; then port=8766; method=testBaseline; else port=8765; method=testCandidate; fi
-            xcrun simctl terminate "$device" com.apple.mobilesafari 2>/dev/null || true
-            xcrun simctl openurl "$device" "http://127.0.0.1:$port/"
-            xcodebuild -project tests/native-install-ios/InstallCapture.xcodeproj -scheme Capture -destination "id=$device" -parallel-testing-enabled NO -only-testing:CaptureTests/NativeCatalogQA/"$method" -resultBundlePath "$RUNNER_TEMP/tla-ios-$phase.xcresult" test
-          done
+          phase="${{ matrix.phase }}"
+          if [ "$phase" = before ]; then port=8766; method=testBaseline; else port=8765; method=testCandidate; fi
+          url="http://127.0.0.1:$port/"
+          # A fresh simulator per phase avoids contention from the preceding XCTest session.
+          # Retry only the diagnosed simctl openurl timeout, not a failed portal assertion.
+          if xcrun simctl openurl "$device" "$url" >"$RUNNER_TEMP/tla-openurl.log" 2>&1; then
+            cat "$RUNNER_TEMP/tla-openurl.log"
+          else
+            cat "$RUNNER_TEMP/tla-openurl.log"
+            if ! grep -Eq 'code=60|Operation timed out' "$RUNNER_TEMP/tla-openurl.log"; then exit 1; fi
+            xcrun simctl shutdown "$device"
+            xcrun simctl boot "$device"
+            xcrun simctl bootstatus "$device" -b
+            curl -fsS "$url" >/dev/null
+            xcrun simctl openurl "$device" "$url"
+          fi
+          xcodebuild -project tests/native-install-ios/InstallCapture.xcodeproj -scheme Capture -destination "id=$device" -parallel-testing-enabled NO -only-testing:CaptureTests/NativeCatalogQA/"$method" -resultBundlePath "$RUNNER_TEMP/tla-ios-$phase.xcresult" test
       - name: Export actual Safari screenshots
         if: always()
         run: |
@@ -58,7 +73,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: tla-574-native-ios-safari
+          name: tla-574-native-ios-safari-${{ matrix.phase }}
           path: test-results/v574-native-ios/
           retention-days: 14
           if-no-files-found: warn
