@@ -7,6 +7,7 @@ on:
       - "events/index.html"
       - "events/tla-public-*.js"
       - "tests/registration_concurrency.py"
+      - "tests/withdrawal_foundation.py"
       - "tests/dashboard_metrics.py"
       - "tests/scheduled_release.py"
       - "tests/event_automation.py"
@@ -114,5 +115,9 @@ jobs:
         run: |
           python tests/sponsor_integration.py
           python tests/session_policy.py
+        env:
+          TLA_TEST_POSTGRES_PORT: ${{ job.services.postgres.ports[5432] }}
+      - name: Validate isolated withdrawal foundation, privileges and concurrent submissions
+        run: python tests/withdrawal_foundation.py
         env:
           TLA_TEST_POSTGRES_PORT: ${{ job.services.postgres.ports[5432] }}
