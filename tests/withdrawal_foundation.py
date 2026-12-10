@@ -26,7 +26,7 @@ def connect(database=DB, **kwargs):
 
 FIXTURE = """
 CREATE TABLE public.events (
-    id uuid PRIMARY KEY, status text NOT NULL, archived_at timestamptz, name text NOT NULL DEFAULT 'Test event'
+    id uuid PRIMARY KEY, status text NOT NULL, archived_at timestamptz, name text NOT NULL DEFAULT 'Test event', slug text, event_date date NOT NULL DEFAULT current_date+1
 );
 CREATE TABLE public.event_rounds (
     id uuid PRIMARY KEY, event_id uuid NOT NULL REFERENCES public.events,
@@ -51,8 +51,13 @@ CREATE TABLE public.event_waitlist (
 CREATE TABLE public.audit_logs (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(), event_id uuid REFERENCES public.events,
     actor_user_id uuid, action text NOT NULL, entity_type text NOT NULL,
-    entity_id uuid, details jsonb
+    entity_id uuid, details jsonb, created_at timestamptz NOT NULL DEFAULT now()
 );
+CREATE TABLE public.admin_users(user_id uuid PRIMARY KEY,role text,is_active boolean,account_status text,must_change_password boolean);
+CREATE TABLE public.event_permissions(event_id uuid,user_id uuid,can_manage boolean);
+CREATE TABLE public.tla_event_notifications(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),audit_log_id uuid,recipient_user_id uuid,event_id uuid,actor_user_id uuid NOT NULL,event_name text,actor_name text,kind text,created_at timestamptz,read_at timestamptz,UNIQUE(recipient_user_id,audit_log_id),CONSTRAINT tla_event_notifications_kind_check CHECK(kind IN ('event_completed','event_archived')));
+CREATE TABLE public.tla_github_capacity_notifications(recipient_user_id uuid,read_at timestamptz);
+CREATE FUNCTION public.tla_get_event_snapshot(text) RETURNS jsonb LANGUAGE sql STABLE AS $qa$SELECT jsonb_build_object('id',id,'rounds','[]'::jsonb) FROM public.events WHERE slug=$1$qa$;
 -- Test doubles for the existing auth/session layer. Actual device/session
 -- authorization remains covered by the separate session-policy test suite.
 CREATE SCHEMA auth;
@@ -86,6 +91,8 @@ class WithdrawalFoundation(unittest.TestCase):
                     raise AssertionError(f"Existing removal function not found: {name}")
                 db.execute(definitions[-1])
             db.execute(DECISIONS.read_text(encoding="utf-8"))
+            for name in ("20261210205200_tla_v576_withdrawal_gateway.sql","20261210205800_tla_v576_withdrawal_integrations.sql"):
+                db.execute((MIGRATION.parent / name).read_text(encoding="utf-8"))
 
     @classmethod
     def drop_database(cls):
@@ -96,7 +103,9 @@ class WithdrawalFoundation(unittest.TestCase):
         self.event, self.round, self.reg, self.wait, self.sponsor, self.slot, self.actor = [uuid4() for _ in range(7)]
         with connect() as db:
             db.execute("UPDATE tla_withdrawal.control SET enabled=true")
-            db.execute("INSERT INTO events(id,status) VALUES (%s,'open')", (self.event,))
+            db.execute("INSERT INTO events(id,status,slug) VALUES (%s,'open',%s)", (self.event,"test-"+self.event.hex))
+            db.execute("INSERT INTO admin_users VALUES (%s,'organizer',true,'active',false)", (self.actor,))
+            db.execute("INSERT INTO event_permissions VALUES (%s,%s,true)",(self.event,self.actor))
             db.execute("INSERT INTO event_rounds(id,event_id,start_time) VALUES (%s,%s,now()+interval '1 day')", (self.round,self.event))
             db.execute("INSERT INTO event_slots VALUES (%s,%s,'available',1)", (self.slot,self.round))
             db.execute("INSERT INTO registrations(id,event_id,round_id,poppo_id,status,category,sponsor_id,payment_status,slot_id) VALUES (%s,%s,%s,'001234','confirmed','sponsor',%s,'paid',%s)",
@@ -198,6 +207,30 @@ class WithdrawalFoundation(unittest.TestCase):
     def decide(self, item, approve=True, verified=True, **kwargs):
         return self.admin("SELECT public.tla_v576_decide_withdrawal(%s,%s,%s,%s,%s)",
                           (item["id"],approve,verified,Jsonb(item["context"]),None),**kwargs)
+
+    def test_notifications_and_metrics(self):
+        self.submit()
+        notices=self.admin("SELECT public.tla_v576_pending_withdrawals()")
+        self.assertEqual(notices["pending_count"],1)
+        item=notices["items"][0]
+        self.assertIsNone(item["read_at"])
+        self.assertTrue(self.admin("SELECT public.tla_v576_mark_withdrawal_read(%s)",(item["id"],)))
+        notices=self.admin("SELECT public.tla_v576_pending_withdrawals()")
+        self.assertEqual(notices["pending_count"],1)
+        self.assertIsNotNone(notices["items"][0]["read_at"])
+        self.assertEqual(self.decide(notices["items"][0])["recovered_seats"],1)
+        metrics=self.admin("SELECT public.tla_v576_dashboard_metrics(NULL,NULL)")
+        self.assertEqual((metrics["pending"],metrics["approved"],metrics["recovered_seats"]), (0,1,1))
+        self.assertEqual(metrics["withdrawal_rate"],100)
+
+    def test_lookup_and_rate_limit(self):
+        self.submit()
+        with connect() as db:
+            db.execute("SET LOCAL ROLE service_role")
+            self.assertEqual(db.execute("SELECT public.tla_v576_lookup_withdrawal(%s,%s)",(self.event,"001234")).fetchone()[0],{"status":"pending","kind":"registration"})
+            self.assertIsNone(db.execute("SELECT public.tla_v576_lookup_withdrawal(%s,%s)",(self.event,"000000")).fetchone()[0])
+            checks=[db.execute("SELECT public.tla_v576_check_rate_limit(%s,%s,%s)",(self.event,"a"*64,"b"*64)).fetchone()[0] for _ in range(4)]
+            self.assertEqual(checks,[True,True,True,False])
 
     def test_paid_registration_approval_and_replay(self):
         self.submit()
