@@ -25,7 +25,9 @@
           "text": "Catálogo Eventos TLA e feedback visual durante a atualização, sem alterar a regra de consulta da V5.7.3."
         }
       ],
-      "prs": [],
+      "prs": [
+        66
+      ],
       "commits": [
         "2375fb9b014c294349e46bffc233a021f51158ec"
       ],

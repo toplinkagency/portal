@@ -86,6 +86,7 @@ async function checkWidths(page,label,selector,widths){
 }
 async function testPublic(browser){
  const page=await browser.newPage({viewport:{width:1440,height:900}});
+ await page.clock.setFixedTime(new Date("2026-12-09T12:00:00Z"));
  let thirdBanner=false;
  await page.addInitScript(()=>sessionStorage.setItem("tla-neo-v493-catalog","neo-extra.png"));
  await page.route("**/*",route=>{

@@ -1,0 +1,113 @@
+"use strict";
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const path=require("node:path");
+const {execFileSync}=require("node:child_process");
+const {chromium}=require("playwright");
+const out=path.resolve(__dirname,"../test-results/v574-native-android");
+fs.mkdirSync(out,{recursive:true});
+const adb=(...args)=>execFileSync("adb",args,{timeout:25000});
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const id="a1234567-0000-4000-8000-000000000001";
+const banner=id+"/a1234567-0000-4000-8000-000000000002.png";
+const pose=fs.readFileSync(path.resolve(__dirname,"../events/tla-neo-hero.png"));
+const report={platform:"Android emulator",browser:"Installed Google Chrome",physicalDevice:false,fixture:"Isolated catalog and official single-pose PNG, no production requests",scenarios:[]};
+async function chromeFirstRun(){
+ adb("shell","am","start","-a","android.intent.action.VIEW","-d","http://127.0.0.1:8765/","com.android.chrome");
+ for(let i=0;i<20;i++){
+   await sleep(1000);
+   try{
+     adb("shell","uiautomator","dump","/data/local/tmp/tla-574-ui.xml");
+     const xml=adb("shell","cat","/data/local/tmp/tla-574-ui.xml").toString();
+     const nodes=xml.match(/<node\b[^>]*>/g)||[];
+     const button=nodes.find(node=>/text="(?:Use without an account|Accept &amp; continue|Continue without an account|No thanks|Got it|Skip|Continue)"/i.test(node));
+     if(button){
+       const b=button.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
+       if(b)adb("shell","input","tap",String(Math.round((+b[1]+ +b[3])/2)),String(Math.round((+b[2]+ +b[4])/2)));
+       continue;
+     }
+     if(/More options|Customize and control|Address bar|Search or type web address/i.test(xml))return;
+   }catch{}
+ }
+ throw Error("Native Chrome onboarding or browser toolbar unavailable");
+}
+async function connect(){
+ adb("forward","tcp:9222","localabstract:chrome_devtools_remote");
+ for(let i=0;i<20;i++){
+   try{const response=await fetch("http://127.0.0.1:9222/json/version");if(response.ok)return chromium.connectOverCDP("http://127.0.0.1:9222");}catch{}
+   await sleep(500);
+ }
+ throw Error("Native Chrome DevTools unavailable");
+}
+async function runCase(context,port,name,{inventory="valid",withBanner=true,baseline=false}={}){
+ const page=await context.newPage();
+ const headers={"access-control-allow-origin":"*","access-control-allow-headers":"*","access-control-allow-methods":"GET,POST,OPTIONS"};
+ const errors=[];
+ page.on("pageerror",error=>errors.push(error.message));
+ const event={slug:"tla-native-qa",name:"TLA · Teste de layout",description:"Catálogo isolado de validação",event_date:new Date(Date.now()+86400000).toISOString().slice(0,10),status:"open",registration_enabled:true,open_free:5,free_total:5,rounds_count:1,banner_path:withBanner?banner:null,waitlist_enabled:false};
+ await page.route("**/*",route=>{
+   const url=new URL(route.request().url()),resource=url.pathname;
+   if(url.hostname==="127.0.0.1")return route.continue();
+   if(route.request().method()==="OPTIONS")return route.fulfill({status:204,headers});
+   if(resource.endsWith("/t-la-public-catalog"))return route.fulfill({headers,json:{events:[event]}});
+   if(resource.endsWith("/tla_v493_list_poses")){
+     if(inventory==="network")return route.abort("failed");
+     return route.fulfill({headers,json:inventory==="empty"?[]:["neo-qa-individual.png"]});
+   }
+   if(resource.includes("/tla-neo-poses/")){
+     if(inventory==="image-error")return route.fulfill({status:404,headers});
+     return route.fulfill({headers,contentType:"image/png",body:pose});
+   }
+   if(resource.includes("/tla-event-banners/"))return route.fulfill({headers,contentType:"image/svg+xml",body:'<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360"><rect width="360" height="360" fill="#35214d"/></svg>'});
+   return route.abort();
+ });
+ try{
+   await page.goto("http://127.0.0.1:"+port+"/",{waitUntil:"domcontentloaded"});
+   await page.locator(".catalog-card").first().waitFor({timeout:20000});
+   const expected=inventory==="valid"?"neo-qa-individual.png":"tla-neo-hero.png";
+   if(!baseline){
+     await page.waitForFunction(expected=>{
+       const img=document.querySelector(".tla-neo-crop--hero img");
+       return img&&img.complete&&img.naturalWidth===200&&img.naturalHeight===285&&new URL(img.src).pathname.endsWith("/"+expected);
+     },expected,{timeout:20000});
+   }else await page.waitForFunction(()=>document.querySelector(".tla-neo-crop--hero img")?.complete,null,{timeout:20000});
+   if(withBanner)await page.waitForFunction(()=>{const img=document.querySelector(".v493-showcase-image");return img?.complete&&img.naturalWidth>0;});
+   const metrics=await page.evaluate(()=>{
+     const wrapper=document.querySelector(".tla-neo-crop--hero"),img=wrapper.querySelector("img"),hero=wrapper.closest(".hero"),copy=hero.querySelector(".v493-hero-copy"),showcase=hero.querySelector(".v493-showcase");
+     const rect=element=>{const r=element.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,right:r.right,bottom:r.bottom};};
+     const overlaps=(a,b)=>a.x<b.right&&a.right>b.x&&a.y<b.bottom&&a.bottom>b.y;
+     const m=rect(wrapper);
+     return {viewport:innerWidth,scrollWidth:document.documentElement.scrollWidth,hero:rect(hero),mascot:m,source:new URL(img.src).pathname,natural:[img.naturalWidth,img.naturalHeight],visible:m.width>0&&m.height>0&&getComputedStyle(wrapper).opacity!=="0",copyOverlap:overlaps(m,rect(copy)),bannerOverlap:!showcase.hidden&&overlaps(m,rect(showcase)),fit:getComputedStyle(img).objectFit};
+   });
+   await page.screenshot({path:path.join(out,name+"-page.png"),animations:"disabled"});
+   await page.bringToFront();
+   fs.writeFileSync(path.join(out,name+"-device.png"),adb("exec-out","screencap","-p"));
+   report.scenarios.push({name,metrics,errors});
+   if(!baseline){
+     assert.ok(metrics.visible,"Mascot must be visible");
+     assert.ok(metrics.scrollWidth<=metrics.viewport+1,"No horizontal overflow");
+     assert.ok(!metrics.copyOverlap&&!metrics.bannerOverlap,"Mascot must not overlap copy/banner");
+     assert.equal(metrics.fit,"contain","Natural proportions preserved");
+     assert.equal(errors.length,0,"No uncaught page errors");
+   }
+ }finally{await page.close();}
+}
+(async()=>{
+ let browser;
+ try{
+   const pkg=adb("shell","dumpsys","package","com.android.chrome").toString();
+   report.browserVersion=pkg.match(/versionName=([^\s]+)/)?.[1];
+   assert.ok(report.browserVersion,"Installed native Chrome required");
+   report.osVersion=adb("shell","getprop","ro.build.version.release").toString().trim();
+   await chromeFirstRun();browser=await connect();
+   const context=browser.contexts()[0];assert.ok(context,"Native Chrome default context required");
+   await runCase(context,8766,"before-valid",{baseline:true});
+   await runCase(context,8765,"after-valid");
+   await runCase(context,8765,"after-empty",{inventory:"empty"});
+   await runCase(context,8765,"after-network-error",{inventory:"network"});
+   await runCase(context,8765,"after-image-error",{inventory:"image-error"});
+   await runCase(context,8765,"after-no-banner",{inventory:"empty",withBanner:false});
+   report.passed=true;
+ }catch(error){report.passed=false;report.failure=error.message;throw error;}
+ finally{fs.writeFileSync(path.join(out,"report.json"),JSON.stringify(report,null,2));await browser?.close();}
+})().catch(error=>{console.error(error);process.exitCode=1;});

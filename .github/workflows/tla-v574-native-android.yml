@@ -1,0 +1,76 @@
+name: TLA 5.7.4 — Native Android Chrome mascot QA
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "events/**"
+      - "tests/tla-v574-native-android.cjs"
+      - ".github/workflows/tla-v574-native-android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tla-native-neo-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  native-chrome:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.65.2
+      - name: Serve immutable baseline and candidate locally
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/tla-574-before"
+          git archive 903067f17e550b6d57e2236ae3d31b32d0d3fc49 events | tar -x -C "$RUNNER_TEMP/tla-574-before"
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory events >/tmp/tla-574-after.log 2>&1 &
+          python3 -m http.server 8766 --bind 127.0.0.1 --directory "$RUNNER_TEMP/tla-574-before/events" >/tmp/tla-574-before.log 2>&1 &
+          curl --retry 8 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8765/ >/dev/null
+          curl --retry 8 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8766/ >/dev/null
+      - name: Boot disposable Android emulator with installed Google Chrome and validate NEO
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME" ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          "$sdk/sdkmanager" --install 'emulator' 'platform-tools' 'system-images;android-36;google_apis_playstore;x86_64' >/dev/null
+          echo no | "$sdk/avdmanager" create avd -n tla-guide -k 'system-images;android-36;google_apis_playstore;x86_64' -d pixel_6 --path "$ANDROID_AVD_HOME/tla-guide.avd"
+          test -s "$ANDROID_AVD_HOME/tla-guide.avd/config.ini"
+          printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-36\n' "$ANDROID_AVD_HOME/tla-guide.avd" > "$ANDROID_AVD_HOME/tla-guide.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx tla-guide
+          adb start-server
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          "$ANDROID_HOME/emulator/emulator" -avd tla-guide -no-window -no-audio -no-snapshot -no-boot-anim -cores 2 -memory 2048 -gpu auto >/tmp/tla-emulator.log 2>&1 &
+          emulator_pid=$!
+          trap 'if ! kill -0 "$emulator_pid" 2>/dev/null; then tail -n 25 /tmp/tla-emulator.log; fi' EXIT
+          for i in $(seq 1 120); do
+            kill -0 "$emulator_pid" 2>/dev/null || { tail -n 25 /tmp/tla-emulator.log; exit 1; }
+            if [ "$(timeout 5 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" = 1 ]; then break; fi
+            sleep 2
+          done
+          [ "$(timeout 5 adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || { tail -n 25 /tmp/tla-emulator.log; exit 1; }
+          adb shell input keyevent 82
+          adb reverse tcp:8765 tcp:8765
+          adb reverse tcp:8766 tcp:8766
+          node tests/tla-v574-native-android.cjs
+      - name: Preserve native Android evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tla-574-native-android
+          path: test-results/v574-native-android/
+          retention-days: 14
+          if-no-files-found: warn

@@ -81,7 +81,7 @@ async function testEngine(engine,name){
    await page.locator('[data-filter="open"]').click();assert.equal(await page.locator(".catalog-card").count(),1);
    await page.locator('[data-filter="wait"]').click();assert.equal(await page.locator(".catalog-card").count(),2);
    await page.locator('[data-filter="all"]').click();
-   for(const width of [320,360,375,390,412,430,768,1024,1440,1920]){
+   for(const width of [320,360,375,390,393,412,414,430,480,600,768,820,1024,1280,1440,1920,2560]){
      await page.setViewportSize({width,height:900});
      await fits(page,name+" catalog "+width);
    }
@@ -133,7 +133,7 @@ async function testEngine(engine,name){
    assert.match(await page.locator("#event-prizes summary").innerText(),/🏆 Prêmio especial/);
    assert.equal(await page.locator("#event-prizes .detail-content").isVisible(),false);
    await page.locator("#event-prizes summary").click();assert.equal(await page.locator("#event-prizes .detail-content").innerText(),"Bônus da final");
-   for(const width of [320,360,375,390,412,430,768,1024,1440,1920]){
+   for(const width of [320,360,375,390,393,412,414,430,480,600,768,820,1024,1280,1440,1920,2560]){
      await page.setViewportSize({width,height:900});
      await fits(page,name+" detail "+width);
      if(name==="chromium"&&[390,1440].includes(width)){await page.evaluate(()=>scrollTo(0,0));await shot(page,"event-"+width);}
@@ -197,7 +197,7 @@ async function testEngine(engine,name){
        assert.ok(await safari.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
      }finally{await iphone.close();}
    }
-   await ctx.close();console.log(name+" — 10 catalog/detail widths and public workflows passed");
+   await ctx.close();console.log(name+" — 17 catalog/detail widths and public workflows passed");
  }finally{await browser.close();}
 }
 // Use a real local Pages-style deployment so an installed application window and

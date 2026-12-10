@@ -2224,7 +2224,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 $("refresh").addEventListener("click", loadEvent);
-$("catalog-refresh").addEventListener("click",()=>void loadCatalog());
+$("catalog-refresh").addEventListener("click", async()=>{await loadCatalog();});
 
 if (slug) {
   $("catalog").hidden = true;
