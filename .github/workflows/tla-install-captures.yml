@@ -32,7 +32,7 @@ jobs:
       group: native-install-windows-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: false
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -108,7 +108,7 @@ jobs:
         with: { persist-credentials: false }
       - name: Photograph the Safari share sheet on an iPhone simulator
         run: |
-          set -eu
+          set -euo pipefail
           command -v xcodegen >/dev/null || brew install xcodegen
           mkdir -p test-results/smart-native-ios
           device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for os,ds in json.load(sys.stdin)["devices"].items() if "iOS" in os for d in ds if "iPhone" in d["name"]))')
@@ -126,16 +126,28 @@ jobs:
               url=https://toplinkagency.github.io/portal/events/
               method=testPublicNativeInstallFlow
             fi
+            xcrun simctl terminate "$device" com.apple.mobilesafari 2>/dev/null || true
             xcrun simctl openurl "$device" "$url"
-            xcodebuild -project tests/native-install-ios/InstallCapture.xcodeproj -scheme Capture -destination "id=$device" -parallel-testing-enabled NO -only-testing:CaptureTests/InstallGuide/"$method" -resultBundlePath "$RUNNER_TEMP/capture-$app.xcresult" test || result=1
+            if xcodebuild -project tests/native-install-ios/InstallCapture.xcodeproj -scheme Capture -destination "id=$device" -parallel-testing-enabled NO -only-testing:CaptureTests/InstallGuide/"$method" -resultBundlePath "$RUNNER_TEMP/capture-$app.xcresult" test 2>&1 | tee "$RUNNER_TEMP/tla-ios-$app.log"; then
+              echo "Native $app flow passed"
+            elif grep -Eiq 'Timed out while loading Accessibility|failed to initialize for UI testing' "$RUNNER_TEMP/tla-ios-$app.log"; then
+              echo "Retrying only the recorded simulator initialization failure for $app"
+              xcrun simctl shutdown "$device" && xcrun simctl boot "$device" && xcrun simctl bootstatus "$device" -b
+              xcrun simctl openurl "$device" "$url"
+              xcodebuild -project tests/native-install-ios/InstallCapture.xcodeproj -scheme Capture -destination "id=$device" -parallel-testing-enabled NO -only-testing:CaptureTests/InstallGuide/"$method" -resultBundlePath "$RUNNER_TEMP/capture-$app-retry.xcresult" test || result=1
+            else
+              result=1
+            fi
           done
           exit "$result"
       - name: Export verified native frames
         if: always()
         run: |
           for app in admin events; do
-            if [ -d "$RUNNER_TEMP/capture-$app.xcresult" ]; then
-              xcrun xcresulttool export attachments --path "$RUNNER_TEMP/capture-$app.xcresult" --output-path "test-results/smart-native-ios/frames/$app"
+            bundle="$RUNNER_TEMP/capture-$app.xcresult"
+            if [ -d "$RUNNER_TEMP/capture-$app-retry.xcresult" ]; then bundle="$RUNNER_TEMP/capture-$app-retry.xcresult"; fi
+            if [ -d "$bundle" ]; then
+              xcrun xcresulttool export attachments --path "$bundle" --output-path "test-results/smart-native-ios/frames/$app"
             fi
           done
       - name: Record reviewed-frame candidates

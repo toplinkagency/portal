@@ -19,5 +19,21 @@ test("Every primary and supplementary photo belongs to the requested portal",()=
  const publicAndroid=guides.guide("android","chrome","pt-BR","TLA Events").steps;
  assert.equal(publicAndroid[0].photo.app,"TLA Events");assert.equal(publicAndroid[1].extraPhoto.app,"TLA Events");assert.equal(publicAndroid[3].photo.app,"TLA Events");
  const adminIOS=guides.guide("iphone","safari","pt-PT","TLA Admin").steps;
- assert.equal(adminIOS.find(s=>s.id==="iosConfirm").photo,null);assert.equal(adminIOS.find(s=>s.id==="home").photo,null);
+ const adminAndroid=guides.guide("android","chrome","pt-PT","TLA Admin").steps;
+ for(const step of [adminAndroid.find(s=>s.id==="home"),adminIOS.find(s=>s.id==="iosConfirm"),adminIOS.find(s=>s.id==="home")]){
+  assert.equal(step.photo.app,"TLA Admin");assert.equal(step.photo.exampleApp,"TLA Events");assert.match(step.photo.label,/Exemplo visual.*TLA Events.*TLA Admin/);assert.match(step.description,/TLA Admin/);
+ }
+});
+
+test("Windows Chrome capture language is independent of the portal language",()=>{
+ assert.equal(guides.browserLanguage("en-GB","pt-BR"),"en-US");assert.equal(guides.browserLanguage("pt-PT","pt-BR"),"pt-PT");assert.equal(guides.browserLanguage("fr-FR","pt-PT"),"other");
+ for(const [locale,app] of [["pt-BR","TLA Events"],["pt-PT","TLA Admin"]]){
+  const english=guides.guide("windows","chrome",locale,app,"en-US");assert.ok(english.steps.every(s=>s.photo?.captureLocale==="en-US"));assert.match(english.steps[1].description,/Cast, save, and share/);
+  for(const lang of ["pt-BR","pt-PT","other"])for(const s of guides.guide("windows","chrome",locale,app,lang).steps){if(lang!=="other")assert.ok(s.photo);else assert.equal(s.photo,null);for(const photo of [s.photo,s.extraPhoto].filter(Boolean)){assert.equal(photo.captureLocale,lang);assert.equal(photo.app,app);assert.ok(fs.existsSync(path.join(root,"events",photo.src)));}}
+ }
+});
+test("Public Safari uses the supplied compact menu and Ver Mais in the right order",()=>{
+ const steps=guides.guide("iphone","safari","pt-BR","TLA Events").steps;
+ assert.match(steps[0].photo.src,/compact-menu/);assert.match(steps[0].extraPhoto.src,/classic-share/);assert.match(steps[1].photo.src,/more-pt-br/);assert.match(steps[1].extraPhoto.src,/add-br/);
+ const admin=guides.guide("iphone","safari","pt-PT","TLA Admin").steps;assert.equal(admin[0].compactMenu,true);assert.equal(admin[1].photo.sharedBrowserUI,true);assert.match(admin[1].extraPhoto.src,/safari-add-to-home/);for(const step of admin)for(const photo of [step.photo,step.extraPhoto].filter(Boolean))assert.equal(photo.app,"TLA Admin");
 });

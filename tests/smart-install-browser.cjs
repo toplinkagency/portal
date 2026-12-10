@@ -34,7 +34,7 @@ async function before(browser,device,label){
  }finally{await page.close();}
 }
 async function run(browser,device,label,admin){
- const context=await browser.newContext({...device,viewport:{width:device.isMobile?390:1440,height:device.isMobile?844:920},reducedMotion:"reduce"});
+ const context=await browser.newContext({...device,locale:"en-US",viewport:{width:device.isMobile?390:1440,height:device.isMobile?844:920},reducedMotion:"reduce"});
  const page=await context.newPage(),requested=[],errors=[];let fail=false;
  await context.route("**/*",route=>{
    const url=new URL(route.request().url()),p=url.pathname.slice(1);
@@ -60,13 +60,16 @@ async function run(browser,device,label,admin){
    }
    if(label==="windows"||label==="desktop"){
      await guide.locator(".install-env summary").click();await guide.locator("#install-browser").selectOption("chrome");await guide.locator(".install-env summary").click();
+     await guide.locator(".install-env summary").click();await guide.locator("#install-language").selectOption("pt-BR");assert.equal(await guide.locator("#install-language").inputValue(),"pt-BR");assert.doesNotMatch(await guide.locator("figcaption").innerText(),/EN-US/);await guide.locator("#install-language").selectOption("pt-PT");assert.doesNotMatch(await guide.locator("figcaption").innerText(),/EN-US/);await guide.locator("#install-language").selectOption("en-US");await guide.locator(".install-env summary").click();
      await guide.locator(".install-dots button").nth(3).click();const extra=guide.locator("figure details");
      if(admin||await extra.count()){assert.equal(await extra.locator("img").count(),0);await extra.locator("summary").click();await extra.locator("img").evaluate(img=>img.decode());assert.ok(await extra.locator("img").evaluate(img=>img.naturalWidth>600));}else assert.equal(await extra.count(),0);
    }
    await guide.locator(".install-env summary").click();await guide.locator("#install-os").selectOption("iphone");
    await guide.locator("#install-browser").selectOption("safari");await guide.locator(".install-env summary").click();
    assert.match(await guide.locator("h3").innerText(),admin?/Partilhar/:/Compartilhar/);assert.ok(await guide.locator("footer button").first().isDisabled());
+   if(!admin){assert.match(await guide.locator(".install-visual>img").first().getAttribute("src"),/compact-menu/);}else{assert.ok(await guide.locator(".install-compact-hint").isVisible());}
    await guide.locator(".install-next").click();assert.match(await guide.locator(".install-counter").innerText(),/2 de 4/);
+   assert.match(await guide.locator(".install-visual>img").first().getAttribute("src"),/more-pt-br/);assert.ok(await guide.locator("figure details").evaluate(e=>e.open));assert.match(await guide.locator("figure details img").getAttribute("src"),admin?/safari-add-to-home/:/add-br/);
    await guide.locator("#install-zoom").click();assert.equal(await guide.locator("#install-zoom").getAttribute("aria-expanded"),"true");
    await page.keyboard.press("Escape");assert.ok(await guide.isVisible());assert.match(await guide.locator(".install-counter").innerText(),/2 de 4/);
    for(const width of widths){await page.setViewportSize({width,height:width===768?360:800});assert.ok(await guide.evaluate(d=>d.scrollWidth<=d.clientWidth+1&&d.getBoundingClientRect().right<=innerWidth+1),label+" "+width);}

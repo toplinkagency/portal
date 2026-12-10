@@ -21,13 +21,15 @@
     "sha256": "ec5906e193b32d77e3c21e7dd247ac2edbdfd1c09f18404e29d13eb5dacfcf4d",
     "job": 148452680103,
     "platform": "windows",
-    "app": "TLA Admin"
+    "app": "TLA Admin",
+    "locale": "en-US"
   },
   "tla-guide-windows-chrome-install.webp": {
     "sha256": "f3c6e9c04d7d94fcb6d262160ed5279730f79d1126191e93c0b10da9ed3b502c",
     "job": 148452680103,
     "platform": "windows",
-    "app": "TLA Admin"
+    "app": "TLA Admin",
+    "locale": "en-US"
   },
   "tla-guide-windows-edge-confirm.webp": {
     "sha256": "e38dd9e7b054ac4699a932370f18652c4a2bd43958f25a92954becf3a7c080a6",
@@ -39,25 +41,29 @@
     "sha256": "6b6aa8036c6b6ac9fde78a5f18b0b80a0dd4be0be73cfa8d98434dda185366ca",
     "job": 148461925066,
     "platform": "windows",
-    "app": "TLA Admin"
+    "app": "TLA Admin",
+    "locale": "en-US"
   },
   "tla-guide-windows-chrome-wizard.webp": {
     "sha256": "549aee4e6972adb73c58f047206d4b801dec224a6ae825b1bea29a4b73b2a259",
     "job": 148472758116,
     "platform": "windows",
-    "app": "TLA Admin"
+    "app": "TLA Admin",
+    "locale": "en-US"
   },
   "tla-guide-windows-chrome-apps.webp": {
     "sha256": "db0598c6b54ae3ad8b89c5a46d99eac3cc3adeed209a51d90210434528088ef0",
     "job": 148472758116,
     "platform": "windows",
-    "app": "TLA Admin"
+    "app": "TLA Admin",
+    "locale": "en-US"
   },
   "tla-guide-windows-chrome-confirm.webp": {
     "sha256": "736968b4914bd5c805234bff2e6827ecd860031fd4fed984cbf53fe0557447f6",
     "job": 148472758116,
     "platform": "windows",
-    "app": "TLA Admin"
+    "app": "TLA Admin",
+    "locale": "en-US"
   },
   "tla-guide-windows-edge-apps.webp": {
     "sha256": "ee7fa8026ec3202ea0662ac8efea87acd13f5e65ed947e6dae0cf9a20fa19f15",
@@ -145,37 +151,43 @@
     "sha256": "9c347692a57b92b3882bfc157398a0c77e5c027f96ea92cc2a0e0d7a546bcb69",
     "job": 148619893639,
     "platform": "windows",
-    "app": "TLA Events"
+    "app": "TLA Events",
+    "locale": "en-US"
   },
   "tla-guide-windows-events-chrome-open-tools.webp": {
     "sha256": "8d55997977cb5a45e1025acda5a399058f9cc087730b85e9f086cadb7440818c",
     "job": 148619893639,
     "platform": "windows",
-    "app": "TLA Events"
+    "app": "TLA Events",
+    "locale": "en-US"
   },
   "tla-guide-windows-events-chrome-install.webp": {
     "sha256": "899269a906838c6c5d5be3b129feb2d8316328fb77bb6525ac313044e3a7ca61",
     "job": 148619893639,
     "platform": "windows",
-    "app": "TLA Events"
+    "app": "TLA Events",
+    "locale": "en-US"
   },
   "tla-guide-windows-events-chrome-confirm.webp": {
     "sha256": "2599fd54700dc7cd1fbb9bb27cefc5fcdc765817574cdf026f0183aefc8ffc20",
     "job": 148619893639,
     "platform": "windows",
-    "app": "TLA Events"
+    "app": "TLA Events",
+    "locale": "en-US"
   },
   "tla-guide-windows-events-chrome-wizard.webp": {
     "sha256": "f0be88be300f2765b148cd4ec7e611a706139a6cc2a2087a38507b324be1acbb",
     "job": 148619893639,
     "platform": "windows",
-    "app": "TLA Events"
+    "app": "TLA Events",
+    "locale": "en-US"
   },
   "tla-guide-windows-events-chrome-apps.webp": {
     "sha256": "d88dea4d0d7b1efe278f5a9f7893d7302dee56757634371dc2aed621f511b408",
     "job": 148619893639,
     "platform": "windows",
-    "app": "TLA Events"
+    "app": "TLA Events",
+    "locale": "en-US"
   },
   "tla-guide-windows-events-edge-menu.webp": {
     "sha256": "b2ad4fa062bb0f96ef4052dcc319c8bea59f65e68a71b4ae032485559ab98097",
@@ -224,5 +236,205 @@
     "job": 148617615179,
     "platform": "android",
     "app": "TLA Events"
+  },
+  "tla-guide-iphone-events-more-pt-br.webp": {
+    "sha256": "37dacde5da2b4ad88bf2e760bc452393f52c5b0cf204a89e6d33db09ff4b93a2",
+    "app": "TLA Events",
+    "platform": "iphone",
+    "origin": "physical",
+    "device": "iPhone (modelo não fornecido; recorte enviado pelo utilizador, WebP 520 px)",
+    "reviewed": "2026-12-09",
+    "locale": "pt-BR",
+    "sharedBrowserUI": true
+  },
+  "tla-guide-iphone-events-compact-menu.webp": {
+    "sha256": "f39d1662e02f4003ba5e19698b3864d23bf60095f7dd6ce7e5cb30070c8df380",
+    "app": "TLA Events",
+    "platform": "iphone",
+    "origin": "physical",
+    "device": "iPhone (modelo não fornecido; recorte enviado pelo utilizador, WebP 520 px)",
+    "reviewed": "2026-12-09",
+    "locale": "pt-BR"
+  },
+  "tla-guide-iphone-events-classic-share.webp": {
+    "sha256": "0968b817e2c0338a1a1d667ddf71e4ce9664b0956225ebcfe65c734ad65c0bce",
+    "app": "TLA Events",
+    "platform": "iphone",
+    "job": 148619892926
+  },
+  "tla-guide-windows-events-edge-apps.webp": {
+    "sha256": "013b939b7fda5bba478868ce3d5f6f1f5c0b17af4bfd5cedfbffc02d50e91a66",
+    "job": 148747619760,
+    "platform": "windows",
+    "app": "TLA Events",
+    "locale": "en-US"
+  },
+  "tla-guide-windows-events-pt-br-chrome-apps.webp": {
+    "sha256": "d88dea4d0d7b1efe278f5a9f7893d7302dee56757634371dc2aed621f511b408",
+    "job": 148747619760,
+    "platform": "windows",
+    "app": "TLA Events",
+    "locale": "pt-BR"
+  },
+  "tla-guide-windows-events-pt-br-chrome-confirm.webp": {
+    "sha256": "ba6e64502ae38e5882c691404aa919302791a670e1d388aa11733eeb5418b5cc",
+    "job": 148747619760,
+    "platform": "windows",
+    "app": "TLA Events",
+    "locale": "pt-BR"
+  },
+  "tla-guide-windows-events-pt-br-chrome-install.webp": {
+    "sha256": "db515f62340e09bbe9a83c0e16827d4b781182bb750aa88066a1ee252d86e322",
+    "job": 148747619760,
+    "platform": "windows",
+    "app": "TLA Events",
+    "locale": "pt-BR"
+  },
+  "tla-guide-windows-events-pt-br-chrome-menu.webp": {
+    "sha256": "49e17875906af025f22ad3da67a88d0ccd4f0808dde35bc70b75b9083c0684c2",
+    "job": 148747619760,
+    "platform": "windows",
+    "app": "TLA Events",
+    "locale": "pt-BR"
+  },
+  "tla-guide-windows-events-pt-br-chrome-open-tools.webp": {
+    "sha256": "ad328fdec3c6ce3ed208fada047740d8268d460eb2a71fe5b1d265037cadd034",
+    "job": 148747619760,
+    "platform": "windows",
+    "app": "TLA Events",
+    "locale": "pt-BR"
+  },
+  "tla-guide-windows-events-pt-br-chrome-wizard.webp": {
+    "sha256": "8493154332480a96a1b5f4103ff95441216487e23a157cc7c59589ca6d8eda7a",
+    "job": 148747619760,
+    "platform": "windows",
+    "app": "TLA Events",
+    "locale": "pt-BR"
+  },
+  "tla-guide-windows-events-pt-pt-chrome-apps.webp": {
+    "sha256": "d88dea4d0d7b1efe278f5a9f7893d7302dee56757634371dc2aed621f511b408",
+    "job": 148747619760,
+    "platform": "windows",
+    "app": "TLA Events",
+    "locale": "pt-PT"
+  },
+  "tla-guide-windows-events-pt-pt-chrome-confirm.webp": {
+    "sha256": "1b3e764ba41c9245142dfcf4ba92a675475330bd0e1eaf8238d314d01bf9a655",
+    "job": 148747619760,
+    "platform": "windows",
+    "app": "TLA Events",
+    "locale": "pt-PT"
+  },
+  "tla-guide-windows-events-pt-pt-chrome-install.webp": {
+    "sha256": "dba7cae233782c715020743a444ce04dbaabce3d8b742d0c487d1ec8462e02a8",
+    "job": 148747619760,
+    "platform": "windows",
+    "app": "TLA Events",
+    "locale": "pt-PT"
+  },
+  "tla-guide-windows-events-pt-pt-chrome-menu.webp": {
+    "sha256": "758c168b0217f6a07dee36da21455f765eadb65626bf3a8b36800cdb40a41a9d",
+    "job": 148747619760,
+    "platform": "windows",
+    "app": "TLA Events",
+    "locale": "pt-PT"
+  },
+  "tla-guide-windows-events-pt-pt-chrome-open-tools.webp": {
+    "sha256": "ef67473b58306c49124a8ef5a139b47bf8c7b8e3d5293ad3e9cba123b850496c",
+    "job": 148747619760,
+    "platform": "windows",
+    "app": "TLA Events",
+    "locale": "pt-PT"
+  },
+  "tla-guide-windows-events-pt-pt-chrome-wizard.webp": {
+    "sha256": "d0941c21b3f9c00e43c147f465a9fda3c2a1b236a2de7cc33d4365553216b79e",
+    "job": 148747619760,
+    "platform": "windows",
+    "app": "TLA Events",
+    "locale": "pt-PT"
+  },
+  "tla-guide-windows-pt-br-chrome-apps.webp": {
+    "sha256": "db0598c6b54ae3ad8b89c5a46d99eac3cc3adeed209a51d90210434528088ef0",
+    "job": 148747619760,
+    "platform": "windows",
+    "app": "TLA Admin",
+    "locale": "pt-BR"
+  },
+  "tla-guide-windows-pt-br-chrome-confirm.webp": {
+    "sha256": "d734c0a4ac5467be936f58a73f8a273836f12198cbe91208414e26b931afc442",
+    "job": 148747619760,
+    "platform": "windows",
+    "app": "TLA Admin",
+    "locale": "pt-BR"
+  },
+  "tla-guide-windows-pt-br-chrome-install.webp": {
+    "sha256": "0930628301c74ae753fec15be27359426e3394993e7fba315b44021524b289d3",
+    "job": 148747619760,
+    "platform": "windows",
+    "app": "TLA Admin",
+    "locale": "pt-BR"
+  },
+  "tla-guide-windows-pt-br-chrome-menu.webp": {
+    "sha256": "c7d1189b123cf14b8db74db148c3139c2ac77ed929750e079e420ab96c9fbeae",
+    "job": 148747619760,
+    "platform": "windows",
+    "app": "TLA Admin",
+    "locale": "pt-BR"
+  },
+  "tla-guide-windows-pt-br-chrome-open-tools.webp": {
+    "sha256": "6ccda09d72a9b361f44e4006bab6f106a4323d4c1565a0ae00cbf11a87a67d76",
+    "job": 148747619760,
+    "platform": "windows",
+    "app": "TLA Admin",
+    "locale": "pt-BR"
+  },
+  "tla-guide-windows-pt-br-chrome-wizard.webp": {
+    "sha256": "3373bc61693c005962c5f5e7d93787dda906d1e1cc530440b54b747fe3bd5847",
+    "job": 148747619760,
+    "platform": "windows",
+    "app": "TLA Admin",
+    "locale": "pt-BR"
+  },
+  "tla-guide-windows-pt-pt-chrome-apps.webp": {
+    "sha256": "db0598c6b54ae3ad8b89c5a46d99eac3cc3adeed209a51d90210434528088ef0",
+    "job": 148747619760,
+    "platform": "windows",
+    "app": "TLA Admin",
+    "locale": "pt-PT"
+  },
+  "tla-guide-windows-pt-pt-chrome-confirm.webp": {
+    "sha256": "6540d311c858243970d0d9e07ac398cf7bba816d9ae125a7591628a57f8c51b0",
+    "job": 148747619760,
+    "platform": "windows",
+    "app": "TLA Admin",
+    "locale": "pt-PT"
+  },
+  "tla-guide-windows-pt-pt-chrome-install.webp": {
+    "sha256": "4c2d455cc7cb2772b192086b3c127300586455149798e0f885a9f0f1c52cdc35",
+    "job": 148747619760,
+    "platform": "windows",
+    "app": "TLA Admin",
+    "locale": "pt-PT"
+  },
+  "tla-guide-windows-pt-pt-chrome-menu.webp": {
+    "sha256": "c7d1189b123cf14b8db74db148c3139c2ac77ed929750e079e420ab96c9fbeae",
+    "job": 148747619760,
+    "platform": "windows",
+    "app": "TLA Admin",
+    "locale": "pt-PT"
+  },
+  "tla-guide-windows-pt-pt-chrome-open-tools.webp": {
+    "sha256": "ef19cf1b3b96873811002f0183cf962060e4d801e014e8f0bbb843578a442b02",
+    "job": 148747619760,
+    "platform": "windows",
+    "app": "TLA Admin",
+    "locale": "pt-PT"
+  },
+  "tla-guide-windows-pt-pt-chrome-wizard.webp": {
+    "sha256": "d4d733d3f3f7abacaef9df8668ece7f75421f55617b7fdfb114c35115a3576cf",
+    "job": 148747619760,
+    "platform": "windows",
+    "app": "TLA Admin",
+    "locale": "pt-PT"
   }
 }

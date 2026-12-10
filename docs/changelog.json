@@ -9,6 +9,34 @@
   },
   "releases": [
     {
+      "version": "5.7.2",
+      "title": "Instalação localizada e Safari compacto",
+      "changes": [
+        {
+          "type": "fix",
+          "text": "O guia Chrome para Windows separa o idioma dos menus do navegador do idioma do portal e seleciona apenas capturas correspondentes."
+        },
+        {
+          "type": "improvement",
+          "text": "O Safari apresenta o percurso compacto e clássico, a ação Ver Mais e instruções equivalentes no portal público e na Administração."
+        },
+        {
+          "type": "infra",
+          "text": "A recolha nativa distingue idioma e aplicação, reforça a confirmação visual do iOS e repete apenas falhas de inicialização do simulador."
+        }
+      ],
+      "prs": [
+        64
+      ],
+      "commits": [
+        "be969c6ca8c2bcd43ac4ef88eb847ef032cf55f3",
+        "95f261a73988652651c9c66591e8c97cc7e344ff"
+      ],
+      "integrated": null,
+      "publication": null,
+      "organizerSummary": "O guia de instalação adapta as imagens ao idioma do Chrome, apresenta os passos atualizados do Safari no iPhone e identifica os exemplos visuais comuns aos dois portais."
+    },
+    {
       "version": "5.7.1",
       "title": "Correção de cabeçalho e guia de instalação",
       "changes": [

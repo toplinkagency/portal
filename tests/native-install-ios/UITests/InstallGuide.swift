@@ -7,20 +7,27 @@ final class InstallGuide: XCTestCase {
     func element(_ root: XCUIApplication, _ labels: [String]) -> XCUIElement? {
         for label in labels {
             let items = root.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] %@ OR identifier ==[c] %@", label, label))
-            if let item = items.allElementsBoundByIndex.first(where: { $0.exists && $0.isHittable }) { return item }
+            if let item = items.allElementsBoundByIndex.first(where: { $0.exists && $0.isHittable && $0.isEnabled }) { return item }
         }
         return nil
     }
     // The iOS share extension may own the confirmation sheet after Safari hands it off.
     // Probe only running UI processes. Activating a service here would dismiss the sheet.
-    func confirmation(in roots: [XCUIApplication]) -> XCUIElement? {
+    func confirmation(in roots: [XCUIApplication], names: [String]) -> XCUIElement? {
         let predicate = NSPredicate(format: "label IN[c] %@ OR identifier IN[c] %@",
                                     ["Add", "Adicionar"], ["Add", "AddButton", "Adicionar"])
-        let deadline = Date().addingTimeInterval(22)
+        let identity = NSPredicate(format: "label IN[c] %@", names)
+        let deadline = Date().addingTimeInterval(35)
         repeat {
             for root in roots where root.state != .notRunning && root.state != .unknown {
                 let buttons = root.buttons.matching(predicate)
-                if let button = buttons.allElementsBoundByIndex.first(where: { $0.exists && $0.isHittable }) {
+                let labeledName = root.descendants(matching: .any).matching(identity).allElementsBoundByIndex.contains { $0.exists && !$0.frame.isEmpty }
+                let typedName = root.textFields.allElementsBoundByIndex.contains { field in
+                    guard field.exists, !field.frame.isEmpty, let value = field.value as? String else { return false }
+                    return names.contains { $0.caseInsensitiveCompare(value) == .orderedSame }
+                }
+                let hasName = labeledName || typedName
+                if hasName, let button = buttons.allElementsBoundByIndex.first(where: { $0.exists && $0.isHittable && $0.isEnabled }) {
                     return button
                 }
             }
@@ -50,9 +57,14 @@ final class InstallGuide: XCTestCase {
         for _ in 0..<4 {
             if let dismiss = element(safari, ["Continue","Not Now","Got It","Use Safari"]) { dismiss.tap() }
         }
-        var share = element(safari, ["Share","Share…","ShareButton","ShareButtonTab"])
-        if share == nil, let more = element(safari, ["Page Menu","PageMenuButton","More","More Options","MoreButton"]) {
-            save("menu", more); more.tap(); share = element(safari, ["Share","Share…","ShareButton","ShareButtonTab"])
+        let shareLabels = ["Share","Share…","ShareButton","ShareButtonTab","Compartilhar","Partilhar"]
+        var share = element(safari, shareLabels)
+        if share == nil, let more = element(safari, ["Page Menu","PageMenuButton","Menu da Página","Menu Página","More","More Options","MoreButton","Mais"]) {
+            save("menu", more); more.tap()
+            for _ in 0..<12 where share == nil {
+                RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+                share = element(safari, shareLabels)
+            }
         }
         let shareButton = try XCTUnwrap(share, "Safari did not expose a Share action")
         save("share",shareButton);shareButton.tap()
@@ -65,19 +77,36 @@ final class InstallGuide: XCTestCase {
             return nil
         }
         var add = visibleAdd()
-        for _ in 0..<6 where add == nil {
-            let active = shareRoots.first(where: { $0.state == .runningForeground }) ?? safari
-            if let more = element(active,["View More","More Actions","Ver Mais","Ver mais","More"]) { more.tap() }
-            else { active.swipeUp() }
-            RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+        var expanded = false
+        for _ in 0..<14 where add == nil {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.8))
             add=visibleAdd()
+            if add != nil { break }
+            let active = shareRoots.filter { $0.state == .runningForeground }
+            if !expanded, let more = active.compactMap({ element($0, ["View More","More Actions","Ver Mais","Ver mais","Show More"]) }).first {
+                save("more", more); more.tap(); expanded = true
+            } else if let sheet = active.compactMap({ root in
+                root.scrollViews.allElementsBoundByIndex.first { $0.exists && $0.isHittable && $0.frame.height > 100 }
+            }).first {
+                sheet.swipeUp()
+            } else if safari.state == .runningForeground {
+                safari.swipeUp()
+            }
+            add=visibleAdd()
+        }
+        if add == nil {
+            let diagnostic = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            diagnostic.name = "diagnostic-add-action-"+evidenceApp
+            diagnostic.lifetime = .keepAlways
+            self.add(diagnostic)
         }
         let addToHome = try XCTUnwrap(add, "No native Add to Home Screen action")
         save("add-to-home",addToHome);addToHome.tap()
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let roots = [safari, springboard, XCUIApplication(bundleIdentifier: "com.apple.SafariViewService"),
                      XCUIApplication(bundleIdentifier: "com.apple.webapp")]
-        guard let confirm = confirmation(in: roots) else {
+        let expectedNames = publicPortal ? ["TLA Events"] : ["TLA Admin","TLA Events · Administração"]
+        guard let confirm = confirmation(in: roots, names: expectedNames) else {
             // Diagnostics belong to the isolated QA artefact, never to the install guide.
             let diagnostic = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
             diagnostic.name = "diagnostic-post-share"
@@ -93,7 +122,7 @@ final class InstallGuide: XCTestCase {
                 }
             }
             for root in roots where root.state == .runningForeground {
-                let names = root.buttons.allElementsBoundByIndex.filter { $0.exists && $0.isHittable }.prefix(24).map { $0.label }
+                let names = root.buttons.allElementsBoundByIndex.filter { $0.exists && $0.isHittable && $0.isEnabled }.prefix(24).map { $0.label }
                 print("TLA_QA_SHEET_BUTTONS", names)
             }
             XCTFail("No hittable native Add confirmation in the Safari or system sheet")
@@ -102,13 +131,27 @@ final class InstallGuide: XCTestCase {
         save("confirm",confirm);confirm.tap()
         _ = springboard.wait(for: .runningForeground, timeout: 4)
         if springboard.state != .runningForeground { XCUIDevice.shared.press(.home) }
-        let iconName = publicPortal ? "TLA Events" : "TLA Admin"
-        let icon = springboard.icons.matching(NSPredicate(format:"label ==[c] %@", iconName)).firstMatch
-        let deadline = Date().addingTimeInterval(15)
+        let icons = springboard.icons.matching(NSPredicate(format:"label IN[c] %@", expectedNames))
+        func visibleIcon() -> XCUIElement? {
+            icons.allElementsBoundByIndex.first { $0.exists && $0.isHittable }
+        }
+        // Installation may finish after SpringBoard first appears. Check before paging.
+        let settle = Date().addingTimeInterval(12)
         repeat {
-            if icon.exists && icon.isHittable { save("home",icon); return }
-            springboard.swipeLeft()
-        } while Date() < deadline
+            if let icon = visibleIcon() { save("home",icon); return }
+            RunLoop.current.run(until: Date().addingTimeInterval(1))
+        } while Date() < settle
+        // Search both directions; the initial page need not precede the installed icon.
+        for direction in [true, false] {
+            for _ in 0..<4 {
+                if direction { springboard.swipeRight() } else { springboard.swipeLeft() }
+                if let icon = visibleIcon() { save("home",icon); return }
+            }
+        }
+        let diagnostic = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        diagnostic.name = "diagnostic-home-"+evidenceApp
+        diagnostic.lifetime = .keepAlways
+        self.add(diagnostic)
         XCTFail("No TLA icon was visible on the iPhone Home Screen")
     }
 }

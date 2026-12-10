@@ -12,7 +12,6 @@ OUT=Path("test-results/smart-native-windows")
 OUT.mkdir(parents=True,exist_ok=True)
 PUBLIC=os.environ.get("TLA_QA_APP")=="events"
 APP="TLA Events" if PUBLIC else "TLA Admin"
-PREFIX="events-" if PUBLIC else ""
 URL="http://127.0.0.1:8765/"+("index.html" if PUBLIC else "admin.html")
 def find(items,pattern,kinds=("MenuItem","Button","Text")):
     for item in items:
@@ -23,16 +22,19 @@ def find(items,pattern,kinds=("MenuItem","Button","Text")):
             pass
     return None
 
-def capture(name,exe):
+def capture(name,exe,locale="en-US"):
+    prefix=("events-" if PUBLIC else "")+("" if locale=="en-US" else locale.lower()+"-")
+    new_tab={"en-US":r"new (tab|window)","pt-BR":r"Nova guia","pt-PT":r"Novo separador"}[locale]
     desktop=Desktop(backend="uia")
     profile=tempfile.mkdtemp(prefix="tla-guide-")
     pref=Path(profile)/"Default"
     pref.mkdir()
-    (pref/"Preferences").write_text(json.dumps({"translate":{"enabled":False},"translate_enabled":False,"intl":{"accept_languages":"pt-PT,pt-BR,en-US"}}),encoding="utf-8")
+    (pref/"Preferences").write_text(json.dumps({"translate":{"enabled":False},"translate_enabled":False,"intl":{"accept_languages":locale}}),encoding="utf-8")
+    (Path(profile)/"Local State").write_text(json.dumps({"intl":{"app_locale":locale}}),encoding="utf-8")
     process=subprocess.Popen([str(exe),"--user-data-dir="+profile,"--no-first-run","--no-default-browser-check",
-        "--remote-debugging-address=127.0.0.1","--remote-debugging-port=0","--disable-sync","--disable-features=Translate,TranslateUI","--disable-translate","--disable-default-apps","--force-renderer-accessibility","--lang=en-US",
+        "--remote-debugging-address=127.0.0.1","--remote-debugging-port=0","--disable-sync","--disable-features=Translate,TranslateUI","--disable-translate","--disable-default-apps","--force-renderer-accessibility","--lang="+locale,
         "--window-size=1040,740","--window-position=0,0","--new-window",URL])
-    report={"app":APP,"origin":URL,"browser":name,"os":"Windows runner","locale":"en-US","captured":[],"stopped":None}
+    report={"app":APP,"origin":URL,"browser":name,"os":"Windows runner","locale":locale,"verifiedLocale":None,"captured":[],"stopped":None}
     report["osVersion"]=platform.version()
     report["browserVersion"]=subprocess.run(["powershell","-NoProfile","-Command","(Get-Item -LiteralPath '"+str(exe).replace("'","''")+"').VersionInfo.ProductVersion"],capture_output=True,text=True).stdout.strip()
     print(name,report["browserVersion"],report["osVersion"])
@@ -63,14 +65,14 @@ def capture(name,exe):
             if max(ImageStat.Stat(image).stddev)<8:raise RuntimeError("Native desktop did not supply visible pixels")
             rect=[max(1,marked.left-box.left-2),max(1,marked.top-box.top-2),min(image.width-2,marked.right-box.left+2),min(image.height-2,marked.bottom-box.top+2)]
             ImageDraw.Draw(image).rounded_rectangle(rect,radius=4,outline="#f7c853",width=3)
-            file=PREFIX+name+"-"+step+".webp";image.save(OUT/file,"WEBP",quality=86,method=6)
+            file=prefix+name+"-"+step+".webp";image.save(OUT/file,"WEBP",quality=86,method=6)
             report["captured"].append({"step":step,"file":file,"control":target.window_text(),"bytes":(OUT/file).stat().st_size})
         # Do not photograph the white startup frame; wait until the clean TLA login is painted.
         if PUBLIC:
             if not locate(r"Pesquisar eventos|Próximos eventos TLA|Atualizar eventos",("Text","Button","Edit")):raise RuntimeError("The public Events catalogue did not become visible")
         elif not locate(r"Entrar no painel|Enter the panel",("Button",)):raise RuntimeError("The reference login did not become visible")
         time.sleep(.4)
-        menu=locate(r"customi[sz]e and control|settings and more",("Button",))
+        menu=locate(r"customi[sz]e and control|settings and more|personalizar e controlar|personalize e controle|definições e muito mais|configurações e mais",("Button",))
         if menu:
             snap("menu",menu);menu.click_input()
         else:
@@ -84,13 +86,20 @@ def capture(name,exe):
                 def window_text(self):return "Main menu (verified by opening)"
             snap("menu",MenuPoint())
             mouse.click(coords=(x,y))
-            if not locate(r"new (tab|window)",("MenuItem",)):
-                (OUT/(PREFIX+name+"-menu.webp")).unlink(missing_ok=True)
+            if not locate(new_tab,("MenuItem",)):
+                (OUT/(prefix+name+"-menu.webp")).unlink(missing_ok=True)
                 report["captured"]=[x for x in report["captured"] if x["step"]!="menu"]
                 send_keys("%f")
-                if not locate(r"new (tab|window)",("MenuItem",)):raise RuntimeError("Browser menu could not be opened")
+                if not locate(new_tab,("MenuItem",)):raise RuntimeError("Browser menu could not be opened")
+        # A requested flag is not proof of the visible browser language. Verify the native menu.
+        language_control=locate(new_tab,("MenuItem",))
+        if not language_control:
+            (OUT/(prefix+name+"-menu.webp")).unlink(missing_ok=True)
+            report["captured"]=[x for x in report["captured"] if x["step"]!="menu"]
+            raise RuntimeError("The requested Chrome interface language was not verified: "+locale)
+        report["verifiedLocale"]={"locale":locale,"control":language_control.window_text()}
         if name=="chrome":
-            branch=locate(r"cast,? save(,| and)|save and share",("MenuItem",))
+            branch=locate(r"cast,? save(,| and)|save and share|transmitir.*salvar.*compartilhar|transmitir.*guardar.*partilhar",("MenuItem",))
             if not branch:raise RuntimeError("Chrome sharing submenu was not found")
             snap("open-tools",branch);branch.click_input()
         else:
@@ -99,11 +108,11 @@ def capture(name,exe):
                 snap("open-tools",branch);branch.click_input()
                 branch=locate(r"^Apps$",("MenuItem",))
             if branch:branch.click_input()
-        action=locate(r"install (this|page|site|TLA)|install.*as an app",("MenuItem",))
+        action=locate(r"install (this|page|site|TLA)|install.*as an app|instalar (esta página|este site|TLA)|instalar.*como (app|aplicação|aplicativo)",("MenuItem",))
         if not action:raise RuntimeError("The browser did not expose a manual install action")
         snap("install",action);action.click_input()
         # A toolbar may also have an Install button. Only accept a sibling of the dialog's Cancel/Not now action.
-        cancel=locate(r"^(Cancel|Not now)$",("Button",))
+        cancel=locate(r"^(Cancel|Not now|Cancelar|Agora não)$",("Button",))
         confirm=None
         if cancel:
             parent=cancel
@@ -114,23 +123,23 @@ def capture(name,exe):
                 if box.width()>win.rectangle().width()*.83:break
                 labels=[(x.window_text() or "")[:64] for x in parent.descendants(control_type="Button")]
                 print(name,"confirmation buttons",labels[:9])
-                confirm=find(parent.descendants(),r"^Install( app)?$|^Install .+TLA|^Install .+Admin|^Install now$",("Button",))
+                confirm=find(parent.descendants(),r"^Install( app)?$|^Install .+TLA|^Install .+Admin|^Install now$|^Instalar( (app|aplicação|aplicativo))?$|^Instalar agora$",("Button",))
                 if confirm:break
         if not confirm and cancel and name=="chrome":
             # Some builds show an introduction before the installation confirmation.
             parent=cancel.parent()
             for _ in range(3):
                 if not parent or parent.rectangle().width()>win.rectangle().width()*.83:break
-                next_button=find(parent.descendants(),r"^Next$",("Button",))
+                next_button=find(parent.descendants(),r"^(Next|Avançar|Seguinte)$",("Button",))
                 if next_button:snap("wizard",next_button);next_button.click_input();time.sleep(1);break
                 parent=parent.parent()
-            cancel=locate(r"^(Cancel|Not now|Back)$",("Button",))
+            cancel=locate(r"^(Cancel|Not now|Back|Cancelar|Agora não|Voltar|Anterior)$",("Button",))
             if cancel:
                 parent=cancel.parent()
                 for _ in range(4):
                     if not parent or parent.rectangle().width()>win.rectangle().width()*.83:break
                     print(name,"after Next",[(x.window_text() or "")[:64] for x in parent.descendants(control_type="Button")][:9])
-                    confirm=find(parent.descendants(),r"^Install( app)?$|^Install now$|^Add app$",("Button",))
+                    confirm=find(parent.descendants(),r"^Install( app)?$|^Install now$|^Add app$|^Instalar( (app|aplicação|aplicativo))?$|^Instalar agora$|^Adicionar (app|aplicação|aplicativo)$",("Button",))
                     if confirm:break
                     parent=parent.parent()
         if not confirm:raise RuntimeError("Native confirmation was not exposed")
@@ -165,15 +174,18 @@ def capture(name,exe):
             img=Image.open(io.BytesIO(page.screenshot())).convert("RGB")
             x,y,w,h=[int(value[k]) for k in ("x","y","width","height")]
             ImageDraw.Draw(img).rounded_rectangle([max(0,x-3),max(0,y-3),min(img.width-1,x+w+3),min(img.height-1,y+h+3)],radius=5,outline="#f7c853",width=3)
-            file=PREFIX+name+"-apps.webp";img.save(OUT/file,"WEBP",quality=86,method=6)
+            file=prefix+name+"-apps.webp";img.save(OUT/file,"WEBP",quality=86,method=6)
             report["captured"].append({"step":"apps","file":file,"control":"TLA entry on "+apps_url,"bytes":(OUT/file).stat().st_size})
     except Exception as error:
         report["stopped"]=type(error).__name__+": "+str(error).splitlines()[0][:130]
     finally:
         subprocess.run(["taskkill","/PID",str(process.pid),"/T","/F"],capture_output=True,check=False)
-        (OUT/(PREFIX+name+"-capture.json")).write_text(json.dumps(report,indent=2),encoding="utf-8")
-        print(name,len(report["captured"]),"verified native controls",report["stopped"] or "complete")
+        (OUT/(prefix+name+"-capture.json")).write_text(json.dumps(report,indent=2),encoding="utf-8")
+        print(APP,name,locale,len(report["captured"]),"verified native controls",report["stopped"] or "complete")
+        print(json.dumps(report,ensure_ascii=True))
 
 for name,folder,file in [("chrome","Google/Chrome/Application","chrome.exe"),("edge","Microsoft/Edge/Application","msedge.exe")]:
     exe=next((Path(os.environ[k])/folder/file for k in ("ProgramFiles","ProgramFiles(x86)") if (Path(os.environ[k])/folder/file).exists()),None)
-    if exe:capture(name,exe)
+    if exe:
+        for locale in (("en-US","pt-BR","pt-PT") if name=="chrome" else ("en-US",)):
+            capture(name,exe,locale)
