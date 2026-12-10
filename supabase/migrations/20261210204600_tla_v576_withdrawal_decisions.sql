@@ -11,7 +11,7 @@ AS $$
    'round_id',coalesce(r.round_id,q.preferred_round_id),
    'round_start',g.start_time,'round_number',g.round_number,
    'category',coalesce(r.category,q.declared_category),
-   'sponsor_id',coalesce(r.sponsor_id,q.sponsor_id),
+   'sponsor_id',coalesce(r.sponsor_id,q.sponsor_id),'sponsor_name',m.name,
    'slot_id',r.slot_id,'payment_status',r.payment_status,
    'updated_at',coalesce(r.updated_at,q.updated_at),
    'event_status',e.status,'event_archived',e.archived_at IS NOT NULL,
@@ -20,6 +20,7 @@ AS $$
  LEFT JOIN public.events e ON e.id=w.live_event_id
  LEFT JOIN public.registrations r ON r.id=w.live_registration_id AND r.event_id=w.event_id
  LEFT JOIN public.event_waitlist q ON q.id=w.live_waitlist_entry_id AND q.event_id=w.event_id
+ LEFT JOIN tla_sponsors.members m ON m.id=coalesce(r.sponsor_id,q.sponsor_id) AND m.event_id=w.event_id
  LEFT JOIN public.event_rounds g ON g.id=coalesce(r.round_id,q.preferred_round_id) AND g.event_id=w.event_id
  WHERE w.id=p_id;
 $$;
@@ -134,11 +135,11 @@ BEGIN
  SELECT withdrawal_requests_enabled INTO v_enabled FROM public.events WHERE id=p_event_id;
  SELECT count(*) FILTER(WHERE status='pending'),count(*) FILTER(WHERE status<>'pending')
  INTO v_pending,v_history FROM tla_withdrawal.requests WHERE event_id=p_event_id;
- SELECT coalesce(jsonb_agg(to_jsonb(x)||jsonb_build_object('context',tla_withdrawal.context(x.id))
+ SELECT coalesce(jsonb_agg(to_jsonb(x)||jsonb_build_object('context',tla_withdrawal.context(x.id),'decided_by_name',(SELECT a.display_name FROM public.admin_users a WHERE a.user_id=x.decided_by))
        ORDER BY CASE WHEN p_history THEN -extract(epoch FROM x.decided_at) ELSE extract(epoch FROM x.created_at) END,x.id),'[]'::jsonb)
  INTO v_items FROM (
    SELECT id,event_id,registration_id,waitlist_entry_id,poppo_id,reason,status,category,
-      sponsor_id,round_id,round_start,payment_status,created_at,decided_at,decided_by,
+      sponsor_id,sponsor_name,round_id,round_start,payment_status,created_at,decided_at,decided_by,
       identity_verified_at,rejection_reason,invalidation_reason,recovered_seats
    FROM tla_withdrawal.requests
    WHERE event_id=p_event_id AND (status<>'pending')=p_history
@@ -210,7 +211,7 @@ BEGIN
    UPDATE tla_withdrawal.requests SET status='approved',decided_at=now(),updated_at=now(),
       decided_by=v_actor,identity_verified_at=now(),
       category=coalesce(v_reg.category,v_wait.declared_category),
-      sponsor_id=coalesce(v_reg.sponsor_id,v_wait.sponsor_id),
+      sponsor_id=coalesce(v_reg.sponsor_id,v_wait.sponsor_id),sponsor_name=v_context->>'sponsor_name',
       round_id=coalesce(v_reg.round_id,v_wait.preferred_round_id),
       round_start=(v_context->>'round_start')::timestamptz,payment_status=v_reg.payment_status
    WHERE id=p_request_id;

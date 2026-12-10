@@ -53,7 +53,9 @@ CREATE TABLE public.audit_logs (
     actor_user_id uuid, action text NOT NULL, entity_type text NOT NULL,
     entity_id uuid, details jsonb, created_at timestamptz NOT NULL DEFAULT now()
 );
-CREATE TABLE public.admin_users(user_id uuid PRIMARY KEY,role text,is_active boolean,account_status text,must_change_password boolean);
+CREATE TABLE public.admin_users(user_id uuid PRIMARY KEY,role text,is_active boolean,account_status text,must_change_password boolean,display_name text);
+CREATE SCHEMA tla_sponsors;
+CREATE TABLE tla_sponsors.members(id uuid PRIMARY KEY,event_id uuid,name text);
 CREATE TABLE public.event_permissions(event_id uuid,user_id uuid,can_manage boolean);
 CREATE TABLE public.tla_event_notifications(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),audit_log_id uuid,recipient_user_id uuid,event_id uuid,actor_user_id uuid NOT NULL,event_name text,actor_name text,kind text,created_at timestamptz,read_at timestamptz,UNIQUE(recipient_user_id,audit_log_id),CONSTRAINT tla_event_notifications_kind_check CHECK(kind IN ('event_completed','event_archived')));
 CREATE TABLE public.tla_github_capacity_notifications(recipient_user_id uuid,read_at timestamptz);
@@ -104,8 +106,9 @@ class WithdrawalFoundation(unittest.TestCase):
         with connect() as db:
             db.execute("UPDATE tla_withdrawal.control SET enabled=true")
             db.execute("INSERT INTO events(id,status,slug) VALUES (%s,'open',%s)", (self.event,"test-"+self.event.hex))
-            db.execute("INSERT INTO admin_users VALUES (%s,'organizer',true,'active',false)", (self.actor,))
+            db.execute("INSERT INTO admin_users VALUES (%s,'organizer',true,'active',false,'QA organizer')", (self.actor,))
             db.execute("INSERT INTO event_permissions VALUES (%s,%s,true)",(self.event,self.actor))
+            db.execute("INSERT INTO tla_sponsors.members VALUES (%s,%s,'QA sponsor')",(self.sponsor,self.event))
             db.execute("INSERT INTO event_rounds(id,event_id,start_time) VALUES (%s,%s,now()+interval '1 day')", (self.round,self.event))
             db.execute("INSERT INTO event_slots VALUES (%s,%s,'available',1)", (self.slot,self.round))
             db.execute("INSERT INTO registrations(id,event_id,round_id,poppo_id,status,category,sponsor_id,payment_status,slot_id) VALUES (%s,%s,%s,'001234','confirmed','sponsor',%s,'paid',%s)",
@@ -235,6 +238,7 @@ class WithdrawalFoundation(unittest.TestCase):
     def test_paid_registration_approval_and_replay(self):
         self.submit()
         item=self.pending()[0]
+        self.assertEqual(item['context']['sponsor_name'],'QA sponsor')
         self.assertEqual(self.decide(item),{"code":"approved","status":"approved","recovered_seats":1})
         self.assertEqual(self.decide(item)["code"],"already_resolved")
         with connect() as db:

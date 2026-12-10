@@ -30,6 +30,7 @@ CREATE TABLE tla_withdrawal.requests (
     CHECK (status IN ('pending','approved','rejected','invalidated')),
   category text NOT NULL CHECK (category IN ('tla','sponsor','public')),
   sponsor_id uuid,
+  sponsor_name text,
   round_id uuid,
   round_start timestamptz,
   payment_status text CHECK (payment_status IN ('pending','paid')),
