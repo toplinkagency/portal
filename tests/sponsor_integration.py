@@ -42,6 +42,23 @@ class SponsorIntegration(unittest.TestCase):
                 db.execute((MIGRATIONS / name).read_text(encoding="utf-8"))
             for path in sorted(p for p in MIGRATIONS.glob("20261208*.sql") if p.name <= "20261208230749_participation_requirement.sql"):
                 db.execute(path.read_text(encoding="utf-8"))
+            # Earlier disposable fixtures predate the public slug contract.
+            db.execute("UPDATE events SET slug=id::text WHERE slug IS NULL")
+            # Hosted snapshot wrapper existed before versioned migrations.
+            db.execute("""
+                CREATE OR REPLACE FUNCTION public.tla_get_public_event_snapshot(p_slug text)
+                RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO ''
+                AS $baseline$
+                  SELECT public.tla_get_event_snapshot(p_slug)
+                  WHERE EXISTS (SELECT 1 FROM public.events e
+                    WHERE e.slug=lower(btrim(p_slug)) AND e.archived_at IS NULL
+                      AND e.status IN ('open','paused')
+                      AND e.event_date >= (now() AT TIME ZONE 'America/Sao_Paulo')::date)
+                $baseline$;
+                REVOKE ALL ON FUNCTION public.tla_get_public_event_snapshot(text) FROM PUBLIC,anon,authenticated;
+                GRANT EXECUTE ON FUNCTION public.tla_get_public_event_snapshot(text) TO service_role;
+            """)
+            db.execute((MIGRATIONS / "20261210105448_public_event_visibility_until_manual_completion.sql").read_text(encoding="utf-8"))
 
     def setUp(self):
         self.db = connect()
@@ -66,6 +83,53 @@ class SponsorIntegration(unittest.TestCase):
 
     def join(self,sponsor,poppo="8765",phone=None,consent=False):
         return self.rpc("tla_sponsor_waitlist_join",self.ev,"Pessoa QA",poppo,None,"sponsor",True,False,sponsor,phone,consent)
+
+    def test_public_visibility_until_manual_completion(self):
+        self.configure()
+        self.slot(1,self.a)
+        slug = str(self.ev)
+        def entry():
+            return next((e for e in self.rpc("tla_public_catalog") if e["slug"] == slug), None)
+        def detail():
+            return self.rpc("tla_get_public_event_snapshot",slug)
+        self.db.execute("UPDATE events SET event_date=(now() AT TIME ZONE 'America/Sao_Paulo')::date WHERE id=%s",(self.ev,))
+        self.assertTrue(entry()["registration_enabled"])
+        self.assertTrue(detail()["registration_enabled"])
+        self.db.execute("UPDATE events SET event_date=(now() AT TIME ZONE 'America/Sao_Paulo')::date-1 WHERE id=%s",(self.ev,))
+        for zone in ("UTC","America/Sao_Paulo","Asia/Tokyo"):
+            self.db.execute("SELECT set_config('TimeZone',%s,false)",(zone,))
+            past=entry()
+            snap=detail()
+            self.assertIsNotNone(past)
+            self.assertIsNotNone(snap)
+            self.assertEqual(past["status"],"closed")
+            self.assertEqual(snap["status"],"closed")
+            self.assertEqual((past["open_free"],past["public_available"]),(0,0))
+            self.assertFalse(past["registration_enabled"])
+            self.assertFalse(past["waitlist_enabled"])
+            self.assertFalse(snap["registration_enabled"])
+            self.assertFalse(snap["waitlist_enabled"])
+            self.assertTrue(all(not c["registration_open"] for r in snap["rounds"] for c in r["categories"]+r["sponsor_breakdown"]))
+        self.assertEqual(self.db.execute("SELECT status,registration_enabled,waitlist_enabled FROM events WHERE id=%s",(self.ev,)).fetchone(),("open",True,True))
+        for name,args,message in (
+            ("tla_v42_register_with_consent",(self.ev,self.group,"public","QA pessoa","70102",False,True),"Evento nao disponivel"),
+            ("tla_sponsor_register",(self.ev,self.group,"sponsor","QA pessoa","70103",False,True,self.a),"Evento nao disponivel"),
+            ("tla_waitlist_join_contact",(self.ev,"QA pessoa","70104",None,"public",True,False,None,False),"Lista de espera indisponivel"),
+            ("tla_sponsor_waitlist_join",(self.ev,"QA pessoa","70105",None,"sponsor",True,False,self.a,None,False),"Lista de espera indisponivel"),
+            ("tla_submit_requirement",(Jsonb({"p_event_id":str(self.ev),"p_category":"public"}),None,False),"Evento nao disponivel"),
+        ):
+            with self.assertRaisesRegex(psycopg.Error,message):
+                self.rpc(name,*args)
+        self.assertEqual(self.db.execute("SELECT count(*) FROM registrations WHERE event_id=%s",(self.ev,)).fetchone()[0],0)
+        self.assertEqual(self.db.execute("SELECT count(*) FROM event_waitlist WHERE event_id=%s",(self.ev,)).fetchone()[0],0)
+        for state in ("paused","closed"):
+            self.db.execute("UPDATE events SET status=%s WHERE id=%s",(state,self.ev))
+            self.assertIsNotNone(entry())
+            self.assertIsNotNone(detail())
+        self.db.execute("UPDATE events SET status='completed' WHERE id=%s",(self.ev,))
+        self.assertIsNone(entry())
+        self.assertIsNone(detail())
+        self.assertFalse(self.db.execute("SELECT has_function_privilege('anon','public.tla_get_public_event_snapshot(text)','EXECUTE')").fetchone()[0])
 
     def test_requirement_scope_version_and_evidence(self):
         self.configure()

@@ -44,7 +44,7 @@ def register(db, event, group, category, poppo_id):
 def new_event(db, layout):
     event = uuid4()
     groups = []
-    db.execute("INSERT INTO events VALUES (%s, 'open', NULL, true, 'Teste', 20000)", (event,))
+    db.execute("INSERT INTO events(id,status,archived_at,registration_enabled,rules,registration_fee_coins) VALUES (%s, 'open', NULL, true, 'Teste', 20000)", (event,))
     for categories in layout:
         group = uuid4()
         groups.append(group)
@@ -63,6 +63,7 @@ class RegistrationConcurrency(unittest.TestCase):
     def setUpClass(cls):
         with connect() as db:
             db.execute((ROOT / "tests/fixtures/registration-contract.sql").read_text(encoding="utf-8"))
+            db.execute("ALTER TABLE events ADD event_date date NOT NULL DEFAULT ((now() AT TIME ZONE 'America/Sao_Paulo')::date + 1)")
             for definition in registration_functions():
                 db.execute(definition)
 
