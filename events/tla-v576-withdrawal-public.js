@@ -74,12 +74,12 @@ async function submit(e){
  if(busy||!current||!valid()||!token||Date.now()-issued>=240000)return;
  const rev=generation,eventId=current,challenge=token;
  busy=true;token="";sync();message("Enviando solicitação…");
- controller=new AbortController();
- const timeout=setTimeout(()=>controller?.abort(),15000);
+ const activeController=new AbortController();controller=activeController;
+ const timeout=setTimeout(()=>activeController.abort(),15000);
  try{
-   const response=await fetch(ENDPOINT,{method:"POST",cache:"no-store",headers:{"content-type":"application/json"},
+   const response=await fetch(ENDPOINT,{method:"POST",cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer",headers:{"content-type":"application/json"},
      body:JSON.stringify({event_id:eventId,poppo_id:$("v576-poppo").value.trim(),reason:reason(),confirmed:true,turnstile_token:challenge}),
-     signal:controller.signal});
+     signal:activeController.signal});
    const data=await response.json();
    if(rev!==generation)return;
    if(!response.ok||data.code!=="RECEIVED"){
