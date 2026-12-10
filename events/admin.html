@@ -390,6 +390,7 @@
   <link rel="stylesheet" href="./tla-v5-automation.css?v=5.7.5">
   <link rel="stylesheet" href="./tla-event-management.css?v=5.7.5">
   <link rel="stylesheet" href="./tla-v5-dashboard.css?v=5.7.5">
+  <link rel="stylesheet" href="./tla-v576-withdrawal.css?v=5.7.5">
   <link rel="stylesheet" href="./tla-backdrop.css?v=5.7.5">
   <link rel="stylesheet" href="./tla-admin-controls.css?v=5.7.5">
   <link rel="stylesheet" href="./tla-admin-header.css?v=5.7.5">
@@ -3135,6 +3136,12 @@ refreshRoundPanel = async () => {
       people.append(groupsPanel);
     }
 
+    window.TLA_V576_ADMIN?.mount(people,card,event,supabase,async()=>{
+      card.dispatchEvent(new CustomEvent("tla-v471-participants-updated"));
+      if(typeof refreshRoundPanel==="function")await refreshRoundPanel();
+      card.dispatchEvent(new CustomEvent("tla:withdrawal-resolved"));
+    });
+
 // The page link is created in the always-visible card toolbar above.
     // ========================================
     // TLA ADMIN - ARQUIVO E VAGAS RESERVADAS
@@ -3961,6 +3968,7 @@ initialize();
 <script src="./tla-v22.js?v=5.7.5" defer></script>
 <script src="./tla-v412-guide-date.js?v=5.7.5" defer></script>
 <script type="module" src="./tla-v4-admin.js?v=5.7.5"></script>
+<script src="./tla-v576-withdrawal-admin.js?v=5.7.5" defer></script>
 <script src="./tla-v42-admin.js?v=5.7.5" defer></script>
 <script src="./tla-manual-registration.js?v=5.7.5" defer></script>
 <script src="./tla-v471-participant-actions.js?v=5.7.5" defer></script>
