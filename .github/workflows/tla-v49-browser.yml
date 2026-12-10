@@ -90,6 +90,8 @@ jobs:
           name: tla-admin-header-563
           path: test-results/admin-header/
           retention-days: 14
+      - name: Administrative login defaults and role-specific native validation
+        run: node tests/tla-v575-admin-login.cjs
       - name: Event management order, keyboard, role visibility and comparative screenshots
         run: node tests/event-management-browser.cjs
       - name: Public portal, calendar, PWA, layouts and comparative timings

@@ -9,6 +9,27 @@
   },
   "releases": [
     {
+      "version": "5.7.5",
+      "title": "Acesso administrativo por username",
+      "changes": [
+        {
+          "type": "fix",
+          "text": "Administrador selecionado por defeito no formulário de login."
+        },
+        {
+          "type": "fix",
+          "text": "Validação e desativação dos campos de identificação conforme o tipo de acesso, incluindo reposição após logout."
+        }
+      ],
+      "prs": [],
+      "commits": [
+        "ae63cbbc6d0ac7474097b967a3a4ec54d81d51e4"
+      ],
+      "integrated": null,
+      "publication": null,
+      "organizerSummary": "O acesso administrativo apresenta o username por defeito, sem exigir email. O Super Administrador mantém o acesso por email."
+    },
+    {
       "version": "5.7.4",
       "title": "Mobile Layout Optimization & NEO Mascot Fix",
       "changes": [
