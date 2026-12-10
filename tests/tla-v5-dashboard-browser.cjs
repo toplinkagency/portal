@@ -24,6 +24,7 @@ async function scenario(browser, width, superAdmin) {
       functions:{invoke:async()=>({data:null,error:{message:"Indisponível"}})},
       rpc:async(name,args)=>{
         if (name==="tla_admin_login_state_v2") return {data:[{role:superAdmin?"super_admin":"organizer",is_active:true,account_status:"active",must_change_password:false}]};
+        if(name==="tla_v576_dashboard_metrics")return {data:{pending:1,approved:2,recovered_seats:1,withdrawal_rate:10},error:null};
         if (name==="tla_v5_dashboard") {
           window.qaCalls.push(args);
           if(window.qaMode==="expired")return {error:{code:"42501"}};

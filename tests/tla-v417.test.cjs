@@ -48,6 +48,7 @@ function harness(options={}){
       if(options.error)throw new Error("Falha de comunicação");
       if(name==="tla_v44_pending_summary")
         return {data:options.pending||[],error:null};
+      if(name==="tla_v576_pending_withdrawals")return {data:{items:options.withdrawals||[],pending_count:(options.withdrawals||[]).length,summaries:[]},error:null};
       if(name==="tla_v496_notifications")
         return {data:{items:options.durable||[],
           unread_count:options.unread||0},error:null};
@@ -78,7 +79,7 @@ function harness(options={}){
 }
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 
-test("V4.17 organizer: only scoped pending RPC, initially expanded when work exists",async()=>{
+test("V4.17 organizer: only scoped pending RPCs, initially expanded when work exists",async()=>{
  const h=harness({role:"organizer",pending:[{
    event_id:"event-1",event_name:"TLA TEST",pending_count:3,flagged_count:0
  }]});
@@ -89,7 +90,7 @@ test("V4.17 organizer: only scoped pending RPC, initially expanded when work exi
  assert.equal(h.$("v496-notifications-badge").textContent,"1 nova");
  assert.equal(h.$("v496-notification-list").children.length,1);
  assert.equal(h.$("v496-mark-all-read").hidden,true);
- assert.deepEqual(h.calls.map(x=>x[1]),["tla_v44_pending_summary"]);
+ assert.deepEqual(h.calls.map(x=>x[1]),["tla_v44_pending_summary","tla_v576_pending_withdrawals"]);
 });
 test("V4.17 organizer: empty state collapsed and no stale pending cards",async()=>{
  const h=harness({role:"organizer"});
@@ -124,7 +125,7 @@ test("V4.17 Super Admin: collapsed by default, receives full authorized channels
  assert.equal(h.$("v496-mark-all-read").hidden,false);
  assert.equal(h.$("v496-notification-list").children.length,3);
  assert.deepEqual(h.calls.map(x=>x[1]),[
-   "tla_v44_pending_summary","tla_v496_notifications","tla-github-capacity"
+   "tla_v44_pending_summary","tla_v576_pending_withdrawals","tla_v496_notifications","tla-github-capacity"
  ]);
 });
 test("V4.17 limited list and read-only empty backend failures",async()=>{
@@ -164,4 +165,14 @@ test("V4.17 security: organizer queries use existing event-scoped RPC",()=>{
  assert.match(css,/@media\(max-width:600px\)/);
  assert.match(css, /min-height:44px/);
  assert.doesNotThrow(()=>new vm.Script(js));
+});
+
+test("V5.7.6 read withdrawal stays actionable until decision",async()=>{
+ const h=harness({role:"organizer",withdrawals:[{id:"request-1",event_id:"event-1",event_name:"Evento",read_at:"2026-12-10T18:00:00Z"}]});
+ h.ui.show(false);await tick();
+ assert.equal(h.$("v496-notifications-panel").open,true);
+ assert.equal(h.$("v496-notification-list").children.length,1);
+ assert.equal(h.$("v496-notifications-badge").textContent,"1 nova");
+ h.options.withdrawals=[];await h.ui.refresh();
+ assert.equal(h.$("v496-notifications-badge").hidden,true);
 });
