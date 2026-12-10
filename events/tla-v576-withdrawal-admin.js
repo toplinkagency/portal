@@ -135,7 +135,7 @@ function mount(parent,card,event,client,after){
  [pending,history].forEach((section,index)=>{section.append(titles[index],views[index]);section.addEventListener("toggle",()=>{if(section.open)void refresh(index);});});
  box.append(pending,history,status);parent.append(box);
  const update=summary=>{if(!summary)return;counts[0]=Number(summary.pending_count)||0;counts[1]=Number(summary.history_count)||0;updateTitles();};
- mounts.set(card,{update,open(){pending.open=true;void refresh(0);},refresh(){if(pending.open)void refresh(0);if(history.open)void refresh(1);}});
+ mounts.set(card,{update,open(){pending.open=true;void refresh(0);},refresh(){if(pending.open)void refresh(0);if(history.open)void refresh(1);},async resolve(result){setStatus(status,messageFor(result),result.code==="stale_context");if(result.code==="approved")await after?.(result);if(pending.open)void refresh(0);if(history.open)void refresh(1);}});
  update(summaries.get(eventId));
 }
 function updateSummaries(rows){
@@ -168,5 +168,5 @@ function settings(parent,eventId,client){
  });
  void load();
 }
-window.TLA_V576_ADMIN=Object.freeze({mount,updateSummaries,open,settings,renderItem,messageFor,refresh(card){mounts.get(card)?.refresh();}});
+window.TLA_V576_ADMIN=Object.freeze({mount,updateSummaries,open,settings,renderItem,messageFor,async resolve(card,result){await mounts.get(card)?.resolve(result);},refresh(card){mounts.get(card)?.refresh();}});
 })();
