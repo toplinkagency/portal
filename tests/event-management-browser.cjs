@@ -11,7 +11,9 @@ const names=["Gestão rápida de inscrições e vagas","Resumo de ocupação","G
 async function open(page,origin,superAdmin,management=true){
  await page.addInitScript(superAdmin=>{
    const id="00000000-0000-4000-8000-000000000001";
-   const event={event_id:id,event_name:"Chair Challenge · Edição especial com convidados internacionais",event_slug:"chair-qa",event_status:"open",event_date:"2026-12-09",archived:false,rounds_count:8,registrations_count:14};
+   const day=offset=>new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(Date.now()+offset*86400000));
+   const eventDay=day(1);
+   const event={event_id:id,event_name:"Chair Challenge · Edição especial com convidados internacionais",event_slug:"chair-qa",event_status:"open",event_date:eventDay,archived:false,rounds_count:8,registrations_count:14};
    const options=[{key:"tla",label:"TLA"},{key:"public",label:"Público"},{key:"sponsor",label:"Sponsor"}];
    window.qaRequirement={enabled:true,body:"Leia as condições antes de participar.",audience:["tla","public"],options};
    window.qaSponsors={mode:"multiple",members:[{id:"one",name:"Norte"},{id:"two",name:"Sul"}],slots:[],registrations:[],waiting:[]};
@@ -23,8 +25,8 @@ async function open(page,origin,superAdmin,management=true){
        let data=[];
        if(name==="tla_admin_login_state_v2")data=[{display_name:"Conta de demonstração",role:superAdmin?"super_admin":"organizer",is_active:true,account_status:"active",must_change_password:false}];
        if(name==="tla_v5_dashboard"){
-         const sample={id,name:"Chair Challenge",day:event.event_date,first_time:"2026-12-09T22:00:00Z",capacity:32,confirmed:12,pending:2,waiting:0,archived:false,status:"open"};
-         data={as_of:"2026-12-09T12:00:00Z",from:event.event_date,to:"2026-12-16",totals:{events:1,capacity:32,confirmed:12,reserved:14,pending:2,waiting:0,tla:6,sponsor:2,public:4},events:[sample],operations:[{...sample,kind:"pending"}],agenda:[sample],trend:{current:12,previous:8}};
+         const sample={id,name:"Chair Challenge",day:event.event_date,first_time:eventDay+"T22:00:00Z",capacity:32,confirmed:12,pending:2,waiting:0,archived:false,status:"open"};
+         data={as_of:new Date().toISOString(),from:event.event_date,to:day(8),totals:{events:1,capacity:32,confirmed:12,reserved:14,pending:2,waiting:0,tla:6,sponsor:2,public:4},events:[sample],operations:[{...sample,kind:"pending"}],agenda:[sample],trend:{current:12,previous:8}};
        }
        if(name==="tla_security_sessions")data={devices:[],history:[]};
        if(name==="tla_v44_update_own_name")data={success:true,display_name:args.p_display_name};
