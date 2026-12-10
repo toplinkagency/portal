@@ -184,6 +184,11 @@
       row(stats,label + " · " + fmt.format(t[id]),"",progress);
     }
     row(stats,"Em lista de espera",null,element("strong",fmt.format(t.waiting)));
+    const withdrawal=latest.withdrawal;
+    for(const [key,label,subtitle] of [["pending","Pedidos de desistência pendentes","Todos os eventos autorizados"],["approved","Desistências confirmadas","Decisões no período"],["recovered_seats","Vagas recuperadas","Decisões no período"],["withdrawal_rate","Taxa de desistência","Inscrições confirmadas dos eventos no período"]]){
+      const value=withdrawal?.[key];
+      row(stats,label,subtitle,element("strong",value==null?"—":fmt.format(Number(value))+(key==="withdrawal_rate"?"%":"")));
+    }
     const trend = latest.trend;
     const comparison = trend.previous ? " (" + (trend.current >= trend.previous ? "+" : "") +
       fmt.format((trend.current-trend.previous)*100/trend.previous) + "%)" : "";
@@ -216,7 +221,13 @@
         }
         if (!data?.totals || !Array.isArray(data.events) || !Array.isArray(data.operations) ||
           !Array.isArray(data.agenda) || !data.trend) throw Error("Resposta incompleta");
-        latest = data; loadedAt = Date.now(); render();
+        let withdrawal=null;
+        try{
+          const metrics=await client.rpc("tla_v576_dashboard_metrics",{p_from:data.from||null,p_to:data.to||null});
+          if(!metrics.error)withdrawal=metrics.data;
+        }catch{}
+        if(ticket!==generation)return;
+        latest = {...data,withdrawal}; loadedAt = Date.now(); render();
         const time = new Intl.DateTimeFormat("pt-PT",{hour:"2-digit",minute:"2-digit"}).format(new Date(data.as_of));
         message("ok",(data.from ? date(data.from) + " – " + date(data.to) : "Todo o histórico") + " · Atualizado às " + time);
       } catch {

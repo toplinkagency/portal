@@ -1,0 +1,44 @@
+/* V5.7.6: compact public and administrative withdrawal surfaces. */
+.v576-public{margin:12px 0;padding:12px 16px;border:1px solid #554963;border-radius:12px;background:#1c1830;color:#f2ecfa;min-width:0}
+.v576-public[hidden],.v576-public [hidden],.v576-admin [hidden]{display:none!important}
+.v576-public details,.v576-admin details{padding:0;margin:0;border:0}
+.v576-public summary,.v576-admin summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;cursor:pointer;list-style:none}
+.v576-public summary::-webkit-details-marker,.v576-admin summary::-webkit-details-marker{display:none}
+.v576-summary-text{display:grid;gap:4px;min-width:0}
+.v576-summary-text strong{font-size:16px;line-height:1.35;color:#f2ecfa}
+.v576-summary-text small,.v576-muted,.v576-field-meta{color:#cbbfd7;font-size:12px;line-height:1.5}
+.v576-chevron{display:inline-block;width:9px;height:9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:0 6px 4px;flex-shrink:0}
+details[open]>summary>.v576-chevron{transform:rotate(225deg);margin-top:5px}
+#v576-form{display:grid;gap:8px;max-width:660px;padding:12px 0 2px}
+#v576-form>label:not(.v576-checkbox){font-size:13px;font-weight:700;color:#e8dbed;margin-top:3px}
+#v576-form>input,#v576-form>textarea,.v576-admin textarea{width:100%;min-width:0;box-sizing:border-box;padding:10px 12px;border:1px solid #786687;border-radius:8px;background:#100e1d;color:#faf6ff;font:inherit;font-size:16px}
+#v576-form>input{min-height:44px}
+#v576-form textarea,.v576-admin textarea{resize:vertical;min-height:76px}
+.v576-field-meta{display:flex;justify-content:space-between;gap:10px;align-items:start}
+.v576-field-meta small:last-child{white-space:nowrap;flex-shrink:0;font-variant-numeric:tabular-nums}
+.v576-checkbox{display:flex!important;align-items:flex-start;gap:9px;font-size:13px;line-height:1.5;color:#f2ecfa;min-height:44px;padding:6px 0}
+.v576-checkbox input{flex:0 0 20px;width:20px!important;height:20px!important;margin:1px 0 0!important;accent-color:#b9a2d4}
+.v576-public .v412-help-trigger{justify-self:start;min-height:38px;border:0;background:none;color:#d9c9ed;padding:0;text-align:left;font-size:12px}
+#v576-captcha{max-width:100%;min-width:0;overflow:hidden}
+#v576-message{font-size:13px;margin:0;line-height:1.5}
+#v576-message[data-kind="error"],.v576-admin [data-kind="error"]{color:#ffb5b5}
+#v576-submit,#v576-retry,#v576-done{min-height:44px;max-width:100%;white-space:normal}
+#v576-submit:disabled{opacity:.55;cursor:not-allowed}
+#v576-result{padding:12px 0 4px;font-size:14px;line-height:1.5}
+#v576-result strong{color:#b4e8cc}
+.v576-public :is(button,input,textarea,summary):focus-visible,.v576-admin :is(button,input,textarea,summary):focus-visible{outline:2px solid #d5b8f5;outline-offset:3px}
+.v576-admin{border:1px solid #554963;border-radius:10px;padding:8px 12px;margin:8px 0;min-width:0}
+.v576-admin summary{font-weight:700}
+.v576-admin .v576-item{display:grid;gap:7px;border-top:1px solid #554963;padding:12px 0;min-width:0;overflow-wrap:anywhere}
+.v576-admin .v576-item p{margin:0;font-size:13px;line-height:1.5}
+.v576-admin .v576-actions{display:flex;gap:8px;flex-wrap:wrap}
+.v576-admin .v576-actions button{min-height:44px;white-space:normal}
+.v576-admin .v576-paid{color:#f5cf9a}
+.v576-admin .v576-status{font-size:12px;margin:5px 0;line-height:1.5}
+dialog.v576-dialog{width:min(480px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto;border:1px solid #786687;border-radius:14px;background:#211a32;color:#f2ecfa;padding:18px}
+dialog.v576-dialog::backdrop{background:#0009}
+dialog.v576-dialog h3{margin:0 0 12px}
+dialog.v576-dialog .v576-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+dialog.v576-dialog button{min-height:44px;white-space:normal}
+@media(max-width:600px){.v576-public{padding:10px 12px;margin:10px 0}.v576-admin{padding:6px 10px}.v576-admin .v576-actions button{flex:1 1 130px}.v576-field-meta{gap:6px}}
+@media(prefers-reduced-motion:reduce){.v576-public *,.v576-admin *{transition:none!important;animation:none!important}}

@@ -43,6 +43,7 @@ test("V4.13 client request is current event only, text ID, read-only and no PII 
 test("V4.13 backend disallows public table access, validates one-time captcha and returns minimal data",()=>{
  const sql=read("supabase/migrations/20261206194500_tla_v413_self_lookup.sql");
  const edge=read("supabase/functions/tla-lookup-registration/index.ts");
+ const shared=read("supabase/functions/_shared/public-request.ts");
  assert.ok(sql.includes('SET search_path = \'\''));
  assert.ok(sql.includes("AND reg.poppo_id=p_poppo_id"));
  assert.ok(sql.includes("AND reg.status IN ('confirmed','pending')"));
@@ -53,13 +54,15 @@ test("V4.13 backend disallows public table access, validates one-time captcha an
  assert.ok(sql.includes("TO service_role"));
  assert.ok(sql.includes('ENABLE ROW LEVEL SECURITY'));
  assert.ok(sql.includes('AND r.event_id=w.event_id'));
- assert.ok(edge.includes('payload.action === "tla_lookup"'));
- assert.ok(edge.includes('payload.hostname === HOSTNAME'));
- assert.ok(edge.includes('Cache-Control": "private, no-store'));
+ assert.ok(edge.includes('verifyCaptcha(token, "tla_lookup")'));
+ assert.ok(shared.includes('payload.action === action'));
+ assert.ok(shared.includes('payload.hostname === HOSTNAME'));
+ assert.ok(shared.includes('Cache-Control": "private, no-store'));
  assert.ok(edge.includes('client.rpc("tla_lookup_check_rate_limit"'));
  assert.ok(edge.includes('client.rpc("tla_lookup_registration_internal"'));
  assert.ok(edge.includes('getSecret()'));
- assert.ok(edge.includes('HMAC'));
+ assert.ok(shared.includes('HMAC'));
+ assert.ok(edge.includes('hmac("lookup-visitor:"+visitor)'));
  assert.ok(edge.includes('const result: Record<string,unknown> = {state,event_status:item.event_status}'));
  assert.doesNotMatch(sql,/SELECT\s+reg\.\*/i);
  for(const privateField of ["participant_name","payment_status","review_reason","flagged_for_review",

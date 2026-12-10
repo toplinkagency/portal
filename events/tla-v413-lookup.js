@@ -158,9 +158,11 @@ function displayResult(data){
  const output=$("v413-lookup-result");
  if(!output)return;
  const state=data.state;
+ const withdrawal=data.withdrawal_status;
+ const cancelled=state==="not_found"&&withdrawal==="approved";
  const tone=state==="confirmed"?"confirmed":
    state==="pending"?"pending":state==="waitlist"?"waitlist":"not-found";
- const heading=state==="confirmed"?"Inscrição confirmada!":
+ const heading=cancelled?"Desistência confirmada":state==="confirmed"?"Inscrição confirmada!":
    state==="pending"?"Aguardando aprovação":
    state==="waitlist"?"Você está na lista de espera":"Inscrição não encontrada";
  const symbol=state==="confirmed"?"✓":state==="not_found"?"⌕":"◷";
@@ -193,8 +195,15 @@ function displayResult(data){
        appendTimePair(wrapper,data.preferred_start_time,data.timezone);
      }
    }
- }else{
+ }else if(!cancelled&&withdrawal!=="invalidated"){
    wrapper.append(item("p","Verifique seu Poppo ID e tente novamente.","v413-result-description"));
+ }
+ const withdrawalMessages={pending:"Você possui uma solicitação de desistência em análise. Sua participação permanece ativa.",approved:"Sua desistência foi confirmada pela organização. Sua participação foi cancelada.",rejected:"Sua solicitação de desistência não foi aprovada. Sua participação permanece ativa.",invalidated:"Sua solicitação de desistência não está mais disponível para processamento. Consulte o estado atual da sua participação."};
+ if(withdrawalMessages[withdrawal]){
+   let notice=withdrawalMessages[withdrawal];
+   if(data.withdrawal_kind==="waitlist"&&withdrawal==="approved")notice="Sua desistência foi confirmada pela organização. Sua posição na lista de espera foi cancelada.";
+   if(data.withdrawal_kind==="waitlist"&&withdrawal==="pending")notice="Você possui uma solicitação de desistência em análise. Sua posição na lista de espera permanece válida.";
+   wrapper.append(item("p",notice,"v413-event-note"));
  }
  if(EVENTS[data.event_status])
    wrapper.append(item("p",EVENTS[data.event_status],"v413-event-note"));
@@ -252,7 +261,7 @@ async function submit(event){
    displayResult(result);
    // A negative lookup retains the form for correction; valid assignments use
    // a separate, focused result with an explicit "Nova consulta" action.
-   setResultMode(result.state!=="not_found");
+   setResultMode(result.state!=="not_found"||["approved","invalidated"].includes(result.withdrawal_status));
    status("");
    if(resultMode)removeWidget();
  }catch(error){

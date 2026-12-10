@@ -19,7 +19,7 @@ test("V4.14: lookup is result-first, reuses backend and uses supported Turnstile
  assert.ok(html.includes('Onde encontro meu ID Poppo?'));
  assert.ok(!html.includes('id="v413-lookup-close"'));
  assert.ok(js.includes('appearance:"interaction-only"'));
- assert.ok(js.includes('setResultMode(result.state!=="not_found")'));
+ assert.ok(js.includes('setResultMode(result.state!=="not_found"||["approved","invalidated"].includes(result.withdrawal_status))'));
  assert.ok(js.includes('if(inTime)')||js.includes('if(inTime)wrapper'));
  assert.ok(js.includes('new AbortController()'));
  assert.ok(js.includes('requestId!==sequence'));

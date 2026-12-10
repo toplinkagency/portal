@@ -32,7 +32,7 @@ test("V4.19: read notifications leave inbox while history is kept and explicitly
  const source=read("events/tla-v496-notifications.js");
  const html=read("events/admin.html");
  assert.doesNotThrow(()=>new vm.Script(source));
- assert.match(source,/lastData\.items\.filter\(n=>n\.kind==="pending_review"\|\|!n\.read_at\)/);
+ assert.match(source,/lastData\.items\.filter\(n=>n\.kind==="pending_review"\|\|n\.kind==="withdrawal_requested"\|\|!n\.read_at\)/);
  assert.match(source,/historyOpen\?history:\[\]/);
  assert.match(source,/tla_v419_clear_read_notifications/);
  assert.match(source,/historyButton\?\.addEventListener\("click"/);

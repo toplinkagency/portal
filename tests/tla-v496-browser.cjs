@@ -79,6 +79,7 @@ function setup(){
     return {data:{success:true},error:null};
    }
    if(name==="tla_v44_pending_summary")return {data:window.__pending||[],error:null};
+   if(name==="tla_v576_pending_withdrawals")return {data:{items:[],pending_count:0,summaries:[]},error:null};
    if(name==="tla_v496_notifications")return {data:{
     items:window.__notes.map(e=>({...e})),
     unread_count:window.__notes.filter(e=>!e.read_at).length},error:null};

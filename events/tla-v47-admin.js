@@ -254,6 +254,7 @@
         state.textContent=error?.message||"Não foi possível consultar a lista.";
       } finally {busy=false;}
     }
+    card.addEventListener("tla:withdrawal-resolved",()=>void refresh());
     details.addEventListener("toggle",()=>{
       if(details.open)refresh();
     });

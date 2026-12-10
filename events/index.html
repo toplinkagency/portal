@@ -3,8 +3,8 @@
 <html lang="pt-BR">
 <head>
   <script>document.documentElement.classList.add(new URLSearchParams(location.search).has("slug") ? "public-detail-route" : "public-catalog-route");</script>
-  <meta name="tla-build-id" content="source-5.7.5">
-  <meta name="tla-app-version" content="5.7.5">
+  <meta name="tla-build-id" content="source-5.7.6">
+  <meta name="tla-app-version" content="5.7.6">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#110D1C">
@@ -563,34 +563,35 @@
 
   </style>
 
-<link rel="stylesheet" href="./tla-theme.css?v=5.7.5">
-<link rel="stylesheet" href="./tla-v22.css?v=5.7.5">
+<link rel="stylesheet" href="./tla-theme.css?v=5.7.6">
+<link rel="stylesheet" href="./tla-v22.css?v=5.7.6">
 
 
-<link rel="stylesheet" href="./tla-v2-1.css?v=5.7.5">
-        <link rel="stylesheet" href="./tla-v42-compact.css?v=5.7.5">
-  <link rel="stylesheet" href="./tla-v45-premium.css?v=5.7.5">
-  <link rel="stylesheet" href="./tla-v47.css?v=5.7.5">
-  <link rel="stylesheet" href="./tla-v471.css?v=5.7.5">
-  <link rel="stylesheet" href="./tla-v49.css?v=5.7.5">
-  <link rel="stylesheet" href="./tla-v494-responsive.css?v=5.7.5">
-  <link rel="stylesheet" href="./tla-v494-update.css?v=5.7.5">
-  <link rel="stylesheet" href="./tla-v495-select.css?v=5.7.5">
-  <link rel="stylesheet" href="./tla-v498-layout.css?v=5.7.5">
-  <link rel="stylesheet" href="./tla-v411-registration.css?v=5.7.5">
-  <link rel="stylesheet" href="./tla-v412-guide-date.css?v=5.7.5">
-  <link rel="stylesheet" href="./tla-v413-lookup.css?v=5.7.5">
-  <link rel="stylesheet" href="./tla-v414-ux.css?v=5.7.5">
+<link rel="stylesheet" href="./tla-v2-1.css?v=5.7.6">
+        <link rel="stylesheet" href="./tla-v42-compact.css?v=5.7.6">
+  <link rel="stylesheet" href="./tla-v45-premium.css?v=5.7.6">
+  <link rel="stylesheet" href="./tla-v47.css?v=5.7.6">
+  <link rel="stylesheet" href="./tla-v471.css?v=5.7.6">
+  <link rel="stylesheet" href="./tla-v49.css?v=5.7.6">
+  <link rel="stylesheet" href="./tla-v494-responsive.css?v=5.7.6">
+  <link rel="stylesheet" href="./tla-v494-update.css?v=5.7.6">
+  <link rel="stylesheet" href="./tla-v495-select.css?v=5.7.6">
+  <link rel="stylesheet" href="./tla-v498-layout.css?v=5.7.6">
+  <link rel="stylesheet" href="./tla-v411-registration.css?v=5.7.6">
+  <link rel="stylesheet" href="./tla-v412-guide-date.css?v=5.7.6">
+  <link rel="stylesheet" href="./tla-v413-lookup.css?v=5.7.6">
+  <link rel="stylesheet" href="./tla-v576-withdrawal.css?v=5.7.6">
+  <link rel="stylesheet" href="./tla-v414-ux.css?v=5.7.6">
   <link rel="manifest" href="./site.webmanifest">
   <link rel="icon" sizes="any" href="./favicon.ico">
   <link rel="icon" type="image/png" sizes="16x16" href="./tla-calendar-16.png">
   <link rel="icon" type="image/png" sizes="32x32" href="./tla-calendar-32.png">
   <link rel="icon" type="image/svg+xml" href="./tla-calendar.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="./tla-calendar-180.png">
-  <link rel="stylesheet" href="./tla-public.css?v=5.7.5">
-  <link rel="stylesheet" href="./tla-backdrop.css?v=5.7.5">
-  <link rel="stylesheet" href="./tla-result.css?v=5.7.5">
-<link rel="stylesheet" href="./tla-install-assistant.css?v=5.7.5"><script defer src="./tla-install-assistant.js?v=5.7.5"></script>
+  <link rel="stylesheet" href="./tla-public.css?v=5.7.6">
+  <link rel="stylesheet" href="./tla-backdrop.css?v=5.7.6">
+  <link rel="stylesheet" href="./tla-result.css?v=5.7.6">
+<link rel="stylesheet" href="./tla-install-assistant.css?v=5.7.6"><script defer src="./tla-install-assistant.js?v=5.7.6"></script>
 </head>
 <body class="tla-public tla-backdrop">
  
@@ -998,6 +999,37 @@ cursor: not-allowed;
 </div><!-- /v411-registration-body -->
 </section>
 
+<!-- V5.7.6 · Public withdrawal requests (the organization decides). -->
+<section id="v576-public" class="v576-public" aria-labelledby="v576-title" hidden>
+  <details id="v576-details">
+    <summary><span class="v576-summary-text"><strong id="v576-title">Solicitar desistência</strong><small>Não poderá mais participar do evento?</small></span><span class="v576-chevron" aria-hidden="true"></span></summary>
+    <div id="v576-deadline" role="status" aria-live="polite" hidden>
+      <p><strong>Prazo de desistência encerrado</strong></p>
+      <p>Não é mais possível solicitar a desistência. O prazo terminou 48 horas antes do início do evento.</p>
+    </div>
+    <form id="v576-form" autocomplete="off">
+      <label for="v576-poppo">ID Poppo Live</label>
+      <input id="v576-poppo" name="poppo_id" type="text" inputmode="numeric" pattern="[0-9]{1,30}" maxlength="30" required autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Informe seu Poppo ID">
+      <button type="button" class="v412-help-trigger" data-poppo-help aria-haspopup="dialog" aria-controls="v412-poppo-help-dialog">Onde encontro meu ID Poppo?</button>
+      <label for="v576-reason">Motivo da desistência</label>
+      <textarea id="v576-reason" name="reason" minlength="5" maxlength="300" rows="3" required aria-describedby="v576-count v576-privacy" placeholder="Informe brevemente por que não poderá participar."></textarea>
+      <div class="v576-field-meta"><small id="v576-privacy">Não inclua informações médicas ou outros dados pessoais.</small><small id="v576-count">0/300</small></div>
+      <label class="v576-checkbox" for="v576-confirm"><input id="v576-confirm" type="checkbox" required><span>Confirmo que desejo solicitar a desistência da minha participação neste evento.</span></label>
+      <p class="v576-muted">Solicite a desistência até 48 horas antes do início do evento. Sua inscrição ou posição na lista de espera permanecerá válida até que a organização confirme a desistência.</p>
+      <div id="v576-captcha" aria-label="Verificação de segurança"></div>
+      <button type="button" id="v576-retry" class="secondary" hidden>Repetir verificação de segurança</button>
+      <p id="v576-message" role="status" aria-live="polite"></p>
+      <button type="submit" id="v576-submit" class="secondary" disabled>Enviar pedido de desistência</button>
+    </form>
+    <div id="v576-result" tabindex="-1" role="status" aria-live="polite" hidden>
+      <strong>Solicitação recebida.</strong>
+      <p>Se houver uma participação elegível vinculada ao ID informado, o pedido será encaminhado à organização.</p>
+      <p>Sua inscrição ou posição na lista de espera permanece válida até a confirmação.</p>
+      <button type="button" class="secondary" id="v576-done">Entendi</button>
+    </div>
+  </details>
+</section>
+
 <!-- TLA V4.14 · Consulta pública compacta e acessível -->
 <section id="v413-lookup-section" aria-labelledby="v413-lookup-title" hidden>
   <h2 id="v413-lookup-title" class="v413-lookup-heading">
@@ -1050,7 +1082,7 @@ cursor: not-allowed;
     </div>
   </footer>
 
-  <script src="./tla-v42-public.js?v=5.7.5"></script>
+  <script src="./tla-v42-public.js?v=5.7.6"></script>
   <nav class="mobile-dock" aria-label="Navegação mobile">
     <a href="./" id="mobile-home">Início</a><a href="./#agenda" id="mobile-agenda">Agenda</a><button type="button" id="mobile-lookup">Minha inscrição</button>
   </nav>
@@ -1058,21 +1090,22 @@ cursor: not-allowed;
   <button type="button" id="back-to-top" hidden aria-label="Voltar ao topo"></button>
   <dialog id="public-dialog" aria-labelledby="public-dialog-title"><div class="dialog-heading"><h2 id="public-dialog-title"></h2><button type="button" id="close-public-dialog" aria-label="Fechar"></button></div><div id="public-dialog-body"></div></dialog>
   <p id="public-feedback" class="public-feedback" role="status"></p>
-  <script src="./tla-public-catalog.js?v=5.7.5"></script>
-  <script src="./tla-public-actions.js?v=5.7.5"></script>
-  <script src="./tla-v411-registration.js?v=5.7.5"></script>
-  <script src="./tla-v412-guide-date.js?v=5.7.5" defer></script>
-  <script src="./tla-v413-lookup.js?v=5.7.5" defer></script>
-  <link rel="stylesheet" href="./tla-requirement.css?v=5.7.5">
-  <script src="./tla-requirement.js?v=5.7.5"></script>
-  <script src="./tla-sponsor-options.js?v=5.7.5"></script>
-  <script src="./tla-result.js?v=5.7.5"></script>
-  <script src="./tla-waitlist-contact.js?v=5.7.5"></script>
-  <script src="./tla-v47-waitlist.js?v=5.7.5"></script>
-  <script src="./tla-turnstile.js?v=5.7.5" defer></script>
-  <script src="./tla-v49-neo.js?v=5.7.5" defer></script>
-  <script src="./tla-v493-showcase.js?v=5.7.5" defer></script>
-  <script src="./tla-v498-layout.js?v=5.7.5" defer></script>
+  <script src="./tla-public-catalog.js?v=5.7.6"></script>
+  <script src="./tla-public-actions.js?v=5.7.6"></script>
+  <script src="./tla-v411-registration.js?v=5.7.6"></script>
+  <script src="./tla-v412-guide-date.js?v=5.7.6" defer></script>
+  <script src="./tla-v413-lookup.js?v=5.7.6" defer></script>
+  <script src="./tla-v576-withdrawal-public.js?v=5.7.6" defer></script>
+  <link rel="stylesheet" href="./tla-requirement.css?v=5.7.6">
+  <script src="./tla-requirement.js?v=5.7.6"></script>
+  <script src="./tla-sponsor-options.js?v=5.7.6"></script>
+  <script src="./tla-result.js?v=5.7.6"></script>
+  <script src="./tla-waitlist-contact.js?v=5.7.6"></script>
+  <script src="./tla-v47-waitlist.js?v=5.7.6"></script>
+  <script src="./tla-turnstile.js?v=5.7.6" defer></script>
+  <script src="./tla-v49-neo.js?v=5.7.6" defer></script>
+  <script src="./tla-v493-showcase.js?v=5.7.6" defer></script>
+  <script src="./tla-v498-layout.js?v=5.7.6" defer></script>
   <script>
     "use strict";
 
@@ -1088,6 +1121,7 @@ const REGISTER_API_URL =
   "https://zuhozwndujsnnxkrcopk.supabase.co/functions/v1/super-task";
 
 let currentEvent = null;
+document.addEventListener("tla:withdrawal-ready",()=>window.TLA_V576_PUBLIC?.update(currentEvent));
 
 // A abertura de inscrições é controlada por evento, grupo e categoria no servidor.
 
@@ -1584,6 +1618,7 @@ function updateRegistrationCategories(event) {
       window.TLA_V47_WAITLIST.update(event);
       window.TLA_V411_REGISTRATION.update(event,previousRegistration);
       window.TLA_V413_LOOKUP?.update(event);
+      window.TLA_V576_PUBLIC?.update(event);
       $("content").hidden = false;
       window.TLAPublicActions.showEvent(event,active);
     }
@@ -2249,7 +2284,7 @@ if (slug) {
 
   </script>
 
-<script src="./tla-v495-select.js?v=5.7.5" defer></script>
-<script src="./tla-v494-update.js?v=5.7.5" defer></script>
+<script src="./tla-v495-select.js?v=5.7.6" defer></script>
+<script src="./tla-v494-update.js?v=5.7.6" defer></script>
 </body>
 </html>
