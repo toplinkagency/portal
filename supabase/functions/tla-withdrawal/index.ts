@@ -39,10 +39,13 @@ Deno.serve(async request => {
     });
     if(limitError){console.error("WITHDRAWAL_RATE_FAILURE",limitError.code);return reply({code:"TEMPORARY_FAILURE"},503,origin);}
     if(allowed!==true)return reply({code:"RATE_LIMITED"},429,origin,600);
-    const {error}=await client.rpc("tla_v576_submit_withdrawal",{
+    const {data:submission,error}=await client.rpc("tla_v576_submit_withdrawal",{
       p_event_id:id,p_poppo_id:poppo,p_reason:reason.trim(),p_confirmed:true
     });
     if(error){console.error("WITHDRAWAL_DB_FAILURE",error.code);return reply({code:"TEMPORARY_FAILURE"},503,origin);}
+    // The deadline is public event metadata; no participant identity is disclosed.
+    if(submission==="DEADLINE_EXPIRED")return reply({code:"DEADLINE_EXPIRED"},409,origin);
+    if(submission!=="RECEIVED")return reply({code:"TEMPORARY_FAILURE"},503,origin);
     // The response is deliberately identical for absent, duplicate, ineligible
     // and newly created requests. Do not expose a request or registration ID.
     return reply({code:"RECEIVED"},200,origin);

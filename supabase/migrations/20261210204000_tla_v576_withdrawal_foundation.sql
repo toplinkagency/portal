@@ -75,9 +75,25 @@ CREATE INDEX tla_withdrawal_live_waitlist ON tla_withdrawal.requests(live_waitli
 
 -- Only the trusted, server-side CAPTCHA/rate-limit gateway may call this
 -- function. No participant-facing information is returned, even on a match.
+-- One event-wide cutoff, independent of the selected group or participant.
+CREATE FUNCTION tla_withdrawal.deadline(p_event_id uuid) RETURNS timestamptz
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path=''
+AS $deadline$
+ SELECT min(r.start_time)-interval '48 hours'
+ FROM public.event_rounds r WHERE r.event_id=p_event_id
+$deadline$;
+REVOKE ALL ON FUNCTION tla_withdrawal.deadline(uuid) FROM PUBLIC,anon,authenticated,service_role;
+
+CREATE FUNCTION tla_withdrawal.deadline_expired(p_deadline timestamptz,p_at timestamptz) RETURNS boolean
+LANGUAGE sql IMMUTABLE SECURITY INVOKER SET search_path=''
+AS $cutoff$
+ SELECT p_deadline IS NULL OR p_at IS NULL OR p_at>p_deadline
+$cutoff$;
+REVOKE ALL ON FUNCTION tla_withdrawal.deadline_expired(timestamptz,timestamptz) FROM PUBLIC,anon,authenticated,service_role;
+
 CREATE FUNCTION public.tla_v576_submit_withdrawal(
   p_event_id uuid, p_poppo_id text, p_reason text, p_confirmed boolean
-) RETURNS void
+) RETURNS text
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
 AS $$
 DECLARE
@@ -87,6 +103,7 @@ DECLARE
   v_reg public.registrations%ROWTYPE;
   v_wait public.event_waitlist%ROWTYPE;
   v_start timestamptz;
+  v_deadline timestamptz;
   v_request uuid;
 BEGIN
   IF p_confirmed IS DISTINCT FROM true OR v_id IS NULL
@@ -95,7 +112,7 @@ BEGIN
     RAISE EXCEPTION USING ERRCODE='22023', MESSAGE='Invalid submission';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM tla_withdrawal.control WHERE singleton AND enabled) THEN
-    RETURN;
+    RETURN 'RECEIVED';
   END IF;
 
   -- Same event-first locking order used by registration removal.
@@ -103,7 +120,15 @@ BEGIN
   IF NOT FOUND OR NOT v_event.withdrawal_requests_enabled
      OR v_event.archived_at IS NOT NULL
      OR v_event.status NOT IN ('open','paused','closed') THEN
-    RETURN;
+    RETURN 'RECEIVED';
+  END IF;
+
+  -- The public event cutoff is checked BEFORE any participant lookup.
+  -- All IDs receive the same deadline response, including unknown IDs.
+  v_deadline:=tla_withdrawal.deadline(p_event_id);
+  IF v_deadline IS NULL THEN RETURN 'RECEIVED'; END IF;
+  IF tla_withdrawal.deadline_expired(v_deadline,clock_timestamp()) THEN
+    RETURN 'DEADLINE_EXPIRED';
   END IF;
 
   SELECT * INTO v_reg FROM public.registrations
@@ -112,12 +137,12 @@ BEGIN
   IF FOUND THEN
     SELECT start_time INTO v_start FROM public.event_rounds
       WHERE id=v_reg.round_id AND event_id=p_event_id;
-    IF v_start IS NULL OR v_start <= clock_timestamp() THEN RETURN; END IF;
+    IF v_start IS NULL OR v_start <= clock_timestamp() THEN RETURN 'RECEIVED'; END IF;
     -- Conservative cooldown following any resolved request. The public
     -- gateway must also enforce origin/ID/event quotas before activation.
     IF EXISTS (SELECT 1 FROM tla_withdrawal.requests
       WHERE registration_id=v_reg.id
-        AND (status='pending' OR created_at > now()-interval '15 minutes')) THEN RETURN; END IF;
+        AND (status='pending' OR created_at > now()-interval '15 minutes')) THEN RETURN 'RECEIVED'; END IF;
     INSERT INTO tla_withdrawal.requests
       (event_id,live_event_id,registration_id,live_registration_id,poppo_id,
        reason,category,sponsor_id,round_id,round_start,payment_status)
@@ -127,16 +152,16 @@ BEGIN
   ELSE
     SELECT * INTO v_wait FROM public.event_waitlist
       WHERE event_id=p_event_id AND btrim(poppo_id)=v_id AND status='waiting' FOR UPDATE;
-    IF NOT FOUND THEN RETURN; END IF;
+    IF NOT FOUND THEN RETURN 'RECEIVED'; END IF;
     IF NOT EXISTS (SELECT 1 FROM public.event_rounds
-      WHERE event_id=p_event_id AND start_time>clock_timestamp()) THEN RETURN; END IF;
+      WHERE event_id=p_event_id AND start_time>clock_timestamp()) THEN RETURN 'RECEIVED'; END IF;
     IF v_wait.preferred_round_id IS NOT NULL THEN
       SELECT start_time INTO v_start FROM public.event_rounds
         WHERE id=v_wait.preferred_round_id AND event_id=p_event_id;
     END IF;
     IF EXISTS (SELECT 1 FROM tla_withdrawal.requests
       WHERE waitlist_entry_id=v_wait.id
-        AND (status='pending' OR created_at > now()-interval '15 minutes')) THEN RETURN; END IF;
+        AND (status='pending' OR created_at > now()-interval '15 minutes')) THEN RETURN 'RECEIVED'; END IF;
     INSERT INTO tla_withdrawal.requests
       (event_id,live_event_id,waitlist_entry_id,live_waitlist_entry_id,poppo_id,
        reason,category,sponsor_id,round_id,round_start)
@@ -150,6 +175,7 @@ BEGIN
       VALUES(p_event_id,NULL,'withdrawal_requested','withdrawal_request',v_request,
              jsonb_build_object('source','public_gateway'));
   END IF;
+  RETURN 'RECEIVED';
 END;
 $$;
 REVOKE ALL ON FUNCTION public.tla_v576_submit_withdrawal(uuid,text,text,boolean)

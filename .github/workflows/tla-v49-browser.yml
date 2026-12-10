@@ -110,6 +110,8 @@ jobs:
       - name: V4.15 unified ADMIN design system, backup states and responsive QA
         run: node tests/tla-v415-browser.cjs
 
+      - name: V5.7.6 public withdrawal cutoff and responsive QA
+        run: node tests/tla-v576-withdrawal-browser.cjs
       - name: V4.13 self-lookup privacy, state, timing and cross-browser QA
         run: node tests/tla-v413-browser.cjs
 

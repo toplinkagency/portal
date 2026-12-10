@@ -74,7 +74,7 @@ $$;
 REVOKE ALL ON FUNCTION public.tla_v576_lookup_withdrawal(uuid,text) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.tla_v576_lookup_withdrawal(uuid,text) TO service_role;
 
--- Preserve the published lifecycle projection, adding only a public capability flag.
+-- Preserve public lifecycle projection and expose the event-wide withdrawal cutoff.
 CREATE OR REPLACE FUNCTION public.tla_get_public_event_snapshot(p_slug text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -87,6 +87,8 @@ DECLARE
   v_snapshot jsonb;
   v_rounds jsonb;
   v_withdrawal_enabled boolean;
+  v_withdrawal_deadline timestamptz;
+  v_server_time timestamptz:=statement_timestamp();
 BEGIN
   IF v_slug IS NULL
      OR v_slug !~ '^[a-z0-9]+(-[a-z0-9]+)*$'
@@ -96,8 +98,9 @@ BEGIN
 
   SELECT e.event_date, e.withdrawal_requests_enabled
     AND EXISTS (SELECT 1 FROM tla_withdrawal.control WHERE singleton AND enabled)
-    AND EXISTS (SELECT 1 FROM public.event_rounds r WHERE r.event_id=e.id AND r.start_time>now())
-    INTO v_date, v_withdrawal_enabled
+    AND tla_withdrawal.deadline(e.id) IS NOT NULL,
+    tla_withdrawal.deadline(e.id)
+    INTO v_date, v_withdrawal_enabled, v_withdrawal_deadline
   FROM public.events e
   WHERE e.slug = v_slug
     AND e.archived_at IS NULL
@@ -109,7 +112,9 @@ BEGIN
 
   v_snapshot := public.tla_get_event_snapshot(v_slug);
   IF v_snapshot IS NOT NULL THEN
-    v_snapshot := v_snapshot || jsonb_build_object('withdrawal_requests_enabled',v_withdrawal_enabled);
+    v_snapshot := v_snapshot || jsonb_build_object('withdrawal_requests_enabled',v_withdrawal_enabled,
+      'withdrawal_deadline',v_withdrawal_deadline,'withdrawal_server_time',v_server_time,
+      'withdrawal_deadline_expired',tla_withdrawal.deadline_expired(v_withdrawal_deadline,v_server_time));
   END IF;
   IF v_snapshot IS NULL OR v_date >= (now() AT TIME ZONE 'America/Sao_Paulo')::date THEN
     RETURN v_snapshot;

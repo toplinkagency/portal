@@ -28,7 +28,8 @@ permissions:
 
 jobs:
   device-sessions:
-    runs-on: ubuntu-latest
+    # Pin a supported Playwright OS; ubuntu-latest moved to 26.04.
+    runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4

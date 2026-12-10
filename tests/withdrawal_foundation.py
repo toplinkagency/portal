@@ -109,7 +109,7 @@ class WithdrawalFoundation(unittest.TestCase):
             db.execute("INSERT INTO admin_users VALUES (%s,'organizer',true,'active',false,'QA organizer')", (self.actor,))
             db.execute("INSERT INTO event_permissions VALUES (%s,%s,true)",(self.event,self.actor))
             db.execute("INSERT INTO tla_sponsors.members VALUES (%s,%s,'QA sponsor')",(self.sponsor,self.event))
-            db.execute("INSERT INTO event_rounds(id,event_id,start_time) VALUES (%s,%s,now()+interval '1 day')", (self.round,self.event))
+            db.execute("INSERT INTO event_rounds(id,event_id,start_time) VALUES (%s,%s,now()+interval '3 days')", (self.round,self.event))
             db.execute("INSERT INTO event_slots VALUES (%s,%s,'available',1)", (self.slot,self.round))
             db.execute("INSERT INTO registrations(id,event_id,round_id,poppo_id,status,category,sponsor_id,payment_status,slot_id) VALUES (%s,%s,%s,'001234','confirmed','sponsor',%s,'paid',%s)",
                        (self.reg,self.event,self.round,self.sponsor,self.slot))
@@ -119,7 +119,7 @@ class WithdrawalFoundation(unittest.TestCase):
     def submit(self, poppo="001234", reason="Não posso participar", confirmed=True, role="service_role"):
         with connect() as db:
             db.execute(sql.SQL("SET LOCAL ROLE {}").format(sql.Identifier(role)))
-            db.execute(RPC, (self.event,poppo,reason,confirmed))
+            return db.execute(RPC, (self.event,poppo,reason,confirmed)).fetchone()[0]
 
     def requests(self):
         with connect() as db:
@@ -136,6 +136,32 @@ class WithdrawalFoundation(unittest.TestCase):
             self.assertEqual(db.execute("SELECT status,payment_status FROM registrations WHERE id=%s",(self.reg,)).fetchone(),("confirmed","paid"))
             self.assertEqual(db.execute("SELECT status FROM event_waitlist WHERE id=%s",(self.wait,)).fetchone()[0],"waiting")
             self.assertEqual(db.execute("SELECT count(*) FROM audit_logs WHERE event_id=%s AND action='withdrawal_requested'",(self.event,)).fetchone()[0],2)
+
+    def test_cutoff_boundary_exact(self):
+        with connect() as db:
+            values=db.execute("SELECT tla_withdrawal.deadline_expired('2030-01-01 19:00:00-03','2030-01-01 18:59:59.999999-03'),tla_withdrawal.deadline_expired('2030-01-01 19:00:00-03','2030-01-01 19:00:00-03'),tla_withdrawal.deadline_expired('2030-01-01 19:00:00-03','2030-01-01 19:00:00.000001-03')").fetchone()
+            self.assertEqual(values,(False,False,True))
+
+    def test_cutoff_event_first_group_and_no_identity_leak(self):
+        with connect() as db:
+            db.execute("INSERT INTO event_rounds(id,event_id,start_time,round_number) VALUES (%s,%s,now()+interval '47 hours',2)",(uuid4(),self.event))
+        for poppo in ("001234","009876","000000"):
+            self.assertEqual(self.submit(poppo),"DEADLINE_EXPIRED")
+        self.assertEqual(self.requests(),[])
+        with connect() as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM audit_logs WHERE event_id=%s AND action='withdrawal_requested'",(self.event,)).fetchone()[0],0)
+            snapshot=db.execute("SELECT public.tla_get_public_event_snapshot(%s)",("test-"+self.event.hex,)).fetchone()[0]
+            self.assertTrue(snapshot["withdrawal_requests_enabled"])
+            self.assertTrue(snapshot["withdrawal_deadline_expired"])
+            self.assertIsNotNone(snapshot["withdrawal_deadline"])
+            self.assertIsNotNone(snapshot["withdrawal_server_time"])
+
+    def test_approval_after_cutoff_for_timely_request(self):
+        self.assertEqual(self.submit(),"RECEIVED")
+        with connect() as db:
+            db.execute("UPDATE event_rounds SET start_time=now()+interval '47 hours' WHERE id=%s",(self.round,))
+        self.assertEqual(self.submit("009876"),"DEADLINE_EXPIRED")
+        self.assertEqual(self.decide(self.pending()[0])["code"],"approved")
 
     def test_concurrent_duplicate(self):
         with ThreadPoolExecutor(max_workers=8) as pool:

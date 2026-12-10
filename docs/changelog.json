@@ -27,6 +27,10 @@
         {
           "type": "security",
           "text": "Validação Turnstile, limitação de pedidos, acesso por evento e prevenção de decisões duplicadas."
+        },
+        {
+          "type": "feature",
+          "text": "Prazo de desistência até 48 horas antes do início do primeiro grupo, aplicado também à lista de espera."
         }
       ],
       "prs": [
@@ -37,7 +41,7 @@
       ],
       "integrated": null,
       "publication": null,
-      "organizerSummary": "Os participantes podem solicitar a desistência. A organização analisa os pedidos, confirma a recuperação de vagas e consulta o histórico."
+      "organizerSummary": "Os participantes podem solicitar a desistência até 48 horas antes do início do evento. A organização analisa os pedidos, recupera vagas e consulta o histórico."
     },
     {
       "version": "5.7.5",

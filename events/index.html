@@ -1003,6 +1003,10 @@ cursor: not-allowed;
 <section id="v576-public" class="v576-public" aria-labelledby="v576-title" hidden>
   <details id="v576-details">
     <summary><span class="v576-summary-text"><strong id="v576-title">Solicitar desistência</strong><small>Não poderá mais participar do evento?</small></span><span class="v576-chevron" aria-hidden="true"></span></summary>
+    <div id="v576-deadline" role="status" aria-live="polite" hidden>
+      <p><strong>Prazo de desistência encerrado</strong></p>
+      <p>Não é mais possível solicitar a desistência. O prazo terminou 48 horas antes do início do evento.</p>
+    </div>
     <form id="v576-form" autocomplete="off">
       <label for="v576-poppo">ID Poppo Live</label>
       <input id="v576-poppo" name="poppo_id" type="text" inputmode="numeric" pattern="[0-9]{1,30}" maxlength="30" required autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Informe seu Poppo ID">
@@ -1011,7 +1015,7 @@ cursor: not-allowed;
       <textarea id="v576-reason" name="reason" minlength="5" maxlength="300" rows="3" required aria-describedby="v576-count v576-privacy" placeholder="Informe brevemente por que não poderá participar."></textarea>
       <div class="v576-field-meta"><small id="v576-privacy">Não inclua informações médicas ou outros dados pessoais.</small><small id="v576-count">0/300</small></div>
       <label class="v576-checkbox" for="v576-confirm"><input id="v576-confirm" type="checkbox" required><span>Confirmo que desejo solicitar a desistência da minha participação neste evento.</span></label>
-      <p class="v576-muted">Sua inscrição ou posição na lista de espera permanecerá válida até que a organização confirme a desistência.</p>
+      <p class="v576-muted">Solicite a desistência até 48 horas antes do início do evento. Sua inscrição ou posição na lista de espera permanecerá válida até que a organização confirme a desistência.</p>
       <div id="v576-captcha" aria-label="Verificação de segurança"></div>
       <button type="button" id="v576-retry" class="secondary" hidden>Repetir verificação de segurança</button>
       <p id="v576-message" role="status" aria-live="polite"></p>
