@@ -1,0 +1,64 @@
+name: TLA 5.7.4 — Native iOS Safari catalog evidence
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "events/**"
+      - "tests/tla-v574-native-ios.swift"
+      - "tests/tla-v574-ios-fixture.py"
+      - ".github/workflows/tla-v574-native-ios.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tla-native-ios-catalog-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  native-safari:
+    runs-on: macos-15-intel
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Capture actual Safari in an iPhone simulator using isolated local catalog fixtures
+        run: |
+          set -euo pipefail
+          command -v xcodegen >/dev/null || brew install xcodegen
+          mkdir -p "$RUNNER_TEMP/tla-before" "$RUNNER_TEMP/tla-after" test-results/v574-native-ios
+          git archive 903067f17e550b6d57e2236ae3d31b32d0d3fc49 events | tar -x -C "$RUNNER_TEMP/tla-before"
+          cp -R events "$RUNNER_TEMP/tla-after/events"
+          python3 tests/tla-v574-ios-fixture.py "$RUNNER_TEMP/tla-before/events" "$RUNNER_TEMP/tla-after/events"
+          python3 -m http.server 8766 --bind 127.0.0.1 --directory "$RUNNER_TEMP/tla-before/events" >"$RUNNER_TEMP/tla-ios-before.log" 2>&1 &
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory "$RUNNER_TEMP/tla-after/events" >"$RUNNER_TEMP/tla-ios-after.log" 2>&1 &
+          curl --retry 8 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8766/ >/dev/null
+          curl --retry 8 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8765/ >/dev/null
+          device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for os,ds in json.load(sys.stdin)["devices"].items() if "iOS" in os for d in ds if "iPhone" in d["name"]))')
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl list devices booted > test-results/v574-native-ios/environment.txt
+          cp tests/tla-v574-native-ios.swift tests/native-install-ios/UITests/NativeCatalogQA.swift
+          (cd tests/native-install-ios && xcodegen generate)
+          for phase in before after; do
+            if [ "$phase" = before ]; then port=8766; method=testBaseline; else port=8765; method=testCandidate; fi
+            xcrun simctl terminate "$device" com.apple.mobilesafari 2>/dev/null || true
+            xcrun simctl openurl "$device" "http://127.0.0.1:$port/"
+            xcodebuild -project tests/native-install-ios/InstallCapture.xcodeproj -scheme Capture -destination "id=$device" -parallel-testing-enabled NO -only-testing:CaptureTests/NativeCatalogQA/"$method" -resultBundlePath "$RUNNER_TEMP/tla-ios-$phase.xcresult" test
+          done
+      - name: Export actual Safari screenshots
+        if: always()
+        run: |
+          for phase in before after; do
+            bundle="$RUNNER_TEMP/tla-ios-$phase.xcresult"
+            if [ -d "$bundle" ]; then
+              xcrun xcresulttool export attachments --path "$bundle" --output-path "test-results/v574-native-ios/$phase"
+            fi
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tla-574-native-ios-safari
+          path: test-results/v574-native-ios/
+          retention-days: 14
+          if-no-files-found: warn
