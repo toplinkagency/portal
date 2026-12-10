@@ -1,0 +1,88 @@
+name: TLA 5.7.4 — Native iOS Safari catalog evidence
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "events/**"
+      - "tests/tla-v574-native-ios.swift"
+      - "tests/tla-v574-ios-fixture.py"
+      - ".github/workflows/tla-v574-native-ios.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tla-native-ios-catalog-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  native-safari:
+    runs-on: macos-15
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        phase: [before, after]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Capture actual Safari in an iPhone simulator using isolated local catalog fixtures
+        run: |
+          set -euo pipefail
+          command -v xcodegen >/dev/null || brew install xcodegen
+          phase="${{ matrix.phase }}"
+          mkdir -p "$RUNNER_TEMP/tla-catalog" test-results/v574-native-ios
+          if [ "$phase" = before ]; then
+            git archive 903067f17e550b6d57e2236ae3d31b32d0d3fc49 events | tar -x -C "$RUNNER_TEMP/tla-catalog"
+            method=testBaseline
+          else
+            cp -R events "$RUNNER_TEMP/tla-catalog/events"
+            method=testCandidate
+          fi
+          python3 tests/tla-v574-ios-fixture.py "$RUNNER_TEMP/tla-catalog/events"
+          python3 -m http.server 8766 --bind 127.0.0.1 --directory "$RUNNER_TEMP/tla-catalog/events" >"$RUNNER_TEMP/tla-ios-http.log" 2>&1 &
+          curl --retry 8 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8766/ >/dev/null
+          uname -m | tee test-results/v574-native-ios/architecture.txt
+          xcodebuild -version | tee test-results/v574-native-ios/xcode.txt
+          device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for os,ds in json.load(sys.stdin)["devices"].items() if "iOS" in os for d in ds if "iPhone" in d["name"]))')
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl list devices booted > test-results/v574-native-ios/environment.txt
+          cp tests/tla-v574-native-ios.swift tests/native-install-ios/UITests/NativeCatalogQA.swift
+          (cd tests/native-install-ios && xcodegen generate)
+          run_test() {
+            local attempt="$1"
+            xcodebuild -project tests/native-install-ios/InstallCapture.xcodeproj -scheme Capture -destination "id=$device" -parallel-testing-enabled NO -only-testing:CaptureTests/NativeCatalogQA/"$method" -resultBundlePath "$RUNNER_TEMP/tla-ios-$phase-$attempt.xcresult" test 2>&1 | tee "$RUNNER_TEMP/tla-ios-$phase-$attempt.log"
+          }
+          if run_test 1; then
+            echo "Native Safari $phase passed"
+          elif grep -Eiq 'Timed out while loading Accessibility|failed to initialize for UI testing' "$RUNNER_TEMP/tla-ios-$phase-1.log" && ! grep -Eq 'Test Case .* started' "$RUNNER_TEMP/tla-ios-$phase-1.log"; then
+            # One retry of the simulator's initialization failure, never an actual test failure.
+            xcrun simctl shutdown "$device"
+            xcrun simctl boot "$device"
+            xcrun simctl bootstatus "$device" -b
+            curl -fsS http://127.0.0.1:8766/ >/dev/null
+            run_test 2
+          else
+            exit 1
+          fi
+      - name: Export actual Safari screenshots
+        if: always()
+        run: |
+          phase="${{ matrix.phase }}"
+          for attempt in 1 2; do
+            bundle="$RUNNER_TEMP/tla-ios-$phase-$attempt.xcresult"
+            if [ -d "$bundle" ]; then
+              xcrun xcresulttool export attachments --path "$bundle" --output-path "test-results/v574-native-ios/$phase-$attempt"
+            fi
+          done
+          for log in "$RUNNER_TEMP"/tla-ios-"$phase"-*.log; do
+            if [ -f "$log" ]; then cp "$log" test-results/v574-native-ios/; fi
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tla-574-native-ios-safari-${{ matrix.phase }}
+          path: test-results/v574-native-ios/
+          retention-days: 14
+          if-no-files-found: warn

@@ -9,6 +9,33 @@
   },
   "releases": [
     {
+      "version": "5.7.4",
+      "title": "Mobile Layout Optimization & NEO Mascot Fix",
+      "changes": [
+        {
+          "type": "fix",
+          "text": "Fallback individual do NEO durante o carregamento ou falha do inventário de poses."
+        },
+        {
+          "type": "design",
+          "text": "Hero, pesquisa, filtros e seletor de visualização com distribuição responsiva e áreas de toque consistentes."
+        },
+        {
+          "type": "improvement",
+          "text": "Catálogo Eventos TLA e feedback visual durante a atualização, sem alterar a regra de consulta da V5.7.3."
+        }
+      ],
+      "prs": [
+        66
+      ],
+      "commits": [
+        "2375fb9b014c294349e46bffc233a021f51158ec"
+      ],
+      "integrated": null,
+      "publication": null,
+      "organizerSummary": "Melhorámos a apresentação do mascote NEO, a pesquisa, os filtros e a visualização dos eventos em dispositivos móveis."
+    },
+    {
       "version": "5.7.3",
       "title": "Consulta pública até conclusão administrativa",
       "changes": [

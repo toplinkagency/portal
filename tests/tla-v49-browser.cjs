@@ -86,6 +86,7 @@ async function checkWidths(page,label,selector,widths){
 }
 async function testPublic(browser){
  const page=await browser.newPage({viewport:{width:1440,height:900}});
+ await page.clock.setFixedTime(new Date("2026-12-09T12:00:00Z"));
  let thirdBanner=false;
  await page.addInitScript(()=>sessionStorage.setItem("tla-neo-v493-catalog","neo-extra.png"));
  await page.route("**/*",route=>{
@@ -158,8 +159,13 @@ async function testPublic(browser){
  await page.waitForFunction(()=>
    window.TLA_V493_SHOWCASE&&document.querySelectorAll(".catalog-card").length===3);
  assert.equal(await page.locator(".v493-showcase-controls").count(),0);
- await page.locator(".tla-v49-mascot").first().waitFor();
- assert.equal(await page.locator(".tla-v49-mascot").first().getAttribute("data-v49-pose"),"neo-extra.png");
+ const selectedMascot=page.locator('.tla-v49-mascot[data-v49-pose="neo-extra.png"]').first();
+ await selectedMascot.waitFor();
+ await page.waitForFunction(()=>{
+   const image=document.querySelector('.tla-v49-mascot[data-v49-pose="neo-extra.png"] img');
+   return image?.complete&&image.naturalWidth>0&&image.naturalHeight>0&&image.src.endsWith("/neo-extra.png");
+ });
+ assert.equal(await selectedMascot.getAttribute("data-v49-pose"),"neo-extra.png");
  assert.equal(await page.locator(".hero.v493-hero").evaluate(n=>getComputedStyle(n).display),"grid");
  await page.setViewportSize({width:390,height:900});
  const mobileGrid=await page.locator(".catalog-grid")

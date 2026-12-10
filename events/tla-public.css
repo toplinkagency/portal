@@ -28,8 +28,13 @@ body.tla-public {
 .tla-public #catalog h2,.tla-public #content h2{color:var(--text);letter-spacing:-.025em}
 .discovery{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px 16px;align-items:end;margin:0 0 20px}
 .discovery-search{position:relative;max-width:520px;min-width:0}
-.discovery-search label{display:block;color:var(--muted);font-size:.8rem;margin-block-end:4px}
-.discovery-search input{width:100%;height:44px;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px 44px 8px 12px;font:inherit}
+.catalog-visually-hidden{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+.discovery-search-icon{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+.discovery-search input::placeholder{color:var(--muted);opacity:1}
+.filter-short{display:none}
+#catalog-refresh:disabled{opacity:.65;cursor:progress}
+@media(prefers-reduced-motion:no-preference){#catalog-refresh[aria-busy=true] .public-icon{animation:catalog-refresh-spin .9s linear infinite}@keyframes catalog-refresh-spin{to{transform:rotate(360deg)}}}
+.discovery-search input{width:100%;height:44px;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px 44px 8px 38px;font:inherit}
 .discovery-search input::-webkit-search-cancel-button{display:none}
 #clear-search{position:absolute;bottom:2px;right:2px;width:40px;height:40px;background:transparent;color:var(--muted);border:0}
 #event-filters,#view-switch,.event-actions,.month-tools{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
@@ -121,9 +126,14 @@ body.v494-event-view #content .meta-cell.v494-meta-host #event-host-poppo{font-s
   .tla-public .hero.v493-hero p{font-size:clamp(11px,2.7vw,14px)!important;margin:4px 0 0!important}
   .tla-public .hero .tla-neo-crop--hero{max-width:100%!important;min-width:0!important}
   .discovery{grid-template-columns:minmax(0,1fr);gap:8px}
-  #event-filters,#view-switch{justify-self:start;max-width:100%}
-  #event-filters{gap:4px}
-  #event-filters button,#view-switch button{font-size:.8rem;min-height:36px;padding:6px 9px}
+  #event-filters,#view-switch{display:grid;justify-self:stretch;width:100%;max-width:100%;box-sizing:border-box;gap:4px}
+  #event-filters{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #view-switch{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #event-filters button,#view-switch button{font-size:.8rem;min-width:0;min-height:44px;padding:6px 4px;gap:4px;white-space:normal;line-height:1.2}
+  .filter-full{display:none}.filter-short{display:inline}
+  .discovery-search{max-width:none}
+  #catalog-refresh{min-width:44px;min-height:44px;padding:8px}
+  .catalog-refresh-label{display:none}
   .tla-public #catalog[data-view=list] .catalog-card{grid-template-columns:80px minmax(0,1fr);gap:4px 12px}
   .tla-public #catalog[data-view=list] .catalog-action{grid-area:4/2}
   .tla-public .mobile-dock{position:fixed;z-index:10;inset:auto 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#191221fa;border-top:1px solid var(--border);padding:4px max(8px,env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
@@ -139,6 +149,7 @@ body.v494-event-view #content .meta-cell.v494-meta-host #event-host-poppo{font-s
 }
 @media(prefers-reduced-motion:reduce){.tla-public *, .tla-public *::before,.tla-public *::after{scroll-behavior:auto!important;animation-duration:0s!important;transition-duration:0s!important}}
 
+@media(max-width:359px){#event-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(min-width:360px) and (max-width:720px){.tla-public #catalog[data-view=grid] #catalog-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
 
 /* The legacy hero positioned the mascot in the second column on small screens.
@@ -153,8 +164,6 @@ body.tla-public .topbar-inner{width:min(1160px,calc(100% - 24px));flex-wrap:wrap
  body.tla-public #catalog .section-heading>*{min-width:0}
  body.tla-public #catalog-refresh{white-space:normal}}
 
-body.tla-public .hero.v493-hero .tla-neo-crop--hero:not(.tla-v49-mascot){opacity:1;align-self:center;aspect-ratio:200/285;height:auto!important}
-body.tla-public .hero.v493-hero .tla-neo-crop--hero:not(.tla-v49-mascot) img{position:static!important;display:block;width:100%!important;height:auto!important;max-width:100%;margin:0;transform:none!important;mix-blend-mode:screen}
 
 #catalog:not([hidden]):has(.catalog-grid:empty)~#loading:not([hidden])::after,
 body.v494-event-view #loading:not([hidden])::after{content:"";display:block;width:min(100%,560px);height:40px;margin-top:8px;
@@ -163,13 +172,15 @@ body.v494-event-view #loading:not([hidden])::after{content:"";display:block;widt
 /* Set the route and reserve the eventual catalog geometry before the first paint. */
 html.public-detail-route body.tla-public .hero{display:none!important}
 html.public-catalog-route body.tla-public #catalog[hidden]{display:block!important}
-html.public-catalog-route body.tla-public .hero.v493-hero{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,.82fr) minmax(0,.55fr)!important;align-items:center;min-height:clamp(210px,26vw,326px)!important}
-html.public-catalog-route body.tla-public .hero.v493-hero .tla-neo-crop--hero{grid-area:1/3!important}
+html.public-catalog-route body.tla-public .hero.v493-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(100px,.35fr)!important;align-items:center;min-height:clamp(180px,23vw,300px)!important}
+html.public-catalog-route body.tla-public .hero.v493-hero.v493-has-showcase{grid-template-columns:minmax(0,1.35fr) minmax(0,.82fr) minmax(0,.55fr)!important}
+html.public-catalog-route body.tla-public .hero.v493-hero:not(.v493-has-showcase) .tla-neo-crop--hero{grid-area:1/2!important}
 html.public-catalog-route #catalog-skeleton{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,245px),1fr));gap:16px}
 #catalog-skeleton i{display:block;min-height:220px;aspect-ratio:1;border-radius:12px;background:var(--panel)}
 #catalog-skeleton[hidden]{display:none!important}
 html.public-catalog-route #catalog:has(#catalog-skeleton:not([hidden]))~#loading{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;min-height:0;padding:0}
-@media(max-width:720px){html.public-catalog-route body.tla-public .hero.v493-hero{grid-template-columns:minmax(0,1fr) minmax(82px,.55fr) minmax(40px,.28fr)!important;min-height:clamp(154px,32vw,200px)!important}
+@media(max-width:720px){html.public-catalog-route body.tla-public .hero.v493-hero{grid-template-columns:minmax(0,1fr) minmax(80px,.45fr)!important;min-height:clamp(124px,29vw,176px)!important}
+ html.public-catalog-route body.tla-public .hero.v493-hero.v493-has-showcase{grid-template-columns:minmax(0,1fr) minmax(75px,.65fr) minmax(60px,.48fr)!important;gap:8px!important}
  html.public-catalog-route #catalog-skeleton{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
 @media(max-width:359px){html.public-catalog-route #catalog-skeleton{grid-template-columns:minmax(0,1fr)}}
 
@@ -177,7 +188,13 @@ html.public-catalog-route body.tla-public .hero .status-line{display:none!import
 html.public-catalog-route body.tla-public .hero.v493-hero .v493-hero-copy{grid-area:1/1}
 html.public-catalog-route body.tla-public .hero.v493-hero .tla-neo-crop--hero{width:100%!important;max-width:145px!important}
 @media(max-width:720px){
-  html.public-catalog-route body.tla-public .hero.v493-hero .tla-neo-crop--hero{max-width:min(100%,80px)!important}
+  html.public-catalog-route body.tla-public .hero.v493-hero .tla-neo-crop--hero{max-width:min(100%,104px)!important;height:auto!important;aspect-ratio:200/285}
+}
+@media(max-width:359px){
+ html.public-catalog-route body.tla-public .hero.v493-hero.v493-has-showcase{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ html.public-catalog-route body.tla-public .hero.v493-hero.v493-has-showcase .v493-hero-copy{grid-area:1/1/2/3}
+ html.public-catalog-route body.tla-public .hero.v493-hero.v493-has-showcase .v493-showcase{grid-area:2/1!important}
+ html.public-catalog-route body.tla-public .hero.v493-hero.v493-has-showcase .tla-neo-crop--hero{grid-area:2/2!important}
 }
 
 /* Scope participant controls above the earlier site-wide gold button theme. */
@@ -199,14 +216,14 @@ body.tla-public #event-calendar .month-days button.has-event{display:flex;flex-d
 body.tla-public #event-calendar .month-days button[aria-pressed=true]{outline:2px solid var(--gold);outline-offset:-2px}
 .month-days .day-events{font:600 .66rem/1.2 system-ui;color:#b5eddb;white-space:nowrap}
 .install-steps{padding-inline-start:1.5rem;line-height:1.5}.install-steps li+li{margin-top:8px}
-body.tla-public #catalog[data-view=list] .catalog-date{white-space:nowrap;overflow-wrap:normal;justify-content:center;gap:3px;padding:3px 2px;font-size:.74rem;line-height:1.25}
+body.tla-public #catalog[data-view=list] .catalog-date{white-space:nowrap;overflow-wrap:normal;justify-content:center;gap:3px;padding:3px 2px;font-size:.68rem;line-height:1.25}
 @media(max-width:720px){
  body.tla-public .topbar-inner:has(#install-app:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;min-height:48px}
  body.tla-public .topbar-inner:has(#install-app:not([hidden])) .header-label{display:none}
  body.tla-public .topbar-inner:has(#install-app:not([hidden])) .tla-brand{min-width:0;gap:5px}
  body.tla-public .topbar-inner:has(#install-app:not([hidden])) .tla-logo-window{flex-shrink:1;min-width:0}
- body.tla-public #install-app{width:auto;margin:0;white-space:nowrap;font-size:.78rem;padding:6px 9px;min-height:40px}
- body.tla-public #catalog[data-view=list] .catalog-card{grid-template-columns:clamp(80px,23vw,100px) minmax(0,1fr);align-content:start;row-gap:3px;padding:8px!important}
+ body.tla-public #install-app{width:auto;margin:0;white-space:nowrap;font-size:.78rem;padding:6px 9px;min-height:44px}
+ body.tla-public #catalog[data-view=list] .catalog-card{grid-template-columns:clamp(100px,28vw,112px) minmax(0,1fr);align-content:start;row-gap:3px;padding:8px!important}
  body.tla-public #catalog[data-view=list] .catalog-card h3{min-height:0!important;align-self:start;margin:0}
  body.tla-public #catalog[data-view=list] .catalog-action{min-height:24px;justify-self:start}
  body.tla-public #catalog .discovery{margin-bottom:12px;gap:7px}

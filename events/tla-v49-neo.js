@@ -1,6 +1,6 @@
 /* TLA Events V4.9.3 — Dynamic NEO collection. Never modifies the original PNG.
  * Every visit discovers the actual public Storage inventory via a read-only RPC.
- * A 12-pose fallback is used ONLY if the public manifest request fails.
+ * A verified individual local pose stays visible until a dynamic pose loads.
  */
 (() => {
   "use strict";
@@ -52,18 +52,28 @@
           typeof n==="string" && permitted.test(n)))];
         return liveManifest;
       }catch{
-        // During temporary connection failures retain the previous branded image.
-        return Object.values(poses).flat().filter((v,i,a)=>a.indexOf(v)===i);
+        // A failed inventory request must not depend on a second remote request.
+        return [];
       }finally{clearTimeout(timer);promise=null;}
     })();
     return promise;
   }
-  async function display(wrapper,context,files){
+  async function display(wrapper,context,inventory){
     if(!wrapper||wrapper.dataset.v49Mascot==="1")return;
     const img=wrapper.querySelector("img");
     if(!img)return;
     wrapper.dataset.v49Mascot="1";
-    const fallback=img.getAttribute("src")||"./tla-neo-grid.png";
+    const fallback=new URL("./tla-neo-hero.png",document.baseURI).href;
+    const showFallback=()=>{
+      if(!wrapper.isConnected)return;
+      if(img.src!==fallback)img.src=fallback;
+      img.alt="";
+      wrapper.classList.add("tla-v49-mascot");
+      delete wrapper.dataset.v49Pose;
+    };
+    showFallback();
+    const files=await inventory;
+    if(!wrapper.isConnected)return;
     const selected=choose(context,files);
     if(!selected)return;
     const url=storageBase+encodeURIComponent(selected);
@@ -71,25 +81,22 @@
     loader.decoding="async";
     loader.onload=()=>{
       if(!wrapper.isConnected)return;
-      img.src=url;
-      img.alt="";
-      wrapper.classList.add("tla-v49-mascot");
+      if(!loader.naturalWidth||!loader.naturalHeight)return;
+      img.addEventListener("error",showFallback,{once:true});
       wrapper.dataset.v49Pose=selected;
+      img.src=url;
     };
-    loader.onerror=()=>{
-      img.src=fallback;
-      wrapper.classList.remove("tla-v49-mascot");
-      delete wrapper.dataset.v49Pose;
-    };
+    loader.onerror=showFallback;
     loader.src=url;
   }
   const context=document.body.classList.contains("admin-page")
     ? "admin"
     : new URLSearchParams(location.search).has("slug") ? "event" : "catalog";
   const render=async()=>{
-    const files=await fetchManifest();
-    document.querySelectorAll(".tla-neo-crop").forEach(wrapper=>
-      display(wrapper,context,files));
+    const wrappers=[...document.querySelectorAll(".tla-neo-crop")];
+    if(!wrappers.length)return;
+    const inventory=fetchManifest();
+    await Promise.all(wrappers.map(wrapper=>display(wrapper,context,inventory)));
   };
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",render,{once:true});
   else render();
