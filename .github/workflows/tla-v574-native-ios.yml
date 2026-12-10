@@ -15,8 +15,8 @@ concurrency:
   cancel-in-progress: true
 jobs:
   native-safari:
-    runs-on: macos-15-intel
-    timeout-minutes: 35
+    runs-on: macos-15
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -30,45 +30,54 @@ jobs:
         run: |
           set -euo pipefail
           command -v xcodegen >/dev/null || brew install xcodegen
-          mkdir -p "$RUNNER_TEMP/tla-before" "$RUNNER_TEMP/tla-after" test-results/v574-native-ios
-          git archive 903067f17e550b6d57e2236ae3d31b32d0d3fc49 events | tar -x -C "$RUNNER_TEMP/tla-before"
-          cp -R events "$RUNNER_TEMP/tla-after/events"
-          python3 tests/tla-v574-ios-fixture.py "$RUNNER_TEMP/tla-before/events" "$RUNNER_TEMP/tla-after/events"
-          python3 -m http.server 8766 --bind 127.0.0.1 --directory "$RUNNER_TEMP/tla-before/events" >"$RUNNER_TEMP/tla-ios-before.log" 2>&1 &
-          python3 -m http.server 8765 --bind 127.0.0.1 --directory "$RUNNER_TEMP/tla-after/events" >"$RUNNER_TEMP/tla-ios-after.log" 2>&1 &
+          phase="${{ matrix.phase }}"
+          mkdir -p "$RUNNER_TEMP/tla-catalog" test-results/v574-native-ios
+          if [ "$phase" = before ]; then
+            git archive 903067f17e550b6d57e2236ae3d31b32d0d3fc49 events | tar -x -C "$RUNNER_TEMP/tla-catalog"
+            method=testBaseline
+          else
+            cp -R events "$RUNNER_TEMP/tla-catalog/events"
+            method=testCandidate
+          fi
+          python3 tests/tla-v574-ios-fixture.py "$RUNNER_TEMP/tla-catalog/events"
+          python3 -m http.server 8766 --bind 127.0.0.1 --directory "$RUNNER_TEMP/tla-catalog/events" >"$RUNNER_TEMP/tla-ios-http.log" 2>&1 &
           curl --retry 8 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8766/ >/dev/null
-          curl --retry 8 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8765/ >/dev/null
+          uname -m | tee test-results/v574-native-ios/architecture.txt
+          xcodebuild -version | tee test-results/v574-native-ios/xcode.txt
           device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for os,ds in json.load(sys.stdin)["devices"].items() if "iOS" in os for d in ds if "iPhone" in d["name"]))')
           xcrun simctl boot "$device"
           xcrun simctl bootstatus "$device" -b
           xcrun simctl list devices booted > test-results/v574-native-ios/environment.txt
           cp tests/tla-v574-native-ios.swift tests/native-install-ios/UITests/NativeCatalogQA.swift
           (cd tests/native-install-ios && xcodegen generate)
-          phase="${{ matrix.phase }}"
-          if [ "$phase" = before ]; then port=8766; method=testBaseline; else port=8765; method=testCandidate; fi
-          url="http://127.0.0.1:$port/"
-          # A fresh simulator per phase avoids contention from the preceding XCTest session.
-          # Retry only the diagnosed simctl openurl timeout, not a failed portal assertion.
-          if xcrun simctl openurl "$device" "$url" >"$RUNNER_TEMP/tla-openurl.log" 2>&1; then
-            cat "$RUNNER_TEMP/tla-openurl.log"
-          else
-            cat "$RUNNER_TEMP/tla-openurl.log"
-            if ! grep -Eq 'code=60|Operation timed out' "$RUNNER_TEMP/tla-openurl.log"; then exit 1; fi
+          run_test() {
+            local attempt="$1"
+            xcodebuild -project tests/native-install-ios/InstallCapture.xcodeproj -scheme Capture -destination "id=$device" -parallel-testing-enabled NO -only-testing:CaptureTests/NativeCatalogQA/"$method" -resultBundlePath "$RUNNER_TEMP/tla-ios-$phase-$attempt.xcresult" test 2>&1 | tee "$RUNNER_TEMP/tla-ios-$phase-$attempt.log"
+          }
+          if run_test 1; then
+            echo "Native Safari $phase passed"
+          elif grep -Eiq 'Timed out while loading Accessibility|failed to initialize for UI testing' "$RUNNER_TEMP/tla-ios-$phase-1.log" && ! grep -Eq 'Test Case .* started' "$RUNNER_TEMP/tla-ios-$phase-1.log"; then
+            # One retry of the simulator's initialization failure, never an actual test failure.
             xcrun simctl shutdown "$device"
             xcrun simctl boot "$device"
             xcrun simctl bootstatus "$device" -b
-            curl -fsS "$url" >/dev/null
-            xcrun simctl openurl "$device" "$url"
+            curl -fsS http://127.0.0.1:8766/ >/dev/null
+            run_test 2
+          else
+            exit 1
           fi
-          xcodebuild -project tests/native-install-ios/InstallCapture.xcodeproj -scheme Capture -destination "id=$device" -parallel-testing-enabled NO -only-testing:CaptureTests/NativeCatalogQA/"$method" -resultBundlePath "$RUNNER_TEMP/tla-ios-$phase.xcresult" test
       - name: Export actual Safari screenshots
         if: always()
         run: |
-          for phase in before after; do
-            bundle="$RUNNER_TEMP/tla-ios-$phase.xcresult"
+          phase="${{ matrix.phase }}"
+          for attempt in 1 2; do
+            bundle="$RUNNER_TEMP/tla-ios-$phase-$attempt.xcresult"
             if [ -d "$bundle" ]; then
-              xcrun xcresulttool export attachments --path "$bundle" --output-path "test-results/v574-native-ios/$phase"
+              xcrun xcresulttool export attachments --path "$bundle" --output-path "test-results/v574-native-ios/$phase-$attempt"
             fi
+          done
+          for log in "$RUNNER_TEMP"/tla-ios-"$phase"-*.log; do
+            if [ -f "$log" ]; then cp "$log" test-results/v574-native-ios/; fi
           done
       - uses: actions/upload-artifact@v4
         if: always()
