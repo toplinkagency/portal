@@ -9,6 +9,37 @@
   },
   "releases": [
     {
+      "version": "5.7.6",
+      "title": "Withdrawal Request & Vacancy Recovery",
+      "changes": [
+        {
+          "type": "feature",
+          "text": "Pedidos públicos de desistência por ID Poppo com motivo obrigatório e decisão administrativa."
+        },
+        {
+          "type": "feature",
+          "text": "Recuperação transacional de vagas, desistência da lista de espera, histórico e auditoria."
+        },
+        {
+          "type": "feature",
+          "text": "Notificações, configuração por evento, consulta de inscrição e indicadores de desistência."
+        },
+        {
+          "type": "security",
+          "text": "Validação Turnstile, limitação de pedidos, acesso por evento e prevenção de decisões duplicadas."
+        }
+      ],
+      "prs": [
+        68
+      ],
+      "commits": [
+        "1c894d4ee4b28926a8824ba4f604987633032d4c"
+      ],
+      "integrated": null,
+      "publication": null,
+      "organizerSummary": "Os participantes podem solicitar a desistência. A organização analisa os pedidos, confirma a recuperação de vagas e consulta o histórico."
+    },
+    {
       "version": "5.7.5",
       "title": "Acesso administrativo por username",
       "changes": [
