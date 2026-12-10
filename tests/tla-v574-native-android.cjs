@@ -31,6 +31,27 @@ async function chromeFirstRun(){
  }
  throw Error("Native Chrome onboarding or browser toolbar unavailable");
 }
+async function verifyResponsiveNativeUI(label){
+ // CDP can keep returning DOM data even when Android shows an ANR dialog.
+ // Inspect the actual system window and accessibility tree before accepting a device frame.
+ const dump=adb("shell","dumpsys","window").toString();
+ const focus=dump.split("\n").filter(line=>/mCurrentFocus|mFocusedApp/.test(line)).join("\n");
+ assert.doesNotMatch(focus,/Application Not Responding|ANR|AppError|Application Error/i,label+": Android error dialog");
+ assert.match(focus,/com\.android\.chrome/i,label+": Chrome must own the foreground");
+ let xml="";
+ for(let attempt=0;attempt<3;attempt++){
+   try{
+     adb("shell","rm","-f","/data/local/tmp/tla-574-evidence.xml");
+     adb("shell","uiautomator","dump","/data/local/tmp/tla-574-evidence.xml");
+     xml=adb("shell","cat","/data/local/tmp/tla-574-evidence.xml").toString();
+     if(xml.includes("<hierarchy"))break;
+   }catch{}
+   await sleep(1000);
+ }
+ assert.ok(xml.includes("<hierarchy"),label+": native UI tree unavailable");
+ assert.doesNotMatch(xml,/isn.t responding|is not responding|keeps stopping|Close app|App info/i,label+": system error obscures portal");
+ assert.match(xml,/package="com.android.chrome"/,label+": native Chrome not visible");
+}
 async function connect(){
  adb("forward","tcp:9222","localabstract:chrome_devtools_remote");
  for(let i=0;i<20;i++){
@@ -81,8 +102,10 @@ async function runCase(context,port,name,{inventory="valid",withBanner=true,base
    });
    await page.screenshot({path:path.join(out,name+"-page.png"),animations:"disabled"});
    await page.bringToFront();
+   await sleep(1200);
    fs.writeFileSync(path.join(out,name+"-device.png"),adb("exec-out","screencap","-p"));
-   report.scenarios.push({name,metrics,errors});
+   await verifyResponsiveNativeUI(name);
+   report.scenarios.push({name,metrics,errors,nativeUiResponsive:true});
    if(!baseline){
      assert.ok(metrics.visible,"Mascot must be visible");
      assert.ok(metrics.scrollWidth<=metrics.viewport+1,"No horizontal overflow");

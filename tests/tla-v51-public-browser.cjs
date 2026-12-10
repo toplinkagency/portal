@@ -90,7 +90,12 @@ async function testEngine(engine,name){
      for(const view of ["grid","list","calendar"]){
        await page.locator('#view-switch [data-view="'+view+'"]').click();
        if(view==="list"){
-         const dates=await page.locator(".catalog-date").evaluateAll(nodes=>nodes.every(el=>getComputedStyle(el).whiteSpace==="nowrap"&&el.scrollWidth<=el.clientWidth+1));
+         const dates=await page.locator(".catalog-date").evaluateAll(nodes=>nodes.every(el=>{
+           const box=el.getBoundingClientRect(),media=el.closest(".v493-catalog-media").getBoundingClientRect();
+           const range=document.createRange();range.selectNodeContents(el);
+           const text=range.getBoundingClientRect();
+           return getComputedStyle(el).whiteSpace==="nowrap"&&el.scrollWidth<=el.clientWidth+1&&text.left>=Math.max(box.left,media.left)-1&&text.right<=Math.min(box.right,media.right)+1;
+         }));
          assert.ok(dates,"Date must fit on a single line");
        }
        if(view==="calendar"){
