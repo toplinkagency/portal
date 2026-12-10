@@ -220,6 +220,9 @@
         // Keep queue toggle immediately adjacent to the destructive action,
         // not at the start of the bulk actions row.
         if (queueToggle) buttons.append(queueToggle);
+        if(!currentSettings.archived && !["draft","completed"].includes(currentSettings.status)){
+          window.TLA_V576_ADMIN?.settings(buttons,eventId,window.tlaV4Supabase);
+        }
 
         // V4.20: the legacy draft-only delete action was retired.
         // Permanent deletion now lives in the Super Admin lifecycle panel;
