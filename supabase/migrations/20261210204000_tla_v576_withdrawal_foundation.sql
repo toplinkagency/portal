@@ -98,7 +98,7 @@ BEGIN
   END IF;
 
   -- Same event-first locking order used by registration removal.
-  SELECT * INTO v_event FROM public.events WHERE id=p_event_id FOR UPDATE;
+  SELECT * INTO v_event FROM public.events WHERE id=p_event_id FOR NO KEY UPDATE;
   IF NOT FOUND OR NOT v_event.withdrawal_requests_enabled
      OR v_event.archived_at IS NOT NULL
      OR v_event.status NOT IN ('open','paused','closed') THEN
