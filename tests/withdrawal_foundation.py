@@ -7,12 +7,14 @@ import unittest
 
 import psycopg
 from psycopg import sql
+from psycopg.types.json import Jsonb
 
 ROOT = Path(__file__).resolve().parents[1]
 PORT = int(os.environ["TLA_TEST_POSTGRES_PORT"])
 DB = "tla_withdrawal_" + uuid4().hex[:12]
 MIGRATION = ROOT / "supabase/migrations/20261210204000_tla_v576_withdrawal_foundation.sql"
 RPC = "SELECT public.tla_v576_submit_withdrawal(%s,%s,%s,%s)"
+DECISIONS = ROOT / "supabase/migrations/20261210204600_tla_v576_withdrawal_decisions.sql"
 
 
 def connect(database=DB, **kwargs):
@@ -24,28 +26,39 @@ def connect(database=DB, **kwargs):
 
 FIXTURE = """
 CREATE TABLE public.events (
-    id uuid PRIMARY KEY, status text NOT NULL, archived_at timestamptz
+    id uuid PRIMARY KEY, status text NOT NULL, archived_at timestamptz, name text NOT NULL DEFAULT 'Test event'
 );
 CREATE TABLE public.event_rounds (
     id uuid PRIMARY KEY, event_id uuid NOT NULL REFERENCES public.events,
-    start_time timestamptz NOT NULL
+    start_time timestamptz NOT NULL, round_number integer NOT NULL DEFAULT 1, capacity integer NOT NULL DEFAULT 1
 );
+CREATE TABLE public.event_slots (id uuid PRIMARY KEY, round_id uuid NOT NULL REFERENCES public.event_rounds, status text NOT NULL, position integer NOT NULL);
 CREATE TABLE public.registrations (
     id uuid PRIMARY KEY, event_id uuid NOT NULL REFERENCES public.events,
     round_id uuid NOT NULL REFERENCES public.event_rounds,
     poppo_id text NOT NULL, status text NOT NULL, category text NOT NULL,
-    sponsor_id uuid, payment_status text
+    sponsor_id uuid, payment_status text, slot_id uuid NOT NULL REFERENCES public.event_slots,
+    participant_name text NOT NULL DEFAULT 'Test participant', updated_at timestamptz DEFAULT now(),
+    reviewed_at timestamptz, public_fee_coins_at_registration integer
 );
 CREATE TABLE public.event_waitlist (
     id uuid PRIMARY KEY, event_id uuid NOT NULL REFERENCES public.events,
     poppo_id text NOT NULL, status text NOT NULL, declared_category text NOT NULL,
-    sponsor_id uuid, preferred_round_id uuid REFERENCES public.event_rounds
+    sponsor_id uuid, preferred_round_id uuid REFERENCES public.event_rounds,
+    participant_name text NOT NULL DEFAULT 'Test waitlist', updated_at timestamptz DEFAULT now(),
+    position bigint NOT NULL DEFAULT 1, removed_at timestamptz, removed_by uuid, removal_reason text
 );
 CREATE TABLE public.audit_logs (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(), event_id uuid REFERENCES public.events,
     actor_user_id uuid, action text NOT NULL, entity_type text NOT NULL,
     entity_id uuid, details jsonb
 );
+-- Test doubles for the existing auth/session layer. Actual device/session
+-- authorization remains covered by the separate session-policy test suite.
+CREATE SCHEMA auth;
+CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $SELECT nullif(current_setting('tla.qa_actor',true),'')::uuid$;
+CREATE FUNCTION public.tla_session_allowed(boolean) RETURNS boolean LANGUAGE sql STABLE AS $SELECT current_setting('tla.qa_session',true)='valid' AND auth.uid() IS NOT NULL$;
+CREATE FUNCTION public.tla_can_manage_event(uuid) RETURNS boolean LANGUAGE sql STABLE AS $SELECT $1::text=current_setting('tla.qa_event',true) AND auth.uid() IS NOT NULL$;
 """
 
 
@@ -61,6 +74,18 @@ class WithdrawalFoundation(unittest.TestCase):
         with connect() as db:
             db.execute(FIXTURE)
             db.execute(MIGRATION.read_text(encoding="utf-8"))
+            # Reuse the repository’s real participant removal procedures.
+            import re
+            for name in ("tla_v471_admin_remove_registration", "tla_v47_remove_waitlist"):
+                definitions = []
+                for source in sorted((ROOT / "supabase/v4").glob("[0-9]*.sql")) + sorted((ROOT / "supabase/migrations").glob("*.sql")):
+                    pattern = rf"CREATE\s+OR\s+REPLACE\s+FUNCTION\s+(?:public\.)?{name}\s*\(.*?\bAS\s+(\$\w*\$).*?\1\s*;"
+                    # Some legacy migration files omit the public qualifier.
+                    definitions.extend(match.group() for match in re.finditer(pattern, source.read_text(encoding="utf-8"), re.I | re.S))
+                if not definitions:
+                    raise AssertionError(f"Existing removal function not found: {name}")
+                db.execute(definitions[-1])
+            db.execute(DECISIONS.read_text(encoding="utf-8"))
 
     @classmethod
     def drop_database(cls):
@@ -68,14 +93,15 @@ class WithdrawalFoundation(unittest.TestCase):
             db.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(DB)))
 
     def setUp(self):
-        self.event, self.round, self.reg, self.wait, self.sponsor = [uuid4() for _ in range(5)]
+        self.event, self.round, self.reg, self.wait, self.sponsor, self.slot, self.actor = [uuid4() for _ in range(7)]
         with connect() as db:
             db.execute("UPDATE tla_withdrawal.control SET enabled=true")
             db.execute("INSERT INTO events(id,status) VALUES (%s,'open')", (self.event,))
-            db.execute("INSERT INTO event_rounds VALUES (%s,%s,now()+interval '1 day')", (self.round,self.event))
-            db.execute("INSERT INTO registrations VALUES (%s,%s,%s,'001234','confirmed','sponsor',%s,'paid')",
-                       (self.reg,self.event,self.round,self.sponsor))
-            db.execute("INSERT INTO event_waitlist VALUES (%s,%s,'009876','waiting','public',NULL,NULL)",
+            db.execute("INSERT INTO event_rounds(id,event_id,start_time) VALUES (%s,%s,now()+interval '1 day')", (self.round,self.event))
+            db.execute("INSERT INTO event_slots VALUES (%s,%s,'available',1)", (self.slot,self.round))
+            db.execute("INSERT INTO registrations(id,event_id,round_id,poppo_id,status,category,sponsor_id,payment_status,slot_id) VALUES (%s,%s,%s,'001234','confirmed','sponsor',%s,'paid',%s)",
+                       (self.reg,self.event,self.round,self.sponsor,self.slot))
+            db.execute("INSERT INTO event_waitlist(id,event_id,poppo_id,status,declared_category,sponsor_id,preferred_round_id) VALUES (%s,%s,'009876','waiting','public',NULL,NULL)",
                        (self.wait,self.event))
 
     def submit(self, poppo="001234", reason="Não posso participar", confirmed=True, role="service_role"):
@@ -157,6 +183,99 @@ class WithdrawalFoundation(unittest.TestCase):
         with connect() as db:
             db.execute("DELETE FROM registrations WHERE id=%s",(self.reg,))
             self.assertEqual(db.execute("SELECT registration_id,live_registration_id FROM tla_withdrawal.requests WHERE event_id=%s",(self.event,)).fetchone(),(self.reg,None))
+
+
+    def admin(self, query, params=(), *, event=None, session="valid", role="authenticated"):
+        with connect() as db:
+            db.execute("SELECT set_config('tla.qa_actor',%s,true),set_config('tla.qa_session',%s,true),set_config('tla.qa_event',%s,true)",
+                       (str(self.actor),session,str(event or self.event)))
+            db.execute(sql.SQL("SET LOCAL ROLE {}").format(sql.Identifier(role)))
+            return db.execute(query,params).fetchone()[0]
+
+    def pending(self):
+        return self.admin("SELECT public.tla_v576_list_withdrawals(%s,false,30,0)",(self.event,))["items"]
+
+    def decide(self, item, approve=True, verified=True, **kwargs):
+        return self.admin("SELECT public.tla_v576_decide_withdrawal(%s,%s,%s,%s,%s)",
+                          (item["id"],approve,verified,Jsonb(item["context"]),None),**kwargs)
+
+    def test_paid_registration_approval_and_replay(self):
+        self.submit()
+        item=self.pending()[0]
+        self.assertEqual(self.decide(item),{"code":"approved","status":"approved","recovered_seats":1})
+        self.assertEqual(self.decide(item)["code"],"already_resolved")
+        with connect() as db:
+            self.assertEqual(db.execute("SELECT status,payment_status FROM registrations WHERE id=%s",(self.reg,)).fetchone(),("cancelled","paid"))
+            self.assertEqual(db.execute("SELECT recovered_seats FROM tla_withdrawal.requests WHERE id=%s",(item["id"],)).fetchone()[0],1)
+        self.assertEqual(self.pending(),[])
+
+    def test_waitlist_approval(self):
+        self.submit("009876")
+        item=self.pending()[0]
+        self.assertEqual(self.decide(item)["recovered_seats"],0)
+        with connect() as db:
+            self.assertEqual(db.execute("SELECT status FROM event_waitlist WHERE id=%s",(self.wait,)).fetchone()[0],"removed")
+
+    def test_rejection_no_cancellation(self):
+        self.submit()
+        item=self.pending()[0]
+        self.assertEqual(self.decide(item,False,False)["code"],"rejected")
+        with connect() as db:
+            self.assertEqual(db.execute("SELECT status FROM registrations WHERE id=%s",(self.reg,)).fetchone()[0],"confirmed")
+
+    def test_session_scope_and_identity_required(self):
+        self.submit()
+        item=self.pending()[0]
+        for kwargs in ({"verified":False},{"session":"expired"},{"event":uuid4()},{"role":"anon"}):
+            with self.subTest(kwargs=kwargs), self.assertRaises(psycopg.errors.InsufficientPrivilege):
+                self.decide(item,**kwargs)
+        self.assertEqual(len(self.pending()),1)
+
+    def test_concurrent_approval(self):
+        self.submit()
+        item=self.pending()[0]
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            codes=list(pool.map(lambda _: self.decide(item)["code"],range(2)))
+        self.assertCountEqual(codes,["approved","already_resolved"])
+        with connect() as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM audit_logs WHERE entity_id=%s AND action='withdrawal_approved'",(item["id"],)).fetchone()[0],1)
+
+    def test_transfer_requires_fresh_context(self):
+        self.submit()
+        item=self.pending()[0]
+        with connect() as db:
+            db.execute("UPDATE registrations SET category='tla',sponsor_id=NULL,updated_at=now() WHERE id=%s",(self.reg,))
+        self.assertEqual(self.decide(item)["code"],"stale_context")
+        self.assertEqual(self.decide(self.pending()[0])["code"],"approved")
+
+    def test_external_removal_invalidates_pending(self):
+        self.submit()
+        item=self.pending()[0]
+        with connect() as db:
+            db.execute("UPDATE registrations SET status='cancelled' WHERE id=%s",(self.reg,))
+        self.assertEqual(self.decide(item)["code"],"already_resolved")
+        with connect() as db:
+            self.assertEqual(db.execute("SELECT status FROM tla_withdrawal.requests WHERE id=%s",(item["id"],)).fetchone()[0],"invalidated")
+
+    def test_event_completion_invalidates_pending(self):
+        self.submit()
+        with connect() as db:
+            db.execute("UPDATE events SET status='completed' WHERE id=%s",(self.event,))
+        self.assertEqual(self.pending(),[])
+        self.assertEqual(self.requests()[0][3],"invalidated")
+
+    def test_failed_approval_rolls_back(self):
+        self.submit()
+        item=self.pending()[0]
+        with connect() as db:
+            db.execute("ALTER TABLE registrations ADD CONSTRAINT qa_no_cancel CHECK (status<>'cancelled') NOT VALID")
+        try:
+            with self.assertRaises(psycopg.errors.CheckViolation):
+                self.decide(item)
+            self.assertEqual(len(self.pending()),1)
+        finally:
+            with connect() as db:
+                db.execute("ALTER TABLE registrations DROP CONSTRAINT qa_no_cancel")
 
 
 if __name__ == "__main__":
