@@ -114,7 +114,14 @@ BEGIN
    WHERE w.status='pending' AND public.tla_can_manage_event(w.event_id)
    ORDER BY w.created_at,w.id LIMIT 50
  ) x;
- RETURN jsonb_build_object('items',v_items,'pending_count',v_count);
+ RETURN jsonb_build_object('items',v_items,'pending_count',v_count,'summaries',coalesce((
+   SELECT jsonb_agg(jsonb_build_object('event_id',x.event_id,'pending_count',x.pending_count,
+      'history_count',x.history_count))
+   FROM (SELECT w.event_id,count(*) FILTER(WHERE w.status='pending') AS pending_count,
+       count(*) FILTER(WHERE w.status<>'pending') AS history_count
+       FROM tla_withdrawal.requests w JOIN public.events e ON e.id=w.event_id
+       WHERE public.tla_can_manage_event(w.event_id) GROUP BY w.event_id) x
+ ),'[]'::jsonb));
 END;
 $$;
 
