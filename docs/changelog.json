@@ -9,6 +9,27 @@
   },
   "releases": [
     {
+      "version": "5.7.3",
+      "title": "Consulta pública até conclusão administrativa",
+      "changes": [
+        {
+          "type": "fix",
+          "text": "Eventos com data ultrapassada, pausados ou com inscrições encerradas permanecem consultáveis até à conclusão administrativa."
+        },
+        {
+          "type": "security",
+          "text": "A consulta de eventos passados não reabre inscrições nem listas de espera; o bloqueio é validado também no servidor."
+        }
+      ],
+      "prs": [],
+      "commits": [
+        "b730ecf20763d44cb5fb9ea5802535938af8ad52"
+      ],
+      "integrated": null,
+      "publication": null,
+      "organizerSummary": "Eventos passados permanecem disponíveis para consulta no portal público até serem concluídos na Administração. As inscrições e a lista de espera continuam encerradas após a data."
+    },
+    {
       "version": "5.7.2",
       "title": "Instalação localizada e Safari compacto",
       "changes": [
