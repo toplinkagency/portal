@@ -56,9 +56,9 @@ CREATE TABLE public.audit_logs (
 -- Test doubles for the existing auth/session layer. Actual device/session
 -- authorization remains covered by the separate session-policy test suite.
 CREATE SCHEMA auth;
-CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $SELECT nullif(current_setting('tla.qa_actor',true),'')::uuid$;
-CREATE FUNCTION public.tla_session_allowed(boolean) RETURNS boolean LANGUAGE sql STABLE AS $SELECT current_setting('tla.qa_session',true)='valid' AND auth.uid() IS NOT NULL$;
-CREATE FUNCTION public.tla_can_manage_event(uuid) RETURNS boolean LANGUAGE sql STABLE AS $SELECT $1::text=current_setting('tla.qa_event',true) AND auth.uid() IS NOT NULL$;
+CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $qa$SELECT nullif(current_setting('tla.qa_actor',true),'')::uuid$qa$;
+CREATE FUNCTION public.tla_session_allowed(boolean) RETURNS boolean LANGUAGE sql STABLE AS $qa$SELECT current_setting('tla.qa_session',true)='valid' AND auth.uid() IS NOT NULL$qa$;
+CREATE FUNCTION public.tla_can_manage_event(uuid) RETURNS boolean LANGUAGE sql STABLE AS $qa$SELECT $1::text=current_setting('tla.qa_event',true) AND auth.uid() IS NOT NULL$qa$;
 """
 
 
