@@ -45,6 +45,8 @@ async function run(engine,name){
     };
   });
   const page=await context.newPage();
+  // Freeze only Date for the historical cross-midnight BRT/Lisbon fixture.
+  await page.clock.setFixedTime(new Date("2026-12-09T22:00:00Z"));
   page.setDefaultTimeout(9000);
   const errors=[];page.on("pageerror",error=>errors.push(error.message));
   const state={data:clone(active),status:200,requests:[],delayed:false};
