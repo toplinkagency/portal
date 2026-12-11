@@ -19,6 +19,7 @@ function buildLocal(target,url,key){
  if(fs.existsSync(target))throw Error('Target must be a new directory');
  fs.mkdirSync(path.join(target,'financeiro'),{recursive:true,mode:0o700});fs.mkdirSync(path.join(target,'events'));
  for(const f of files)fs.copyFileSync(path.join(root,f),path.join(target,'financeiro',f));
+ for(const f of ['tla-logo.png','tla-admin-shield.svg'])fs.copyFileSync(path.join(root,'..','events',f),path.join(target,'events',f));
  fs.writeFileSync(path.join(target,'financeiro','config.mjs'),'export const url='+JSON.stringify(url)+';\nexport const key='+JSON.stringify(key)+';\n');
  fs.writeFileSync(path.join(target,'events','admin.html'),loginHtml);
  fs.writeFileSync(path.join(target,'events','login.mjs'),loginJs);

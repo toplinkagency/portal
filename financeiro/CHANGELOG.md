@@ -1,4 +1,10 @@
 # Financeiro — histórico de desenvolvimento
+## 1.0.1 — UI/UX & Branding Maintenance
+- Financeiro integrado à navegação principal do Admin, com ícones nos três acessos e autorização Super Admin preservada.
+- Logo e favicon oficiais reutilizados, inclusive nos assets fingerprinted de produção.
+- Design escuro TLA, navegação, indicadores, ações, formulários, lembretes e estados vazios uniformizados; nenhuma mudança em cálculos, permissões ou schema.
+- Release sujeita aos testes de build, segurança e regressão existentes.
+
 ## 1.0.0-rc.2 (não publicada)
 - Workbench sem histórico encerrado, relatórios com escopo de atividade/caixa e dados do planejamento e eventos sob demanda.
 - Totais completos por filtro na paginação, limites explícitos e bloqueio das antigas consultas integrais no navegador.

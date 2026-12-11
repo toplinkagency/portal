@@ -105,12 +105,12 @@ export function expenseUi({api,el,button,field,fields,openDialog,choices,getStat
      filter('Beneficiário','text',beneficiary,v=>beneficiary=v,[['','Todos'],...state.beneficiaries.map(b=>[b.id,b.name])]);root.append(filters);
    }
    const visible=view==='payable'?list:list.filter(e=>(!month||e.activityDate.startsWith(month))&&(!beneficiary||e.beneficiaryId===beneficiary)&&[e.beneficiaryName,e.purpose,e.poppo,e.eventReference].join(' ').toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR')));
-   const metrics=el('div',undefined,'expense-stats metrics');for(const [name,key] of [['Previsto','plannedUsd'],['Devido','dueUsd'],['Pago · custo real','paidUsd'],['Saldo a pagar','balanceUsd']]){const n=el('div',undefined,'panel');n.append(el('small',name),el('strong',sumUsd(visible,key)));metrics.append(n)}if(view==='payable')root.append(metrics);
+   const metrics=el('div',undefined,'expense-stats metrics');for(const [name,key] of [['Previsto','plannedUsd'],['Devido','dueUsd'],['Pago · custo real','paidUsd'],['Saldo a pagar','balanceUsd']]){const n=el('div',undefined,'panel');n.dataset.metric=({plannedUsd:'planned',dueUsd:'due',paidUsd:'paid',balanceUsd:'balance'})[key];n.append(el('small',name),el('strong',sumUsd(visible,key)));metrics.append(n)}if(view==='payable')root.append(metrics);
    if(view==='payable'){
      const prizes=(state.financialEvents??[]).filter(e=>positive(e.undeliveredUsd)||positive(e.sponsorOutstandingUsd));
      if(prizes.length){root.append(el('h3','Prêmios e patrocínios pendentes'));for(const e of prizes){const p=el('section',undefined,'panel event-section');p.append(el('h3',e.name),el('p','Falta entregar '+usd(e.undeliveredUsd)+' · Patrocínio por cumprir '+usd(e.sponsorOutstandingUsd),'muted'),el('p','Consulte Eventos para registrar a entrega. Valores separados das despesas de apresentação.','muted'));root.append(p)}}
      const open=visible.filter(e=>e.workState!=='pending'),pending=visible.filter(e=>e.workState==='pending');
-     for(const [name,items] of [['Obrigações em aberto',open],['Trabalho por avaliar / valor por definir',pending]]){root.append(el('h3',name));if(!items.length)root.append(el('p','Nenhum registro.','muted'));for(const x of items)root.append(card(x,today))}
+     for(const [name,items] of [['Obrigações em aberto',open],['Trabalho por avaliar / valor por definir',pending]]){const group=el('section',undefined,'finance-list');group.append(el('h3',name));if(!items.length)group.append(el('p',name==='Obrigações em aberto'?'Nenhuma obrigação em aberto.':'Nenhum trabalho por avaliar ou valor por definir.','panel finance-empty'));for(const x of items)group.append(card(x,today));root.append(group)}
     }else{
      if(pageView!==view||pageState!==state){pageView=view;pageState=state;resetPage()}
      const section=el('section');root.append(section);section.append(el('p','Carregando lançamentos…','muted'));
