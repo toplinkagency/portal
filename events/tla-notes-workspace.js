@@ -60,6 +60,50 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
  async function duplicate(){if(!(await save())||!doc?.revision)return;const gen=selectionSeq;const result=await rpc("duplicate",{p_id:doc.id,p_expected:doc.revision,p_new_id:crypto.randomUUID()});if(!alive||gen!==selectionSeq)return;if(result.status!=="saved"){show("Não foi possível duplicar esta revisão.","error");return;}renderDoc(result.document);await loadList(true);}
  async function copyDraft(){if(!doc)return;const gen=selectionSeq;const result=await rpc("create",{p_id:crypto.randomUUID(),p_title:title.value||"Cópia recuperada",p_content:richLocked?doc.content:contentOf(body.value)});if(!alive||gen!==selectionSeq)return;renderDoc(result);await loadList(true);}
  async function showHistory(){if(!(await save())||!doc?.revision)return;const id=doc.id,gen=selectionSeq;const versions=await rpc("history",{p_id:id});if(!alive||gen!==selectionSeq)return;history.replaceChildren(el("h3",{},"Histórico"));if(!versions.length)history.append(el("p",{},"Sem versões anteriores."));for(const v of versions){history.append(button("Revisão "+v.revision+" · "+new Date(v.created_at).toLocaleString("pt-PT"),run(async()=>{const preview=await rpc("version",{p_id:id,p_revision:v.revision});if(!alive||doc?.id!==id)return;const panel=el("div",{class:"notes-stack"});panel.append(el("p",{},preview.title),el("pre",{style:"white-space:pre-wrap;overflow-wrap:anywhere"},textOf(preview.content)),button("Restaurar esta versão",run(async()=>{if(!(await save())||doc?.id!==id||!window.confirm("Restaurar esta versão? A atual será preservada no histórico."))return;const revisionGen=selectionSeq;const r=await rpc("restore_version",{p_id:id,p_expected:doc.revision,p_revision:v.revision});if(!alive||revisionGen!==selectionSeq)return;if(r.status==="saved"){renderDoc(r.document);await loadList(true);}else show("Conflito de versões.","error");})));history.append(panel);})));}}
+ async function assignTag(tagId,attach){
+  if(!(await save())||!doc?.revision)return;
+  const gen=selectionSeq;
+  const result=await rpc("assign_tag",{p_id:doc.id,p_expected:doc.revision,p_tag:tagId,p_attach:attach});
+  if(!alive||gen!==selectionSeq)return;
+  if(result.status!=="saved"){show("A nota foi alterada. Reabra-a.","error");return;}
+  doc.revision=result.revision;show("Guardado","saved");await loadList(true);
+ }
+ const orgForm=el("div",{class:"notes-stack"});orgForm.hidden=true;
+ function editOrganization(kind,existing=null){
+  orgForm.replaceChildren();orgForm.hidden=false;
+  const name=el("input",{"aria-label":kind==="folder"?"Nome do caderno ou secção":"Nome da etiqueta",maxlength:kind==="folder"?"120":"80",placeholder:"Nome",autocomplete:"off"});
+  name.value=existing?.name||"";
+  const color=el("input",{type:"color","aria-label":"Cor"});color.value=existing?.color||"#B59445";
+  const parent=select("Localização",[["","Caderno principal"]]);
+  if(kind==="folder"){for(const n of organization.notebooks.filter(n=>!n.deleted_at&&!n.archived_at&&n.id!==existing?.id))parent.append(el("option",{value:n.id},n.name));parent.value=existing?.parent_id||folder||"";if(existing&&!existing.parent_id)parent.value="";}
+  const feedback=el("p",{class:"notes-status",role:"status"});
+  const form=el("form",{class:"notes-stack"});
+  const submit=el("button",{type:"submit",class:"notes-primary"},"Guardar");
+  form.append(name,color);if(kind==="folder")form.append(parent);
+  form.append(submit,button("Cancelar",()=>{orgForm.hidden=true;orgForm.replaceChildren();}),feedback);
+  form.addEventListener("submit",async e=>{
+   e.preventDefault();if(!alive||submit.disabled)return;submit.disabled=true;
+   try{const args={p_action:existing?"update":"create",p_id:existing?.id||crypto.randomUUID(),p_name:name.value.trim(),p_color:color.value};if(existing)args.p_expected=existing.revision;
+    if(kind==="folder"){args.p_parent=parent.value||null;args.p_icon=existing?.icon||"folder";args.p_order=existing?.sort_order||0;}
+    const r=await rpc(kind==="folder"?"notebook":"tag",args);
+    if(!alive)return;
+    if(r.status!=="saved"){feedback.textContent="O elemento foi alterado. Atualize e tente novamente.";return;}
+    orgForm.hidden=true;orgForm.replaceChildren();if(kind==="folder"&&args.p_parent)expanded.add(args.p_parent);await loadOrganization();await loadList(true);
+   }catch(e){if(alive)feedback.textContent=e?.code==="22023"?"Verifique o nome e os três níveis permitidos.":errorMessage(e);}
+   finally{submit.disabled=false;}
+  });
+  orgForm.append(form);
+ }
+ async function removeOrganization(kind,existing){
+  if(!window.confirm(kind==="folder"?"Mover este caderno vazio para a lixeira?":"Eliminar esta etiqueta das suas notas?"))return;
+  const r=await rpc(kind==="folder"?"notebook":"tag",{p_action:kind==="folder"?"trash":"delete",p_id:existing.id,p_expected:existing.revision});
+  if(!alive)return;
+  if(r.status==="not_empty"){listingStatus.textContent="Mova primeiro as notas e secções deste caderno.";return;}
+  if(!["saved","deleted"].includes(r.status)){listingStatus.textContent="O elemento foi alterado. Atualize e tente novamente.";return;}
+  if(folder===existing.id||tag===existing.id){folder=null;tag=null;view="active";}
+  if(doc?.revision&&!dirty&&!saving){const d=await rpc("read",{p_id:doc.id});if(alive)renderDoc(d);}
+  await loadOrganization();await loadList(true);
+ }
  function renderActions(){
   actions.replaceChildren();
   if(!doc)return;
@@ -70,9 +114,10 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
   actions.append(button("Guardar",run(save),"notes-primary"),button(doc.pinned?"Desafixar":"Fixar",run(()=>state(doc.pinned?"unpin":"pin"))),button(doc.favorite?"Remover favorito":"Favorito",run(()=>state(doc.favorite?"unfavorite":"favorite"))),button("Duplicar",run(duplicate)),button("Histórico",run(showHistory)),button("Arquivar",run(()=>state("archive"))),button("Lixeira",run(async()=>{if(window.confirm("Mover esta nota para a lixeira?"))await state("trash");})));
   move.replaceChildren(el("option",{value:""},"Notas rápidas"));for(const n of organization.notebooks.filter(n=>!n.deleted_at&&!n.archived_at))move.append(el("option",{value:n.id},n.name));move.value=doc.notebook_id||"";
   actions.append(move,button("Mover",run(changeFolder)));
+  if(organization.tags.length){const tagChoice=select("Etiqueta",organization.tags.map(t=>[t.id,t.name]));actions.append(tagChoice,button("Adicionar etiqueta",run(()=>assignTag(tagChoice.value,true))),button("Remover etiqueta",run(()=>assignTag(tagChoice.value,false))));}
  }
  function activeNav(){for(const b of nav.querySelectorAll("button[data-view]"))b.setAttribute("aria-current",String(!folder&&!tag&&b.dataset.view===view));}
- async function setView(v,n=null,t=null){view=v;folder=n;tag=t;activeNav();showPage("list");await loadList(true);}
+ async function setView(v,n=null,t=null){view=v;folder=n;tag=t;activeNav();renderNav();showPage("list");await loadList(true);}
  async function loadOrganization(){const data=await rpc("organization");if(!alive)return;organization=data;renderNav();if(doc)renderActions();}
  function renderNav(){
   folders.replaceChildren();tags.replaceChildren();
@@ -81,7 +126,9 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
    if(children(n.id).length){const toggle=button(expanded.has(n.id)?"Recolher secções":"Expandir secções",()=>{expanded.has(n.id)?expanded.delete(n.id):expanded.add(n.id);renderNav();});toggle.setAttribute("aria-expanded",String(expanded.has(n.id)));row.append(toggle);}
    folders.append(row);if(expanded.has(n.id))tree(n.id,depth+1);
   }}tree(null,0);
+  if(folder){const n=organization.notebooks.find(x=>x.id===folder);if(n){folders.append(button("Editar caderno",()=>editOrganization("folder",n)),button("Eliminar caderno vazio",run(()=>removeOrganization("folder",n))));}}
   for(const t of organization.tags){const b=button(t.name,run(()=>setView("active",null,t.id)));b.setAttribute("aria-current",String(tag===t.id));tags.append(b);}
+  if(tag){const t=organization.tags.find(x=>x.id===tag);if(t){tags.append(button("Editar etiqueta",()=>editOrganization("tag",t)),button("Eliminar etiqueta",run(()=>removeOrganization("tag",t))));}}
  }
  async function loadList(reset=true){
   if(!alive)return;const gen=++seq;if(reset)pageOffset=0;listingStatus.textContent="A carregar…";
@@ -96,11 +143,11 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
  }
  async function preferences(){await rpc("preferences",{p_view:viewMode.value,p_sort:sort.value});if(alive)await loadList(true);}
  async function close(){if(await leave())destroy();}
- function destroy(){if(!alive)return;alive=false;seq++;selectionSeq++;clearTimeout(timer);clearTimeout(searchTimer);window.removeEventListener("beforeunload",beforeUnload);window.removeEventListener("online",online);window.removeEventListener("offline",offline);document.removeEventListener("visibilitychange",visibility);clearDoc();search.value="";items.replaceChildren();folders.replaceChildren();tags.replaceChildren();if(dialog.open)dialog.close();dialog.remove();stylesheet.remove();onClosed();}
+ function destroy(){if(!alive)return;alive=false;seq++;selectionSeq++;clearTimeout(timer);clearTimeout(searchTimer);window.removeEventListener("beforeunload",beforeUnload);window.removeEventListener("online",online);window.removeEventListener("offline",offline);document.removeEventListener("visibilitychange",visibility);clearDoc();search.value="";items.replaceChildren();folders.replaceChildren();tags.replaceChildren();orgForm.replaceChildren();if(dialog.open)dialog.close();dialog.remove();stylesheet.remove();onClosed();}
  function beforeUnload(e){if(dirty||saving){e.preventDefault();e.returnValue="";}}
  function online(){if(dirty)void save();else if(opened)void loadList(true);}
  function offline(){if(dirty)show("Sem ligação. Alterações por guardar.","error");}
- function visibility(){if(!document.hidden&&opened&&alive){void loadList(true);if(doc?.revision&&!dirty&&!saving&&!conflict&&!busy){const id=doc.id,gen=selectionSeq;void rpc("read",{p_id:id}).then(d=>{if(alive&&gen===selectionSeq&&!dirty&&!saving&&!busy&&d.revision!==doc?.revision)renderDoc(d);}).catch(fail);}}}
+ function visibility(){if(!document.hidden&&opened&&alive){void loadList(true);if(doc?.revision&&!dirty&&!saving&&!conflict&&!busy){const id=doc.id,gen=selectionSeq;void rpc("read",{p_id:id}).then(d=>{if(alive&&gen===selectionSeq&&!dirty&&!saving&&!busy&&d.revision!==doc?.revision){const p=dialog.dataset.page;renderDoc(d);showPage(p);}}).catch(fail);}}}
  title.addEventListener("input",mark);body.addEventListener("input",mark);
  search.addEventListener("input",()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>void loadList(true),250);});
  sort.addEventListener("change",run(preferences));viewMode.addEventListener("change",run(preferences));
@@ -108,7 +155,7 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
  window.addEventListener("beforeunload",beforeUnload);window.addEventListener("online",online);window.addEventListener("offline",offline);document.addEventListener("visibilitychange",visibility);
  for(const [v,label] of [["active","Todas as notas"],["quick","Notas rápidas"],["pinned","Fixadas"],["favorites","Favoritos"],["archive","Arquivo"],["trash","Lixeira"]]){const b=button(label,run(()=>setView(v)));b.dataset.view=v;navItems.append(b);}
  append(header,el("h2",{id:"tla-notes-heading"},"Minhas notas"),button("Concentração",()=>{showPage("editor");frame.classList.toggle("notes-focus");}),button("Fechar",run(close)));
- append(nav,button("+ Nova nota",run(newNote),"notes-primary"),el("h3",{},"Biblioteca"),navItems,el("h3",{},"Meus cadernos"),folders,el("h3",{},"Etiquetas"),tags);
+ append(nav,button("+ Nova nota",run(newNote),"notes-primary"),el("h3",{},"Biblioteca"),navItems,el("h3",{},"Meus cadernos"),button("+ Caderno ou secção",()=>editOrganization("folder")),folders,el("h3",{},"Etiquetas"),button("+ Etiqueta",()=>editOrganization("tag")),tags,orgForm);
  append(list,append(el("div",{class:"notes-tools"}),button("Organização",()=>showPage("nav"),"notes-mobile"),button("+ Nova nota",run(newNote),"notes-primary")),search,append(el("div",{class:"notes-tools"}),sort,viewMode),listingStatus,items);
  append(form,title,body,actions,status,history);form.hidden=true;
  append(editor,button("Voltar às notas",()=>showPage("list"),"notes-mobile"),empty,form);
