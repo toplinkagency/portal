@@ -54,6 +54,7 @@ jobs:
           python -m pip install openpyxl==3.1.5
           node financeiro/xlsx-fixture.mjs /tmp/finance-test.xlsx
           python financeiro/xlsx-test.py /tmp/finance-test.xlsx
+          python financeiro/legacy_inspect_test.py
           rm /tmp/finance-test.xlsx
       - name: Default Events build excludes Financeiro
         run: |

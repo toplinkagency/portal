@@ -10,7 +10,7 @@ export function mount(db){
  const planning=planningUi({el:(...a)=>el(...a),button,fields,form,openDialog:openExpenseDialog,getState:()=>state});
  const events=eventsUi({el:(...a)=>el(...a),button,field,fields,form,openDialog:openExpenseDialog,choices:(...a)=>choices(...a),getState:()=>state});
  const payments=paymentsUi({api,el:(...a)=>el(...a),button,field,fields,form,openDialog:openExpenseDialog,getState:()=>state,notify:message,guard:()=>!!state,denied:e=>{if(isDenied(e)){clear(e.message,true);return true}return false}});
- const reports=reportsUi({api,el:(...a)=>el(...a),button,getState:()=>state,notify:message,guard:()=>!!state,denied:e=>{if(isDenied(e)){clear(e.message,true);return true}return false}});
+ const reports=reportsUi({api,updateState:show,el:(...a)=>el(...a),button,getState:()=>state,notify:message,guard:()=>!!state,denied:e=>{if(isDenied(e)){clear(e.message,true);return true}return false}});
  const labels={methods:'Métodos de pagamento',categories:'Categorias',beneficiaries:'Beneficiários',settings:'Taxas, prazos e lembretes'};
  let state=null,view='payable',editing=null,busy=false,generation=0,activeUser=null,lastActivity=0,refreshing=false,pendingRefresh=false;
  const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};
@@ -20,7 +20,7 @@ export function mount(db){
    generation++;state=null;expenses.reset();planning.reset();events.reset();payments.reset();reports.reset();root.replaceChildren();fields.replaceChildren();status.textContent='';error.textContent='';editing=null;
    if(dialog.open)dialog.close();content.hidden=true;gate.hidden=false;q('#gate-message').textContent=text;q('#retry').hidden=login;q('#login').hidden=!login;
  }
- function show(data){state=data;gate.hidden=true;content.hidden=false;render()}
+ function show(data){if(view==='payable')reports.invalidateReminders();state=data;gate.hidden=true;content.hidden=false;render()}
  async function refresh(){
    if(refreshing||busy){pendingRefresh=true;return}refreshing=true;pendingRefresh=false;const ticket=generation;
    try{const {data,error:authError}=await db.auth.getSession();if(ticket!==generation)return;if(authError||!data?.session){activeUser=null;clear('Entre com a sua conta de Super Admin.',true);return}
@@ -112,6 +112,6 @@ export function mount(db){
  window.addEventListener('pageshow',e=>{if(e.persisted){clear('Verificando sessão…');void refresh()}});
  window.addEventListener('pagehide',()=>clear('Verificando sessão…'));
  const touch=async e=>{if(!e.isTrusted||!state||!activeUser||document.hidden||Date.now()-lastActivity<300000)return;lastActivity=Date.now();const ticket=generation;try{const {data,error}=await db.rpc('tla_session_touch',{p_activity:true});if(error)lastActivity=0;if(ticket===generation&&(data===false||isDenied(error)))clear('Sessão encerrada. Entre pelo Admin.',true)}catch{lastActivity=0;/* next checked operation remains authoritative */}};
- document.addEventListener('pointerdown',touch,true);document.addEventListener('keydown',touch,true);setInterval(()=>{if(!document.hidden)void refresh()},60000);
+ document.addEventListener('pointerdown',touch,true);document.addEventListener('keydown',touch,true);setInterval(()=>{if(!document.hidden){void refresh();if(view==='payable'&&!dialog.open&&!busy&&state)reports.refreshReminders()}},60000);
  void refresh();
 }
