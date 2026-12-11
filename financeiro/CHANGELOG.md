@@ -1,4 +1,7 @@
 # Financeiro — histórico de desenvolvimento
+## 1.1.0 — desenvolvimento, não publicada
+- Primeira etapa: pesquisa e filtros de beneficiários, seleção de datas no planejamento, valores Coins e datas curtas. Migração relacional e mudanças de autorização ainda não aprovadas pelos testes de release.
+
 ## 1.0.1 — UI/UX & Branding Maintenance
 - Financeiro integrado à navegação principal do Admin, com ícones nos três acessos e autorização Super Admin preservada.
 - Logo e favicon oficiais reutilizados, inclusive nos assets fingerprinted de produção.

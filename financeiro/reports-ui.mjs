@@ -1,3 +1,4 @@
+import {dateLabel} from './expense-domain.mjs';
 import {report,display} from './report-domain.mjs';
 import {reportWorkbook} from './report-export.mjs';
 export function reportsUi({api,el,button,getState,notify,denied,guard,updateState}){
@@ -36,9 +37,9 @@ export function reportsUi({api,el,button,getState,notify,denied,guard,updateStat
  function reminderView(root,rerender){
   const section=el('section',undefined,'panel event-section finance-reminders');root.append(section);mountPoint={section,rerender};const head=el('div',undefined,'panel-head');head.append(el('h3','Lembretes financeiros'),button('Atualizar',()=>void loadReminders('read',null,section,rerender)));section.append(head);
   if(!reminders){section.append(el('p',failed?'Não foi possível carregar. Utilize Atualizar.':'Verificando prazos e viragem Poppo…','muted'));if(!failed)void loadReminders('read',null,section,rerender);return}
-  section.append(el('p','Próxima viragem: '+reminders.rollover.slice(8,10)+'/'+reminders.rollover.slice(5,7)+'/'+reminders.rollover.slice(0,4)+' às '+reminders.rollover.slice(11,16)+' BRT','muted'));
+  section.append(el('p','Próxima viragem: '+dateLabel(reminders.rollover)+' às '+reminders.rollover.slice(11,16)+' BRT','muted'));
   const labels={assessment:'Avaliar trabalho',payment_due:'Vencimento próximo',overdue:'Pagamento em atraso',rollover:'Antes da viragem Poppo'};
-  for(const x of reminders.items){const row=el('div',undefined,'item'),d=el('div');d.append(el('strong',labels[x.kind]),el('small',x.name+' · '+x.purpose+' · '+x.dueDate));row.append(d,button('Marcar como lido',()=>void loadReminders('ack',x.id,section,rerender)));section.append(row)}
+  for(const x of reminders.items){const row=el('div',undefined,'item'),d=el('div');d.append(el('strong',labels[x.kind]),el('small',x.name+' · '+x.purpose+' · '+dateLabel(x.dueDate)));row.append(d,button('Marcar como lido',()=>void loadReminders('ack',x.id,section,rerender)));section.append(row)}
   if(!reminders.items.length)section.append(el('p','Nenhum lembrete ativo.','muted'));
   const history=el('details');history.append(el('summary','Histórico · últimos '+reminders.history.length));for(const x of reminders.history)history.append(el('p',labels[x.kind]+' · '+x.name+' · '+x.cycle+(x.acknowledgedAt?' · Lido':''),'muted'));section.append(history);
  }

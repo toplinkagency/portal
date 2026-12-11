@@ -1,5 +1,5 @@
 import {buildPaymentList} from './payment-list.mjs';
-import {original,addDays} from './expense-domain.mjs';
+import {original,addDays,dateLabel} from './expense-domain.mjs';
 const types={pix:'Chave PIX',revolut:'Revtag ou identificador',paypal:'Email PayPal',wise:'Email ou identificador Wise',mbway:'Telefone com código internacional',bank:'IBAN ou conta bancária',poppo:'ID Poppo',custom:'Identificador de recebimento'};
 export function paymentsUi({api,el,button,field,fields,form,openDialog,getState,notify,guard,denied}){
  let list=null,selected=new Set(),rate='',method='',until='',from='',token=0,preview=null;
@@ -15,7 +15,7 @@ export function paymentsUi({api,el,button,field,fields,form,openDialog,getState,
        const add=(name,label,value,opts)=>{const l=el('label',label),n=el(opts?'select':'input');n.name=name;n.autocomplete='off';if(opts){for(const x of opts){const o=el('option',x);o.value=x;n.append(o)}}else{n.type='text';n.maxLength=name==='holder'?150:300}n.value=value??'';n.required=name==='identifier'||(name==='holder'&&m.detailKind!=='poppo');l.append(n);body.append(l);return n};
        if(m.detailKind==='pix')add('identifierType','Tipo de chave',p?.identifierType||'CPF',['CPF','CNPJ','Email','Telefone','Aleatória']);
        add('identifier',types[m.detailKind]||types.custom,p?.identifier??(m.detailKind==='poppo'?b.poppo:''));
-       add('holder','Titular',p?.holder??'');add('extra','Informação complementar · privada',p?.extra??'');
+       if(m.type!=='coins'||m.detailKind!=='poppo')add('holder','Titular',p?.holder??'');add('extra','Informação complementar · privada',p?.extra??'');
        const version=el('input');version.type='hidden';version.name='profileVersion';version.value=p?.version??'';body.append(version);
        const action=el('input');action.type='hidden';action.name='profileAction';action.value='save';body.append(action);
        if(p)body.append(button('Excluir dados deste método',()=>{if(confirm('Excluir os dados de recebimento deste método?')){action.value='delete';for(const n of body.querySelectorAll('input,select'))n.required=false;form.requestSubmit();action.value='save'}}));
@@ -25,7 +25,7 @@ export function paymentsUi({api,el,button,field,fields,form,openDialog,getState,
    selector.onchange=()=>void load();
    if(options.some(m=>m.id===b.methodId)){selector.value=b.methodId;void load()}
  }
- function profilePayload(values){return {action:values.profileAction,method:values.profileMethod,version:values.profileVersion||null,values:values.profileAction==='delete'?{}:{identifierType:values.identifierType||'Identificador',identifier:values.identifier,holder:values.holder,extra:values.extra}}}
+ function profilePayload(values){return {action:values.profileAction,method:values.profileMethod,version:values.profileVersion||null,values:values.profileAction==='delete'?{}:{identifierType:values.identifierType||'Identificador',identifier:values.identifier,holder:values.holder??'',extra:values.extra}}}
  function render(root,rerender){
    const s=getState();if(!until)until=s.today;
    if(!method)method=s.methods.find(m=>m.active&&m.detailKind==='pix')?.id||'';
@@ -43,7 +43,7 @@ export function paymentsUi({api,el,button,field,fields,form,openDialog,getState,
    const missing=list.rows.filter(x=>!x.identifier);table.append(el('h3',list.rows.length+' lançamento(s) · '+missing.length+' sem dados'));
    const update=()=>{try{const result=buildPaymentList(list,[...selected],rate);preview.value=result.text;warning.textContent=result.missing.length?result.missing.length+' selecionado(s) excluído(s) por dados ou moeda incompatíveis.':'';copy.disabled=!result.text;resultIds=result.ids}catch(e){preview.value='';warning.textContent=e.message;copy.disabled=true;resultIds=[]}};
    let resultIds=[];
-   for(const e of list.rows){const l=el('label',undefined,'payment-select'),n=el('input');n.type='checkbox';n.checked=selected.has(e.id);n.disabled=!e.identifier;const d=el('span',e.name+(e.source==='prize'?' · Prêmio':' · Remuneração')+' · '+original(e.balance,e.currency)+' · '+e.dueDate+(e.identifier?'':' · Cadastre os dados de recebimento'));l.append(n,d);table.append(l);n.onchange=()=>{if(n.checked)selected.add(e.id);else selected.delete(e.id);update()}}
+   for(const e of list.rows){const l=el('label',undefined,'payment-select'),n=el('input');n.type='checkbox';n.checked=selected.has(e.id);n.disabled=!e.identifier;const d=el('span',e.name+(e.source==='prize'?' · Prêmio':' · Remuneração')+' · '+original(e.balance,e.currency)+' · '+dateLabel(e.dueDate)+(e.identifier?'':' · Cadastre os dados de recebimento'));l.append(n,d);table.append(l);n.onchange=()=>{if(n.checked)selected.add(e.id);else selected.delete(e.id);update()}}
    if(list.detailKind==='pix'){const l=el('label','Taxa BRL por USD (opcional · converte USD e agrupa em BRL)'),n=el('input');n.inputMode='decimal';n.value=rate;n.placeholder='Sem conversão';l.append(n);table.append(l);n.oninput=()=>{rate=n.value;update()}}
    const warning=el('p','','danger');table.append(warning);
    preview=el('textarea');preview.readOnly=true;preview.rows=12;preview.setAttribute('aria-label','Prévia WhatsApp');table.append(preview);

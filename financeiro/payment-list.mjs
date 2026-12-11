@@ -2,8 +2,8 @@
 const safe=s=>String(s??'').replace(/[\r\n\t\u0000-\u001f\u007f]/g,' ').replace(/[*_~`]/g,'').trim();
 const cents=s=>{const [w,f='']=String(s).split('.');return BigInt(w)*100n+BigInt(f.padEnd(2,'0').slice(0,2))};
 const decimal=n=>(n/100n).toString()+'.'+(n%100n).toString().padStart(2,'0');
-const fmt=(n,c)=>{const [w,f]=decimal(n).split('.');return c==='COINS'?BigInt(w).toLocaleString('pt-BR')+' Coins':({USD:'US$',BRL:'R$',EUR:'€'}[c]||c)+' '+BigInt(w).toLocaleString('pt-BR')+','+f};
-const day=s=>String(s).split('-').reverse().join('/');
+const fmt=(n,c)=>{const [w,f]=decimal(n).split('.');return c==='COINS'?BigInt(w).toLocaleString('en-US')+' Coins':({USD:'US$',BRL:'R$',EUR:'€'}[c]||c)+' '+BigInt(w).toLocaleString('pt-BR')+','+f};
+const day=s=>String(s).slice(8,10)+'/'+String(s).slice(5,7)+'/'+String(s).slice(2,4);
 export function buildPaymentList(data,selected,rate=''){
  const ids=new Set(selected),missing=[],groups=new Map();
  let rateInt=null;

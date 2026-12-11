@@ -11,7 +11,7 @@ function actionIcon(text){const t=String(text).toLocaleLowerCase('pt-BR');if(/wh
 export function mount(db){
  const api=createFinanceApi(db,{scoped:true}),q=s=>document.querySelector(s),root=q('#view'),dialog=q('#editor'),form=q('#form'),fields=q('#fields'),status=q('#status'),error=q('#error'),gate=q('#gate'),content=q('#private');
  const passwordDialog=createPasswordDialog(document);
- const expenses=expenseUi({api,el:(...a)=>el(...a),button,field,fields,openDialog:openExpenseDialog,choices:(...a)=>choices(...a),getState:()=>state,notify:message,form,denied:e=>{if(isDenied(e)){clear(e.message,true);return true}return false}});
+ const expenses=expenseUi({openPlanning:()=>planning.open(),api,el:(...a)=>el(...a),button,field,fields,openDialog:openExpenseDialog,choices:(...a)=>choices(...a),getState:()=>state,notify:message,form,denied:e=>{if(isDenied(e)){clear(e.message,true);return true}return false}});
  const planning=planningUi({api,denied:e=>{if(isDenied(e)){clear(e.message,true);return true}return false},el:(...a)=>el(...a),button,fields,form,openDialog:openExpenseDialog,getState:()=>state});
  const events=eventsUi({api,denied:e=>{if(isDenied(e)){clear(e.message,true);return true}return false},el:(...a)=>el(...a),button,field,fields,form,openDialog:openExpenseDialog,choices:(...a)=>choices(...a),getState:()=>state});
  const payments=paymentsUi({api,el:(...a)=>el(...a),button,field,fields,form,openDialog:openExpenseDialog,getState:()=>state,notify:message,guard:()=>!!state,denied:e=>{if(isDenied(e)){clear(e.message,true);return true}return false}});
@@ -22,7 +22,7 @@ export function mount(db){
  function button(text,fn,cls){const b=el('button',undefined,cls);b.append(financeIcon(actionIcon(text)),el('span',text));b.type='button';b.addEventListener('click',fn);return b}
  function message(text){status.textContent=text}
  function clear(text,login=false){
-   generation++;passwordDialog.clear();state=null;expenses.reset();planning.reset();events.reset();payments.reset();reports.reset();root.replaceChildren();fields.replaceChildren();status.textContent='';error.textContent='';editing=null;
+   generation++;passwordDialog.clear();state=null;expenses.reset();planning.reset();events.reset();payments.reset();reports.reset();beneficiaryFilters={query:'',category:'',method:'',status:'all',profile:'all',sort:'az'};root.replaceChildren();fields.replaceChildren();status.textContent='';error.textContent='';editing=null;
    if(dialog.open)dialog.close();content.hidden=true;gate.hidden=false;q('#gate-message').textContent=text;q('#retry').hidden=login;q('#login').hidden=!login;
  }
  function show(data){if(view==='payable')reports.invalidateReminders();state=data;gate.hidden=true;content.hidden=false;render()}
@@ -58,7 +58,7 @@ export function mount(db){
      field('name','Nome',item?.name);
      if(kind==='methods')field('type','Tipo de valor',item?.type??'money',[['money','Monetário'],['coins','Coins']]);
      if(kind==='categories')field('description','Descrição (opcional)',item?.description);
-     if(kind==='beneficiaries'){field('poppo','ID Poppo (opcional)',item?.poppo);field('categoryId','Categoria',item?.categoryId,choices('categories',item?.categoryId));field('methodId','Método habitual',item?.methodId,choices('methods',item?.methodId))}
+     if(kind==='beneficiaries'){field('poppo','ID Poppo (opcional)',item?.poppo);field('categoryId','Categoria',item?.categoryId,choices('categories',item?.categoryId));field('methodId','Método de pagamento habitual',item?.methodId,choices('methods',item?.methodId))}
    }
    dialog.showModal();
  }
@@ -79,19 +79,29 @@ export function mount(db){
      return false;
    }finally{busy=false;submit.disabled=false;if(pendingRefresh&&!refreshing)setTimeout(()=>void refresh(),0)}
  }
+ let beneficiaryFilters={query:'',category:'',method:'',status:'all',profile:'all',sort:'az'};
  function panel(kind){
    const section=el('section',undefined,'panel'),head=el('div',undefined,'panel-head');head.append(el('h2',labels[kind]),button('Adicionar',()=>open(kind,null),'primary'));section.append(head);
-   for(const x of state[kind]){
+   let records=state[kind];let list=section;
+   if(kind==='beneficiaries'){
+     const controls=el('div',undefined,'expense-filters');section.append(controls);list=el('div',undefined,'finance-beneficiary-list');section.append(list);
+     const add=(key,label,options)=>{const l=el('label',label),n=el(options?'select':'input');if(options){for(const [v,t] of options){const o=el('option',t);o.value=v;n.append(o)}}else{n.type='search';n.placeholder='Nome ou ID Poppo'}n.value=beneficiaryFilters[key];l.append(n);controls.append(l);n.addEventListener(options?'change':'input',()=>{beneficiaryFilters[key]=n.value;drawRecords()})};
+     add('query','Pesquisar');add('category','Categoria',[['','Todas'],...state.categories.map(x=>[x.id,x.name])]);add('method','Método de pagamento',[['','Todos'],...state.methods.map(x=>[x.id,x.name])]);add('status','Estado',[['all','Todos'],['active','Ativos'],['inactive','Inativos']]);add('profile','Dados de recebimento',[['all','Todos'],['yes','Cadastrados'],['no','Ausentes']]);add('sort','Ordenar por',[['az','Nome A–Z'],['za','Nome Z–A'],...(records.every(x=>x.createdAt)?[['recent','Criação mais recente'],['old','Criação mais antiga']]:[])]);
+     function drawRecords(){const f=beneficiaryFilters,q=f.query.trim().toLocaleLowerCase('pt-BR');const shown=records.filter(x=>(!q||[x.name,x.poppo].join(' ').toLocaleLowerCase('pt-BR').includes(q))&&(!f.category||(x.categoryIds||[x.categoryId]).includes(f.category))&&(!f.method||(x.methodIds||[x.methodId,...(x.profileMethods||[])]).includes(f.method))&&(f.status==='all'||x.active===(f.status==='active'))&&(f.profile==='all'||!!x.profileMethods?.length===(f.profile==='yes'))).sort((a,b)=>f.sort==='recent'?String(b.createdAt).localeCompare(String(a.createdAt)):f.sort==='old'?String(a.createdAt).localeCompare(String(b.createdAt)):a.name.localeCompare(b.name,'pt-BR')*(f.sort==='za'?-1:1));list.replaceChildren();head.querySelector('h2').textContent='Beneficiários ('+shown.length+')';appendRows(shown,list)}
+     drawRecords();return section;
+   }
+   appendRows(records,list);return section;
+   function appendRows(records,target){for(const x of records){
      const item=el('article',undefined,'item'),info=el('div'),actions=el('div',undefined,'actions');info.append(el('h3',x.name));
      const subtitle=kind==='methods'?(x.type==='coins'?'Coins':'Monetário'):kind==='categories'?(x.description||'Sem descrição'):[state.categories.find(c=>c.id===x.categoryId)?.name,state.methods.find(m=>m.id===x.methodId)?.name,x.poppo&&'ID '+x.poppo].filter(Boolean).join(' · ');
-     info.append(el('small',subtitle),el('span',x.active?'● Ativo':'○ Arquivado','state'+(x.active?'':' archived')));
+     info.append(el('small',subtitle),el('span',x.active?'● Ativo':kind==='beneficiaries'?'○ Inativo':'○ Arquivado','state'+(x.active?'':' archived')));
      if(kind==='beneficiaries'){info.append(el('small',(x.profileMethods?.length||0)+' método(s) com dados de recebimento'));actions.append(button('Dados de recebimento',()=>payments.openProfile(x)))}
      if(x.usage)info.append(el('small',x.usage+' referência(s) associada(s)'));
-     actions.append(button('Editar',()=>open(kind,x)),button(x.active?'Arquivar':'Reativar',()=>{if(confirm(x.active?'Arquivar? Não aparecerá nas novas escolhas.':'Reativar este registro?'))void mutate(kind,x.active?'archive':'restore',x)}),button('Excluir',()=>{if(x.usage){message('Em uso. Arquive para preservar as referências.');return}if(confirm('Excluir definitivamente '+x.name+'?'))void mutate(kind,'delete',x)}));
-     item.append(info,actions);section.append(item);
+     actions.append(button('Editar',()=>open(kind,x)),button(x.active?(kind==='beneficiaries'?'Desativar':'Arquivar'):'Reativar',()=>{if(confirm(x.active?'Arquivar? Não aparecerá nas novas escolhas.':'Reativar este registro?'))void mutate(kind,x.active?'archive':'restore',x)}),button('Excluir',()=>{if(x.usage){message('Em uso. Arquive para preservar as referências.');return}if(confirm('Excluir definitivamente '+x.name+'?'))void mutate(kind,'delete',x)}));
+     item.append(info,actions);target.append(item);
    }
-   if(!state[kind].length)section.append(el('p','Nenhum registro encontrado.','muted'));
-   return section;
+   if(!records.length)target.append(el('p','Nenhum registro encontrado.','muted'));
+   }
  }
  function settings(){
    const p=el('section',undefined,'panel'),h=el('div',undefined,'panel-head'),s=state.settings;

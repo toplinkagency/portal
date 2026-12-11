@@ -1,8 +1,8 @@
 import {priorityRank} from './report-domain.mjs';
-import {amountInput,rateInput,usd,sumUsd,original,previewUsd,priority,pendingExpenses,positive,addDays} from './expense-domain.mjs';
-const dateLabel=s=>s?s.split('-').reverse().join('/'):'—';
+import {amountInput,rateInput,usd,sumUsd,original,previewUsd,priority,pendingExpenses,positive,addDays,dateLabel,bindCoinsInput} from './expense-domain.mjs';
+
 const workLabels={fulfilled:'Cumpriu',partial:'Cumpriu parcialmente',no_payment:'Sem pagamento'};
-export function expenseUi({api,el,button,field,fields,openDialog,choices,getState,notify,form,denied}){
+export function expenseUi({api,el,button,field,fields,openDialog,choices,getState,notify,form,denied,openPlanning}){
  let query='',month='',beneficiary='',pageView='',pageState=null,cursors=[null],pageToken=0;
  function resetPage(){cursors=[null];pageToken++}
  const make=(name,label,value,options,type)=>{field(name,label,value,options,type);return form.elements[name]};
@@ -11,17 +11,17 @@ export function expenseUi({api,el,button,field,fields,openDialog,choices,getStat
    const state=getState(),cur=make('currency','Moeda',initialCurrency,[['USD','USD'],['BRL','BRL'],['EUR','EUR'],['COINS','Coins']]);
    const rate=make('rate','Taxa · 1 USD = X unidades',initialRate);
    const amount=(optionalAmount?optional:make)(amountName,caption,initialAmount);
-   const note=el('p','','muted');fields.append(note);
+   const note=el('p','','muted');fields.append(note);const format=bindCoinsInput(amount,()=>cur.value==='COINS');
    function refresh(reset=false){
      const isCoins=state.methods.find(x=>x.id===method.value)?.type==='coins';
      for(const o of cur.options)o.disabled=isCoins?o.value!=='COINS':o.value==='COINS';
      if(isCoins)cur.value='COINS';else if(cur.value==='COINS')cur.value='USD';
      if(reset)rate.value=cur.value==='COINS'?state.settings.coinsPerUsd:cur.value==='USD'?'1':'';
      if(cur.value==='USD')rate.value='1';
-     rate.readOnly=cur.value==='USD';rate.inputMode='decimal';amount.inputMode=cur.value==='COINS'?'text':'decimal';
+     rate.readOnly=cur.value==='USD';rate.inputMode='decimal';amount.inputMode=cur.value==='COINS'?'numeric':'decimal';format();
      try{const a=amountInput(amount.value,cur.value,optionalAmount);note.textContent=a==null?'Valor por definir':original(a,cur.value)+' · Custo estimado '+previewUsd(a,rateInput(rate.value,cur.value));}catch{note.textContent='Informe o valor e a taxa para calcular o equivalente em USD.'}
    }
-   method.addEventListener('change',()=>refresh(true));cur.addEventListener('change',()=>refresh(true));rate.addEventListener('input',()=>refresh());amount.addEventListener('input',()=>refresh());refresh();
+   method.addEventListener('change',()=>refresh(true));cur.addEventListener('change',()=>refresh(true));rate.addEventListener('input',()=>refresh());amount.addEventListener('input',()=>refresh());refresh();return {cur,rate,amount,note};
  };
  function open(action,item=null,payment=null){
    const state=getState();
@@ -31,20 +31,20 @@ export function expenseUi({api,el,button,field,fields,openDialog,choices,getStat
      const ben=make('beneficiaryId','Beneficiário',item?.beneficiaryId??'',choices('beneficiaries',item?.beneficiaryId));
      const cat=make('categoryId','Categoria',item?.categoryId??'',choices('categories',item?.categoryId));
      const method=make('methodId','Método previsto',item?.methodId??'',choices('methods',item?.methodId));
-     make('purpose','Trabalho ou finalidade',item?.purpose??'').maxLength=200;
+     make('purpose','Responsabilidade / Tarefa',item?.purpose??'').maxLength=200;
      optional('eventReference','Evento ou referência (opcional)',item?.eventReference??'').maxLength=200;
      const day=make('activityDate','Data da atividade',item?.activityDate??state.today,null,'date');
      const start=optional('payableDate','Primeiro dia pagável',item?.payableDate??addDays(state.today,state.settings.payableAfterDays),null,'date');
      const due=optional('dueDate','Vencimento',item?.dueDate??addDays(state.today,state.settings.dueAfterDays),null,'date');
      day.addEventListener('change',()=>{if(day.value){start.value=addDays(day.value,state.settings.payableAfterDays);due.value=addDays(day.value,state.settings.dueAfterDays)}});
-     if(!item){const w=make('weeks','Ocorrências semanais',1,null,'number');w.min='1';w.max='52';w.step='1'}
+     
      const initial=item?.currency??(state.methods.find(x=>x.id===method.value)?.type==='coins'?'COINS':'USD');
-     moneyFields(item,method,initial,item?.rate??(initial==='COINS'?state.settings.coinsPerUsd:'1'),item?.planned==null?'':item.currency==='COINS'?item.planned.split('.')[0]:item.planned,'planned','Valor previsto (opcional)',true);
+     const money=moneyFields(item,method,initial,item?.rate??(initial==='COINS'?state.settings.coinsPerUsd:'1'),item?.planned==null?'':item.currency==='COINS'?item.planned.split('.')[0]:item.planned,'planned','Salário atribuído',true);money.amount.parentElement.classList.add('finance-salary');fields.insertBefore(money.amount.parentElement,day.parentElement);fields.insertBefore(money.note,day.parentElement);const advanced=el('details',undefined,'panel finance-advanced');advanced.append(el('summary','Configurações avançadas'),start.parentElement,due.parentElement,money.cur.parentElement,money.rate.parentElement);fields.append(advanced);
      ben.addEventListener('change',()=>{const b=state.beneficiaries.find(x=>x.id===ben.value);if(b){cat.value=b.categoryId;method.value=b.methodId;method.dispatchEvent(new Event('change'))}});
      if(item)make('reason','Motivo da correção','').maxLength=1000;
    }else if(action==='evaluate'){
      const select=make('workState','Resultado',item.workState==='pending'?'fulfilled':item.workState,[['fulfilled','Cumpriu'],['partial','Cumpriu parcialmente'],['no_payment','Sem pagamento · falta/outro motivo']]);
-     const due=optional('due','Valor final devido · '+item.currency,item.due==null?'':item.currency==='COINS'?item.due.split('.')[0]:item.due);const reason=optional('reason','Motivo',item.reason??'');reason.maxLength=1000;
+     const due=optional('due','Valor final devido · '+item.currency,item.due==null?'':item.currency==='COINS'?item.due.split('.')[0]:item.due);const reason=optional('reason','Motivo',item.reason??'');reason.maxLength=1000;bindCoinsInput(due,()=>item.currency==='COINS');
      const update=()=>{due.parentElement.hidden=select.value!=='partial';due.required=select.value==='partial';reason.required=select.value!=='fulfilled'||item.workState!=='pending'};
      select.addEventListener('change',update);update();
      fields.prepend(el('p','Previsto: '+original(item.planned,item.currency)+' · '+usd(item.plannedUsd),'muted'));
@@ -53,7 +53,7 @@ export function expenseUi({api,el,button,field,fields,openDialog,choices,getStat
      const method=make('methodId','Método efetivamente utilizado',getState().methods.find(x=>x.id===item.methodId&&x.active)?item.methodId:'',choices('methods'));
      const currency=item.currency;
      moneyFields(item,method,currency,item.rate,currency==='COINS'?item.balance.split('.')[0]:item.balance,'amount','Valor efetivamente debitado');
-     make('allocated','Parcela que liquida a obrigação · '+item.currency,currency==='COINS'?item.balance.split('.')[0]:item.balance);
+     bindCoinsInput(make('allocated','Parcela que liquida a obrigação · '+item.currency,currency==='COINS'?item.balance.split('.')[0]:item.balance),()=>item.currency==='COINS');
      const paid=make('paidDate','Data efetiva do pagamento',state.today,null,'date');paid.min=item.payableDate;paid.max=state.today;
      fields.append(el('p','O valor debitado e a parcela da obrigação são guardados separadamente. Confirme ambos; esta ação não envia dinheiro nem Coins.','muted'));
    }else{
@@ -95,7 +95,7 @@ export function expenseUi({api,el,button,field,fields,openDialog,choices,getStat
  function render(root,view,rerender){
    const state=getState(),all=state.expenses??[],today=state.today;
    if(!Array.isArray(state.expenses)||!today){root.append(el('p','Gateway de despesas indisponível. Atualize o ambiente isolado.','muted'));return}
-   const head=el('div',undefined,'panel-head');head.append(el('h2',view==='payable'?'A pagar':view==='agenda'?'Agenda financeira':'Lançamentos'),button('Novo lançamento',()=>open('create'),'primary'));root.append(head);
+   const head=el('div',undefined,'panel-head');head.append(el('h2',view==='payable'?'A pagar':view==='agenda'?'Agenda financeira':'Lançamentos'),button('Novo lançamento',()=>openPlanning(),'primary'));root.append(head);
    const rollover=state.nextRollover??'';
    const list=view==='payable'?pendingExpenses(all).sort((a,b)=>priorityRank(a,today,rollover,state.settings.reminderLeadDays)-priorityRank(b,today,rollover,state.settings.reminderLeadDays)||a.dueDate.localeCompare(b.dueDate)):view==='agenda'?all.filter(e=>e.activityDate>=today&&e.workState==='pending').sort((a,b)=>a.activityDate.localeCompare(b.activityDate)||a.id.localeCompare(b.id)):all;
    if(view==='expenses'||view==='agenda'){
