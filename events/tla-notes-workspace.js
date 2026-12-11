@@ -1,4 +1,5 @@
 /* Personal notes workspace, initial functional UI. No private content in browser storage. */
+import {createNotesEditor,noteText} from "./tla-notes-editor.js";
 export function createNotesWorkspace(client,onClosed=()=>{}) {
  const el=(tag,attrs={},text)=>{const n=document.createElement(tag);for(const [k,v] of Object.entries(attrs)){if(k==="class")n.className=v;else n.setAttribute(k,String(v));}if(text!==undefined)n.textContent=text;return n;};
  const button=(label,action,cls="")=>{const b=el("button",{type:"button",class:cls},label);b.addEventListener("click",action);return b;};
@@ -14,28 +15,27 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
  const viewMode=select("Vista",[["list","Lista"],["cards","Cartões"]]);
  const listingStatus=el("p",{class:"notes-status",role:"status"}),status=el("p",{class:"notes-status",role:"status","aria-live":"polite"});
  const form=el("div"),title=el("input",{class:"notes-title","aria-label":"Título da nota",placeholder:"Sem título",maxlength:"500",autocomplete:"off"});
- const body=el("textarea",{class:"notes-body","aria-label":"Conteúdo da nota",placeholder:"Escreva a sua nota…",rows:"12"});
+ const rich=createNotesEditor(()=>mark());
+ const body=rich.element;
  const actions=el("div",{class:"notes-tools"}),move=select("Mover nota",[["","Notas rápidas"]]),history=el("div",{class:"notes-stack"});
  const empty=el("p",{},"Selecione uma nota ou crie uma nova.");
- let alive=true,opened=false,seq=0,selectionSeq=0,doc=null,dirty=false,saving=null,timer=0,searchTimer=0,view="active",folder=null,tag=null,organization={notebooks:[],tags:[]},pageOffset=0,conflict=false,richLocked=false,expanded=new Set(),busy=false;
+ let alive=true,opened=false,seq=0,selectionSeq=0,doc=null,dirty=false,saving=null,timer=0,searchTimer=0,view="active",folder=null,tag=null,organization={notebooks:[],tags:[]},pageOffset=0,conflict=false,expanded=new Set(),busy=false;
  const rpc=async(name,args={})=>{const {data,error}=await client.rpc("tla_notes_"+name,args);if(error){if(error.code==="PT401"||error.code==="42501")destroy();throw error;}return data;};
  const show=(message,state="")=>{if(alive){status.textContent=message;status.dataset.state=state;}};
- const plain=content=>content?.type==="doc"&&Array.isArray(content.content)&&content.content.every(b=>b.type==="paragraph"&&!b.attrs&&(b.content||[]).every(n=>n.type==="text"&&!n.marks?.length));
- const textOf=content=>(content?.content||[]).map(b=>(b.content||[]).map(n=>n.text??(n.type==="hardBreak"?"\n":"")).join("")).join("\n");
- const contentOf=text=>({type:"doc",content:text.split("\n").map(line=>({type:"paragraph",...(line?{content:[{type:"text",text:line}]}:{})}))});
+ const textOf=noteText;
  const showPage=p=>{dialog.dataset.page=p;if(p!=="editor")frame.classList.remove("notes-focus");};
  const errorMessage=e=>e?.code==="PT401"||e?.code==="42501"?"Sessão sem acesso às notas.":e?.code==="23505"?"Já existe um elemento com esse nome.":"Não foi possível concluir. Tente novamente.";
  const fail=e=>{if(alive)show(errorMessage(e),"error");};
  const run=fn=>async()=>{if(!alive||busy)return;busy=true;setControls();try{await fn();}catch(e){fail(e);}finally{busy=false;if(alive)setControls();}};
- const setControls=()=>{const disabled=busy||!!doc&&(!!doc.archived_at||!!doc.deleted_at);title.disabled=disabled;body.disabled=disabled||richLocked;move.disabled=disabled;};
+ const setControls=()=>{const disabled=busy||!!doc&&(!!doc.archived_at||!!doc.deleted_at);title.disabled=disabled;rich.setDisabled(disabled);move.disabled=disabled;};
  function mark(){if(!doc||!alive)return;dirty=true;show("Alterações por guardar");clearTimeout(timer);timer=setTimeout(()=>void save(),800);}
  async function save(){
   clearTimeout(timer);
   if(!alive||!doc||!dirty)return true;
   if(saving){await saving;if(!alive)return false;if(conflict)return false;if(dirty)return save();return true;}
   if(conflict)return false;
-  const target=doc,gen=selectionSeq,snapshotTitle=title.value,snapshotBody=body.value,content=richLocked?target.content:contentOf(snapshotBody);
-  if(!target.revision&&!snapshotTitle.trim()&&!snapshotBody.trim()){dirty=false;show("Nota vazia — não guardada");return true;}
+  const target=doc,gen=selectionSeq,snapshotTitle=title.value,snapshotBody=rich.snapshot(),content=rich.getContent();
+  if(!target.revision&&!snapshotTitle.trim()&&!noteText(content).trim()){dirty=false;show("Nota vazia — não guardada");return true;}
   show("A guardar…");
   saving=(async()=>{try{
    const created=!target.revision;
@@ -43,22 +43,22 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
    if(!alive||gen!==selectionSeq)return false;
    if(!created&&result.status!=="saved"){conflict=true;show(result.status==="conflict"?"A nota foi alterada noutro dispositivo. Preserve uma cópia ou recarregue.":"A nota deixou de estar disponível para edição.","error");renderActions();return false;}
    doc={...target,...(created?result:{revision:result.revision,updated_at:result.updated_at}),title:snapshotTitle,content};
-   dirty=title.value!==snapshotTitle||body.value!==snapshotBody;
+   dirty=title.value!==snapshotTitle||rich.snapshot()!==snapshotBody;
    if(created)renderActions();
    show(dirty?"Alterações por guardar":"Guardado",dirty?"":"saved");
    void loadList(true);return !dirty;
   }catch(e){if(alive&&gen===selectionSeq)show(navigator.onLine?errorMessage(e):"Sem ligação. Alterações por guardar.","error");return false;}})();
-  const ok=await saving;saving=null;if(alive&&dirty&&!conflict&&(title.value!==snapshotTitle||body.value!==snapshotBody))timer=setTimeout(()=>void save(),800);return ok;
+  const ok=await saving;saving=null;if(alive&&dirty&&!conflict&&(title.value!==snapshotTitle||rich.snapshot()!==snapshotBody))timer=setTimeout(()=>void save(),800);return ok;
  }
  async function leave(){if(!dirty&&!saving)return true;if(await save())return true;return window.confirm("Existem alterações não sincronizadas. Pretende descartá-las?");}
- function clearDoc(){selectionSeq++;clearTimeout(timer);doc=null;dirty=false;conflict=false;richLocked=false;title.value="";body.value="";history.replaceChildren();actions.replaceChildren();form.hidden=true;empty.hidden=false;show("");}
- function renderDoc(d){selectionSeq++;clearTimeout(timer);doc=d;dirty=false;conflict=false;richLocked=!plain(d.content);title.value=d.title||"";body.value=textOf(d.content);form.hidden=false;empty.hidden=true;history.replaceChildren();setControls();renderActions();show(richLocked?"Conteúdo formatado preservado. Edição avançada ainda indisponível nesta etapa.":d.revision?"Guardado":"Nova nota",d.revision?"saved":"");showPage("editor");}
+ function clearDoc(){selectionSeq++;clearTimeout(timer);doc=null;dirty=false;conflict=false;title.value="";rich.clear();history.replaceChildren();actions.replaceChildren();form.hidden=true;empty.hidden=false;show("");}
+ function renderDoc(d){selectionSeq++;clearTimeout(timer);doc=d;dirty=false;conflict=false;title.value=d.title||"";rich.setContent(d.content);form.hidden=false;empty.hidden=true;history.replaceChildren();setControls();renderActions();show(d.revision?"Guardado":"Nova nota",d.revision?"saved":"");showPage("editor");}
  async function openNote(id){if(!(await leave())||!alive)return;const gen=++selectionSeq;show("A carregar…");try{const d=await rpc("read",{p_id:id});if(alive&&gen===selectionSeq)renderDoc(d);}catch(e){fail(e);}}
  async function newNote(){if(!(await leave())||!alive)return;renderDoc({id:crypto.randomUUID(),title:"",content:{type:"doc",content:[]},revision:0,notebook_id:null});}
  async function state(action){if(!(await save())||!doc?.revision)return;const gen=selectionSeq;const result=await rpc("state",{p_id:doc.id,p_expected:doc.revision,p_action:action});if(!alive||gen!==selectionSeq)return;if(result.status!=="saved"){show("A nota mudou noutro dispositivo. Reabra-a.","error");return;}renderDoc(result.document);await loadList(true);}
  async function changeFolder(){if(!(await save())||!doc?.revision)return;const gen=selectionSeq;const result=await rpc("move",{p_id:doc.id,p_expected:doc.revision,p_notebook:move.value||null});if(!alive||gen!==selectionSeq)return;if(result.status!=="saved"){show("A nota mudou. Reabra-a.","error");return;}renderDoc(result.document);await loadList(true);}
  async function duplicate(){if(!(await save())||!doc?.revision)return;const gen=selectionSeq;const result=await rpc("duplicate",{p_id:doc.id,p_expected:doc.revision,p_new_id:crypto.randomUUID()});if(!alive||gen!==selectionSeq)return;if(result.status!=="saved"){show("Não foi possível duplicar esta revisão.","error");return;}renderDoc(result.document);await loadList(true);}
- async function copyDraft(){if(!doc)return;const gen=selectionSeq;const result=await rpc("create",{p_id:crypto.randomUUID(),p_title:title.value||"Cópia recuperada",p_content:richLocked?doc.content:contentOf(body.value)});if(!alive||gen!==selectionSeq)return;renderDoc(result);await loadList(true);}
+ async function copyDraft(){if(!doc)return;const gen=selectionSeq;const result=await rpc("create",{p_id:crypto.randomUUID(),p_title:title.value||"Cópia recuperada",p_content:rich.getContent()});if(!alive||gen!==selectionSeq)return;renderDoc(result);await loadList(true);}
  async function showHistory(){if(!(await save())||!doc?.revision)return;const id=doc.id,gen=selectionSeq;const versions=await rpc("history",{p_id:id});if(!alive||gen!==selectionSeq)return;history.replaceChildren(el("h3",{},"Histórico"));if(!versions.length)history.append(el("p",{},"Sem versões anteriores."));for(const v of versions){history.append(button("Revisão "+v.revision+" · "+new Date(v.created_at).toLocaleString("pt-PT"),run(async()=>{const preview=await rpc("version",{p_id:id,p_revision:v.revision});if(!alive||doc?.id!==id)return;const panel=el("div",{class:"notes-stack"});panel.append(el("p",{},preview.title),el("pre",{style:"white-space:pre-wrap;overflow-wrap:anywhere"},textOf(preview.content)),button("Restaurar esta versão",run(async()=>{if(!(await save())||doc?.id!==id||!window.confirm("Restaurar esta versão? A atual será preservada no histórico."))return;const revisionGen=selectionSeq;const r=await rpc("restore_version",{p_id:id,p_expected:doc.revision,p_revision:v.revision});if(!alive||revisionGen!==selectionSeq)return;if(r.status==="saved"){renderDoc(r.document);await loadList(true);}else show("Conflito de versões.","error");})));history.append(panel);})));}}
  async function assignTag(tagId,attach){
   if(!(await save())||!doc?.revision)return;
@@ -148,7 +148,7 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
  function online(){if(dirty)void save();else if(opened)void loadList(true);}
  function offline(){if(dirty)show("Sem ligação. Alterações por guardar.","error");}
  function visibility(){if(!document.hidden&&opened&&alive){void loadList(true);if(doc?.revision&&!dirty&&!saving&&!conflict&&!busy){const id=doc.id,gen=selectionSeq;void rpc("read",{p_id:id}).then(d=>{if(alive&&gen===selectionSeq&&!dirty&&!saving&&!busy&&d.revision!==doc?.revision){const p=dialog.dataset.page;renderDoc(d);showPage(p);}}).catch(fail);}}}
- title.addEventListener("input",mark);body.addEventListener("input",mark);
+ title.addEventListener("input",mark);
  search.addEventListener("input",()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>void loadList(true),250);});
  sort.addEventListener("change",run(preferences));viewMode.addEventListener("change",run(preferences));
  dialog.addEventListener("cancel",e=>{e.preventDefault();void run(close)();});

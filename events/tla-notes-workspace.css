@@ -44,3 +44,31 @@
 #tla-notes-workspace input,#tla-notes-workspace textarea,#tla-notes-workspace select{font-size:16px}
 }
 @media(prefers-reduced-motion:reduce){#tla-notes-workspace *{transition:none!important}}
+
+/* Structured editor blocks */
+#tla-notes-workspace .notes-rich{display:grid;gap:8px;margin:12px 0}
+#tla-notes-workspace .notes-rich-tools,#tla-notes-workspace .notes-block-tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#tla-notes-workspace .notes-rich-tools{position:sticky;top:0;z-index:2;background:var(--panel,#15132d);padding:8px 0;border-bottom:1px solid var(--border,#594184)}
+#tla-notes-workspace .notes-rich-tools select,#tla-notes-workspace .notes-block-tools select{width:auto;max-width:100%}
+#tla-notes-workspace .notes-blocks,#tla-notes-workspace .notes-section{display:grid;gap:10px}
+#tla-notes-workspace .notes-block{border:1px solid var(--border,#594184);border-radius:8px;padding:8px;display:grid;gap:8px}
+#tla-notes-workspace .notes-inline{white-space:pre-wrap;overflow-wrap:anywhere;min-height:44px;padding:10px;border:1px solid var(--border,#594184);border-radius:6px;background:var(--bg,#0c0b22);line-height:1.55}
+#tla-notes-workspace .notes-inline:empty::before{content:"Escreva aqui…";color:var(--muted,#c0b8d5);pointer-events:none}
+#tla-notes-workspace .notes-inline-heading[data-level="1"]{font-size:24px;font-weight:800}
+#tla-notes-workspace .notes-inline-heading[data-level="2"]{font-size:20px;font-weight:700}
+#tla-notes-workspace .notes-inline-heading[data-level="3"]{font-size:17px;font-weight:700}
+#tla-notes-workspace .notes-inline-link{color:#9ec5ff;text-decoration:underline}
+#tla-notes-workspace .notes-list-block ul,#tla-notes-workspace .notes-list-block ol{padding-inline-start:20px;display:grid;gap:8px}
+#tla-notes-workspace .notes-list-item{padding:4px 0}
+#tla-notes-workspace .notes-task-list{list-style:none;padding-inline-start:0!important}
+#tla-notes-workspace .notes-task-list>.notes-list-item{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap}
+#tla-notes-workspace .notes-task-list input[type=checkbox]{width:24px;height:24px;margin-top:8px;accent-color:var(--gold,#f0c767)}
+#tla-notes-workspace .notes-list-item>.notes-stack{flex:1}
+#tla-notes-workspace .notes-table-scroll{overflow:auto;max-width:100%}
+#tla-notes-workspace .notes-table-scroll table{border-collapse:collapse;min-width:100%}
+#tla-notes-workspace .notes-table-scroll td,#tla-notes-workspace .notes-table-scroll th{min-width:110px;padding:3px;border:1px solid var(--border,#594184);vertical-align:top}
+#tla-notes-workspace .notes-section{padding:8px;border-left:2px solid var(--gold,#f0c767)}
+#tla-notes-workspace .notes-block details>summary{cursor:pointer;padding:8px;font-weight:700;overflow-wrap:anywhere}
+#tla-notes-workspace .notes-block blockquote{margin:0;border-left:3px solid var(--gold,#f0c767);padding:0 8px}
+#tla-notes-workspace .notes-rich button{min-height:44px}
+@media(max-width:900px){#tla-notes-workspace .notes-inline{font-size:16px}#tla-notes-workspace .notes-rich-tools{position:static}#tla-notes-workspace .notes-rich-tools button,#tla-notes-workspace .notes-block-tools button{font-size:13px}}

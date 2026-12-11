@@ -157,6 +157,23 @@ async function main() {
   assert.equal((await rpc(second,"preferences")).view_mode,"cards");
   assert.equal((await rpc(b.c,"preferences")).view_mode,"list");
   console.log("PASS: owner-scoped search, version recovery, duplication, templates and preferences");
+  // Rich content grammar, nested search, task IDs and unsafe payload denial.
+  const taskId=randomUUID(), richId=randomUUID(), richDoc={type:"doc",content:[
+   {type:"heading",attrs:{level:2},content:[{type:"text",text:"Agenda"}]},
+   {type:"section",attrs:{title:"Reuniões estratégicas"},content:[{type:"taskList",content:[{type:"taskItem",attrs:{id:taskId,checked:true},content:[{type:"paragraph",content:[{type:"text",text:"Concluído",marks:[{type:"bold"}]}]}]}]}]},
+   {type:"table",content:[{type:"tableRow",content:[{type:"tableCell",content:[{type:"paragraph",content:[{type:"text",text:"Link seguro",marks:[{type:"link",attrs:{href:"https://example.test/"}},{type:"color",attrs:{color:"#f0c767"}}]}]}]}]}]}
+  ]};
+  const rich=await rpc(a.c,"create",{p_id:richId,p_title:"",p_content:richDoc});
+  assert.deepEqual(rich.content,richDoc);
+  assert.equal((await rpc(second,"search",{p_query:"reunioes estrategicas"}))[0].id,richId);
+  assert.equal((await rpc(a.c,"search",{p_query:"concluido"}))[0].id,richId);
+  await denied(superAdmin.c,"read",{p_id:richId});
+  const invalid=JSON.parse(JSON.stringify(richDoc));invalid.content[2].content[0].content[0].content[0].content[0].marks[0].attrs.href="javascript:alert(1)";
+  await denied(a.c,"save",{p_id:richId,p_expected:1,p_title:"",p_content:invalid},["22023"]);
+  const duplicateTasks=JSON.parse(JSON.stringify(richDoc));duplicateTasks.content[1].content[0].content.push(duplicateTasks.content[1].content[0].content[0]);
+  await denied(a.c,"save",{p_id:richId,p_expected:1,p_title:"",p_content:duplicateTasks},["22023"]);
+  assert.deepEqual((await rpc(a.c,"read",{p_id:richId})).content,richDoc);
+  console.log("PASS: structured rich content, nested search and malicious payload denial");
   const {error:blocked} = await service.from("admin_users").update({account_status:"blocked"}).eq("user_id",a.id);
   // The fixture only grants INSERT/SELECT to service_role. Test revocation through the existing authenticated RPC instead.
   if (!blocked) await denied(a.c,"read",{p_id:id});
