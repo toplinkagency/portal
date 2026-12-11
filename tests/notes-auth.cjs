@@ -70,6 +70,47 @@ async function main() {
   assert.equal((await rpc(a.c,"list",{p_view:"pinned"})).length,1);
   assert.equal((await rpc(a.c,"state",{p_id:id,p_expected:7,p_action:"favorite"})).status,"saved");
   assert.equal((await rpc(a.c,"list",{p_view:"favorites"})).length,1);
+  // Three-level hierarchy, owner isolation, tag normalization and concurrent moves.
+  const root = randomUUID(), section = randomUUID(), sub = randomUUID(), tag = randomUUID();
+  const foreign = randomUUID(), foreignTag = randomUUID();
+  const folder = (c,p_id,p_name,p_parent=null) => rpc(c,"notebook",{p_action:"create",p_id,p_name,p_parent});
+  assert.equal((await folder(a.c,root,"Agência")).status,"saved");
+  assert.equal((await folder(a.c,section,"Eventos",root)).status,"saved");
+  assert.equal((await folder(a.c,sub,"Dezembro",section)).status,"saved");
+  await denied(a.c,"notebook",{p_action:"create",p_id:randomUUID(),p_name:"Fourth",p_parent:sub},["22023"]);
+  await denied(a.c,"notebook",{p_action:"update",p_id:root,p_expected:1,p_name:"Cycle",p_parent:sub},["22023"]);
+  await folder(b.c,foreign,"Other");
+  await denied(a.c,"notebook",{p_action:"create",p_id:randomUUID(),p_name:"Other child",p_parent:foreign});
+  await denied(superAdmin.c,"notebook",{p_action:"update",p_id:root,p_expected:1,p_name:"Forbidden"});
+  assert.equal((await rpc(a.c,"organization")).notebooks.length,3);
+  assert.deepEqual((await rpc(superAdmin.c,"organization")).notebooks,[]);
+  assert.equal((await rpc(a.c,"notebook",{p_action:"trash",p_id:root,p_expected:1})).status,"not_empty");
+  await denied(a.c,"move",{p_id:id,p_expected:8,p_notebook:foreign});
+  const moved = await rpc(a.c,"move",{p_id:id,p_expected:8,p_notebook:sub});
+  assert.equal(moved.document.notebook_id,sub);
+  assert.equal(moved.document.revision,9);
+  assert.equal((await rpc(second,"move",{p_id:id,p_expected:8,p_notebook:null})).status,"conflict");
+  assert.equal((await rpc(a.c,"notebook",{p_action:"archive",p_id:sub,p_expected:1})).status,"not_empty");
+  assert.equal((await rpc(a.c,"tag",{p_action:"create",p_id:tag,p_name:"Premiação",p_color:"#B59445"})).status,"saved");
+  await denied(a.c,"tag",{p_action:"create",p_id:randomUUID(),p_name:"premiacao"},["23505"]);
+  await rpc(b.c,"tag",{p_action:"create",p_id:foreignTag,p_name:"Premiação"});
+  await denied(a.c,"assign_tag",{p_id:id,p_expected:9,p_tag:foreignTag,p_attach:true});
+  await denied(b.c,"assign_tag",{p_id:id,p_expected:9,p_tag:foreignTag,p_attach:true});
+  assert.equal((await rpc(a.c,"assign_tag",{p_id:id,p_expected:9,p_tag:tag,p_attach:true})).revision,10);
+  assert.deepEqual(await rpc(a.c,"document_tags",{p_id:id}),[tag]);
+  await denied(superAdmin.c,"document_tags",{p_id:id});
+  assert.equal((await rpc(a.c,"tag",{p_action:"update",p_id:tag,p_expected:1,p_name:"Prêmios"})).status,"saved");
+  assert.equal((await rpc(a.c,"tag",{p_action:"delete",p_id:tag,p_expected:2})).status,"deleted");
+  assert.deepEqual(await rpc(a.c,"document_tags",{p_id:id}),[]);
+  const left=randomUUID(), right=randomUUID();
+  await folder(a.c,left,"Left"); await folder(a.c,right,"Right");
+  const cycle = await Promise.all([
+    a.c.rpc("tla_notes_notebook",{p_action:"update",p_id:left,p_expected:1,p_name:"Left",p_parent:right}),
+    second.rpc("tla_notes_notebook",{p_action:"update",p_id:right,p_expected:1,p_name:"Right",p_parent:left})
+  ]);
+  assert.equal(cycle.filter(x=>!x.error && x.data.status==="saved").length,1);
+  assert.equal(cycle.filter(x=>x.error && x.error.code==="22023").length,1);
+  console.log("PASS: private hierarchy, cycle/depth prevention, concurrent moves and tag isolation");
   const {error:blocked} = await service.from("admin_users").update({account_status:"blocked"}).eq("user_id",a.id);
   // The fixture only grants INSERT/SELECT to service_role. Test revocation through the existing authenticated RPC instead.
   if (!blocked) await denied(a.c,"read",{p_id:id});
