@@ -1,0 +1,10 @@
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const {encryptFile,decryptFile,sha256}=require('../../tools/disaster-recovery/crypto.cjs');
+(async()=>{const d=process.argv[2],plain=path.join(d,'finance.dump'),enc=path.join(d,'finance.tla.enc'),out=path.join(d,'restored.dump'),bad=path.join(d,'bad.tla.enc'),rejected=path.join(d,'rejected.dump');
+ const pass='fixture-only-long-random-backup-test';
+ await encryptFile(plain,enc,pass);await decryptFile(enc,out,pass);assert.equal(await sha256(plain),await sha256(out));
+ const bytes=fs.readFileSync(enc);bytes[Math.floor(bytes.length/2)]^=1;fs.writeFileSync(bad,bytes);
+ await assert.rejects(decryptFile(bad,rejected,pass));assert.equal(fs.existsSync(rejected),false);
+ await assert.rejects(decryptFile(enc,rejected,'wrong-password-for-testing'));assert.equal(fs.existsSync(rejected),false);
+ console.log('AES-GCM archive authenticated; corruption and wrong password rejected.');
+})().catch(e=>{console.error(e.message);process.exitCode=1});

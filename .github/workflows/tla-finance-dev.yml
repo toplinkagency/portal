@@ -46,6 +46,12 @@ jobs:
           for f in fixture-auth.sql schema-draft.sql gateway-draft.sql gateway-contract.test.sql gateway-transactions.test.sql expenses-draft.sql expenses-transactions.test.sql planning-draft.sql planning-transactions.test.sql events-draft.sql events-transactions.test.sql payment-profiles-draft.sql payment-profiles.test.sql reminders-draft.sql reminders.test.sql event-extensions-draft.sql event-extensions.test.sql; do
             psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 5432 -U postgres -d finance_test -f "financeiro/integration/$f"
           done
+      - name: Simultaneous PostgreSQL transactions and encrypted restore
+        env:
+          PGPASSWORD: local_test_only
+        run: |
+          python3 financeiro/integration/concurrency-test.py
+          bash financeiro/integration/restore-test.sh
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
