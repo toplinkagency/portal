@@ -1,0 +1,180 @@
+name: TLA 5.7.7 — Independent installed Notes release QA
+on:
+  pull_request:
+    branches: [work/personal-notes-577]
+    paths:
+      - ".github/workflows/tla-v577-installed-release-qa.yml"
+      - "tests/notes-installed-release-qa.py"
+      - "tests/notes-release-account-performance.cjs"
+permissions:
+  contents: read
+jobs:
+  identity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: git diff --exit-code f7bce3c6060e8b83ea35813396f802ce05140bf9 -- events supabase financeiro tools/disaster-recovery
+  windows-installed:
+    needs: identity
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - run: python -m pip install pywinauto==0.6.9 Pillow==11.3.0 playwright==1.56.0
+      - shell: pwsh
+        run: |
+          python tests/notes-installed-release-qa.py "$env:RUNNER_TEMP/notes-installed" windows
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $http = Start-Process python -ArgumentList '-m','http.server','8765','--bind','127.0.0.1','--directory',"$env:RUNNER_TEMP/notes-installed" -PassThru
+          try {
+            Start-Sleep -Seconds 2
+            python "$env:RUNNER_TEMP/notes-installed/collector.py"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            python -c 'import json; d=json.load(open("test-results/smart-native-windows/chrome-capture.json")); assert d.get("notesPassed") is True,d.get("stopped")'
+            exit $LASTEXITCODE
+          } finally { Stop-Process -Id $http.Id -ErrorAction SilentlyContinue }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: notes-installed-windows
+          path: test-results/smart-native-windows/
+          retention-days: 7
+  android-installed:
+    needs: identity
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Prepare isolated installed Notes fixture
+        run: |
+          set -euo pipefail
+          python3 tests/notes-installed-release-qa.py "$RUNNER_TEMP/notes-installed" android
+          python3 -m pip install --break-system-packages Pillow==11.3.0
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory "$RUNNER_TEMP/notes-installed" >/tmp/tla-notes-install.log 2>&1 &
+          curl --retry 8 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8765/portal/events/admin.html >/dev/null
+      - name: Boot disposable Android emulator with installed Google Chrome and validate installed Notes
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME" ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          "$sdk/sdkmanager" --install 'emulator' 'platform-tools' 'system-images;android-36;google_apis_playstore;x86_64' >/dev/null
+          echo no | "$sdk/avdmanager" create avd -n tla-guide -k 'system-images;android-36;google_apis_playstore;x86_64' -d pixel_6 --path "$ANDROID_AVD_HOME/tla-guide.avd"
+          test -s "$ANDROID_AVD_HOME/tla-guide.avd/config.ini"
+          printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-36\n' "$ANDROID_AVD_HOME/tla-guide.avd" > "$ANDROID_AVD_HOME/tla-guide.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx tla-guide
+          adb start-server
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          "$ANDROID_HOME/emulator/emulator" -avd tla-guide -no-window -no-audio -no-snapshot -no-boot-anim -cores 4 -memory 4096 -gpu auto >/tmp/tla-emulator.log 2>&1 &
+          emulator_pid=$!
+          trap 'if ! kill -0 "$emulator_pid" 2>/dev/null; then tail -n 25 /tmp/tla-emulator.log; fi' EXIT
+          for i in $(seq 1 120); do
+            kill -0 "$emulator_pid" 2>/dev/null || { tail -n 25 /tmp/tla-emulator.log; exit 1; }
+            if [ "$(timeout 5 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" = 1 ]; then break; fi
+            sleep 2
+          done
+          [ "$(timeout 5 adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || { tail -n 25 /tmp/tla-emulator.log; exit 1; }
+          adb shell input keyevent 82
+          adb reverse tcp:8765 tcp:8765
+          python3 "$RUNNER_TEMP/notes-installed/collector.py"
+          python3 -c 'import json; d=json.load(open("test-results/smart-native-android/capture.json")); assert d.get("notesPassed") is True,d.get("stopped")'
+      - name: Preserve native Android evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: notes-installed-android
+          path: test-results/smart-native-android/
+          retention-days: 14
+          if-no-files-found: warn
+
+  ios-installed:
+    needs: identity
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Install local candidate through actual Safari and launch from Home Screen
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v xcodegen >/dev/null || brew install xcodegen
+          python3 tests/notes-installed-release-qa.py "$RUNNER_TEMP/notes-installed" ios
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory "$RUNNER_TEMP/notes-installed" >"$RUNNER_TEMP/notes-install-http.log" 2>&1 &
+          curl --retry 8 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8765/portal/events/admin.html >/dev/null
+          device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for os,ds in json.load(sys.stdin)["devices"].items() if "iOS" in os for d in ds if "iPhone" in d["name"]))')
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          (cd tests/native-install-ios && xcodegen generate)
+          xcodebuild -project tests/native-install-ios/InstallCapture.xcodeproj -scheme Capture -destination "id=$device" -parallel-testing-enabled NO -only-testing:CaptureTests/InstallGuide/testInstalledNotes -resultBundlePath "$RUNNER_TEMP/notes-installed.xcresult" test
+      - name: Export evidence
+        if: always()
+        run: |
+          mkdir -p test-results/notes-installed-ios
+          if [ -d "$RUNNER_TEMP/notes-installed.xcresult" ]; then xcrun xcresulttool export attachments --path "$RUNNER_TEMP/notes-installed.xcresult" --output-path test-results/notes-installed-ios; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: notes-installed-ios
+          path: test-results/notes-installed-ios/
+          retention-days: 7
+  account-and-performance:
+    needs: identity
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+      - name: Start disposable Supabase Auth and PostgREST
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/auth-test"
+          cd "$RUNNER_TEMP/auth-test"
+          supabase init
+          cp -r "$GITHUB_WORKSPACE/supabase/functions" supabase/
+          cp "$GITHUB_WORKSPACE/tests/fixtures/local-published.ts" supabase/functions/tla-security/published.ts
+          printf '\n[functions.tla-security]\nverify_jwt = false\n\n[functions.tla-notes-attachments]\nverify_jwt = false\n' >> supabase/config.toml
+          bash "$GITHUB_WORKSPACE/tests/session-qa-start.sh"
+          bash "$GITHUB_WORKSPACE/tools/start-session-qa.sh"
+          umask 077
+          supabase status -o env >"$RUNNER_TEMP/auth-test.env"
+          psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -v ON_ERROR_STOP=1 -f "$GITHUB_WORKSPACE/tests/fixtures/session-auth.sql"
+          psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -v ON_ERROR_STOP=1 -1 -f "$GITHUB_WORKSPACE/supabase/migrations/20261208235229_admin_session_policy.sql"
+          psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -v ON_ERROR_STOP=1 -1 -f "$GITHUB_WORKSPACE/supabase/migrations/20261209010514_isolate_admin_session_pre_request.sql"
+          psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -v ON_ERROR_STOP=1 -f "$GITHUB_WORKSPACE/tests/fixtures/catalog-gateway.sql"
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund @supabase/supabase-js@2.95.0
+      - name: Validate private notes in disposable Auth and PostgreSQL
+        run: |
+          DB=postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211180000_tla_v577_notes_foundation.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/tests/v577_notes_foundation.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211180500_tla_v577_notes_document_api.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211181000_tla_v577_notes_organization.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211181500_tla_v577_notes_productivity.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211182000_tla_v577_notes_rich_editor.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211182500_tla_v577_notes_attachments.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211183000_tla_v577_notes_reminders.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211183500_tla_v577_notes_export_recovery.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211213000_tla_v577_notes_capacity.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211224500_tla_v577_notes_retention.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211225000_tla_v577_notes_attachment_lifecycle.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -c "UPDATE tla_notes.settings SET enabled=true WHERE singleton; NOTIFY pgrst, 'reload schema';"
+          node tests/notes-release-account-performance.cjs
+
