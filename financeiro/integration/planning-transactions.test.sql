@@ -21,4 +21,7 @@ do $$ declare s jsonb; b uuid;c uuid;m uuid;p uuid;v jsonb;r jsonb;id uuid;req u
  s:=public.tla_finance_plan('cancel',gen_random_uuid(),v||jsonb_build_object('reason','Cancelamento','rows',jsonb_build_array(jsonb_build_object('id',id,'version','2'))));
  if not exists(select from jsonb_array_elements(s->'expenses') x where x->>'id'=id::text and x->>'workState'='no_payment' and (x->>'due')::numeric=0) then raise exception 'Cancel';end if;
  begin perform public.tla_finance_plan('edit',gen_random_uuid(),v||jsonb_build_object('reason','Não permitido','rows',jsonb_build_array(r||jsonb_build_object('id',id,'version','3'))));raise exception 'Closed row edited';exception when invalid_parameter_value then null;end;
-end $$;rollback;
+ s:=public.tla_finance_plan('recurring',gen_random_uuid(),jsonb_build_object('beneficiaryId',b,'month',mon,'rows',jsonb_build_array(r,r||jsonb_build_object('activityDate',(d+interval '1 month')::date))));
+ if jsonb_array_length(s->'expenses')<>5 then raise exception 'Monthly recurring';end if;
+ begin perform public.tla_finance_plan('recurring',gen_random_uuid(),jsonb_build_object('beneficiaryId',b,'month',mon,'rows',jsonb_build_array(r,r||jsonb_build_object('activityDate',(d+interval '1 month')::date,'planned','200000'))));raise exception 'Different recurring amounts';exception when invalid_parameter_value then null;end;
+end $;rollback;

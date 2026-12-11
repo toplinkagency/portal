@@ -1,6 +1,6 @@
 import {amountInput,rateInput,previewUsd,addDays,sumUsd} from './expense-domain.mjs';
 export function planningUi({el,button,fields,form,openDialog,getState}){
- let rows=[],mode='create',month='',ben='',reason='',drafts=null;
+ let rows=[],mode='create',month='',ben='',reason='',repeatCount=3;
  const make=(parent,label,type,value,options=null)=>{const l=el('label',label),n=el(options?'select':'input');if(options){for(const [v,t] of options){const o=el('option',t);o.value=v;n.append(o)}}else n.type=type;n.value=value??'';l.append(n);parent.append(l);return n};
  const opts=(kind)=>[['','Selecione'],...getState()[kind].filter(x=>x.active).map(x=>[x.id,x.name])];
  const lastDay=m=>new Date(Date.UTC(+m.slice(0,4),+m.slice(5,7),0)).getUTCDate();
@@ -12,13 +12,17 @@ export function planningUi({el,button,fields,form,openDialog,getState}){
  }
  function draw(){
    fields.replaceChildren();const state=getState(),header=el('div',undefined,'expense-filters');fields.append(header);
-   const person=make(header,'Beneficiário','text',ben,opts('beneficiaries')),period=make(header,'Mês de referência','month',month),action=make(header,'Operação','text',mode,[['create','Criar planejamento'],['edit','Editar futuras em lote'],['cancel','Cancelar ocorrências']]);
+   const person=make(header,'Beneficiário','text',ben,opts('beneficiaries')),period=make(header,'Mês de referência','month',month),action=make(header,'Operação','text',mode,[['create','Criar planejamento'],['recurring','Recorrência mensal · mesmo valor'],['edit','Editar futuras em lote'],['cancel','Cancelar ocorrências']]);
    const reset=()=>{ben=person.value;month=period.value;mode=action.value;rows=[];reason='';draw()};
    person.onchange=period.onchange=action.onchange=reset;
    if(!ben||!month){fields.append(el('p','Selecione beneficiário e mês.','muted'));return}
    const controls=el('div',undefined,'actions');fields.append(controls);
    const inMonth=state.expenses.filter(e=>e.beneficiaryId===ben&&e.activityDate.startsWith(month));
-   if(mode==='create'){
+   if(mode==='recurring'){
+     if(!rows.length)rows=[blank(month+'-01')];
+     const n=make(controls,'Quantidade de meses (1–12)','number',repeatCount);n.min='1';n.max='12';n.step='1';n.oninput=()=>{repeatCount=Number(n.value);updateRecurringSummary()};
+     fields.append(el('p','Defina uma ocorrência modelo. O mesmo valor, método e finalidade serão repetidos em cada mês; datas inexistentes usam o último dia.','muted'));
+   }else if(mode==='create'){
      controls.append(button('Adicionar data',()=>{if(rows.length<31){rows.push(blank(month+'-01'));draw()}}),button('Duplicar mês anterior',()=>{const prev=addDays(month+'-01',-1).slice(0,7);const source=state.expenses.filter(e=>e.beneficiaryId===ben&&e.activityDate.startsWith(prev)&&!e.reason?.startsWith('Cancelado ·'));if(source.length>31){alert('Mais de 31 ocorrências; divida o planejamento.');return}if(rows.length&&!confirm('Substituir as linhas ainda não salvas?'))return;rows=source.map(e=>fromExpense(e,shift(e.activityDate,month),false));draw()}));
      if(inMonth.length)fields.append(el('p','Já existem '+inMonth.length+' ocorrências neste mês. Revise para evitar lançar o mesmo compromisso novamente.','muted'));
      fields.append(el('p','Na duplicação, datas inexistentes são ajustadas ao último dia do mês; revise taxas, datas e valores.','muted'));
@@ -28,9 +32,10 @@ export function planningUi({el,button,fields,form,openDialog,getState}){
      fields.append(el('p','Ocorrências avaliadas ou com histórico de pagamentos ficam protegidas.','muted'));
    }
    const total=el('p','','muted');fields.append(total);
-   const updateTotal=()=>{try{let count=0;const items=rows.map(r=>{const a=amountInput(r.planned,r.currency,true);if(a!==null)count++;return {v:a==null?'0':decimalUsd(a,rateInput(r.rate,r.currency))}});total.textContent=rows.length+' ocorrências · '+count+' com valor · Previsto '+sumUsd(items,'v')}catch{total.textContent='Revise os valores e taxas para calcular o total.'}};
+   const updateRecurringSummary=()=>updateTotal();
+   const updateTotal=()=>{try{let count=0;const items=(mode==='recurring'?expanded():rows).map(r=>{const a=amountInput(r.planned,r.currency,true);if(a!==null)count++;return {v:a==null?'0':decimalUsd(a,rateInput(r.rate,r.currency))}});total.textContent=items.length+' ocorrências · '+count+' com valor · Previsto '+sumUsd(items,'v')}catch{total.textContent='Revise os valores e taxas para calcular o total.'}};
    rows.forEach((r,i)=>{
-     const p=el('section',undefined,'panel');fields.append(p);const h=el('div',undefined,'panel-head');h.append(el('h3','Ocorrência '+(i+1)),button('Remover da seleção',()=>{rows.splice(i,1);draw()}));p.append(h);
+     const p=el('section',undefined,'panel');fields.append(p);const h=el('div',undefined,'panel-head');h.append(el('h3',mode==='recurring'?'Ocorrência modelo':'Ocorrência '+(i+1)));if(mode!=='recurring')h.append(button('Remover da seleção',()=>{rows.splice(i,1);draw()}));p.append(h);
      if(mode==='cancel'){p.append(el('p',r.activityDate+' · '+r.purpose));return}
      const bind=(key,label,type='text',options=null)=>{const n=make(p,label,type,r[key],options);n.oninput=()=>{r[key]=n.value;updateTotal()};return n};
      const d=bind('activityDate','Data','date');d.min=month+'-01';d.max=month+'-'+lastDay(month);d.onchange=()=>{if(d.value){r.activityDate=d.value;r.payableDate=addDays(d.value,state.settings.payableAfterDays);r.dueDate=addDays(d.value,state.settings.dueAfterDays);draw()}};
@@ -43,11 +48,12 @@ export function planningUi({el,button,fields,form,openDialog,getState}){
    });updateTotal();
  }
  function decimalUsd(a,r){const toInt=s=>{const [w,f='']=s.split('.');return BigInt(w+f.padEnd(6,'0'))};const n=toInt(a),d=toInt(r),v=(n*10n**18n+d/2n)/d;return (v/10n**18n)+'.'+(v%10n**18n).toString().padStart(18,'0')}
+ function expanded(){if(!Number.isInteger(repeatCount)||repeatCount<1||repeatCount>12)throw Error('Selecione de 1 a 12 meses.');const r=rows[0];if(!r)return [];const offset=(d)=>Math.round((Date.parse(d+'T00:00:00Z')-Date.parse(r.activityDate+'T00:00:00Z'))/86400000);return Array.from({length:repeatCount},(_,i)=>{const m=new Date(Date.UTC(+month.slice(0,4),+month.slice(5,7)-1+i,1)).toISOString().slice(0,7);const d=shift(r.activityDate,m);return {...r,activityDate:d,payableDate:addDays(d,offset(r.payableDate)),dueDate:addDays(d,offset(r.dueDate))}})}
  function payload(){
    if(!ben||!month||!rows.length)throw Error('Adicione ao menos uma ocorrência.');
-   if(mode!=='create'&&!reason.trim())throw Error('Informe o motivo.');
-   const result=rows.map(r=>{if(mode==='cancel')return {id:r.id,version:r.version};if(!r.activityDate.startsWith(month)||!r.categoryId||!r.methodId||!r.purpose.trim())throw Error('Confira data, finalidade, categoria e método de todas as linhas.');return {...r,planned:amountInput(r.planned,r.currency,true),rate:rateInput(r.rate,r.currency)}});
+   if(['edit','cancel'].includes(mode)&&!reason.trim())throw Error('Informe o motivo.');
+   const result=(mode==='recurring'?expanded():rows).map(r=>{if(mode==='cancel')return {id:r.id,version:r.version};if((mode!=='recurring'&&!r.activityDate.startsWith(month))||!r.categoryId||!r.methodId||!r.purpose.trim())throw Error('Confira data, finalidade, categoria e método de todas as linhas.');return {...r,planned:amountInput(r.planned,r.currency,true),rate:rateInput(r.rate,r.currency)}});
    return {action:mode,values:{beneficiaryId:ben,month,reason,rows:result}};
  }
- return {open,payload,reset:()=>{rows=[];ben='';month='';reason='';drafts=null}};
+ return {open,payload,reset:()=>{rows=[];ben='';month='';reason='';repeatCount=3}};
 }

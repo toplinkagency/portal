@@ -20,3 +20,5 @@ Aplicar planning-draft.sql após expenses-draft.sql. Lote atômico até 31 linha
 
 ## Fase C
 Após planning-draft.sql, aplicar events-draft.sql. A associação operacional captura o nome, ID e data; a remoção operacional não elimina as finanças. Apresentadores são lançamentos associados, não cópias. Prêmio e compromissos em USD; movimentos conservam valor original, moeda, taxa, parcela liquidada e data. TLA financia o residual do prêmio após promessas externas. Recebimentos e pagamentos diretos são diferentes. Custo líquido efetivo = débito de apresentações + envios de prêmio TLA – recebimentos externos; pode ser negativo temporariamente. Nunca somar orçamento, distribuição e entregas como despesas distintas. Orçamentos em unidade original Coins e ajustes de promessa/distribuição já criada ficam para extensão; reversão de movimentação disponível. Testes com Auth simulada, sem produção.
+
+Recorrência mensal de 1–12 meses e Agenda de trabalhos futuros por ordem cronológica. O modelo mensal replica valor/método e finalidade, com ajuste de último dia; novas datas devem ser conferidas antes de salvar.
