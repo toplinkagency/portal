@@ -30,6 +30,11 @@ on:
 permissions:
   contents: read
 
+# Cancel obsolete CI runs for the same PR; manual runs are independent.
+concurrency:
+  group: tla-registration-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   device-sessions:
     # Pin a supported Playwright OS; ubuntu-latest moved to 26.04.
