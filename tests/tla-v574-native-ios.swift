@@ -4,7 +4,7 @@ final class NativeCatalogQA: XCTestCase {
     let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
 
     func testBaseline() throws { try verifyCatalog(title: "Próximos eventos TLA", name: "before") }
-    func testCandidate() throws { try verifyCatalog(title: "Eventos TLA", name: "after") }
+    func testCandidate() throws { try verifyCatalog(title: "Eventos TLA", name: "after"); try verifyNotes() }
 
     private func capture(_ name: String) {
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
@@ -16,6 +16,33 @@ final class NativeCatalogQA: XCTestCase {
     private func addressField() -> XCUIElement? {
         let predicate = NSPredicate(format: "identifier ==[c] %@ OR label CONTAINS[c] %@ OR placeholderValue CONTAINS[c] %@ OR placeholderValue CONTAINS[c] %@", "URL", "Address", "Search or enter", "Search or type")
         return safari.textFields.matching(predicate).allElementsBoundByIndex.first { $0.exists && $0.isHittable && $0.isEnabled }
+    }
+
+    private func verifyNotes() throws {
+        var passed = false
+        defer { if !passed { capture("diagnostic-tla-577-native-notes") } }
+        let address = try XCTUnwrap(addressField(), "Native Safari address field unavailable for Notes")
+        address.tap()
+        let editor = addressField() ?? address
+        editor.typeText("http://127.0.0.1:8766/notes-native-qa.html\n")
+        let launch = safari.buttons.matching(NSPredicate(format: "label ==[c] %@", "Abrir notas QA")).firstMatch
+        guard launch.waitForExistence(timeout: 45) else { XCTFail("Notes native fixture failed to load"); return }
+        launch.tap()
+        let note = safari.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Nota privada QA")).firstMatch
+        guard note.waitForExistence(timeout: 30) else { XCTFail("Native notes list unavailable"); return }
+        note.tap()
+        let title = safari.textFields.matching(NSPredicate(format: "label CONTAINS[c] %@ OR value == %@", "Título da nota", "Nota privada QA")).firstMatch
+        guard title.waitForExistence(timeout: 30) else { XCTFail("Native notes editor unavailable"); return }
+        XCTAssertEqual(title.value as? String, "Nota privada QA")
+        XCTAssertFalse(safari.keyboards.firstMatch.exists, "Opening a note must not open the keyboard")
+        XCTAssertTrue(safari.state == .runningForeground)
+        capture("tla-577-native-ios-notes-editor")
+        let close = safari.buttons.matching(NSPredicate(format: "label ==[c] %@", "Fechar")).firstMatch
+        guard close.waitForExistence(timeout: 10) else { XCTFail("Native notes close button unavailable"); return }
+        close.tap()
+        XCTAssertTrue(launch.waitForExistence(timeout: 10))
+        capture("tla-577-native-ios-notes-closed")
+        passed = true
     }
 
     private func verifyCatalog(title: String, name: String) throws {

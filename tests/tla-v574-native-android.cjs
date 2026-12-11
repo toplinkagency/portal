@@ -115,6 +115,32 @@ async function runCase(context,port,name,{inventory="valid",withBanner=true,base
    }
  }finally{await page.close();}
 }
+async function verifyNotes(context){
+ const page=await context.newPage(),errors=[];
+ page.on("pageerror",error=>errors.push(error.message));
+ await page.route("**/*",route=>new URL(route.request().url()).hostname==="127.0.0.1"?route.continue():route.abort());
+ try{
+  await page.goto("http://127.0.0.1:8765/notes-native-qa.html",{waitUntil:"domcontentloaded"});
+  await page.waitForFunction(()=>window.__notesNativeReady===true);
+  await page.getByRole("button",{name:"Abrir notas QA"}).click();
+  const dialog=page.getByRole("dialog",{name:"Minhas notas"});
+  await dialog.getByRole("button",{name:/Nota privada QA/}).click();
+  const title=dialog.getByRole("textbox",{name:"Título da nota"});
+  await title.waitFor();assert.equal(await title.inputValue(),"Nota privada QA");
+  assert.equal(await dialog.evaluate(n=>n.scrollWidth<=n.clientWidth+1),true);
+  assert.equal(await page.evaluate(()=>document.activeElement?.matches("input,textarea,[contenteditable=true]")===true),false,"Opening a note must not focus the keyboard");
+  await page.bringToFront();await sleep(800);await verifyResponsiveNativeUI("native-notes-editor");
+  fs.writeFileSync(path.join(out,"native-notes-editor-device.png"),adb("exec-out","screencap","-p"));
+  await title.fill("Nota privada QA atualizada");
+  await dialog.getByText("Guardado",{exact:true}).waitFor();await dialog.getByRole("button",{name:"Fechar",exact:true}).click();
+  await dialog.waitFor({state:"detached"});
+  await page.getByRole("button",{name:"Abrir notas QA"}).click();
+  await dialog.getByRole("button",{name:/Nota privada QA atualizada/}).waitFor();
+  await page.bringToFront();await sleep(500);await verifyResponsiveNativeUI("native-notes-list");
+  fs.writeFileSync(path.join(out,"native-notes-list-device.png"),adb("exec-out","screencap","-p"));
+  assert.deepEqual(errors,[]);report.scenarios.push({name:"native-notes-workspace",nativeUiResponsive:true,fixture:"Actual workspace modules; synthetic RPC data"});
+ }finally{await page.close();}
+}
 (async()=>{
  let browser;
  try{
@@ -130,6 +156,7 @@ async function runCase(context,port,name,{inventory="valid",withBanner=true,base
    await runCase(context,8765,"after-network-error",{inventory:"network"});
    await runCase(context,8765,"after-image-error",{inventory:"image-error"});
    await runCase(context,8765,"after-no-banner",{inventory:"empty",withBanner:false});
+   await verifyNotes(context);
    report.passed=true;
  }catch(error){report.passed=false;report.failure=error.message;throw error;}
  finally{fs.writeFileSync(path.join(out,"report.json"),JSON.stringify(report,null,2));await browser?.close();}

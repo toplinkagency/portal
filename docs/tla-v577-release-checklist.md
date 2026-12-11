@@ -6,7 +6,7 @@ Status: DRAFT — no production publication, no live migrations, no scheduler or
 - All eight PR workflows green on the final SHA; native catalog before/after retained.
 - Real disposable Auth, PostgREST, Storage and Edge tests, including cross-owner and Super Admin denial, revocation, conflicts, references, password proofs and cleanup.
 - Real encrypted notes SQL/bytes restored to an independent disposable database and private bucket; actual reference consistency and SHA-256 verified.
-- Browser QA Chromium, Firefox, WebKit and widths 320–1920; native Android Chrome and Safari simulator Notes fixture. Simulator evidence is not a physical-device or installed-PWA proof.
+- Browser QA Chromium, Firefox, WebKit and widths 320–1920; native Android Chrome and Safari simulator Notes fixture (candidate workflows capture actual native screenshots with synthetic RPC data). Simulator evidence is not a physical-device or installed-PWA proof.
 - Native installed Admin PWA evidence for Windows, iOS and Android must be recorded before release; existing installation tests alone do not prove Notes operation.
 - Verify all approved requirements, especially remaining native installed QA, performance targets, direct personalized-model editing, comprehensive reminder notifications, and attachment/retention edge cases. Any unmet requirement requires an explicit documented release decision, not a silent downgrade.
 - Confirm admin-account deletion retention policy (private notes owner FKs are restrictive), test isolated full-auth restore and migration compatibility with current main and current database schema.

@@ -118,6 +118,7 @@ async function checkGeometry(page,context){
        assert.equal(await workspace.evaluate(n=>n.scrollWidth<=n.clientWidth+1),true);
        await workspace.getByRole("button",{name:"Fechar",exact:true}).click();
        await workspace.waitFor({state:"detached"});
+       await enabled.locator('[data-view="management"]').click();
        const reminders=enabled.locator("#tla-notes-personal-notifications");await reminders.waitFor({state:"visible"});assert.equal(await reminders.locator("#tla-notes-unread").textContent(),"2");
        await reminders.locator("summary").click();await reminders.getByRole("button",{name:"Consultar meus lembretes"}).click();await workspace.waitFor({state:"visible"});
        await workspace.getByRole("heading",{name:"Lembretes pessoais",exact:true}).waitFor();
