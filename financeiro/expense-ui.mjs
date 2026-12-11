@@ -75,14 +75,14 @@ export function expenseUi({el,button,field,fields,openDialog,choices,getState,no
  function card(e,today){
    const p=el('article',undefined,'panel expense-card'),head=el('div',undefined,'panel-head'),info=el('div'),value=el('div',undefined,'expense-value');
    info.append(el('h3',e.beneficiaryName+' · '+e.purpose),el('small',[e.categoryName,e.methodName,e.eventReference,dateLabel(e.activityDate)].filter(Boolean).join(' · ')));
-   const state=priority(e,today);const klass=state==='Pago'?'paid':state==='Em atraso'||state==='Sem pagamento'?'danger':'attention';
+   const state=priority(e,today);const klass=state==='Pago'?'paid':state==='Em atraso'||state==='Sem pagamento'||state==='Cancelado'?'danger':'attention';
    info.append(el('span',state,'expense-state '+klass));
    value.append(el('strong',usd(e.balanceUsd??e.plannedUsd)),el('small',original(e.balance??e.planned,e.currency)));head.append(info,value);p.append(head);
    const stats=el('div',undefined,'expense-stats');for(const [k,v] of [['Previsto',usd(e.plannedUsd)],['Devido',usd(e.dueUsd)],['Pago · custo real',usd(e.paidUsd)],['Vencimento',dateLabel(e.dueDate)]]){const n=el('div');n.append(el('small',k),el('strong',v));stats.append(n)}p.append(stats);
    if(e.reason)p.append(el('p','Motivo: '+e.reason,'muted'));
    const actions=el('div',undefined,'actions');
    if(e.workState==='pending')actions.append(button('Corrigir',()=>open('edit',e)));
-   if(e.activityDate<=today)actions.append(button(e.workState==='pending'?'Avaliar':'Reavaliar',()=>open('evaluate',e)));
+   if(e.activityDate<=today&&!e.reason?.startsWith('Cancelado ·'))actions.append(button(e.workState==='pending'?'Avaliar':'Reavaliar',()=>open('evaluate',e)));
    if(positive(e.balance)&&e.payableDate<=today)actions.append(button('Registrar pagamento',()=>open('pay',e),'primary'));
    p.append(actions);
    if(e.payments.length){const history=el('details');history.append(el('summary','Histórico · '+e.payments.length+' pagamento(s)'));

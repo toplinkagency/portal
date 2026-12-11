@@ -1,4 +1,6 @@
 # Financeiro — histórico de desenvolvimento
+## 1.0.0-alpha.3.1 (não publicada)
+- Planejamento mensal flexível, duplicação, edição em lote e cancelamento auditado.
 ## 1.0.0-alpha.3 (não publicada)
 - Despesas individuais e recorrentes, avaliação, faltas, pagamentos e reversões com histórico e auditoria.
 - Precisão decimal, snapshots, saldo na moeda original e débito efetivo independente.

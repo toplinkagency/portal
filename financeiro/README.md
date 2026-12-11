@@ -14,3 +14,6 @@ A branch de desenvolvimento tem workflow de contratos com PostgreSQL 17 descart�
 
 ## Fase B
 Lançamentos isolados ou até 52 semanas, avaliação, faltas, pagamentos parciais e reversões. A parcela liquidada é na moeda original da obrigação; o débito efetivo conserva outra moeda/taxa quando aplicável. O servidor guarda valores decimais e taxa histórica, snapshots de nomes, trilha de auditoria e identificadores de pedido idempotentes. Uma tentativa ambígua deve ser reconciliada no histórico antes de repetir após fechar/recarregar a página. Corrigir dados base antes da avaliação; após avaliação, reavaliar o valor devido com motivo, sem apagar pagamentos. Eventos/prêmios, financiadores, viragem semanal e lembretes persistentes ainda não implementados; filtro básico por mês/beneficiário/pesquisa. Snapshot integral sem paginação nesta alpha; rever escalabilidade na Fase D. O teste PostgreSQL não simula transporte real ou concorrência paralela. Nenhum dado real.
+
+## Planejamento mensal alpha.3.1
+Aplicar planning-draft.sql após expenses-draft.sql. Lote atômico até 31 linhas por beneficiário/mês; duplicação de mês anterior revisável, edição de pendências futuras e cancelamento com motivo. Ocorrências pagas/avaliadas protegidas. Datas duplicadas são permitidas (podem representar trabalhos distintos); o operador deve revisar o mês antes de criar novo lote.
