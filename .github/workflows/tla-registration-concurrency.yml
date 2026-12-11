@@ -18,6 +18,8 @@ on:
       - "tests/session-qa-start.sh"
       - "tests/session-auth-browser.cjs"
       - "tests/notes-auth.cjs"
+      - "tests/notes-attachments.cjs"
+      - "events/tla-notes-attachments.js"
       - "tests/notes-workspace-browser.cjs"
       - "events/tla-notes-workspace.*"
       - "events/admin.html"
@@ -58,7 +60,7 @@ jobs:
           supabase init
           cp -r "$GITHUB_WORKSPACE/supabase/functions" supabase/
           cp "$GITHUB_WORKSPACE/tests/fixtures/local-published.ts" supabase/functions/tla-security/published.ts
-          printf '\n[functions.tla-security]\nverify_jwt = false\n' >> supabase/config.toml
+          printf '\n[functions.tla-security]\nverify_jwt = false\n\n[functions.tla-notes-attachments]\nverify_jwt = false\n' >> supabase/config.toml
           bash "$GITHUB_WORKSPACE/tests/session-qa-start.sh"
           bash "$GITHUB_WORKSPACE/tools/start-session-qa.sh"
           umask 077
@@ -81,9 +83,11 @@ jobs:
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211181000_tla_v577_notes_organization.sql
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211181500_tla_v577_notes_productivity.sql
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211182000_tla_v577_notes_rich_editor.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211182500_tla_v577_notes_attachments.sql
           psql "$DB" -v ON_ERROR_STOP=1 -c "UPDATE tla_notes.settings SET enabled=true WHERE singleton; NOTIFY pgrst, 'reload schema';"
           node tests/notes-auth.cjs
           node tests/notes-workspace-browser.cjs
+          node tests/notes-attachments.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

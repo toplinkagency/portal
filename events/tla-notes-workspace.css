@@ -72,3 +72,11 @@
 #tla-notes-workspace .notes-block blockquote{margin:0;border-left:3px solid var(--gold,#f0c767);padding:0 8px}
 #tla-notes-workspace .notes-rich button{min-height:44px}
 @media(max-width:900px){#tla-notes-workspace .notes-inline{font-size:16px}#tla-notes-workspace .notes-rich-tools{position:static}#tla-notes-workspace .notes-rich-tools button,#tla-notes-workspace .notes-block-tools button{font-size:13px}}
+
+/* Private attachment panel */
+#tla-notes-workspace .notes-attachments{border-top:1px solid var(--border,#594184);margin-top:16px;padding-top:12px;display:grid;gap:8px}
+#tla-notes-workspace .notes-attachments h3{margin:0;font-size:16px}
+#tla-notes-workspace .notes-attachments label{display:grid;gap:6px}
+#tla-notes-workspace .notes-attachment-row{border:1px solid var(--border,#594184);padding:10px;border-radius:8px;display:grid;gap:8px;overflow-wrap:anywhere}
+#tla-notes-workspace .notes-attachment-row small{color:var(--muted,#c0b8d5)}
+#tla-notes-workspace .notes-attachment-preview img{max-width:100%;max-height:420px;object-fit:contain;display:block;margin:8px auto}
