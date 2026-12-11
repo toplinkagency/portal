@@ -308,4 +308,37 @@ begin
 end $$;
 revoke all on function public.tla_finance_beneficiary_save(uuid,uuid,bigint,jsonb) from public,anon,authenticated,service_role;
 grant execute on function public.tla_finance_beneficiary_save(uuid,uuid,bigint,jsonb) to authenticated;
+
+-- Reassert the exact V1.0 RPC boundary plus the one new authorized entry point.
+-- CREATE OR REPLACE retains ACLs, but the same boundary must hold in a restored schema.
+revoke all on schema tla_finance from public,anon,authenticated,service_role;
+revoke all on all tables in schema tla_finance from public,anon,authenticated,service_role;
+revoke all on all sequences in schema tla_finance from public,anon,authenticated,service_role;
+revoke all on function public.tla_finance_confirmation_begin(text,uuid,jsonb),
+ public.tla_finance_event_expenses(uuid),
+ public.tla_finance_expense_page(text,date,uuid,text,date,uuid,integer),
+ public.tla_finance_payment_list(uuid,date,date),
+ public.tla_finance_profile_read(uuid,uuid),
+ public.tla_finance_reminders(text,uuid),
+ public.tla_finance_revision(),
+ public.tla_finance_view(text,date),
+ public.tla_finance_workbench_mutation(text,text,uuid,uuid,bigint,text,uuid,jsonb),
+ public.tla_finance_beneficiary_save(uuid,uuid,bigint,jsonb),
+ public.tla_finance_catalog(text,text,uuid,bigint,jsonb),
+ public.tla_finance_event(text,uuid,uuid,bigint,jsonb),
+ public.tla_finance_expense(text,uuid,uuid,bigint,jsonb),
+ public.tla_finance_plan(text,uuid,jsonb),
+ public.tla_finance_profile(text,uuid,uuid,bigint,jsonb),
+ public.tla_finance_confirmation_issue(uuid,uuid) from public,anon,authenticated,service_role;
+grant execute on function public.tla_finance_confirmation_begin(text,uuid,jsonb),
+ public.tla_finance_event_expenses(uuid),
+ public.tla_finance_expense_page(text,date,uuid,text,date,uuid,integer),
+ public.tla_finance_payment_list(uuid,date,date),
+ public.tla_finance_profile_read(uuid,uuid),
+ public.tla_finance_reminders(text,uuid),
+ public.tla_finance_revision(),
+ public.tla_finance_view(text,date),
+ public.tla_finance_workbench_mutation(text,text,uuid,uuid,bigint,text,uuid,jsonb),
+ public.tla_finance_beneficiary_save(uuid,uuid,bigint,jsonb) to authenticated;
+grant execute on function public.tla_finance_confirmation_issue(uuid,uuid) to service_role;
 commit;

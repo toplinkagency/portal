@@ -17,9 +17,14 @@ supabase status -o json >"$stage/status.json"
 db="$(node -e 'const u=JSON.parse(require("fs").readFileSync(process.argv[1])).DB_URL;if(!["localhost","127.0.0.1","[::1]"].includes(new URL(u).hostname))process.exit(1);process.stdout.write(u)' "$stage/status.json")"
 # Do not echo SQL or SQL bodies; SQLSTATE and line number only if a restore fails.
 run_file(){
-  if ! psql -X -qAt -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate "$db" -f "$1" >"$stage/sql.out" 2>"$stage/sql.err"; then
+  if ! psql -X -qAt -v ON_ERROR_STOP=1 -v VERBOSITY="$(if [[ "$(basename "$1")" == "v110-release-privileges.sql" ]]; then echo terse; else echo sqlstate; fi)" "$db" -f "$1" >"$stage/sql.out" 2>"$stage/sql.err"; then
     echo "Schema rehearsal failed at $(basename "$1")"
     grep -oE ':[0-9]+: ERROR:  [0-9A-Z]{5}' "$stage/sql.err" | head -8 || true
+    # The privilege gate contains only constant error labels and integer counts.
+    # Never print production-schema dump errors, SQL bodies, DETAIL, or CONTEXT.
+    if [[ "$(basename "$1")" == "v110-release-privileges.sql" ]]; then
+      grep -oE 'FIN110_[A-Z_]+(: [0-9]+)?' "$stage/sql.err" | sort -u | head -8 || true
+    fi
     exit 1
   fi
 }
