@@ -39,7 +39,7 @@ $$;
 create or replace function public.tla_finance_event(p_action text,p_request uuid,p_id uuid default null,p_expected bigint default null,p_values jsonb default '{}'::jsonb)
 returns jsonb language plpgsql volatile security definer set search_path='' as $$
 declare e tla_finance.financial_events%rowtype; prior tla_finance.requests%rowtype; s tla_finance.event_sponsors%rowtype; a tla_finance.prize_allocations%rowtype;
- m tla_finance.methods%rowtype; q tla_finance.prize_movements%rowtype; ex tla_finance.expenses%rowtype;
+ m tla_finance.methods%rowtype; v_movement tla_finance.prize_movements%rowtype; ex tla_finance.expenses%rowtype;
  v_id uuid;v_oper uuid;v_sponsor uuid;v_allocation uuid;v_name text;v_day date;v_reason text;v_kind text;v_currency text;v_rate numeric;v_amount numeric;v_usd numeric;v_before jsonb;v_poppo text;v_original numeric;v_prize_currency text;v_prize_rate numeric;v_target numeric;v_beneficiary uuid;v_method uuid;v_due date;v_delivered numeric;v_direct numeric;
 begin
  perform tla_finance.assert_super_admin();
@@ -135,8 +135,8 @@ begin
      values(e.id,v_kind,v_sponsor,v_allocation,m.id,m.name,v_currency,v_amount,v_rate,v_usd,v_day,auth.uid());
    else
      v_reason:=btrim(coalesce(p_values->>'reason',''));if length(v_reason) not between 1 and 1000 then raise invalid_parameter_value;end if;
-     select * into q from tla_finance.prize_movements where id=(p_values->>'movementId')::uuid and event_id=e.id;if not found then raise no_data_found;end if;
-     insert into tla_finance.prize_reversals(movement_id,reason,recorded_by) values(q.id,v_reason,auth.uid());
+     select * into v_movement from tla_finance.prize_movements where id=(p_values->>'movementId')::uuid and event_id=e.id;if not found then raise no_data_found;end if;
+     insert into tla_finance.prize_reversals(movement_id,reason,recorded_by) values(v_movement.id,v_reason,auth.uid());
    end if;
    update tla_finance.financial_events set version=version+1 where id=e.id;
  end if;

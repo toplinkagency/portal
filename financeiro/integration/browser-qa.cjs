@@ -1,0 +1,60 @@
+// Synthetic browser API only; no real user data, no network to production.
+const {chromium,firefox,webkit}=require('playwright');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const http=require('node:http');
+const path=require('node:path');
+const root=path.resolve(__dirname,'..');
+const fixture={
+ today:'2026-12-11',nextRollover:'2026-12-13T13:00',settings:{version:'1',coinsPerUsd:'9900',payableAfterDays:1,dueAfterDays:5,reminderLeadDays:1,reminderTime:'09:00'},
+ methods:[{id:'m',name:'PIX',type:'money',active:true,detailKind:'pix',version:'1'},{id:'coins',name:'Moedas Poppo',type:'coins',active:true,detailKind:'poppo',version:'1'}],
+ categories:[{id:'c',name:'Eventos',active:true,version:'1'}],
+ beneficiaries:[{id:'b',name:'Beneficiário Demo',active:true,version:'1',categoryId:'c',methodId:'m',poppo:'0000123',profileMethods:['m']}],
+ expenses:[{id:'e',version:'2',beneficiaryId:'b',beneficiaryName:'Beneficiário Demo',poppo:'0000123',categoryId:'c',categoryName:'Eventos',methodId:'m',methodName:'PIX',purpose:'Apresentação Demo',activityDate:'2026-12-05',payableDate:'2026-12-06',dueDate:'2026-12-10',currency:'USD',rate:'1',planned:'50',due:'50',balance:'50',plannedUsd:'50',dueUsd:'50',balanceUsd:'50',paidUsd:'0',workState:'fulfilled',paymentState:'unpaid',payments:[]}],financialEvents:[],operationalEvents:[]
+};
+const boot=(state,denied=false)=>`import {mount} from './app.mjs';
+let state=${JSON.stringify(state)},callback,denied=${denied};
+const ok=data=>({data,error:null});
+const db={auth:{getSession:async()=>({data:{session:{user:{id:'demo'}}},error:null}),onAuthStateChange:fn=>{callback=fn;return {data:{subscription:{unsubscribe(){}}}}}},rpc:async(name,args)=>{
+ if(denied)return {data:null,error:{code:'42501'}};
+ if(name==='tla_finance_reminders')return ok({items:[],history:[],rollover:'2026-12-13T13:00',localTime:'2026-12-11T09:00'});
+ if(name==='tla_finance_payment_list')return ok({method:'PIX',detailKind:'pix',today:state.today,until:args.p_until,from:args.p_from,rows:[{id:'e',beneficiaryId:'b',name:'Beneficiário Demo',dueDate:'2026-12-10',currency:'USD',balance:'50',identifierType:'Email',identifier:'demo@example.invalid',holder:'Titular Demo'}]});
+ if(name==='tla_finance_profile'&&args.p_action==='read')return ok({profile:{version:'1',identifierType:'Email',identifier:'demo@example.invalid',holder:'Titular Demo',extra:''}});
+ if(name==='tla_finance_expense'&&args.p_action==='pay'){state.expenses[0]={...state.expenses[0],version:'3',balance:'0',balanceUsd:'0',paymentState:'paid',paidUsd:'50',payments:[{id:'p',methodId:'m',methodName:'PIX',currency:'USD',rate:'1',amount:'50',allocated:'50',usd:'50',paidDate:state.today,reversal:null}]};return ok(state)}
+ return ok(state)
+}};
+window.testSignout=()=>callback('SIGNED_OUT',null);
+mount(db);`;
+const server=http.createServer((req,res)=>{
+ const u=new URL(req.url,'http://localhost');const name=u.pathname.split('/').pop()||'index.html';
+ if(name==='bootstrap.mjs'){res.setHeader('Content-Type','text/javascript');return res.end(boot(fixture,u.searchParams.get('deny')==='1'))}
+ if(!/^[a-z0-9.-]+$/.test(name))return res.writeHead(404).end();
+ const f=path.join(root,name);if(!fs.existsSync(f)||!fs.statSync(f).isFile())return res.writeHead(404).end();
+ res.setHeader('Content-Type',name.endsWith('.mjs')?'text/javascript':name.endsWith('.css')?'text/css':'text/html');
+ res.end(fs.readFileSync(f));
+});
+async function noOverflow(page,label){const d=await page.evaluate(()=>({w:document.documentElement.clientWidth,s:document.documentElement.scrollWidth}));assert.ok(d.s<=d.w+1,label+' overflow: '+JSON.stringify(d))}
+async function check(browserType,width,full){
+ const browser=await browserType.launch({headless:true});try{
+ const page=await browser.newPage({viewport:{width,height:850},acceptDownloads:true});const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
+ const url='http://127.0.0.1:'+server.address().port+'/index.html';
+ await page.route('**/bootstrap.mjs',route=>route.fulfill({contentType:'text/javascript',body:boot(fixture)}));
+ await page.goto(url);await page.locator('#private').waitFor({state:'visible'});await page.getByText('Nenhum lembrete ativo.').waitFor();
+ for(const tab of ['A pagar','Lançamentos','Agenda','Beneficiários','Lista WhatsApp','Eventos','Relatórios','Configurações']){
+  await page.locator('nav').getByRole('button',{name:tab,exact:true}).click();
+  await noOverflow(page,browserType.name()+' '+width+' '+tab)
+ }
+ await page.locator('nav').getByRole('button',{name:'Beneficiários'}).click();
+ await page.getByRole('button',{name:'Dados de recebimento'}).click();await page.locator('input[name=identifier]').waitFor();assert.equal(await page.locator('input[name=identifier]').inputValue(),'demo@example.invalid');await noOverflow(page,'profile modal');await page.getByRole('button',{name:'Cancelar',exact:true}).click();
+ await page.locator('nav').getByRole('button',{name:'Lista WhatsApp'}).click();await page.getByRole('button',{name:'Gerar lista'}).click();await page.getByLabel('Prévia WhatsApp').waitFor();assert.match(await page.getByLabel('Prévia WhatsApp').inputValue(),/demo@example.invalid/);await noOverflow(page,'payment list');
+ if(full){
+  await page.locator('nav').getByRole('button',{name:'Relatórios'}).click();const download=page.waitForEvent('download');await page.getByRole('button',{name:'Exportar Excel .xlsx'}).click();assert.match((await download).suggestedFilename(),/\.xlsx$/);
+  await page.locator('nav').getByRole('button',{name:'A pagar'}).click();await page.getByRole('button',{name:'Registrar pagamento'}).click();await page.getByRole('button',{name:'Salvar',exact:true}).click();await page.getByText('Alteração salva.').waitFor();await page.getByRole('button',{name:'Registrar pagamento'}).waitFor({state:'detached'});
+ }
+ await page.evaluate(()=>window.testSignout());await page.locator('#private').waitFor({state:'hidden'});assert.equal(await page.locator('#view').innerText(),'');assert.equal(await page.locator('#fields').innerText(),'');
+ assert.deepEqual(errors,[]);
+ await page.unroute('**/bootstrap.mjs');await page.route('**/bootstrap.mjs',route=>route.fulfill({contentType:'text/javascript',body:boot(fixture,true)}));await page.goto(url);await page.getByText('Acesso exclusivo ao Super Admin.').waitFor();assert.equal(await page.locator('#private').isVisible(),false);await page.close();
+ console.log(browserType.name(),width,'passed');
+ }finally{await browser.close()}
+}
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));try{for(const t of [chromium,firefox,webkit])for(const w of [320,390,768,1440,1920])await check(t,w,w===1440)}finally{server.close()}})().catch(e=>{console.error(e.message);process.exitCode=1;server.close()});
