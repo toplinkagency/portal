@@ -62,6 +62,7 @@ jobs:
           node financeiro/xlsx-fixture.mjs /tmp/finance-test.xlsx
           python financeiro/xlsx-test.py /tmp/finance-test.xlsx
           python financeiro/legacy_inspect_test.py
+          python financeiro/legacy_preview_test.py
           rm /tmp/finance-test.xlsx
       - name: Default Events build excludes Financeiro
         run: |
