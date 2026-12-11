@@ -5,9 +5,9 @@ const sha=process.env.GITHUB_SHA;assert.match(sha,/^[a-f0-9]{40}$/);
 const read=async file=>{const r=await fetch(new URL(file,root),{cache:'no-store',signal:AbortSignal.timeout(20000)});if(!r.ok)throw Error('Pages smoke failed: '+file+' status '+r.status);return r.text()};
 (async()=>{
  let v;for(let i=0;i<20;i++){try{v=JSON.parse(await read('financeiro/version.json?sha='+sha));if(v.gitSha===sha)break}catch{}await new Promise(r=>setTimeout(r,3000))}
- assert.equal(v?.appVersion,'1.0.1');assert.equal(v?.gitSha,sha);
- const html=await read('financeiro/index.html?sha='+sha);assert.match(html,/noindex,nofollow/);assert.match(html,/1\.0\.1 · Gestão financeira privada/);assert.match(html,/id="private" hidden/);
- const admin=await read('events/admin.html?sha='+sha);assert.match(admin,/<nav id="v5-nav"[\s\S]*?id="finance-menu-link"[^>]*hidden[\s\S]*?<\/nav>/);for(const name of ['tla-logo','tla-admin-shield']){const asset=html.match(new RegExp('\\.\\./events/('+name+'\\.[a-f0-9]{14}\\.(?:png|svg))'))?.[1];assert.ok(asset,'Missing fingerprinted brand asset '+name);const r=await fetch(new URL('events/'+asset,root),{signal:AbortSignal.timeout(20000)});assert.ok(r.ok,'Brand asset failed '+asset);assert.ok((await r.arrayBuffer()).byteLength>0)}assert.match(admin,/hidden=!isSuperAdmin/);
+ assert.equal(v?.appVersion,'1.1.0');assert.equal(v?.gitSha,sha);
+ const html=await read('financeiro/index.html?sha='+sha);assert.match(html,/noindex,nofollow/);assert.match(html,/1\.1\.0 · Gestão financeira privada/);assert.match(html,/id="private" hidden/);
+ const admin=await read('events/admin.html?sha='+sha);assert.match(admin,/<nav id="v5-nav"[\s\S]*?id="finance-menu-link"[^>]*hidden[\s\S]*?<\/nav>/);for(const name of ['tla-logo','tla-admin-shield']){const asset=html.match(new RegExp('\\.\\./events/('+name+'\\.[a-f0-9]{14}\\.(?:png|svg))'))?.[1];assert.ok(asset,'Missing fingerprinted brand asset '+name);const r=await fetch(new URL('events/'+asset,root),{signal:AbortSignal.timeout(20000)});assert.ok(r.ok,'Brand asset failed '+asset);assert.ok((await r.arrayBuffer()).byteLength>0)}assert.match(admin,/hidden=!isSuperAdmin/);assert.match(admin,/<a id="finance-menu-link" href="\.\.\/financeiro\/" target="_blank" rel="noopener noreferrer" hidden>/);
  assert.equal(JSON.parse(await read('events/version.json?sha='+sha)).gitSha,sha);
  const config=await read('financeiro/'+v.assets['config.mjs']);
  const url=JSON.parse(config.match(/export const url=(.+);/)[1]),key=JSON.parse(config.match(/export const key=(.+);/)[1]);

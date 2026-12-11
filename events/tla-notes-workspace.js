@@ -154,8 +154,9 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
  }
  async function preferences(){await rpc("preferences",{p_view:viewMode.value,p_sort:sort.value});if(alive)await loadList(true);}
  async function close(){if(await leave())destroy();}
- function destroy(){if(!alive)return;alive=false;clearInterval(reminderTimer);planning.destroy();seq++;selectionSeq++;clearTimeout(timer);clearTimeout(searchTimer);window.removeEventListener("beforeunload",beforeUnload);window.removeEventListener("online",online);window.removeEventListener("offline",offline);document.removeEventListener("visibilitychange",visibility);clearDoc();search.value="";items.replaceChildren();folders.replaceChildren();tags.replaceChildren();orgForm.replaceChildren();if(dialog.open)dialog.close();dialog.remove();stylesheet.remove();onClosed();}
+ function destroy(){if(!alive)return;alive=false;clearInterval(reminderTimer);planning.destroy();seq++;selectionSeq++;clearTimeout(timer);clearTimeout(searchTimer);window.removeEventListener("pagehide",pageHide);window.removeEventListener("beforeunload",beforeUnload);window.removeEventListener("online",online);window.removeEventListener("offline",offline);document.removeEventListener("visibilitychange",visibility);clearDoc();search.value="";items.replaceChildren();folders.replaceChildren();tags.replaceChildren();orgForm.replaceChildren();if(dialog.open)dialog.close();dialog.remove();stylesheet.remove();onClosed();}
  async function refreshCapacity(){try{const data=await rpc("my_capacity");if(alive)myCapacity.textContent=capacityText(data);}catch{if(alive)myCapacity.textContent="Capacidade indisponível.";}}
+ function pageHide(e){if(e.persisted)destroy();}
  function beforeUnload(e){if(dirty||saving||attachmentPanel.hasPending()){e.preventDefault();e.returnValue="";}}
  function online(){if(dirty)void save();else if(opened)void loadList(true);}
  function offline(){if(dirty)show("Sem ligação. Alterações por guardar.","error");}
@@ -164,7 +165,7 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
  search.addEventListener("input",()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>void loadList(true),250);});
  sort.addEventListener("change",run(preferences));viewMode.addEventListener("change",run(preferences));
  dialog.addEventListener("cancel",e=>{e.preventDefault();void run(close)();});
- window.addEventListener("beforeunload",beforeUnload);window.addEventListener("online",online);window.addEventListener("offline",offline);document.addEventListener("visibilitychange",visibility);
+ window.addEventListener("pagehide",pageHide);window.addEventListener("beforeunload",beforeUnload);window.addEventListener("online",online);window.addEventListener("offline",offline);document.addEventListener("visibilitychange",visibility);
  for(const [v,label] of [["active","Todas as notas"],["quick","Notas rápidas"],["pinned","Fixadas"],["favorites","Favoritos"],["templates","Modelos"],["archive","Arquivo"],["trash","Lixeira"]]){const b=button(label,run(()=>setView(v)));b.dataset.view=v;navItems.append(b);}
  navItems.append(remindersButton);
  append(header,el("h2",{id:"tla-notes-heading"},"Minhas notas"),button("Concentração",()=>{showPage("editor");frame.classList.toggle("notes-focus");}),button("Fechar",run(close)));

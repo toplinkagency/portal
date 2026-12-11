@@ -1,8 +1,8 @@
 // Official Pages output. Explicit opt-in; no fixture, SQL, private document or test is copied.
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const root=path.resolve(__dirname,'..','..');
-const files=['index.html','finance.css','bootstrap.mjs','api.mjs','app.mjs','critical-confirmation.mjs','expense-domain.mjs','expense-ui.mjs','planning-ui.mjs','events-ui.mjs','payment-list.mjs','payments-ui.mjs','report-domain.mjs','report-export.mjs','reports-ui.mjs','xlsx.mjs'];
-const version='1.0.1',project='https://zuhozwndujsnnxkrcopk.supabase.co';
+const files=['index.html','finance.css','bootstrap.mjs','api.mjs','app.mjs','beneficiary-ui.mjs','critical-confirmation.mjs','expense-domain.mjs','expense-ui.mjs','planning-ui.mjs','events-ui.mjs','overview-ui.mjs','payment-list.mjs','payments-ui.mjs','report-domain.mjs','report-export.mjs','reports-ui.mjs','xlsx.mjs'];
+const version='1.1.0',project='https://zuhozwndujsnnxkrcopk.supabase.co';
 function adminConfig(admin){
  const url=admin.match(/const SUPABASE_URL\s*=\s*"([^"]+)";/)?.[1],key=admin.match(/const SUPABASE_KEY\s*=\s*"([^"]+)";/)?.[1];
  if(url!==project||!key)throw Error('Finance release requires the same production project as Admin');
@@ -13,7 +13,7 @@ function adminConfig(admin){
 function integrateFinanceNav(admin){
  const icons={"overview":"<svg class=\"tla-fin-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z\"/></svg>","management":"<svg class=\"tla-fin-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4 6h16M4 12h16M4 18h16M8 3v6m8 0v6M10 15v6\"/></svg>","finance":"<svg class=\"tla-fin-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 5h16a2 2 0 0 1 2 2v12H3z M21 10h-6a2 2 0 0 0 0 5h6M16 12.5h.1\"/></svg>"};
  for(const [view,label] of [['overview','Visão geral'],['management','Gestão']]){const re=new RegExp('(<button[^>]*data-view="'+view+'"[^>]*>)'+label+'(</button>)');if(!re.test(admin))throw Error('Missing Admin navigation: '+view);admin=admin.replace(re,(_,a,b)=>a+icons[view]+'<span>'+label+'</span>'+b)}
- const anchor=/<nav id="v5-nav"[^>]*>[\s\S]*?<\/nav>/;if(!anchor.test(admin))throw Error('Missing Admin navigation');return admin.replace(anchor,nav=>nav.replace('</nav>','<a id="finance-menu-link" href="../financeiro/" hidden>'+icons.finance+'<span>Financeiro</span></a></nav>'));
+ const anchor=/<nav id="v5-nav"[^>]*>[\s\S]*?<\/nav>/;if(!anchor.test(admin))throw Error('Missing Admin navigation');return admin.replace(anchor,nav=>nav.replace('</nav>','<a id="finance-menu-link" href="../financeiro/" target="_blank" rel="noopener noreferrer" hidden>'+icons.finance+'<span>Financeiro</span></a></nav>'));
 }
 function financeBrand(html,admin){
  for(const [name,pattern] of [['tla-logo.png',/<image href="\.\/((?:tla-logo)(?:\.[a-f0-9]{14})?\.png)"/],['tla-admin-shield.svg',/<link rel="icon" type="image\/svg\+xml" href="\.\/((?:tla-admin-shield)(?:\.[a-f0-9]{14})?\.svg)"/]]){const asset=admin.match(pattern)?.[1];if(!asset)throw Error('Admin branding asset missing: '+name);html=html.replace('../events/'+name,'../events/'+asset)}return html;

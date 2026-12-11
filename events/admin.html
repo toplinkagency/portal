@@ -1195,9 +1195,11 @@ const SUPABASE_KEY =
 
 const TIMEZONE = "America/Sao_Paulo";
 
+import {createPrivateNotesFetch} from "./tla-notes-privacy.js";
 const supabase = createClient(
   SUPABASE_URL,
-  SUPABASE_KEY
+  SUPABASE_KEY,
+  {global:{fetch:createPrivateNotesFetch(SUPABASE_URL)}}
 );
 
 window.tlaV4Supabase = supabase;

@@ -1,6 +1,6 @@
 // Verify dump coverage without printing any SQL, rows or personal data.
 const fs=require('node:fs'),readline=require('node:readline');
-const tables=['methods','categories','beneficiaries','settings','audit','expenses','payments','reversals','requests','financial_events','event_presentations','event_sponsors','prize_allocations','prize_movements','prize_reversals','payment_profiles','reminders','confirmations','confirmation_attempts'];
+const tables=['methods','categories','beneficiaries','settings','audit','expenses','payments','reversals','requests','financial_events','event_presentations','event_sponsors','prize_allocations','prize_movements','prize_reversals','payment_profiles','reminders','confirmations','confirmation_attempts','beneficiary_categories','beneficiary_methods'];
 async function inventory(path,kind){
  const found=new Set();
  const reader=readline.createInterface({input:fs.createReadStream(path),crlfDelay:Infinity});
