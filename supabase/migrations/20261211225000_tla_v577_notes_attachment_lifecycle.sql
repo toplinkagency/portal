@@ -337,21 +337,21 @@ revoke all on function public.tla_notes_cleanup_claim(),public.tla_notes_cleanup
 grant execute on function public.tla_notes_cleanup_claim(),public.tla_notes_cleanup_finish(uuid,uuid) to service_role;
 -- The ADMIN only needs the count, never note titles or task content.
 create function public.tla_notes_unread_count() returns bigint
-language plpgsql security definer set search_path='' as $
+language plpgsql security definer set search_path='' as $$
 declare v_owner uuid:=tla_notes.actor();
 begin
  perform tla_notes.process_reminders(v_owner);
  return (select count(*) from tla_notes.reminders r join tla_notes.documents d on d.owner_id=r.owner_id and d.id=r.document_id where r.owner_id=v_owner and r.status='due' and r.read_at is null and d.archived_at is null and d.deleted_at is null and tla_notes.reminder_eligible(d.content,r.task_id));
-end $;
+end $$;
 create or replace function public.tla_notes_attachments(p_document uuid) returns jsonb
-language plpgsql stable security definer set search_path='' as $
+language plpgsql stable security definer set search_path='' as $$
 declare v_owner uuid:=tla_notes.actor();
 begin
  if not exists(select 1 from tla_notes.documents where id=p_document and owner_id=v_owner) then raise exception using errcode='P0002',message='TLA_NOTES_NOT_FOUND';end if;
  return (select jsonb_build_object('items',coalesce((select jsonb_agg((to_jsonb(a)-'owner_id'-'operation_token'-'object_path'-'sha256'-'purge_token')||jsonb_build_object('cleanup_pending',a.purge_token is not null) order by a.created_at,a.id) from tla_notes.attachments a where a.owner_id=v_owner and a.document_id=p_document),'[]'::jsonb),
  'used_bytes',(select coalesce(sum(bytes),0) from tla_notes.attachments where owner_id=v_owner),
  'max_bytes',s.owner_max_bytes,'file_max_bytes',least(s.attachment_max_bytes,15728640)) from tla_notes.settings s where singleton);
-end $;
+end $$;
 revoke all on function public.tla_notes_unread_count() from public,anon,authenticated,service_role;
 grant execute on function public.tla_notes_unread_count() to authenticated;
 
