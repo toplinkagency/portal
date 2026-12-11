@@ -1,0 +1,15 @@
+// Only server-authorized responses populate the private UI. No financial cache.
+export class FinanceError extends Error {
+ constructor(code,message){super(message);this.code=code;}
+}
+const messages={'42501':'Acesso exclusivo ao Super Admin.','PT401':'Sessão expirada ou revogada.','40001':'Outro dispositivo alterou este registro. Atualize e tente novamente.','23505':'Já existe um registro com estes dados.','23503':'Registro em uso. Arquive em vez de excluir.','22023':'Dados inválidos ou referência arquivada.','22P02':'Dados inválidos.','P0002':'Registro não encontrado.'};
+export const isDenied=e=>['42501','PT401','PGRST301','PGRST302','401','403'].includes(e?.code);
+export function createFinanceApi(db){
+ async function invoke(p_action,p_kind=null,p_id=null,p_expected=null,p_values={}){
+  const {data,error}=await db.rpc('tla_finance_catalog',{p_action,p_kind,p_id,p_expected,p_values});
+  if(error)throw new FinanceError(error.code,messages[error.code]||'Não foi possível concluir a operação. Tente novamente.');
+  if(!data||!Array.isArray(data.methods)||!Array.isArray(data.categories)||!Array.isArray(data.beneficiaries)||!data.settings)throw new FinanceError('PROTOCOL','Resposta indisponível. Tente novamente.');
+  return data;
+ }
+ return {read:()=>invoke('read'),change:(kind,action,item,values={})=>invoke(action,kind,item?.id??null,item?.version??null,values),settings:(version,values)=>invoke('settings',null,null,version,values)};
+}

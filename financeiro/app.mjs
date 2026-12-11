@@ -1,0 +1,99 @@
+import {createFinanceApi,isDenied} from './api.mjs';
+export function mount(db){
+ const api=createFinanceApi(db),q=s=>document.querySelector(s),root=q('#view'),dialog=q('#editor'),form=q('#form'),fields=q('#fields'),status=q('#status'),error=q('#error'),gate=q('#gate'),content=q('#private');
+ const labels={methods:'Métodos de pagamento',categories:'Categorias',beneficiaries:'Beneficiários',settings:'Taxas, prazos e lembretes'};
+ let state=null,view='payable',editing=null,busy=false,generation=0,activeUser=null,lastActivity=0,refreshing=false;
+ const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};
+ function button(text,fn,cls){const b=el('button',text,cls);b.type='button';b.addEventListener('click',fn);return b}
+ function message(text){status.textContent=text}
+ function clear(text,login=false){
+   generation++;state=null;root.replaceChildren();fields.replaceChildren();status.textContent='';error.textContent='';editing=null;
+   if(dialog.open)dialog.close();content.hidden=true;gate.hidden=false;q('#gate-message').textContent=text;q('#retry').hidden=login;q('#login').hidden=!login;
+ }
+ function show(data){state=data;gate.hidden=true;content.hidden=false;render()}
+ async function refresh(){
+   if(refreshing||busy)return;refreshing=true;const ticket=generation;
+   try{const {data,error:authError}=await db.auth.getSession();if(ticket!==generation)return;if(authError||!data?.session){activeUser=null;clear('Entre com a sua conta de Super Admin.',true);return}
+     activeUser=data.session.user.id;const next=await api.read();if(ticket!==generation)return;
+     // Keep an open editor and its expected version; a conflicting save must be rejected.
+     if(dialog.open){state=next;return}
+     show(next);
+   }catch(e){if(ticket===generation)clear(e.message||'Ligação indisponível. Tente novamente.',isDenied(e))}
+   finally{refreshing=false}
+ }
+ function field(name,label,value,options,type='text'){
+   const l=el('label',label),input=el(options?'select':'input');input.name=name;
+   if(options){for(const [v,t] of options){const o=el('option',t);o.value=v;input.append(o)}}else{input.type=type;if(type==='text')input.maxLength=name==='description'?300:100;if(name==='coinsPerUsd')input.inputMode='decimal';if(['payableAfterDays','dueAfterDays','reminderLeadDays'].includes(name)){input.min='0';input.max='365';input.step='1'}}
+   input.value=value??'';input.required=!['description','poppo'].includes(name);l.append(input);fields.append(l);
+ }
+ const choices=(k,current)=>[['','Selecione'],...state[k].filter(x=>x.active||x.id===current).map(x=>[x.id,x.name+(x.active?'':' (arquivado)')])];
+ function open(kind,item){
+   if(busy||!state)return;editing={kind,item};fields.replaceChildren();error.textContent='';q('#editor-title').textContent=kind==='settings'?labels.settings:(item?'Editar · ':'Adicionar · ')+labels[kind];
+   if(kind==='settings'){
+     field('coinsPerUsd','Coins por 1 USD',item.coinsPerUsd);
+     field('payableAfterDays','Primeiro dia pagável · dias após atividade',item.payableAfterDays,null,'number');
+     field('dueAfterDays','Vencimento · dias após atividade',item.dueAfterDays,null,'number');
+     field('reminderLeadDays','Antecedência do lembrete · dias',item.reminderLeadDays,null,'number');
+     field('reminderTime','Horário do lembrete · Brasília',item.reminderTime,null,'time');
+   }else{
+     field('name','Nome',item?.name);
+     if(kind==='methods')field('type','Tipo de valor',item?.type??'money',[['money','Monetário'],['coins','Coins']]);
+     if(kind==='categories')field('description','Descrição (opcional)',item?.description);
+     if(kind==='beneficiaries'){field('poppo','ID Poppo (opcional)',item?.poppo);field('categoryId','Categoria',item?.categoryId,choices('categories',item?.categoryId));field('methodId','Método habitual',item?.methodId,choices('methods',item?.methodId))}
+   }
+   dialog.showModal();
+ }
+ async function mutate(kind,action,item,values={}){
+   if(busy||!state)return false;
+   busy=true;const ticket=generation;const submit=form.querySelector('[type=submit]');submit.disabled=true;
+   try{
+     const next=kind==='settings'?await api.settings(item.version,values):await api.change(kind,action,item,values);
+     if(ticket!==generation)return false;
+     show(next);message('Alteração salva.');return true;
+   }catch(e){
+     if(ticket!==generation)return false;
+     if(isDenied(e)){clear(e.message,true);return false}
+     if(e.code==='40001'||e.code==='P0002'){if(dialog.open)dialog.close();busy=false;await refresh();if(state)message(e.message);return false}
+     if(dialog.open)error.textContent=e.message;else message(e.message);
+     return false;
+   }finally{busy=false;submit.disabled=false}
+ }
+ function panel(kind){
+   const section=el('section',undefined,'panel'),head=el('div',undefined,'panel-head');head.append(el('h2',labels[kind]),button('Adicionar',()=>open(kind,null),'primary'));section.append(head);
+   for(const x of state[kind]){
+     const item=el('article',undefined,'item'),info=el('div'),actions=el('div',undefined,'actions');info.append(el('h3',x.name));
+     const subtitle=kind==='methods'?(x.type==='coins'?'Coins':'Monetário'):kind==='categories'?(x.description||'Sem descrição'):[state.categories.find(c=>c.id===x.categoryId)?.name,state.methods.find(m=>m.id===x.methodId)?.name,x.poppo&&'ID '+x.poppo].filter(Boolean).join(' · ');
+     info.append(el('small',subtitle),el('span',x.active?'● Ativo':'○ Arquivado','state'+(x.active?'':' archived')));
+     if(x.usage)info.append(el('small',x.usage+' beneficiário(s) associado(s)'));
+     actions.append(button('Editar',()=>open(kind,x)),button(x.active?'Arquivar':'Reativar',()=>{if(confirm(x.active?'Arquivar? Não aparecerá nas novas escolhas.':'Reativar este registro?'))void mutate(kind,x.active?'archive':'restore',x)}),button('Excluir',()=>{if(x.usage){message('Em uso. Arquive para preservar as referências.');return}if(confirm('Excluir definitivamente '+x.name+'?'))void mutate(kind,'delete',x)}));
+     item.append(info,actions);section.append(item);
+   }
+   if(!state[kind].length)section.append(el('p','Nenhum registro encontrado.','muted'));
+   return section;
+ }
+ function settings(){
+   const p=el('section',undefined,'panel'),h=el('div',undefined,'panel-head'),s=state.settings;
+   h.append(el('h2',labels.settings),button('Editar',()=>open('settings',s),'primary'));p.append(h);
+   for(const [k,v] of [['Taxa Coins/USD',s.coinsPerUsd],['Primeiro dia pagável','+'+s.payableAfterDays+' dia(s)'],['Vencimento','+'+s.dueAfterDays+' dia(s)'],['Antecedência',s.reminderLeadDays+' dia(s)'],['Horário Brasília',s.reminderTime]]){const r=el('div',undefined,'item');r.append(el('span',k),el('strong',v));p.append(r)}
+   p.append(el('p','As novas taxas e prazos serão aplicados somente a novos lançamentos. Lembretes ativos entram na Fase D.','muted'));return p;
+ }
+ function render(){
+   if(!state)return;for(const b of document.querySelectorAll('nav button')){if(b.dataset.view===view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}
+   root.replaceChildren();
+   if(view==='settings'){const grid=el('div',undefined,'grid');grid.append(panel('methods'),panel('categories'));root.append(grid,settings());return}
+   if(view==='beneficiaries'){root.append(panel('beneficiaries'));return}
+   root.append(el('h2','A pagar'),el('p','Nenhum lançamento disponível nesta fase. O fluxo de despesas e pagamentos entra na Fase B.','muted'),button('Abrir configurações',()=>{view='settings';render()},'primary'));
+ }
+ form.addEventListener('submit',async e=>{e.preventDefault();if(!editing||busy)return;const {kind,item}=editing;let values=Object.fromEntries(new FormData(form));if(kind==='settings')values.coinsPerUsd=String(values.coinsPerUsd).trim().replace(',','.');if(await mutate(kind,kind==='settings'?'settings':item?'edit':'add',item,values))dialog.close()});
+ q('#cancel').addEventListener('click',()=>{if(!busy)dialog.close()});
+ dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault()});
+ for(const b of document.querySelectorAll('nav button'))b.addEventListener('click',()=>{view=b.dataset.view;status.textContent='';render()});
+ q('#retry').addEventListener('click',()=>void refresh());
+ db.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||!session){activeUser=null;clear('Sessão encerrada. Entre pelo Admin.',true)}else if(activeUser&&session.user.id!==activeUser){activeUser=null;clear('Conta alterada. Verificando nova sessão…');setTimeout(()=>void refresh(),0)}});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh()});
+ window.addEventListener('pageshow',e=>{if(e.persisted){clear('Verificando sessão…');void refresh()}});
+ window.addEventListener('pagehide',()=>clear('Verificando sessão…'));
+ const touch=async e=>{if(!e.isTrusted||!state||!activeUser||document.hidden||Date.now()-lastActivity<300000)return;lastActivity=Date.now();const ticket=generation;try{const {data,error}=await db.rpc('tla_session_touch',{p_activity:true});if(ticket===generation&&(data===false||isDenied(error)))clear('Sessão encerrada. Entre pelo Admin.',true)}catch{/* next checked operation remains authoritative */}};
+ document.addEventListener('pointerdown',touch,true);document.addEventListener('keydown',touch,true);setInterval(()=>{if(!document.hidden)void refresh()},60000);
+ void refresh();
+}
