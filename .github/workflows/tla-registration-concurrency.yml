@@ -17,6 +17,7 @@ on:
       - "tools/start-session-qa.sh"
       - "tests/session-qa-start.sh"
       - "tests/session-auth-browser.cjs"
+      - "tests/notes-auth.cjs"
       - "tests/fixtures/session-auth.sql"
       - "tests/fixtures/registration-contract.sql"
       - "tests/fixtures/sponsor-legacy-lifecycle.sql"
@@ -63,6 +64,14 @@ jobs:
           npm install --no-save --ignore-scripts --no-audit --no-fund @supabase/supabase-js@2.95.0 playwright@1.65.2 esbuild@0.25.12
           npx playwright install --with-deps chromium
           node tests/session-auth-browser.cjs
+      - name: Validate private notes in disposable Auth and PostgreSQL
+        run: |
+          DB=postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211180000_tla_v577_notes_foundation.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/tests/v577_notes_foundation.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211180500_tla_v577_notes_document_api.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -c "UPDATE tla_notes.settings SET enabled=true WHERE singleton; NOTIFY pgrst, 'reload schema';"
+          node tests/notes-auth.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
