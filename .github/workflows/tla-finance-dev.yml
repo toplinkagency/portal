@@ -34,12 +34,14 @@ jobs:
           node --check financeiro/app.mjs
           node --check financeiro/bootstrap.mjs
           node --check financeiro/expense-ui.mjs
+          node --check financeiro/planning-ui.mjs
+          node --check financeiro/events-ui.mjs
           node --test financeiro/dev/catalog.test.mjs financeiro/api.test.mjs financeiro/expense-domain.test.mjs financeiro/integration/preview-build.test.cjs
       - name: PostgreSQL fixture and transaction contracts (simulated Auth claims)
         env:
           PGPASSWORD: local_test_only
         run: |
-          for f in fixture-auth.sql schema-draft.sql gateway-draft.sql gateway-contract.test.sql gateway-transactions.test.sql expenses-draft.sql expenses-transactions.test.sql planning-draft.sql planning-transactions.test.sql; do
+          for f in fixture-auth.sql schema-draft.sql gateway-draft.sql gateway-contract.test.sql gateway-transactions.test.sql expenses-draft.sql expenses-transactions.test.sql planning-draft.sql planning-transactions.test.sql events-draft.sql events-transactions.test.sql; do
             psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 5432 -U postgres -d finance_test -f "financeiro/integration/$f"
           done
       - name: Default Events build excludes Financeiro

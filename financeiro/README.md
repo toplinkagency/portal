@@ -1,4 +1,4 @@
-# TLA Financeiro 1.0.0-alpha.3 — Fase B, desenvolvimento
+# TLA Financeiro 1.0.0-alpha.4 — Fases B/C, desenvolvimento
 ## Demo sem Supabase
 Na raiz: python -m http.server 8000, abrir http://localhost:8000/financeiro/dev/. Demo alpha.1 em memória e com dados fictícios.
 ## Preview autenticado (não publicar)
@@ -17,3 +17,6 @@ Lançamentos isolados ou até 52 semanas, avaliação, faltas, pagamentos parcia
 
 ## Planejamento mensal alpha.3.1
 Aplicar planning-draft.sql após expenses-draft.sql. Lote atômico até 31 linhas por beneficiário/mês; duplicação de mês anterior revisável, edição de pendências futuras e cancelamento com motivo. Ocorrências pagas/avaliadas protegidas. Datas duplicadas são permitidas (podem representar trabalhos distintos); o operador deve revisar o mês antes de criar novo lote.
+
+## Fase C
+Após planning-draft.sql, aplicar events-draft.sql. A associação operacional captura o nome, ID e data; a remoção operacional não elimina as finanças. Apresentadores são lançamentos associados, não cópias. Prêmio e compromissos em USD; movimentos conservam valor original, moeda, taxa, parcela liquidada e data. TLA financia o residual do prêmio após promessas externas. Recebimentos e pagamentos diretos são diferentes. Custo líquido efetivo = débito de apresentações + envios de prêmio TLA – recebimentos externos; pode ser negativo temporariamente. Nunca somar orçamento, distribuição e entregas como despesas distintas. Orçamentos em unidade original Coins e ajustes de promessa/distribuição já criada ficam para extensão; reversão de movimentação disponível. Testes com Auth simulada, sem produção.

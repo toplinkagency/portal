@@ -1,4 +1,7 @@
 # Financeiro — histórico de desenvolvimento
+## 1.0.0-alpha.4 (não publicada)
+- Eventos associados ou independentes, apresentações, prêmios, patrocinadores, distribuição, recebimentos, entregas diretas e reversões.
+- Totais separados, histórico operacional e teste integral de custo sem dupla contagem.
 ## 1.0.0-alpha.3.1 (não publicada)
 - Planejamento mensal flexível, duplicação, edição em lote e cancelamento auditado.
 ## 1.0.0-alpha.3 (não publicada)
