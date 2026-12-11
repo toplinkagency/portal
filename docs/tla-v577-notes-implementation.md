@@ -1,6 +1,6 @@
 # TLA 5.7.7 — Personal Notes & Workspace
-## Implementation status: foundation only — do not deploy
-This branch is not the V5.7.7 release. Feature flag defaults to false. No client-facing RPCs, UI, storage bucket or background processing are enabled. Do not merge until the approved full acceptance suite passes.
+## Implementation status: foundation and initial document API — do not deploy
+This branch is not the V5.7.7 release. Feature flag defaults to false. Guarded document RPCs are present in source but disabled by the feature flag; no UI, storage bucket or background processing is enabled. Do not merge until the approved full acceptance suite passes.
 
 ## Baseline (11 Dec 2026)
 - Events source version: 5.7.6; main baseline commit: 621520f549587d24873c96cc784b8b4d73078790 (Financeiro 1.0.1 maintenance).
@@ -13,7 +13,7 @@ This branch is not the V5.7.7 release. Feature flag defaults to false. No client
 ## Architecture decisions
 Private schema tla_notes, RLS on every table, no client schema/table grants. Composite owner-scoped foreign keys prevent cross-owner notebook/document/tag/version associations. Future narrow RPCs must derive identity server-side and require the existing session guard; super_admin has no cross-owner content permission. Settings are separate from personal data. Editor documents are structured JSON; the database shape and size checks are preliminary and do not replace a strict editor schema validator.
 
-The foundation intentionally has no public RPCs or enabled feature. Account ownership uses RESTRICT to avoid silent destruction; account deletion policy and integration must be resolved and tested before enabling the module. Hierarchy depth/cycle checks, ownership immutability in mutations, atomic revisions, full search, attachment lifecycle and quotas require subsequent implementation.
+The foundation and document API intentionally keep the feature disabled. Public RPCs are narrowly granted to authenticated callers and validate the session and owner. Account ownership uses RESTRICT to avoid silent destruction; account deletion policy and integration must be resolved and tested before enabling the module. Hierarchy depth/cycle checks, ownership immutability in mutations, atomic revisions, full search, attachment lifecycle and quotas require subsequent implementation.
 
 ## Required continuation
 1. Establish isolated PostgreSQL/Supabase test environment, run baseline and foundation tests.
@@ -25,4 +25,7 @@ The foundation intentionally has no public RPCs or enabled feature. Account owne
 7. Report verified release status, limitations and evidence. Do not begin V5.8.0.
 
 ## Validation
-The SQL assertion file supabase/tests/v577_notes_foundation.sql is intended for an isolated database after the migration. It has not been executed. It checks initial flag state, RLS, client privileges and owner-scoped foreign key presence. It is not a substitute for authorization tests through actual sessions or complete functional regression. 
+The SQL assertion file supabase/tests/v577_notes_foundation.sql is wired into the existing registration concurrency workflow. The new tests/notes-auth.cjs exercises the RPCs using separate real local Supabase Auth sessions, including two concurrent saves and super_admin denial. Results for the new commit must be verified before progressing. It checks initial flag state, RLS, client privileges and owner-scoped foreign key presence. It is not a substitute for authorization tests through actual sessions or complete functional regression. 
+
+## Document API increment
+Migration 20261211180500_tla_v577_notes_document_api.sql adds status, list, read, idempotent create by document UUID, save with expected revision, and pin/favorite/archive/trash/restore transitions. Snapshots are recorded at a bounded interval. Initial strict validator allows paragraphs, H1–H3, hard breaks and basic text marks only; other editor nodes, search, hierarchy mutations, version browsing/restoration, attachment support, reminders, quotas and full UI are not yet implemented. No production migration, deployment or release version change. The existing CI job applies both migrations and runs structural and authenticated RPC assertions only in its disposable stack. The flag is enabled there for testing only.
