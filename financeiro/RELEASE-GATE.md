@@ -33,3 +33,6 @@ RC.1 optimization: periodic authenticated revision check avoids downloading hist
 - Homologação local descartável disponível como modo opt-in no script de QA; veja HOMOLOGATION.md. Não é ambiente hospedado, nem prova de homologação do Admin completo.
 
 - Homologação automatizada ponta a ponta adicionada: navegador Chromium + Supabase real local + Edge. Evidência exigida no job homologation-e2e; não substitui dispositivos físicos nem schema Events completo.
+
+## Official release authorization (2026-12-11)
+The owner explicitly approved the official publication, deferring manual user acceptance, physical device checks and historical import to after deployment. All technical gates remain mandatory. PR #69 must stay unmerged until fresh encrypted backup and schema-only rehearsal pass, all CI succeeds, and the atomic backend migration, restricted RPC grants, Edge Function and scheduler are verified. No production data is used in acceptance tests. The official build is opt-in via TLA_FINANCE_RELEASE=1 only in the Pages workflow; default build remains Events-only. Rollback disables that flag and reverts the UI deployment, preserving the additive financial schema and all legitimate payments. The published Financeiro version is 1.0.0 only after successful Pages deployment and read-only smoke tests. Do not claim a publication date before verified deployment.

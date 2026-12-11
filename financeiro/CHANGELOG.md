@@ -37,3 +37,8 @@
 - Testes de contrato do adaptador e SQL; execução real no Supabase e QA de navegador pendentes.
 ## 1.0.0-alpha.1 (não publicada)
 - Demo local dos cadastros, estrutura inicial e SQL privado proposto.
+
+## 1.0.0 — release authorized; not yet published
+- Official Pages build with isolated assets and Super Admin navigation.
+- Fresh encrypted backup, atomic migration rehearsal, release permission checks and post-deployment smoke test required.
+- Manual user validation, native devices and historical import deferred by owner. No historical financial data imported.

@@ -77,7 +77,7 @@ jobs:
         if: steps.preflight.outputs.ready == 'true'
         uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: '2.81.1'
 
       - name: Export database and exact repository source
         if: steps.preflight.outputs.ready == 'true'
