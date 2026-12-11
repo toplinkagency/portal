@@ -1,4 +1,9 @@
 # Financeiro — histórico de desenvolvimento
+## 1.0.0-beta.2 (não publicada)
+- Confirmação de palavra-passe para operações críticas, com prova de sessão e dados exatos, sem armazenamento da senha.
+- Paginação server-side para lançamentos e agenda; índices adicionais e teste com 10.000 registos fictícios.
+- Prévia local do legado com mapeamento explícito, duplicados e datas de pagamento desconhecidas.
+- Verificação de cobertura do backup e revisão dos bloqueios de publicação.
 ## 1.0.0-beta.1 (não publicada)
 - Prêmios em Coins, ajustes de compromisso/distribuição e escopo explícito de pagamento de vencedores.
 - Contratos paralelos, restauro cifrado e proteção de arquivo de destino.

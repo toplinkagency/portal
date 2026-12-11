@@ -7,6 +7,9 @@ chmod 700 "$stage"
 trap 'rm -rf "$stage"' EXIT
 db=(-h 127.0.0.1 -p 5432 -U postgres)
 pg_dump "${db[@]}" -Fc --no-owner -f "$stage/finance.dump" finance_test
+pg_dump "${db[@]}" -s -f "$stage/schema.sql" finance_test
+pg_dump "${db[@]}" -a -f "$stage/data.sql" finance_test
+node tools/disaster-recovery/check-finance-coverage.cjs "$stage/schema.sql" "$stage/data.sql"
 node financeiro/integration/restore-roundtrip.cjs "$stage"
 cmp "$stage/finance.dump" "$stage/restored.dump"
 createdb "${db[@]}" finance_restore

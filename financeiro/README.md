@@ -33,3 +33,6 @@ Os lembretes atualizam a cada minuto quando A pagar está aberto e após altera�
 
 ## Beta.1
 Aplicar event-extensions-draft.sql após reminders-draft.sql. Prêmios em Coins conservam montante e taxa; orçamento de distribuição é expresso em USD a centavos. Correções de patrocinadores/distribuições não reduzem valores confirmados. Vencedores só entram na lista WhatsApp quando a responsabilidade monetária TLA é definida e o ID Poppo coincide com um beneficiário. Entregas diretas ficam fora. O workflow usa PostgreSQL descartável, teste paralelo, restauro cifrado, navegadores com API sintética e uma pilha Supabase local para Auth/REST. Consultar RELEASE-GATE.md antes de publicação.
+
+## Beta.2
+Após event-extensions-draft.sql aplicar critical-confirmation-draft.sql e pagination-draft.sql. A confirmação crítica exige a Edge Function tla-finance-security (não publicada), com prova única e efêmera. A paginação de histórico/agenda retorna até 40 linhas por página; agregados ainda usam snapshot integral. Consultar SECURITY-REVIEW.md, RELEASE-GATE.md e LEGACY-IMPORT.md. O backup e agendador de produção não foram ativados.
