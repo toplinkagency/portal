@@ -54,6 +54,20 @@ let scoped;for(let i=0;i<20;i++){scoped=await read(a.token);if(scoped.status===2
 assert.ok((await call('/rest/v1/rpc/tla_finance_catalog',a.token,{p_action:'read'})).status>=400,'Legacy full snapshot exposed');
 const profileRead=await call('/rest/v1/rpc/tla_finance_profile_read',a.token,{p_beneficiary:b.id,p_method:m.id});assert.equal(profileRead.status,200);assert.equal(profileRead.data.profile.identifier,'demo@example.invalid');
 assert.ok((await call('/rest/v1/rpc/tla_finance_profile_read',o.token,{p_beneficiary:b.id,p_method:m.id})).status>=400);
+if(process.argv[3]==='--preview'){
+ if(process.env.GITHUB_ACTIONS==='true')throw Error('Interactive mode forbidden in CI');
+ const {buildLocal}=await import('./homologation-build.cjs');
+ const today=scoped.data.today;
+ for(const [purpose,offset,planned] of [['Apresentação fictícia',-10,'50'],['Marketing fictício',-1,'30'],['Ocorrência futura',5,'40']]){
+  const date=new Date(today+'T00:00:00Z');date.setUTCDate(date.getUTCDate()+offset);
+  const x=await call('/rest/v1/rpc/tla_finance_workbench_mutation',a.token,{p_domain:'expense',p_action:'create',p_request:crypto.randomUUID(),p_values:{beneficiaryId:b.id,categoryId:c.id,methodId:m.id,purpose,currency:'USD',planned,activityDate:date.toISOString().slice(0,10)}});
+  assert.equal(x.status,200,'Preview seed');
+  if(offset===-10){const e=x.data.expenses.find(v=>v.purpose===purpose);const y=await call('/rest/v1/rpc/tla_finance_workbench_mutation',a.token,{p_domain:'expense',p_action:'evaluate',p_request:crypto.randomUUID(),p_id:e.id,p_expected:e.version,p_values:{workState:'fulfilled'}});assert.equal(y.status,200,'Preview evaluated seed')}
+ }
+ buildLocal(process.argv[4],api,anon);
+ console.log('Isolated synthetic Financeiro preview prepared. No production connection.');
+ process.exit(0);
+}
 const body={p_domain:'profile',p_action:'save',p_id:b.id,p_method:m.id,p_expected:'1',p_values:{identifierType:'Email',identifier:'second@example.invalid',holder:'Demo'}};
 let missing;
 for(let i=0;i<20;i++){missing=await call('/rest/v1/rpc/tla_finance_workbench_mutation',a.token,body);if(missing.data?.code==='P0001')break;await sleep(1000)}

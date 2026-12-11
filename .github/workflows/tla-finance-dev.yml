@@ -38,7 +38,7 @@ jobs:
           node --check financeiro/events-ui.mjs
           node --check financeiro/payments-ui.mjs
           node --check financeiro/reports-ui.mjs
-          node --test financeiro/dev/catalog.test.mjs financeiro/api.test.mjs financeiro/critical-confirmation.test.mjs financeiro/expense-domain.test.mjs financeiro/payment-list.test.mjs financeiro/report-domain.test.mjs financeiro/integration/preview-build.test.cjs financeiro/integration/release-manifest.test.cjs
+          node --test financeiro/dev/catalog.test.mjs financeiro/api.test.mjs financeiro/critical-confirmation.test.mjs financeiro/expense-domain.test.mjs financeiro/payment-list.test.mjs financeiro/report-domain.test.mjs financeiro/integration/preview-build.test.cjs financeiro/integration/release-manifest.test.cjs financeiro/integration/homologation-build.test.cjs
       - name: PostgreSQL fixture and transaction contracts (simulated Auth claims)
         env:
           PGPASSWORD: local_test_only
