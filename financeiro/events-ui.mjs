@@ -7,16 +7,17 @@ export function eventsUi({el,button,field,fields,form,openDialog,choices,getStat
  let selected=null;
  const ops=(items,key='name')=>[['','Selecione'],...items.map(x=>[x.id,x[key]])];
  function open(action,event=null,movement=null){
-   const state=getState(),titles={create:'Novo evento financeiro',budget:'Alterar prêmio total',presentation:'Associar apresentação',sponsor:'Adicionar patrocinador',allocation:'Distribuir prêmio',movement:'Registrar movimentação',reverse:'Reverter movimentação'};
+   const state=getState(),titles={create:'Novo evento financeiro',budget:'Alterar prêmio total',presentation:'Associar apresentação',sponsor:'Adicionar patrocinador',allocation:'Distribuir prêmio',movement:'Registrar movimentação',reverse:'Reverter movimentação',sponsor_edit:'Corrigir patrocínio',allocation_edit:'Corrigir distribuição',payout:'Definir pagamento pela TLA'};
    openDialog('event:'+action,event,titles[action],movement);
+   function budget(){const curr=make('prizeCurrency','Moeda do prêmio',event?.prizeCurrency??'USD',[['USD','USD'],['COINS','Coins']]);const amount=make('prizeAmount','Montante total',event?.prizeCurrency==='COINS'?event.prizeAmount.split('.')[0]:event?.prizeAmount??event?.prizeUsd??'0');const rate=make('prizeRate','Taxa · 1 USD = X unidades',event?.prizeRate??'1');const refresh=reset=>{if(reset)rate.value=curr.value==='USD'?'1':state.settings.coinsPerUsd;rate.readOnly=curr.value==='USD';amount.inputMode=curr.value==='USD'?'decimal':'text'};curr.onchange=()=>refresh(true);refresh(false);fields.append(el('p','O orçamento conserva a moeda e taxa originais. Distribuições e compromissos são controlados em USD, arredondados a centavos.','muted'))}
    if(action==='create'){
      const used=new Set(state.financialEvents.map(x=>x.operationalId));
      const op=optional('operationalId','Evento existente no TLA Events','',[['','Evento independente'],...state.operationalEvents.filter(x=>!used.has(x.id)).map(x=>[x.id,x.activityDate+' · '+x.name])]);
      const name=make('name','Nome do evento',''),date=make('activityDate','Data',state.today,null,'date');name.maxLength=200;
      const update=()=>{const found=state.operationalEvents.find(x=>x.id===op.value);name.readOnly=!!found;date.readOnly=!!found;if(found){name.value=found.name;date.value=found.activityDate}};op.onchange=update;
-     make('prizeUsd','Prêmio total previsto · USD','0');
+     budget();
    }else if(action==='budget'){
-     make('prizeUsd','Novo prêmio total · USD',event.prizeUsd);make('reason','Motivo obrigatório','').maxLength=1000;
+     budget();make('reason','Motivo obrigatório','').maxLength=1000;
    }else if(action==='presentation'){
      const linked=new Set(state.financialEvents.flatMap(x=>x.presentationIds));
      const list=state.expenses.filter(x=>!linked.has(x.id)&&x.activityDate===event.activityDate);
@@ -26,6 +27,15 @@ export function eventsUi({el,button,field,fields,form,openDialog,choices,getStat
      make('name','Nome do patrocinador','');make('promisedUsd','Valor prometido · USD','');
    }else if(action==='allocation'){
      make('winner','Nome do vencedor','').maxLength=150;optional('poppo','ID Poppo (opcional)','');make('allocatedUsd','Parcela do prêmio · USD','');
+   }else if(action==='sponsor_edit'){
+     make('name','Nome do patrocinador',movement.name);make('promisedUsd','Valor prometido · USD',movement.promisedUsd);make('reason','Motivo obrigatório','').maxLength=1000;
+   }else if(action==='allocation_edit'){
+     make('winner','Nome do vencedor',movement.winner).maxLength=150;optional('poppo','ID Poppo',movement.poppo??'');make('allocatedUsd','Parcela do prêmio · USD',movement.allocatedUsd);make('reason','Motivo obrigatório','').maxLength=1000;
+   }else if(action==='payout'){
+     const matches=state.beneficiaries.filter(b=>b.active&&movement.poppo&&b.poppo===movement.poppo);
+     make('beneficiaryId','Beneficiário com o mesmo ID Poppo',movement.payBeneficiaryId??matches[0]?.id??'',ops(matches));make('methodId','Método monetário de recebimento',movement.payMethodId??'',ops(state.methods.filter(m=>m.active&&m.type==='money')));
+     make('targetUsd','Parcela total sob responsabilidade de entrega da TLA · USD',movement.tlaTargetUsd??'');make('dueDate','Vencimento',movement.payDueDate??(event.activityDate>state.today?event.activityDate:state.today),null,'date');make('reason','Motivo obrigatório','').maxLength=1000;
+     fields.append(el('p','Cadastre o vencedor como beneficiário com o mesmo ID Poppo e dados de recebimento. Informe somente a parcela que a TLA deve entregar (incluindo valores já entregues pela TLA), nunca a parte de entrega direta do patrocinador.','muted'));
    }else if(action==='movement'){
      const kind=make('kind','Tipo de movimentação','delivered',Object.entries(types));
      const sponsor=optional('sponsorId','Patrocinador','',ops(event.sponsors));
@@ -44,9 +54,9 @@ export function eventsUi({el,button,field,fields,form,openDialog,choices,getStat
    }
  }
  function payload(action,item,movement,values){
-   if(['create','budget'].includes(action))values.prizeUsd=amountInput(values.prizeUsd,'USD');
-   if(action==='sponsor')values.promisedUsd=amountInput(values.promisedUsd,'USD');
-   if(action==='allocation')values.allocatedUsd=amountInput(values.allocatedUsd,'USD');
+   if(['create','budget'].includes(action)){values.prizeAmount=amountInput(values.prizeAmount,values.prizeCurrency);values.prizeRate=rateInput(values.prizeRate,values.prizeCurrency)}
+   if(['sponsor','sponsor_edit'].includes(action))values.promisedUsd=amountInput(values.promisedUsd,'USD');if(action==='sponsor_edit')values.sponsorId=movement.id;
+   if(['allocation','allocation_edit'].includes(action))values.allocatedUsd=amountInput(values.allocatedUsd,'USD');if(action==='allocation_edit')values.allocationId=movement.id;if(action==='payout'){values.allocationId=movement.id;values.targetUsd=amountInput(values.targetUsd,'USD')}
    if(action==='movement'){values.amount=amountInput(values.amount,values.currency);values.rate=rateInput(values.rate,values.currency);values.allocatedUsd=amountInput(values.allocatedUsd,'USD')}
    if(action==='reverse')return {movementId:movement.id,reason:values.reason};
    return values;
@@ -60,11 +70,11 @@ export function eventsUi({el,button,field,fields,form,openDialog,choices,getStat
    const e=s.financialEvents.find(x=>x.id===selected);
    if(!e){if(!s.financialEvents.length)root.append(el('p','Nenhum evento financeiro.','muted'));for(const x of s.financialEvents){const p=el('section',undefined,'panel event-section');p.append(el('h3',x.name),el('small',x.activityDate+' · '+(x.operationalId?'Associado ao Events':'Independente')),row('Custo previsto TLA','Apresentação + parcela própria do prêmio',usd(x.tlaTotalPlannedUsd)),button('Ver detalhe',()=>{selected=x.id;rerender()}));root.append(p)}return}
    root.append(button('Voltar à lista',()=>{selected=null;rerender()}),el('h2',e.name),el('p',e.activityDate+' · '+(e.operationalId?'Associado ao Events':'Independente'),'muted'));
-   const metrics=el('div',undefined,'expense-stats');for(const [n,k] of [['Apresentações previstas','presentationPlannedUsd'],['Prêmio total','prizeUsd'],['Financiamento próprio previsto','tlaPrizeCommitmentUsd'],['Custo TLA previsto','tlaTotalPlannedUsd'],['Falta distribuir','undistributedUsd'],['Falta entregar','undeliveredUsd'],['Patrocínio pendente','sponsorOutstandingUsd'],['Custo líquido efetivo TLA','tlaTotalNetCashUsd'],['Prêmios enviados pela TLA','tlaPrizeSentUsd'],['Patrocínio recebido pela TLA','sponsorReceivedUsd'],['Entregue direto pelo sponsor','sponsorDirectUsd']])metric(metrics,n,e[k]);root.append(metrics);
+   const metrics=el('div',undefined,'expense-stats');for(const [n,k] of [['Apresentações previstas','presentationPlannedUsd'],['Prêmio total','prizeUsd'],['Financiamento próprio previsto','tlaPrizeCommitmentUsd'],['Custo TLA previsto','tlaTotalPlannedUsd'],['Falta distribuir','undistributedUsd'],['Falta entregar','undeliveredUsd'],['Patrocínio pendente','sponsorOutstandingUsd'],['Custo líquido efetivo TLA','tlaTotalNetCashUsd'],['Prêmios enviados pela TLA','tlaPrizeSentUsd'],['Patrocínio recebido pela TLA','sponsorReceivedUsd'],['Entregue direto pelo sponsor','sponsorDirectUsd']])metric(metrics,n,e[k]);root.append(metrics);if(e.prizeCurrency==='COINS')root.append(el('p','Orçamento original: '+original(e.prizeAmount,'COINS')+' · 1 USD = '+e.prizeRate+' Coins','muted'));
    const actions=el('div',undefined,'actions');actions.append(button('Alterar prêmio',()=>open('budget',e)),button('Registrar movimentação',()=>open('movement',e),'primary'));root.append(actions);
    group(root,'Apresentadores',button('Associar',()=>open('presentation',e)),s.expenses.filter(x=>e.presentationIds.includes(x.id)),x=>row(x.beneficiaryName,x.purpose+' · '+x.methodName,usd(x.plannedUsd)));
-   group(root,'Patrocinadores',button('Adicionar',()=>open('sponsor',e)),e.sponsors,x=>row(x.name,'Prometido '+usd(x.promisedUsd)+' · Confirmado '+usd(x.confirmedUsd),'Falta '+usd(x.outstandingUsd)));
-   group(root,'Vencedores e distribuição',button('Distribuir',()=>open('allocation',e)),e.allocations,x=>row(x.winner,'Distribuído '+usd(x.allocatedUsd)+' · Entregue '+usd(x.deliveredUsd),'Falta '+usd(x.balanceUsd)));
+   group(root,'Patrocinadores',button('Adicionar',()=>open('sponsor',e)),e.sponsors,x=>{const p=row(x.name,'Prometido '+usd(x.promisedUsd)+' · Confirmado '+usd(x.confirmedUsd),'Falta '+usd(x.outstandingUsd));p.append(button('Corrigir',()=>open('sponsor_edit',e,x)));return p});
+   group(root,'Vencedores e distribuição',button('Distribuir',()=>open('allocation',e)),e.allocations,x=>{const p=row(x.winner,'Distribuído '+usd(x.allocatedUsd)+' · Entregue '+usd(x.deliveredUsd),'Falta '+usd(x.balanceUsd));if(x.tlaTargetUsd!=null)p.append(el('small','Responsabilidade TLA '+usd(x.tlaTargetUsd)+' · '+x.payDueDate));p.append(button('Corrigir',()=>open('allocation_edit',e,x)),button('Definir entrega TLA',()=>open('payout',e,x)));return p});
    group(root,'Histórico de movimentações',null,e.movements,x=>{const p=row(types[x.kind],x.methodName+' · '+x.date+' · '+original(x.amount,x.currency),usd(x.allocatedUsd));if(x.reversal)p.append(el('small','Revertido · '+x.reversal,'danger'));else p.append(button('Reverter',()=>open('reverse',e,x)));return p});
  }
  return {render,payload,reset:()=>{selected=null}};

@@ -174,4 +174,12 @@ end $$;
 revoke all on function public.tla_finance_payment_list(uuid,date,date) from public,anon,authenticated,service_role;
 grant execute on function public.tla_finance_payment_list(uuid,date,date) to authenticated;
 
+-- Prevent changing a money method to Coins after a payout is designated.
+create function tla_finance.guard_payout_method() returns trigger language plpgsql set search_path='' as $$
+begin
+ if new.value_type is distinct from old.value_type and exists(select from tla_finance.prize_allocations where pay_method_id=old.id) then raise foreign_key_violation;end if;
+ return new;
+end $$;
+create trigger finance_guard_payout_method before update of value_type on tla_finance.methods for each row execute function tla_finance.guard_payout_method();
+revoke all on function tla_finance.guard_payout_method() from public,anon,authenticated,service_role;
 commit;
