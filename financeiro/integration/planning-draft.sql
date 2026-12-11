@@ -39,7 +39,7 @@ begin
      insert into tla_finance.audit(actor,action,entity,entity_id,before_state,after_state) values(auth.uid(),'cancel','expenses',e.id,v_before,tla_finance.expense_json(e.id));
    else
      v_day:=(r->>'activityDate')::date;
-     if v_day is null or v_day<v_month or v_day>=v_month+case when p_action='recurring' then interval '12 months' else interval '1 month' end or (p_action='edit' and v_day<v_today) then raise invalid_parameter_value;end if;
+     if v_day is null or v_day<v_month or v_day>=v_month+(case when p_action='recurring' then interval '12 months' else interval '1 month' end) or (p_action='edit' and v_day<v_today) then raise invalid_parameter_value;end if;
      if p_action='recurring' then
        if date_trunc('month',v_day)::date=any(v_seen) then raise invalid_parameter_value;end if;
        v_seen:=array_append(v_seen,date_trunc('month',v_day)::date);
