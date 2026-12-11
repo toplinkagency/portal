@@ -70,6 +70,7 @@ jobs:
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211180000_tla_v577_notes_foundation.sql
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/tests/v577_notes_foundation.sql
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211180500_tla_v577_notes_document_api.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211181000_tla_v577_notes_organization.sql
           psql "$DB" -v ON_ERROR_STOP=1 -c "UPDATE tla_notes.settings SET enabled=true WHERE singleton; NOTIFY pgrst, 'reload schema';"
           node tests/notes-auth.cjs
       - uses: actions/upload-artifact@v4
