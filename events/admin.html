@@ -704,6 +704,11 @@
   </div>
 </details>
 
+<details id="tla-notes-capacity-panel" class="v410-capacity-panel" hidden>
+ <summary><span>Capacidade e Gestão de Notas</span><span class="muted" data-notes-capacity-summary>A verificar…</span></summary>
+ <div class="v410-capacity-content" data-notes-capacity-body></div>
+</details>
+
 <!-- V4.11 — BACKUP E RECUPERAÇÃO: exclusivo Super Administrador -->
 <details id="v411-recovery-panel" hidden>
   <summary>
@@ -1201,14 +1206,16 @@ supabase.auth.onAuthStateChange(event => {
 });
 const $ = id => document.getElementById(id);
 // Notes are available only after the backend confirms the authenticated feature flag.
-let notesWorkspace=null, notesOwner=null, notesGeneration=0;
+let notesWorkspace=null, notesOwner=null, notesGeneration=0, notesCapacity=null;
 const notesButton=$("tla-notes-open");
 function stopNotes(){
- notesGeneration++;notesOwner=null;notesButton.hidden=true;
+ notesGeneration++;notesOwner=null;notesButton.hidden=true;notesCapacity?.destroy();notesCapacity=null;
  notesWorkspace?.destroy();notesWorkspace=null;
 }
-async function startNotes(userId){
+async function startNotes(userId,isSuperAdmin=false){
  if(notesOwner!==userId){stopNotes();notesOwner=userId;}
+ if(!isSuperAdmin){notesCapacity?.destroy();notesCapacity=null;}
+ if(isSuperAdmin&&!notesCapacity){const gen=notesGeneration;try{const {createNotesCapacity}=await import("./tla-notes-capacity.js");if(gen===notesGeneration&&!notesCapacity)notesCapacity=createNotesCapacity(supabase,$("tla-notes-capacity-panel"),userId,()=>startNotes(userId,true));}catch{/* Optional panel unavailable; other modules stay usable. */}}
  const generation=notesGeneration;
  try{
   const {data,error}=await supabase.rpc("tla_notes_status");
@@ -1310,7 +1317,7 @@ function showAdmin(user, admin) {
     admin.role === "super_admin";
 
   window.TLASecurity.start(supabase,user.id,isSuperAdmin);
-  void startNotes(user.id);
+  void startNotes(user.id,isSuperAdmin);
   $("v410-capacity-panel").hidden = !isSuperAdmin;
   $("v416-github-panel").hidden = !isSuperAdmin;
   $("v411-recovery-panel").hidden = !isSuperAdmin;

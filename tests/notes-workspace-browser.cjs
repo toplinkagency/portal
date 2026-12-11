@@ -24,6 +24,7 @@ async function main(){
   await page.route(api+"/tla-notes-attachments.js",r=>r.fulfill({contentType:"application/javascript",body:asset("tla-notes-attachments.js")}));
   await page.route(api+"/tla-notes-planning.js",r=>r.fulfill({contentType:"application/javascript",body:asset("tla-notes-planning.js")}));
   await page.route(api+"/tla-notes-export.js",r=>r.fulfill({contentType:"application/javascript",body:asset("tla-notes-export.js")}));
+  await page.route(api+"/tla-notes-capacity.js",r=>r.fulfill({contentType:"application/javascript",body:asset("tla-notes-capacity.js")}));
   await page.route(api+"/tla-notes-editor.js",r=>r.fulfill({contentType:"application/javascript",body:asset("tla-notes-editor.js")}));
   await page.route(api+"/tla-notes-workspace.css",r=>r.fulfill({contentType:"text/css",body:asset("tla-notes-workspace.css")}));
   await page.goto(api+"/notes-qa.html");

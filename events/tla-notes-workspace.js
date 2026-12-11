@@ -3,6 +3,7 @@ import {createNotesEditor,noteText} from "./tla-notes-editor.js";
 import {createAttachmentPanel} from "./tla-notes-attachments.js";
 import {createPlanning} from "./tla-notes-planning.js";
 import {exportOne,exportAll} from "./tla-notes-export.js";
+import {capacityText} from "./tla-notes-capacity.js";
 export function createNotesWorkspace(client,onClosed=()=>{}) {
  const el=(tag,attrs={},text)=>{const n=document.createElement(tag);for(const [k,v] of Object.entries(attrs)){if(k==="class")n.className=v;else n.setAttribute(k,String(v));}if(text!==undefined)n.textContent=text;return n;};
  const button=(label,action,cls="")=>{const b=el("button",{type:"button",class:cls},label);b.addEventListener("click",action);return b;};
@@ -22,7 +23,7 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
  const body=rich.element;
  const actions=el("div",{class:"notes-tools"}),move=select("Mover nota",[["","Notas rápidas"]]),history=el("div",{class:"notes-stack"});
  const empty=el("p",{},"Selecione uma nota ou crie uma nova.");
- const exportStatus=el("p",{class:"notes-status",role:"status"});
+ const exportStatus=el("p",{class:"notes-status",role:"status"}),myCapacity=el("p",{class:"notes-status",role:"status"});
  let reminderTimer=0;
  let alive=true,opened=false,seq=0,selectionSeq=0,doc=null,dirty=false,saving=null,timer=0,searchTimer=0,view="active",folder=null,tag=null,organization={notebooks:[],tags:[]},pageOffset=0,conflict=false,expanded=new Set(),busy=false;
  const rpc=async(name,args={})=>{const {data,error}=await client.rpc("tla_notes_"+name,args);if(error){if(error.code==="PT401"||error.code==="42501")destroy();throw error;}return data;};
@@ -154,6 +155,7 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
  async function preferences(){await rpc("preferences",{p_view:viewMode.value,p_sort:sort.value});if(alive)await loadList(true);}
  async function close(){if(await leave())destroy();}
  function destroy(){if(!alive)return;alive=false;clearInterval(reminderTimer);planning.destroy();seq++;selectionSeq++;clearTimeout(timer);clearTimeout(searchTimer);window.removeEventListener("beforeunload",beforeUnload);window.removeEventListener("online",online);window.removeEventListener("offline",offline);document.removeEventListener("visibilitychange",visibility);clearDoc();search.value="";items.replaceChildren();folders.replaceChildren();tags.replaceChildren();orgForm.replaceChildren();if(dialog.open)dialog.close();dialog.remove();stylesheet.remove();onClosed();}
+ async function refreshCapacity(){try{const data=await rpc("my_capacity");if(alive)myCapacity.textContent=capacityText(data);}catch{if(alive)myCapacity.textContent="Capacidade indisponível.";}}
  function beforeUnload(e){if(dirty||saving||attachmentPanel.hasPending()){e.preventDefault();e.returnValue="";}}
  function online(){if(dirty)void save();else if(opened)void loadList(true);}
  function offline(){if(dirty)show("Sem ligação. Alterações por guardar.","error");}
@@ -166,11 +168,11 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
  for(const [v,label] of [["active","Todas as notas"],["quick","Notas rápidas"],["pinned","Fixadas"],["favorites","Favoritos"],["templates","Modelos"],["archive","Arquivo"],["trash","Lixeira"]]){const b=button(label,run(()=>setView(v)));b.dataset.view=v;navItems.append(b);}
  navItems.append(remindersButton);
  append(header,el("h2",{id:"tla-notes-heading"},"Minhas notas"),button("Concentração",()=>{showPage("editor");frame.classList.toggle("notes-focus");}),button("Fechar",run(close)));
- append(nav,button("+ Nova nota",run(newNote),"notes-primary"),el("h3",{},"Biblioteca"),navItems,el("h3",{},"Meus cadernos"),button("+ Caderno ou secção",()=>editOrganization("folder")),folders,el("h3",{},"Etiquetas"),button("+ Etiqueta",()=>editOrganization("tag")),tags,orgForm,el("h3",{},"Dados pessoais"),button("Exportar todas as notas (ZIP)",run(async()=>{exportStatus.textContent="";try{await exportAll(client,rpc,()=>alive,t=>{if(alive)exportStatus.textContent=t;});}catch{if(alive)exportStatus.textContent="Não foi possível exportar. Confirme a palavra-passe, capacidade e ligação; nenhuma exportação parcial foi gerada.";}})),exportStatus);
+ append(nav,button("+ Nova nota",run(newNote),"notes-primary"),el("h3",{},"Biblioteca"),navItems,el("h3",{},"Meus cadernos"),button("+ Caderno ou secção",()=>editOrganization("folder")),folders,el("h3",{},"Etiquetas"),button("+ Etiqueta",()=>editOrganization("tag")),tags,orgForm,el("h3",{},"Dados pessoais"),myCapacity,button("Atualizar capacidade",run(refreshCapacity)),button("Exportar todas as notas (ZIP)",run(async()=>{exportStatus.textContent="";try{await exportAll(client,rpc,()=>alive,t=>{if(alive)exportStatus.textContent=t;});}catch{if(alive)exportStatus.textContent="Não foi possível exportar. Confirme a palavra-passe, capacidade e ligação; nenhuma exportação parcial foi gerada.";}})),exportStatus);
  append(list,append(el("div",{class:"notes-tools"}),button("Organização",()=>showPage("nav"),"notes-mobile"),button("+ Nova nota",run(newNote),"notes-primary")),search,append(el("div",{class:"notes-tools"}),sort,viewMode),listingStatus,items,planning.element);
  append(form,title,body,actions,status,attachmentPanel.element,history);form.hidden=true;
  append(editor,button("Voltar às notas",()=>showPage("list"),"notes-mobile"),empty,form);
  append(grid,nav,list,editor);append(frame,header,grid);dialog.append(frame);document.body.append(dialog);
- async function open(){if(!alive||opened)return;opened=true;dialog.showModal();showPage("list");activeNav();try{const prefs=await rpc("preferences");if(!alive)return;sort.value=prefs.sort_mode;viewMode.value=prefs.view_mode;await Promise.all([loadOrganization(),loadList(true),planning.count()]);if(alive)reminderTimer=setInterval(()=>{if(!document.hidden)void planning.count();},60000);}catch(e){if(alive)listingStatus.textContent=errorMessage(e);}}
+ async function open(){if(!alive||opened)return;opened=true;dialog.showModal();showPage("list");activeNav();try{const prefs=await rpc("preferences");if(!alive)return;sort.value=prefs.sort_mode;viewMode.value=prefs.view_mode;await Promise.all([loadOrganization(),loadList(true),planning.count(),refreshCapacity()]);if(alive)reminderTimer=setInterval(()=>{if(!document.hidden)void planning.count();},60000);}catch(e){if(alive)listingStatus.textContent=errorMessage(e);}}
  return Object.freeze({open,destroy,hasUnsaved:()=>dirty||!!saving||attachmentPanel.hasPending()});
 }

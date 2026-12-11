@@ -20,6 +20,8 @@ on:
       - "tests/notes-auth.cjs"
       - "tests/notes-reminders.cjs"
       - "tests/notes-export.cjs"
+      - "tests/notes-capacity.cjs"
+      - "events/tla-notes-capacity.js"
       - "events/tla-notes-export.js"
       - "events/tla-notes-planning.js"
       - "tests/notes-attachments.cjs"
@@ -90,12 +92,14 @@ jobs:
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211182500_tla_v577_notes_attachments.sql
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211183000_tla_v577_notes_reminders.sql
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211183500_tla_v577_notes_export_recovery.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211213000_tla_v577_notes_capacity.sql
           psql "$DB" -v ON_ERROR_STOP=1 -c "UPDATE tla_notes.settings SET enabled=true WHERE singleton; NOTIFY pgrst, 'reload schema';"
           node tests/notes-auth.cjs
           node tests/notes-workspace-browser.cjs
           node tests/notes-attachments.cjs
           node tests/notes-reminders.cjs
           node tests/notes-export.cjs
+          node tests/notes-capacity.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

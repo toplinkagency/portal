@@ -15,7 +15,7 @@ export function createAttachmentPanel(client,rpc,canEdit,ensureSaved){
  async function execute(fn){if(active||!current)return;const g=gen;active=true;disable();try{await fn(g);}catch{if(g===gen)feedback("Não foi possível concluir. Verifique a ligação e tente novamente.",true);}finally{active=false;disable();if(g===gen)await refresh();}}
  async function refresh(){if(!current)return;const g=gen,id=current;try{
   const r=await rpc("attachments",{p_document:id});if(g!==gen)return;
-  fileMax=r.file_max_bytes;usage.textContent=mb(r.used_bytes)+" de "+mb(r.max_bytes)+" utilizados · máximo "+mb(fileMax)+" por ficheiro";list.replaceChildren();
+  fileMax=r.file_max_bytes;const pct=r.max_bytes>0?Math.floor(r.used_bytes*100/r.max_bytes):0;usage.textContent=mb(r.used_bytes)+" de "+mb(r.max_bytes)+" utilizados · "+pct+"% · máximo "+mb(fileMax)+" por ficheiro"+(pct>=100?" · Limite atingido":pct>=90?" · Capacidade crítica":pct>=80?" · Limite próximo":"");list.replaceChildren();
   if(!r.items.length)list.append(el("p",{class:"notes-status"},"Sem anexos."));
   for(const a of r.items){
    const row=el("div",{class:"notes-attachment-row"}),info=el("div",{class:"notes-stack"}),controls=el("div",{class:"notes-tools"});
