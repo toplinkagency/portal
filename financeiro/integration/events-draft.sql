@@ -100,10 +100,10 @@ begin
  raise exception using errcode='23503',message='FINANCE_IN_USE';end if;return new;
 end $$;
 
-create function tla_finance.guard_presentation_date() returns trigger language plpgsql set search_path='' as $
+create function tla_finance.guard_presentation_date() returns trigger language plpgsql set search_path='' as $$
 begin
  if new.activity_date is distinct from old.activity_date and exists(select from tla_finance.event_presentations where expense_id=old.id) then raise exception using errcode='22023',message='FINANCE_LINKED_EVENT_DATE';end if;return new;
-end $;
+end $$;
 create trigger finance_guard_presentation_date before update of activity_date on tla_finance.expenses for each row execute function tla_finance.guard_presentation_date();
 revoke all on function tla_finance.guard_presentation_date() from public,anon,authenticated,service_role;
 create function public.tla_finance_event(p_action text,p_request uuid,p_id uuid default null,p_expected bigint default null,p_values jsonb default '{}'::jsonb)

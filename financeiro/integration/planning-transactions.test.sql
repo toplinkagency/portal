@@ -24,4 +24,4 @@ do $$ declare s jsonb; b uuid;c uuid;m uuid;p uuid;v jsonb;r jsonb;id uuid;req u
  s:=public.tla_finance_plan('recurring',gen_random_uuid(),jsonb_build_object('beneficiaryId',b,'month',mon,'rows',jsonb_build_array(r,r||jsonb_build_object('activityDate',(d+interval '1 month')::date))));
  if jsonb_array_length(s->'expenses')<>5 then raise exception 'Monthly recurring';end if;
  begin perform public.tla_finance_plan('recurring',gen_random_uuid(),jsonb_build_object('beneficiaryId',b,'month',mon,'rows',jsonb_build_array(r,r||jsonb_build_object('activityDate',(d+interval '1 month')::date,'planned','200000'))));raise exception 'Different recurring amounts';exception when invalid_parameter_value then null;end;
-end $;rollback;
+end $$;rollback;
