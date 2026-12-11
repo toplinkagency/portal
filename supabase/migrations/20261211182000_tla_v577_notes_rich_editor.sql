@@ -34,11 +34,11 @@ begin
    if mt in ('bold','italic','underline','strike','code') then
     if (m-'type')<>'{}'::jsonb then raise exception using errcode='22023',message='TLA_NOTES_INVALID_CONTENT'; end if;
    elsif mt in ('color','highlight') then
-    if (m-'type'-'attrs')<>'{}'::jsonb or jsonb_typeof(m->'attrs') is distinct from 'object' or (m->'attrs'-'color')<>'{}'::jsonb
+    if (m-'type'-'attrs')<>'{}'::jsonb or jsonb_typeof(m->'attrs') is distinct from 'object' or ((m->'attrs')-'color'::text)<>'{}'::jsonb
     or coalesce(m->'attrs'->>'color','') !~ '^#[0-9A-Fa-f]{6}$' then raise exception using errcode='22023',message='TLA_NOTES_INVALID_CONTENT'; end if;
    elsif mt='link' then
     v_url:=m->'attrs'->>'href';
-    if (m-'type'-'attrs')<>'{}'::jsonb or jsonb_typeof(m->'attrs') is distinct from 'object' or (m->'attrs'-'href')<>'{}'::jsonb
+    if (m-'type'-'attrs')<>'{}'::jsonb or jsonb_typeof(m->'attrs') is distinct from 'object' or ((m->'attrs')-'href'::text)<>'{}'::jsonb
     or v_url is null or length(v_url)>2048 or v_url !~* '^https?://[^[:space:]<>]+$' then raise exception using errcode='22023',message='TLA_NOTES_INVALID_CONTENT'; end if;
    else raise exception using errcode='22023',message='TLA_NOTES_INVALID_CONTENT'; end if;
   end loop;

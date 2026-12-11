@@ -170,6 +170,15 @@ async function main() {
   await denied(superAdmin.c,"read",{p_id:richId});
   const invalid=JSON.parse(JSON.stringify(richDoc));invalid.content[2].content[0].content[0].content[0].content[0].marks[0].attrs.href="javascript:alert(1)";
   await denied(a.c,"save",{p_id:richId,p_expected:1,p_title:"",p_content:invalid},["22023"]);
+  // Explicit regression: extra and missing mark attributes must produce the intended validation error.
+  for(const [index,key] of [[0,"href"],[1,"color"]]){
+    const extra=JSON.parse(JSON.stringify(richDoc));
+    const mark=extra.content[2].content[0].content[0].content[0].content[0].marks[index];
+    mark.attrs.unexpected="denied";
+    await denied(a.c,"save",{p_id:richId,p_expected:1,p_title:"",p_content:extra},["22023"]);
+    delete mark.attrs.unexpected;delete mark.attrs[key];
+    await denied(a.c,"save",{p_id:richId,p_expected:1,p_title:"",p_content:extra},["22023"]);
+  }
   const duplicateTasks=JSON.parse(JSON.stringify(richDoc));duplicateTasks.content[1].content[0].content.push(duplicateTasks.content[1].content[0].content[0]);
   await denied(a.c,"save",{p_id:richId,p_expected:1,p_title:"",p_content:duplicateTasks},["22023"]);
   assert.deepEqual((await rpc(a.c,"read",{p_id:richId})).content,richDoc);
