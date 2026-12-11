@@ -27,3 +27,6 @@ insert into public.finance_test_sessions values
  ('10000000-0000-0000-0000-000000000006','00000000-0000-0000-0000-000000000003',now(),now(),false),
  ('10000000-0000-0000-0000-000000000007','00000000-0000-0000-0000-000000000004',now(),now(),false),
  ('10000000-0000-0000-0000-000000000008','00000000-0000-0000-0000-000000000001',now(),now(),false);
+
+create table public.events(id uuid primary key,name text not null,event_date date not null);
+insert into public.events values('20000000-0000-0000-0000-000000000001','Evento Operacional Demo','2026-12-09');

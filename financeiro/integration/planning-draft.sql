@@ -1,5 +1,11 @@
 -- Development only; apply after expenses-draft.sql.
 begin;
+create function tla_finance.guard_cancelled() returns trigger language plpgsql set search_path='' as $
+begin
+ if old.work_state='no_payment' and old.evaluation_reason like 'Cancelado · %' then raise exception using errcode='22023',message='FINANCE_CANCELLED';end if;return new;
+end $;
+create trigger finance_guard_cancelled before update on tla_finance.expenses for each row execute function tla_finance.guard_cancelled();
+revoke all on function tla_finance.guard_cancelled() from public,anon,authenticated,service_role;
 create function public.tla_finance_plan(p_action text,p_request uuid,p_values jsonb)
 returns jsonb language plpgsql volatile security definer set search_path='' as $$
 declare prior tla_finance.requests%rowtype; r jsonb; e tla_finance.expenses%rowtype; v_id uuid; v_version bigint; v_reason text; v_month date; v_day date; v_ben uuid; v_before jsonb; v_today date:=(statement_timestamp() at time zone 'America/Sao_Paulo')::date;

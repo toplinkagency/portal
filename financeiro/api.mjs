@@ -12,5 +12,5 @@ export function createFinanceApi(db){
   return data;
  }
  const invoke=(p_action,p_kind=null,p_id=null,p_expected=null,p_values={})=>checked('tla_finance_catalog',{p_action,p_kind,p_id,p_expected,p_values});
- return {plan:(p_action,p_request,p_values)=>checked('tla_finance_plan',{p_action,p_request,p_values}),expense:(p_action,p_request,item,p_values)=>checked('tla_finance_expense',{p_action,p_request,p_id:item?.id??null,p_expected:item?.version??null,p_values}),read:()=>invoke('read'),change:(kind,action,item,values={})=>invoke(action,kind,item?.id??null,item?.version??null,values),settings:(version,values)=>invoke('settings',null,null,version,values)};
+ return {event:(p_action,p_request,item,p_values)=>checked('tla_finance_event',{p_action,p_request,p_id:item?.id??null,p_expected:item?.version??null,p_values}),plan:(p_action,p_request,p_values)=>checked('tla_finance_plan',{p_action,p_request,p_values}),expense:(p_action,p_request,item,p_values)=>checked('tla_finance_expense',{p_action,p_request,p_id:item?.id??null,p_expected:item?.version??null,p_values}),read:()=>invoke('read'),change:(kind,action,item,values={})=>invoke(action,kind,item?.id??null,item?.version??null,values),settings:(version,values)=>invoke('settings',null,null,version,values)};
 }
