@@ -2,7 +2,7 @@ import {createFinanceApi,isDenied} from './api.mjs';
 export function mount(db){
  const api=createFinanceApi(db),q=s=>document.querySelector(s),root=q('#view'),dialog=q('#editor'),form=q('#form'),fields=q('#fields'),status=q('#status'),error=q('#error'),gate=q('#gate'),content=q('#private');
  const labels={methods:'Métodos de pagamento',categories:'Categorias',beneficiaries:'Beneficiários',settings:'Taxas, prazos e lembretes'};
- let state=null,view='payable',editing=null,busy=false,generation=0,activeUser=null,lastActivity=0,refreshing=false;
+ let state=null,view='payable',editing=null,busy=false,generation=0,activeUser=null,lastActivity=0,refreshing=false,pendingRefresh=false;
  const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};
  function button(text,fn,cls){const b=el('button',text,cls);b.type='button';b.addEventListener('click',fn);return b}
  function message(text){status.textContent=text}
@@ -12,14 +12,14 @@ export function mount(db){
  }
  function show(data){state=data;gate.hidden=true;content.hidden=false;render()}
  async function refresh(){
-   if(refreshing||busy)return;refreshing=true;const ticket=generation;
+   if(refreshing||busy){pendingRefresh=true;return}refreshing=true;pendingRefresh=false;const ticket=generation;
    try{const {data,error:authError}=await db.auth.getSession();if(ticket!==generation)return;if(authError||!data?.session){activeUser=null;clear('Entre com a sua conta de Super Admin.',true);return}
      activeUser=data.session.user.id;const next=await api.read();if(ticket!==generation)return;
      // Keep an open editor and its expected version; a conflicting save must be rejected.
      if(dialog.open){state=next;return}
-     show(next);
+     if(!state||JSON.stringify(state)!==JSON.stringify(next)||content.hidden)show(next);
    }catch(e){if(ticket===generation)clear(e.message||'Ligação indisponível. Tente novamente.',isDenied(e))}
-   finally{refreshing=false}
+   finally{refreshing=false;if(pendingRefresh&&!busy)setTimeout(()=>void refresh(),0)}
  }
  function field(name,label,value,options,type='text'){
    const l=el('label',label),input=el(options?'select':'input');input.name=name;
@@ -56,7 +56,7 @@ export function mount(db){
      if(e.code==='40001'||e.code==='P0002'){if(dialog.open)dialog.close();busy=false;await refresh();if(state)message(e.message);return false}
      if(dialog.open)error.textContent=e.message;else message(e.message);
      return false;
-   }finally{busy=false;submit.disabled=false}
+   }finally{busy=false;submit.disabled=false;if(pendingRefresh&&!refreshing)setTimeout(()=>void refresh(),0)}
  }
  function panel(kind){
    const section=el('section',undefined,'panel'),head=el('div',undefined,'panel-head');head.append(el('h2',labels[kind]),button('Adicionar',()=>open(kind,null),'primary'));section.append(head);
@@ -89,7 +89,7 @@ export function mount(db){
  dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault()});
  for(const b of document.querySelectorAll('nav button'))b.addEventListener('click',()=>{view=b.dataset.view;status.textContent='';render()});
  q('#retry').addEventListener('click',()=>void refresh());
- db.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||!session){activeUser=null;clear('Sessão encerrada. Entre pelo Admin.',true)}else if(!activeUser||session.user.id!==activeUser){activeUser=null;clear('Conta alterada. Verificando nova sessão…');setTimeout(()=>void refresh(),0)}});
+ db.auth.onAuthStateChange((event,session)=>{if(event==='INITIAL_SESSION')return;if(event==='SIGNED_OUT'||!session){activeUser=null;clear('Sessão encerrada. Entre pelo Admin.',true)}else if(!activeUser||session.user.id!==activeUser){activeUser=null;clear('Conta alterada. Verificando nova sessão…');setTimeout(()=>void refresh(),0)}});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh()});
  window.addEventListener('pageshow',e=>{if(e.persisted){clear('Verificando sessão…');void refresh()}});
  window.addEventListener('pagehide',()=>clear('Verificando sessão…'));
