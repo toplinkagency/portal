@@ -1,6 +1,7 @@
 // Build only when explicitly selected for an isolated Supabase test environment.
 const fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'../..');
+const {integrateFinanceNav,financeBrand}=require('./production-build.cjs');
 function addFinancePreview(target){
  if(process.env.TLA_FINANCE_DEV!=='1')return;
  if(process.env.GITHUB_ACTIONS==='true')throw Error('Finance preview must never enter the publishing workflow');
@@ -18,7 +19,8 @@ function addFinancePreview(target){
  function replaceOnce(pattern,replacement){if(!pattern.test(admin))throw Error('Admin integration anchor missing');admin=admin.replace(pattern,()=>replacement)}
  replaceOnce(/const SUPABASE_URL\s*=\s*"[^"]+";/,'const SUPABASE_URL = '+JSON.stringify(url)+';');
  replaceOnce(/const SUPABASE_KEY\s*=\s*"[^"]+";/,'const SUPABASE_KEY = '+JSON.stringify(key)+';');
- replaceOnce(/<div id="v47-account-tools">/,'<a id="finance-menu-link" href="../financeiro/" hidden>Financeiro</a><div id="v47-account-tools">');
+ admin=integrateFinanceNav(admin);
+ const htmlPath=path.join(dest,'index.html');fs.writeFileSync(htmlPath,financeBrand(fs.readFileSync(htmlPath,'utf8'),admin));
  replaceOnce(/function showLogin\(message = ""\) \{/,'function showLogin(message = "") {\n  document.getElementById("finance-menu-link").hidden=true;');
  replaceOnce(/function showFirstPassword\(\) \{/,'function showFirstPassword() {\n  document.getElementById("finance-menu-link").hidden=true;');
  const anchor='window.TLASecurity.start(supabase,user.id,isSuperAdmin);';

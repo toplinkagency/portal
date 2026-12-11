@@ -30,8 +30,8 @@ const server=http.createServer((req,res)=>{
  const u=new URL(req.url,'http://localhost');const name=u.pathname.split('/').pop()||'index.html';
  if(name==='bootstrap.mjs'){res.setHeader('Content-Type','text/javascript');return res.end(boot(fixture,u.searchParams.get('deny')==='1'))}
  if(!/^[a-z0-9.-]+$/.test(name))return res.writeHead(404).end();
- const f=path.join(root,name);if(!fs.existsSync(f)||!fs.statSync(f).isFile())return res.writeHead(404).end();
- res.setHeader('Content-Type',name.endsWith('.mjs')?'text/javascript':name.endsWith('.css')?'text/css':'text/html');
+ const brand=['tla-logo.png','tla-admin-shield.svg'].includes(name);const f=brand?path.join(root,'..','events',name):path.join(root,name);if(!fs.existsSync(f)||!fs.statSync(f).isFile())return res.writeHead(404).end();
+ res.setHeader('Content-Type',name.endsWith('.mjs')?'text/javascript':name.endsWith('.css')?'text/css':name.endsWith('.png')?'image/png':name.endsWith('.svg')?'image/svg+xml':'text/html');
  res.end(fs.readFileSync(f));
 });
 async function noOverflow(page,label){const d=await page.evaluate(()=>({w:document.documentElement.clientWidth,s:document.documentElement.scrollWidth}));assert.ok(d.s<=d.w+1,label+' overflow: '+JSON.stringify(d))}
@@ -41,6 +41,7 @@ async function check(browserType,width,full){
  const url='http://127.0.0.1:'+server.address().port+'/index.html';
  await page.route('**/bootstrap.mjs',route=>route.fulfill({contentType:'text/javascript',body:boot(fixture)}));
  await page.goto(url);await page.locator('#private').waitFor({state:'visible'});await page.getByText('Nenhum lembrete ativo.').waitFor();
+ assert.equal(await page.locator('nav button svg').count(),8);assert.equal(await page.locator('.finance-logo image').count(),1);
  for(const tab of ['A pagar','Lançamentos','Agenda','Beneficiários','Lista WhatsApp','Eventos','Relatórios','Configurações']){
   await page.locator('nav').getByRole('button',{name:tab,exact:true}).click();
   await noOverflow(page,browserType.name()+' '+width+' '+tab)
