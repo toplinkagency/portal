@@ -127,5 +127,5 @@ export function expenseUi({api,el,button,field,fields,openDialog,choices,getStat
      }).catch(e=>{if(ticket===pageToken&&section.isConnected&&getState()===state){section.replaceChildren(el('p','Não foi possível carregar a página.','danger'),button('Tentar novamente',rerender));if(denied(e))return}})
    }
  }
- return {open,payload,render,reset:()=>{query='';month='';beneficiary='';pageView='';pageState=null;resetPage()}};
+ return {open,payload,render,card,reset:()=>{query='';month='';beneficiary='';pageView='';pageState=null;resetPage()}};
 }

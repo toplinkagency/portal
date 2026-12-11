@@ -1,4 +1,4 @@
-import {amountInput,rateInput,usd,original,positive,dateLabel} from './expense-domain.mjs';
+import {amountInput,rateInput,usd,original,positive,dateLabel,bindCoinsInput} from './expense-domain.mjs';
 const types={received:'Patrocinador → TLA',direct:'Patrocinador → vencedor',delivered:'TLA → vencedor'};
 const signedUsd=s=>String(s).startsWith('-')?'-'+usd(String(s).slice(1)):usd(s);
 export function eventsUi({api,denied,el,button,field,fields,form,openDialog,choices,getState}){
@@ -9,7 +9,7 @@ export function eventsUi({api,denied,el,button,field,fields,form,openDialog,choi
  function open(action,event=null,movement=null){
    const state=getState(),titles={create:'Novo evento financeiro',budget:'Alterar prêmio total',presentation:'Associar apresentação',sponsor:'Adicionar patrocinador',allocation:'Distribuir prêmio',movement:'Registrar movimentação',reverse:'Reverter movimentação',sponsor_edit:'Corrigir patrocínio',allocation_edit:'Corrigir distribuição',payout:'Definir pagamento pela TLA'};
    openDialog('event:'+action,event,titles[action],movement);
-   function budget(){const curr=make('prizeCurrency','Moeda do prêmio',event?.prizeCurrency??'USD',[['USD','USD'],['COINS','Coins']]);const amount=make('prizeAmount','Montante total',event?.prizeCurrency==='COINS'?event.prizeAmount.split('.')[0]:event?.prizeAmount??event?.prizeUsd??'0');const rate=make('prizeRate','Taxa · 1 USD = X unidades',event?.prizeRate??'1');const refresh=reset=>{if(reset)rate.value=curr.value==='USD'?'1':state.settings.coinsPerUsd;rate.readOnly=curr.value==='USD';amount.inputMode=curr.value==='USD'?'decimal':'text'};curr.onchange=()=>refresh(true);refresh(false);fields.append(el('p','O orçamento conserva a moeda e taxa originais. Distribuições e compromissos são controlados em USD, arredondados a centavos.','muted'))}
+   function budget(){const curr=make('prizeCurrency','Moeda do prêmio',event?.prizeCurrency??'USD',[['USD','USD'],['COINS','Coins']]);const amount=make('prizeAmount','Montante total',event?.prizeCurrency==='COINS'?event.prizeAmount.split('.')[0]:event?.prizeAmount??event?.prizeUsd??'0');const rate=make('prizeRate','Taxa · 1 USD = X unidades',event?.prizeRate??'1');const format=bindCoinsInput(amount,()=>curr.value==='COINS');const refresh=reset=>{if(reset)rate.value=curr.value==='USD'?'1':state.settings.coinsPerUsd;rate.readOnly=curr.value==='USD';amount.inputMode=curr.value==='USD'?'decimal':'numeric';format()};curr.onchange=()=>refresh(true);refresh(false);fields.append(el('p','O orçamento conserva a moeda e taxa originais. Distribuições e compromissos são controlados em USD, arredondados a centavos.','muted'))}
    if(action==='create'){
      const used=new Set(state.financialEvents.map(x=>x.operationalId));
      const op=optional('operationalId','Evento existente no TLA Events','',[['','Evento independente'],...state.operationalEvents.filter(x=>!used.has(x.id)).map(x=>[x.id,dateLabel(x.activityDate)+' · '+x.name])]);
@@ -43,10 +43,10 @@ export function eventsUi({api,denied,el,button,field,fields,form,openDialog,choi
      const method=make('methodId','Método utilizado','',choices('methods'));
      const currency=make('currency','Moeda','USD',[['USD','USD'],['BRL','BRL'],['EUR','EUR'],['COINS','Coins']]);
      const rate=make('rate','Taxa · 1 USD = X unidades','1');
-     make('amount','Montante original','');make('allocatedUsd','Parcela em USD que confirma/entrega','');
+     const amount=make('amount','Montante original',''),format=bindCoinsInput(amount,()=>currency.value==='COINS');make('allocatedUsd','Parcela em USD que confirma/entrega','');
      const day=make('date','Data efetiva',state.today,null,'date');day.max=state.today;
      const scope=()=>{sponsor.parentElement.hidden=kind.value==='delivered';sponsor.required=kind.value!=='delivered';if(!sponsor.required)sponsor.value='';allocation.parentElement.hidden=kind.value==='received';allocation.required=kind.value!=='received';if(!allocation.required)allocation.value=''};
-     const money=(reset=false)=>{const coins=state.methods.find(x=>x.id===method.value)?.type==='coins';for(const o of currency.options)o.disabled=coins?o.value!=='COINS':o.value==='COINS';if(coins)currency.value='COINS';else if(currency.value==='COINS')currency.value='USD';if(reset)rate.value=currency.value==='USD'?'1':currency.value==='COINS'?state.settings.coinsPerUsd:'';rate.readOnly=currency.value==='USD'};
+     const money=(reset=false)=>{const coins=state.methods.find(x=>x.id===method.value)?.type==='coins';for(const o of currency.options)o.disabled=coins?o.value!=='COINS':o.value==='COINS';if(coins)currency.value='COINS';else if(currency.value==='COINS')currency.value='USD';if(reset)rate.value=currency.value==='USD'?'1':currency.value==='COINS'?state.settings.coinsPerUsd:'';rate.readOnly=currency.value==='USD';amount.inputMode=currency.value==='COINS'?'numeric':'decimal';format()};
      kind.onchange=scope;method.onchange=currency.onchange=()=>money(true);scope();money();
      fields.append(el('p','Registra uma operação já realizada. Não inicia transferências. O valor original e a parcela em USD permanecem separados.','muted'));
    }else{
@@ -77,5 +77,5 @@ export function eventsUi({api,denied,el,button,field,fields,form,openDialog,choi
    group(root,'Vencedores e distribuição',button('Distribuir',()=>open('allocation',e)),e.allocations,x=>{const p=row(x.winner,'Distribuído '+usd(x.allocatedUsd)+' · Entregue '+usd(x.deliveredUsd),'Falta '+usd(x.balanceUsd));if(x.tlaTargetUsd!=null)p.append(el('small','Responsabilidade TLA '+usd(x.tlaTargetUsd)+' · '+dateLabel(x.payDueDate)));p.append(button('Corrigir',()=>open('allocation_edit',e,x)),button('Definir entrega TLA',()=>open('payout',e,x)));return p});
    group(root,'Histórico de movimentações',null,e.movements,x=>{const p=row(types[x.kind],x.methodName+' · '+dateLabel(x.date)+' · '+original(x.amount,x.currency),usd(x.allocatedUsd));if(x.reversal)p.append(el('small','Revertido · '+x.reversal,'danger'));else p.append(button('Reverter',()=>open('reverse',e,x)));return p});
  }
- return {render,payload,reset:()=>{selected=null;eventCache=null;eventToken++}};
+ return {render,payload,select:id=>{selected=id;eventCache=null;eventToken++},reset:()=>{selected=null;eventCache=null;eventToken++}};
 }

@@ -41,7 +41,7 @@ export function reportsUi({api,el,button,getState,notify,denied,guard,updateStat
   const labels={assessment:'Avaliar trabalho',payment_due:'Vencimento próximo',overdue:'Pagamento em atraso',rollover:'Antes da viragem Poppo'};
   for(const x of reminders.items){const row=el('div',undefined,'item'),d=el('div');d.append(el('strong',labels[x.kind]),el('small',x.name+' · '+x.purpose+' · '+dateLabel(x.dueDate)));row.append(d,button('Marcar como lido',()=>void loadReminders('ack',x.id,section,rerender)));section.append(row)}
   if(!reminders.items.length)section.append(el('p','Nenhum lembrete ativo.','muted'));
-  const history=el('details');history.append(el('summary','Histórico · últimos '+reminders.history.length));for(const x of reminders.history)history.append(el('p',labels[x.kind]+' · '+x.name+' · '+x.cycle+(x.acknowledgedAt?' · Lido':''),'muted'));section.append(history);
+  const history=el('details');history.append(el('summary','Histórico · últimos '+reminders.history.length));for(const x of reminders.history)history.append(el('p',labels[x.kind]+' · '+x.name+' · '+dateLabel(x.cycle)+(x.acknowledgedAt?' · Lido':''),'muted'));section.append(history);
  }
  return {render,reminderView,reset,refreshReminders,invalidateReminders};
 }
