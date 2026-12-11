@@ -4,6 +4,7 @@ const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const path=require("node:path");
 const vm=require("node:vm");
+const {assertInlineScripts}=require("./fixtures/inline-script-syntax.cjs");
 const root=path.resolve(__dirname,"..");
 const read=name=>fs.readFileSync(path.join(root,name),"utf8");
 
@@ -12,16 +13,7 @@ test("V4.9: all new scripts and both inline pages are valid JS",()=>{
     "events/tla-v22.js","events/tla-v42-admin.js",
     "events/tla-v49-admin.js","events/tla-v49-neo.js","events/tla-v493-showcase.js"
   ])assert.doesNotThrow(()=>new vm.Script(read(name),{filename:name}));
-  for(const name of ["events/index.html","events/admin.html"]){
-    const scripts=[...read(name).matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)]
-      .map(m=>m[1]).filter(x=>x.trim());
-    assert.ok(scripts.length>0);
-    for(const src of scripts){
-      const withoutModuleImport=src.replace(
-        /^\s*import\s+\{\s*createClient\s*\}\s+from\s*[\s\S]*?;\s*/,"");
-      assert.doesNotThrow(()=>new vm.Script(withoutModuleImport,{filename:name}));
-    }
-  }
+  for(const name of ["events/index.html","events/admin.html"])assertInlineScripts(read(name),name);
 });
 
 test("V4.9: only one collapse control per event and advanced settings below toolbar",()=>{

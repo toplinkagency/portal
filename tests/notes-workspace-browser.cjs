@@ -6,6 +6,7 @@ const {randomUUID}=require("node:crypto");
 const {chromium}=require("playwright");
 const {buildSync}=require("esbuild");
 const {createClient}=require("@supabase/supabase-js");
+const {integrateFinanceNav}=require("../financeiro/integration/production-build.cjs");
 process.loadEnvFile(path.join(process.env.RUNNER_TEMP,"auth-test.env"));
 const api=process.env.API_URL;
 assert.equal(api,"http://127.0.0.1:54321");
@@ -28,6 +29,14 @@ async function main(){
   await page.route(api+"/tla-notes-capacity.js",r=>r.fulfill({contentType:"application/javascript",body:asset("tla-notes-capacity.js")}));
   await page.route(api+"/tla-notes-editor.js",r=>r.fulfill({contentType:"application/javascript",body:asset("tla-notes-editor.js")}));
   await page.route(api+"/tla-notes-workspace.css",r=>r.fulfill({contentType:"text/css",body:asset("tla-notes-workspace.css")}));
+  // Exercise the real compiled navigation anchor without contacting production Financeiro.
+  const menu=integrateFinanceNav('<nav id="v5-nav"></nav>').replace(" hidden>"," >");
+  await page.context().route(api+"/events/finance-nav-qa.html",r=>r.fulfill({contentType:"text/html",body:"<!doctype html><title>Admin fixture</title><input id=unsaved value=preserve>"+menu}));
+  await page.context().route(api+"/financeiro/",r=>r.fulfill({contentType:"text/html",body:"<!doctype html><title>Financeiro fixture</title>"}));
+  await page.goto(api+"/events/finance-nav-qa.html");
+  await page.locator("#unsaved").fill("Alterações não guardadas");
+  const original=page.url();const opening=page.waitForEvent("popup");await page.locator("#finance-menu-link").click();const popup=await opening;await popup.waitForLoadState("domcontentloaded");
+  assert.equal(popup.url(),api+"/financeiro/");assert.equal(await popup.evaluate(()=>window.opener===null),true);assert.equal(page.url(),original);assert.equal(await page.locator("#unsaved").inputValue(),"Alterações não guardadas");await popup.close();
   await page.goto(api+"/notes-qa.html");
   await page.addScriptTag({content:sdk});
   await page.evaluate(async({api,key,credentials})=>{
@@ -76,6 +85,9 @@ async function main(){
   await page.screenshot({path:path.join(root,"test-results/v577-notes-mobile.png")});
   await page.setViewportSize({width:320,height:780});
   assert.equal(await dialog.evaluate(n=>n.scrollWidth<=n.clientWidth),true);
+  await dialog.getByRole("button",{name:"Fechar",exact:true}).click();await dialog.waitFor({state:"detached"});
+  await page.evaluate(async()=>{const {createNotesWorkspace}=await import("/tla-notes-workspace.js");window.workspace=createNotesWorkspace(window.notesClient);await workspace.open();});
+  await dialog.getByRole("button",{name:/Fixada · QA privada/}).waitFor();
   await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent("pagehide",{persisted:true})));
   await dialog.waitFor({state:"detached"});
   assert.equal(await page.locator("body").innerText(),"");
