@@ -41,7 +41,7 @@ async function check(browserType,width,full){
  const url='http://127.0.0.1:'+server.address().port+'/index.html';
  await page.route('**/bootstrap.mjs',route=>route.fulfill({contentType:'text/javascript',body:boot(fixture)}));
  await page.goto(url);await page.locator('#private').waitFor({state:'visible'});await page.getByText('Nenhum lembrete ativo.').waitFor();
- assert.equal(await page.locator('nav button svg').count(),8);assert.equal(await page.locator('.finance-logo image').count(),1);
+ assert.equal(await page.locator('nav button svg').count(),8);assert.equal(await page.locator('.finance-logo image').count(),1);assert.equal(await page.locator('.metrics .tla-fin-icon').count(),4);await noOverflow(page,'finance branding');
  for(const tab of ['A pagar','Lançamentos','Agenda','Beneficiários','Lista WhatsApp','Eventos','Relatórios','Configurações']){
   await page.locator('nav').getByRole('button',{name:tab,exact:true}).click();
   await noOverflow(page,browserType.name()+' '+width+' '+tab)
