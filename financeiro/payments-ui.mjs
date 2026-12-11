@@ -18,7 +18,7 @@ export function paymentsUi({api,el,button,field,fields,form,openDialog,getState,
        add('holder','Titular',p?.holder??'');add('extra','Informação complementar · privada',p?.extra??'');
        const version=el('input');version.type='hidden';version.name='profileVersion';version.value=p?.version??'';body.append(version);
        const action=el('input');action.type='hidden';action.name='profileAction';action.value='save';body.append(action);
-       if(p)body.append(button('Excluir dados deste método',()=>{if(confirm('Excluir os dados de recebimento deste método?')){action.value='delete';form.requestSubmit();action.value='save'}}));
+       if(p)body.append(button('Excluir dados deste método',()=>{if(confirm('Excluir os dados de recebimento deste método?')){action.value='delete';for(const n of body.querySelectorAll('input,select'))n.required=false;form.requestSubmit();action.value='save'}}));
        submit.disabled=!b.active||!m.active; if(p&&(!b.active||!m.active)){body.append(el('p','Registro arquivado. A edição está bloqueada.','muted'));body.querySelector('button').onclick=()=>{};body.querySelector('button').disabled=true}
      }catch(e){if(stamp!==token||!guard()||!body.isConnected)return;body.replaceChildren(el('p',e.message||'Não foi possível carregar.','danger'));if(denied(e))return;body.append(button('Tentar novamente',()=>void load()))}
    };
@@ -36,7 +36,7 @@ export function paymentsUi({api,el,button,field,fields,form,openDialog,getState,
    const invalidate=()=>{token++;list=null;selected.clear();method=m.value;until=end.value;from=start.value;rate='';rerender()};
    m.onchange=end.onchange=start.onchange=invalidate;
    controls.append(button('Até hoje · inclui atrasos',()=>{until=s.today;from='';list=null;selected.clear();rerender()}),button('Próximos 7 dias · inclui atrasos',()=>{until=addDays(s.today,7);from='';list=null;selected.clear();rerender()}));
-   const generate=button('Gerar lista',async()=>{const stamp=++token;generate.disabled=true;try{const next=await api.paymentList(method,until,from||null);if(stamp!==token||!guard()||!root.isConnected)return;list=next;selected=new Set(next.rows.filter(x=>x.identifier).map(x=>x.id));rerender()}catch(e){if(stamp===token&&guard()&&!denied(e))notify(e.message||'Falha ao carregar.')}finally{generate.disabled=false}},'primary');generate.disabled=!method||!until;controls.append(generate);
+   const generate=button('Gerar lista',async()=>{const stamp=++token;generate.disabled=true;try{const next=await api.paymentList(method,until,from||null);if(stamp!==token||!guard()||!controls.isConnected)return;list=next;selected=new Set(next.rows.filter(x=>x.identifier).map(x=>x.id));rerender()}catch(e){if(stamp===token&&guard()&&!denied(e))notify(e.message||'Falha ao carregar.')}finally{generate.disabled=false}},'primary');generate.disabled=!method||!until;controls.append(generate);
    if(!list)return;
    if(!list.rows.length){root.append(el('p','Nenhuma obrigação avaliada, em aberto e já pagável neste período.','muted'));return}
    const table=el('section',undefined,'panel');root.append(table);

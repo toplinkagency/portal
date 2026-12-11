@@ -80,7 +80,7 @@ begin
  perform tla_finance.assert_super_admin();
  if p_until is null or p_until>v_today+31 or (p_from is not null and p_from>p_until) then raise invalid_parameter_value;end if;
  select * into m from tla_finance.methods where id=p_method and archived_at is null;if not found then raise no_data_found;end if;
- select coalesce(jsonb_agg(jsonb_build_object('id',e.id,'beneficiaryId',e.beneficiary_id,'name',e.beneficiary_name,'purpose',e.purpose,'dueDate',e.due_date,'currency',e.currency,'balance',z.balance::text,'identifierType',p.identifier_type,'identifier',p.identifier,'holder',p.holder,'extra',p.extra) order by e.due_date,e.beneficiary_name,e.id),'[]'::jsonb)
+ select coalesce(jsonb_agg(jsonb_build_object('id',e.id,'beneficiaryId',e.beneficiary_id,'name',e.beneficiary_name,'dueDate',e.due_date,'currency',e.currency,'balance',z.balance::text,'identifierType',p.identifier_type,'identifier',p.identifier,'holder',p.holder) order by e.due_date,e.beneficiary_name,e.id),'[]'::jsonb)
  into v_rows
  from tla_finance.expenses e
  join tla_finance.beneficiaries b on b.id=e.beneficiary_id

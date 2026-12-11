@@ -1,4 +1,6 @@
 # Financeiro — histórico de desenvolvimento
+## 1.0.0-alpha.4.1 (não publicada)
+- Dados de recebimento por beneficiário e método, auditoria sem identificadores, lista WhatsApp de saldos pendentes com seleção, taxa PIX opcional e revalidação antes de copiar.
 ## 1.0.0-alpha.4 (não publicada)
 - Eventos associados ou independentes, apresentações, prêmios, patrocinadores, distribuição, recebimentos, entregas diretas e reversões.
 - Totais separados, histórico operacional e teste integral de custo sem dupla contagem.
