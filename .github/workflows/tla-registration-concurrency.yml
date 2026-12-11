@@ -98,13 +98,20 @@ jobs:
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211183500_tla_v577_notes_export_recovery.sql
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211213000_tla_v577_notes_capacity.sql
           psql "$DB" -v ON_ERROR_STOP=1 -c "UPDATE tla_notes.settings SET enabled=true WHERE singleton; NOTIFY pgrst, 'reload schema';"
-          node tests/notes-auth.cjs
-          node tests/notes-workspace-browser.cjs
-          node tests/notes-attachments.cjs
-          node tests/notes-reminders.cjs
-          node tests/notes-export.cjs
-          node tests/notes-capacity.cjs
-          node tests/notes-backup-integration.cjs
+          # Run every QA script in dependency order, preserving a failing exit status.
+          # A browser regression must not suppress independent Auth/Storage diagnostics.
+          result=0
+          for script in notes-auth notes-workspace-browser notes-attachments notes-reminders notes-export notes-capacity notes-backup-integration; do
+            echo "::group::QA ${script}"
+            if node "tests/${script}.cjs"; then
+              echo "QA PASS: ${script}"
+            else
+              echo "::error::QA failed: ${script}"
+              result=1
+            fi
+            echo "::endgroup::"
+          done
+          exit "$result"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

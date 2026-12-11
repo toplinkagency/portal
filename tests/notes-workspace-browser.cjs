@@ -30,13 +30,19 @@ async function main(){
   await page.route(api+"/tla-notes-editor.js",r=>r.fulfill({contentType:"application/javascript",body:asset("tla-notes-editor.js")}));
   await page.route(api+"/tla-notes-workspace.css",r=>r.fulfill({contentType:"text/css",body:asset("tla-notes-workspace.css")}));
   // Exercise the real compiled navigation anchor without contacting production Financeiro.
-  const menu=integrateFinanceNav('<nav id="v5-nav"></nav>').replace(" hidden>"," >");
+  const sourceNav=asset("admin.html").match(/<nav id="v5-nav"[^>]*>[\s\S]*?<\/nav>/)?.[0];
+  assert.ok(sourceNav,"Actual ADMIN navigation missing");
+  const compiledNav=integrateFinanceNav(sourceNav);
+  assert.match(compiledNav,/id="finance-menu-link"[^>]*target="_blank"[^>]*rel="noopener noreferrer"[^>]*hidden/);
+  const menu=compiledNav.replace(/(<a id="finance-menu-link"[^>]*?) hidden>/,"$1>");
+  assert.notEqual(menu,compiledNav,"Super Admin fixture must expose the Financeiro link");
   await page.context().route(api+"/events/finance-nav-qa.html",r=>r.fulfill({contentType:"text/html",body:"<!doctype html><title>Admin fixture</title><input id=unsaved value=preserve>"+menu}));
   await page.context().route(api+"/financeiro/",r=>r.fulfill({contentType:"text/html",body:"<!doctype html><title>Financeiro fixture</title>"}));
   await page.goto(api+"/events/finance-nav-qa.html");
   await page.locator("#unsaved").fill("Alterações não guardadas");
-  const original=page.url();const opening=page.waitForEvent("popup");await page.locator("#finance-menu-link").click();const popup=await opening;await popup.waitForLoadState("domcontentloaded");
+  const original=page.url();const opening=page.context().waitForEvent("page");await page.locator("#finance-menu-link").click();const popup=await opening;await popup.waitForURL(api+"/financeiro/");await popup.waitForLoadState("domcontentloaded");
   assert.equal(popup.url(),api+"/financeiro/");assert.equal(await popup.evaluate(()=>window.opener===null),true);assert.equal(page.url(),original);assert.equal(await page.locator("#unsaved").inputValue(),"Alterações não guardadas");await popup.close();
+  console.log("PASS: actual compiled Financeiro link opens a separate context and preserves unsaved Admin input");
   await page.goto(api+"/notes-qa.html");
   await page.addScriptTag({content:sdk});
   await page.evaluate(async({api,key,credentials})=>{
@@ -52,6 +58,7 @@ async function main(){
   await dialog.getByRole("textbox",{name:"Título da nota"}).fill("QA privada");
   await dialog.getByRole("textbox",{name:"Conteúdo da nota"}).fill("Premiação de dezembro");
   await dialog.getByText("Guardado",{exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>[localStorage,sessionStorage].some(storage=>Object.keys(storage).some(key=>String(storage.getItem(key)).includes("Premiação de dezembro")))),false,"Private note content must not enter web storage");
   const field=dialog.getByRole("textbox",{name:"Conteúdo da nota"});
   await field.focus();await page.keyboard.press("ControlOrMeta+a");await page.keyboard.press("ArrowRight");
   await field.evaluate(n=>{const r=document.createRange();r.selectNodeContents(n);const s=getSelection();s.removeAllRanges();s.addRange(r);n.dispatchEvent(new MouseEvent("mouseup",{bubbles:true}));});

@@ -4,6 +4,7 @@ const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const path=require("node:path");
 const vm=require("node:vm");
+const {assertInlineScripts}=require("./fixtures/inline-script-syntax.cjs");
 const base=path.resolve(__dirname,"..");
 const read=p=>fs.readFileSync(path.join(base,p),"utf8");
 
@@ -14,15 +15,7 @@ test("V4.8.1 browser and admin extensions compile",()=>{
     "events/tla-v42-admin.js",
     "events/tla-v4-admin.js"
   ])assert.doesNotThrow(()=>new vm.Script(read(file),{filename:file}));
-  for(const file of ["events/admin.html","events/index.html"]){
-    const inline=[...read(file).matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)]
-      .map(x=>x[1]).filter(x=>x.trim());
-    assert.ok(inline.length>0);
-    for(const src of inline){
-      const body=src.replace(/^\s*import\s+\{\s*createClient\s*\}\s+from\s*[\s\S]*?;\s*/,"");
-      assert.doesNotThrow(()=>new vm.Script(body,{filename:file}));
-    }
-  }
+  for(const file of ["events/admin.html","events/index.html"])assertInlineScripts(read(file),file);
 });
 
 test("cancelled and rejected participants are removed from roster and counts",()=>{
