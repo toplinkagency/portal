@@ -1,13 +1,15 @@
+import {expenseUi} from './expense-ui.mjs';
 import {createFinanceApi,isDenied} from './api.mjs';
 export function mount(db){
  const api=createFinanceApi(db),q=s=>document.querySelector(s),root=q('#view'),dialog=q('#editor'),form=q('#form'),fields=q('#fields'),status=q('#status'),error=q('#error'),gate=q('#gate'),content=q('#private');
+ const expenses=expenseUi({el:(...a)=>el(...a),button,field,fields,openDialog:openExpenseDialog,choices:(...a)=>choices(...a),getState:()=>state,notify:message,form});
  const labels={methods:'Métodos de pagamento',categories:'Categorias',beneficiaries:'Beneficiários',settings:'Taxas, prazos e lembretes'};
  let state=null,view='payable',editing=null,busy=false,generation=0,activeUser=null,lastActivity=0,refreshing=false,pendingRefresh=false;
  const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};
  function button(text,fn,cls){const b=el('button',text,cls);b.type='button';b.addEventListener('click',fn);return b}
  function message(text){status.textContent=text}
  function clear(text,login=false){
-   generation++;state=null;root.replaceChildren();fields.replaceChildren();status.textContent='';error.textContent='';editing=null;
+   generation++;state=null;expenses.reset();root.replaceChildren();fields.replaceChildren();status.textContent='';error.textContent='';editing=null;
    if(dialog.open)dialog.close();content.hidden=true;gate.hidden=false;q('#gate-message').textContent=text;q('#retry').hidden=login;q('#login').hidden=!login;
  }
  function show(data){state=data;gate.hidden=true;content.hidden=false;render()}
@@ -27,6 +29,7 @@ export function mount(db){
    input.value=value??'';input.required=!['description','poppo'].includes(name);l.append(input);fields.append(l);
  }
  const choices=(k,current)=>[['','Selecione'],...state[k].filter(x=>x.active||x.id===current).map(x=>[x.id,x.name+(x.active?'':' (arquivado)')])];
+ function openExpenseDialog(action,item,title,payment){editing={kind:'expense',action,item,payment,request:crypto.randomUUID(),lastPayload:null};fields.replaceChildren();error.textContent='';q('#editor-title').textContent=title;dialog.showModal()}
  function open(kind,item){
    if(busy||!state)return;editing={kind,item};fields.replaceChildren();error.textContent='';q('#editor-title').textContent=kind==='settings'?labels.settings:(item?'Editar · ':'Adicionar · ')+labels[kind];
    if(kind==='settings'){
@@ -43,18 +46,18 @@ export function mount(db){
    }
    dialog.showModal();
  }
- async function mutate(kind,action,item,values={}){
+ async function mutate(kind,action,item,values={},request=null){
    if(busy||!state)return false;
    busy=true;const ticket=++generation;const submit=form.querySelector('[type=submit]');submit.disabled=true;
    try{
-     const next=kind==='settings'?await api.settings(item.version,values):await api.change(kind,action,item,values);
+     const next=kind==='expense'?await api.expense(action,request,item,values):kind==='settings'?await api.settings(item.version,values):await api.change(kind,action,item,values);
      if(ticket!==generation)return false;
      show(next);message('Alteração salva.');return true;
    }catch(e){
      if(ticket!==generation)return false;
      if(isDenied(e)){clear(e.message,true);return false}
      if(e.code==='40001'||e.code==='P0002'){if(dialog.open)dialog.close();busy=false;await refresh();if(state)message(e.message);return false}
-     if(dialog.open)error.textContent=e.message;else message(e.message);
+     if(dialog.open){error.textContent=e.message;if(kind==='expense'&&['22023','22P02','23503','23505'].includes(e.code))editing.lastPayload=null}else message(e.message);
      return false;
    }finally{busy=false;submit.disabled=false;if(pendingRefresh&&!refreshing)setTimeout(()=>void refresh(),0)}
  }
@@ -64,7 +67,7 @@ export function mount(db){
      const item=el('article',undefined,'item'),info=el('div'),actions=el('div',undefined,'actions');info.append(el('h3',x.name));
      const subtitle=kind==='methods'?(x.type==='coins'?'Coins':'Monetário'):kind==='categories'?(x.description||'Sem descrição'):[state.categories.find(c=>c.id===x.categoryId)?.name,state.methods.find(m=>m.id===x.methodId)?.name,x.poppo&&'ID '+x.poppo].filter(Boolean).join(' · ');
      info.append(el('small',subtitle),el('span',x.active?'● Ativo':'○ Arquivado','state'+(x.active?'':' archived')));
-     if(x.usage)info.append(el('small',x.usage+' beneficiário(s) associado(s)'));
+     if(x.usage)info.append(el('small',x.usage+' referência(s) associada(s)'));
      actions.append(button('Editar',()=>open(kind,x)),button(x.active?'Arquivar':'Reativar',()=>{if(confirm(x.active?'Arquivar? Não aparecerá nas novas escolhas.':'Reativar este registro?'))void mutate(kind,x.active?'archive':'restore',x)}),button('Excluir',()=>{if(x.usage){message('Em uso. Arquive para preservar as referências.');return}if(confirm('Excluir definitivamente '+x.name+'?'))void mutate(kind,'delete',x)}));
      item.append(info,actions);section.append(item);
    }
@@ -82,9 +85,9 @@ export function mount(db){
    root.replaceChildren();
    if(view==='settings'){const grid=el('div',undefined,'grid');grid.append(panel('methods'),panel('categories'));root.append(grid,settings());return}
    if(view==='beneficiaries'){root.append(panel('beneficiaries'));return}
-   root.append(el('h2','A pagar'),el('p','Nenhum lançamento disponível nesta fase. O fluxo de despesas e pagamentos entra na Fase B.','muted'),button('Abrir configurações',()=>{view='settings';render()},'primary'));
+   expenses.render(root,view,render);
  }
- form.addEventListener('submit',async e=>{e.preventDefault();if(!editing||busy)return;const {kind,item}=editing;let values=Object.fromEntries(new FormData(form));if(kind==='settings')values.coinsPerUsd=String(values.coinsPerUsd).trim().replace(',','.');if(await mutate(kind,kind==='settings'?'settings':item?'edit':'add',item,values))dialog.close()});
+ form.addEventListener('submit',async e=>{e.preventDefault();if(!editing||busy)return;const {kind,item}=editing;let values=Object.fromEntries(new FormData(form));if(kind==='expense'){try{values=expenses.payload(editing.action,item,editing.payment,values);const serialized=JSON.stringify(values);if(editing.lastPayload&&editing.lastPayload!==serialized){error.textContent='Os dados mudaram após uma tentativa. Feche, atualize e confirme o histórico antes de tentar novamente.';return}if(!editing.lastPayload&&['pay','reverse'].includes(editing.action)&&!confirm(editing.action==='pay'?'Confirma o valor debitado, a parcela liquidada e a data? Nenhuma transferência será enviada.':'Confirma a reversão deste pagamento?'))return;editing.lastPayload=serialized;if(await mutate(kind,editing.action,item,values,editing.request))dialog.close();}catch(e){error.textContent=e.message}return}if(kind==='settings')values.coinsPerUsd=String(values.coinsPerUsd).trim().replace(',','.');if(await mutate(kind,kind==='settings'?'settings':item?'edit':'add',item,values))dialog.close()});
  q('#cancel').addEventListener('click',()=>{if(!busy)dialog.close()});
  dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault()});
  for(const b of document.querySelectorAll('nav button'))b.addEventListener('click',()=>{view=b.dataset.view;status.textContent='';render()});
