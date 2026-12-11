@@ -26,7 +26,10 @@ export function mount(db){
  async function refresh(){
    if(refreshing||busy){pendingRefresh=true;return}refreshing=true;pendingRefresh=false;const ticket=generation;
    try{const {data,error:authError}=await db.auth.getSession();if(ticket!==generation)return;if(authError||!data?.session){activeUser=null;clear('Entre com a sua conta de Super Admin.',true);return}
-     activeUser=data.session.user.id;const next=await api.read();if(ticket!==generation)return;
+     activeUser=data.session.user.id;
+     // Keep the periodic authorization check, but skip a full historical transfer when unchanged.
+     if(state?.revision&&!content.hidden){const rev=await api.revision();if(ticket!==generation)return;if(rev===state.revision)return}
+     const next=await api.read();if(ticket!==generation)return;
      // Keep an open editor and its expected version; a conflicting save must be rejected.
      if(dialog.open){state=next;return}
      if(!state||JSON.stringify(state)!==JSON.stringify(next)||content.hidden){if(view==='payment-list')payments.reset();show(next)}

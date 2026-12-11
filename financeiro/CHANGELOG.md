@@ -1,6 +1,7 @@
 # Financeiro — histórico de desenvolvimento
 ## 1.0.0-rc.1 (não publicada)
 - Testes de aceitação com Edge Runtime e pg_cron locais, reforço do menu Financeiro na sessão Admin e manifest de migração revisável.
+- Consulta periódica de revisão compacta evita recarregar todo o histórico sem alteração.
 - Publicação continua bloqueada até as verificações de produção e escalabilidade.
 ## 1.0.0-beta.2 (não publicada)
 - Confirmação de palavra-passe para operações críticas, com prova de sessão e dados exatos, sem armazenamento da senha.

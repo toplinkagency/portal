@@ -16,9 +16,11 @@
 - A failed gate must be fixed and re-run; historical failed commits remain red. Record the exact tested commit.
 
 ## RC.1 — Release acceptance and migration preparation
-- Generate the ordered review manifest locally: `node financeiro/integration/release-manifest.cjs`. Its hashes identify the ten exact SQL drafts and related integration files. It does not create active migrations or deploy anything.
+- Generate the ordered review manifest locally: `node financeiro/integration/release-manifest.cjs`. Its hashes identify the eleven exact SQL drafts and related integration files. It does not create active migrations or deploy anything.
 - Before release: after approval, create migration names using the installed CLI (`supabase migration new`), stage reviewed SQL in that order, rehearse against a disposable full Events schema, run advisors, and verify migration history. Do not copy fixture/test SQL into migrations. Do not run `db push` until the explicit production decision.
 - The local Auth suite now exercises the actual Edge runtime and actual pg_cron worker; test schedule uses one-minute cadence in a disposable local stack only. Production remains 15 minutes and is not installed. Results must be read from the exact commit CI, not inferred from code.
 - Admin preview hides the link on logout and first-password views and checks the current authorized Super Admin role before showing or following return navigation. Full Events/Admin stack still requires homologation.
 - Before restoring a real backup, revoke outstanding confirmation proofs (delete all rows in tla_finance.confirmations and confirmation_attempts in the isolated recovery environment), and invalidate restored administrative sessions using the approved Events recovery procedure. Never restore over newer valid payments.
 - Full-snapshot scalability, real devices, production privacy/log review and approved migration remain blockers. RC.1 is not a production release.
+
+RC.1 optimization: periodic authenticated revision check avoids downloading historical records when unchanged. The initial load, full export and mutation snapshots still require a bounded data architecture before high-volume production.

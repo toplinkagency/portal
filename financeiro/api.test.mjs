@@ -7,3 +7,5 @@ test('settings use original decimal strings',async()=>{const {db,calls}=mock();a
 test('authorization failures never return data',async()=>{for(const code of ['42501','PT401','PGRST301']){const {db}=mock({data:snapshot,error:{code}});await assert.rejects(createFinanceApi(db).read(),isDenied)}});
 test('conflicts returned as explicit error',async()=>{const {db}=mock({data:null,error:{code:'40001'}});await assert.rejects(createFinanceApi(db).read(),e=>e.code==='40001')});
 test('malformed response fails closed',async()=>{const {db}=mock({data:{methods:[]},error:null});await assert.rejects(createFinanceApi(db).read(),e=>e.code==='PROTOCOL')});
+
+test('revision is a bounded authorized token',async()=>{const token='0123456789abcdef0123456789abcdef';const {db,calls}=mock({data:token,error:null});assert.equal(await createFinanceApi(db).revision(),token);assert.deepEqual(calls[0],['tla_finance_revision',{}]);await assert.rejects(createFinanceApi(mock({data:{},error:null}).db).revision(),e=>e.code==='PROTOCOL')});

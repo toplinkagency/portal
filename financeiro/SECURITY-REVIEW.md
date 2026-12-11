@@ -16,3 +16,5 @@
 
 ## RC.1 evidence scope
 Actual Edge runtime and pg_cron worker are included in the disposable local stack acceptance workflow. The test probes origin denial, wrong password, organizer denial, valid proof, changed payload, expiry, replay, rate limit and revoked session. It also checks reminder creation without any portal or reminder RPC. Production service configuration, full-schema advisors, native devices and logging remain unverified. No production service or job was created.
+
+Periodic refresh uses a 32-character token with a live server authorization check; changes to audit, calendar and operational events invalidate it. It is not a cache permission or replacement for bounded history. Initial/mutation snapshots remain a release blocker.
