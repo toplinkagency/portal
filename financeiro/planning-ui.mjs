@@ -2,10 +2,10 @@ import {amountInput,rateInput,previewUsd,addDays,sumUsd,dateLabel,bindCoinsInput
 export function planningUi({api,denied,el,button,fields,form,openDialog,getState}){
  let monthCache=null,token=0;let rows=[],mode='create',month='',ben='',reason='',repeatCount=3;
  const make=(parent,label,type,value,options=null)=>{const l=el('label',label),n=el(options?'select':'input');if(options){for(const [v,t] of options){const o=el('option',t);o.value=v;n.append(o)}}else n.type=type;n.value=value??'';l.append(n);parent.append(l);return n};
- const opts=(kind)=>[['','Selecione'],...getState()[kind].filter(x=>x.active).map(x=>[x.id,x.name])];
+ const opts=(kind,current)=>{const b=getState().beneficiaries.find(x=>x.id===ben),ids=kind==='categories'?(b?.categoryIds||[b?.categoryId]):kind==='methods'?(b?.methodIds||[b?.methodId]):null;return [['','Selecione'],...getState()[kind].filter(x=>x.active&&(!ids||ids.includes(x.id)||x.id===current)).map(x=>[x.id,x.name])]};
  const lastDay=m=>new Date(Date.UTC(+m.slice(0,4),+m.slice(5,7),0)).getUTCDate();
  const shift=(d,m)=>m+'-'+String(Math.min(+d.slice(-2),lastDay(m))).padStart(2,'0');
- const blank=day=>{const s=getState(),b=s.beneficiaries.find(x=>x.id===ben),m=s.methods.find(x=>x.id===b?.methodId),cur=m?.type==='coins'?'COINS':'USD';return {activityDate:day,categoryId:b?.categoryId??'',methodId:b?.methodId??'',purpose:'',eventReference:'',currency:cur,rate:cur==='COINS'?s.settings.coinsPerUsd:'1',planned:'',payableDate:addDays(day,s.settings.payableAfterDays),dueDate:addDays(day,s.settings.dueAfterDays)}};
+ const blank=day=>{const s=getState(),b=s.beneficiaries.find(x=>x.id===ben),m=s.methods.find(x=>x.id===b?.methodId),cur=m?.type==='coins'?'COINS':'USD';return {activityDate:day,categoryId:(b?.categoryIds||[b?.categoryId]).filter(id=>s.categories.some(c=>c.id===id&&c.active)).length===1?(b?.categoryIds||[b?.categoryId]).find(id=>s.categories.some(c=>c.id===id&&c.active)):'',methodId:b?.methodId??'',purpose:'',eventReference:'',currency:cur,rate:cur==='COINS'?s.settings.coinsPerUsd:'1',planned:'',payableDate:addDays(day,s.settings.payableAfterDays),dueDate:addDays(day,s.settings.dueAfterDays)}};
  const fromExpense=(e,day,edit)=>({...blank(day),...(edit?{id:e.id,version:e.version}:{}),categoryId:e.categoryId,methodId:e.methodId,purpose:e.purpose,eventReference:e.eventReference??'',currency:e.currency,rate:edit?e.rate:e.currency==='COINS'?getState().settings.coinsPerUsd:e.rate,planned:e.planned==null?'':e.currency==='COINS'?e.planned.split('.')[0]:e.planned,payableDate:edit?e.payableDate:addDays(day,getState().settings.payableAfterDays),dueDate:edit?e.dueDate:addDays(day,getState().settings.dueAfterDays)});
  function open(initial={}){
    monthCache=null;token++;rows=[];mode='create';month=initial.month||getState().today.slice(0,7);ben=initial.beneficiary||'';reason='';openDialog('plan',null,'Novo lançamento / planejamento');draw();
@@ -48,8 +48,8 @@ export function planningUi({api,denied,el,button,fields,form,openDialog,getState
      if(mode==='cancel'){p.append(el('p',dateLabel(r.activityDate)+' · '+r.purpose));return}
      const bind=(key,label,type='text',options=null)=>{const n=make(p,label,type,r[key],options);n.oninput=()=>{r[key]=n.value;updateTotal()};return n};
      const d=bind('activityDate','Data','date');d.min=month+'-01';d.max=month+'-'+lastDay(month);d.onchange=()=>{if(d.value){r.activityDate=d.value;r.payableDate=addDays(d.value,state.settings.payableAfterDays);r.dueDate=addDays(d.value,state.settings.dueAfterDays);draw()}};
-     bind('purpose','Responsabilidade / Tarefa');bind('eventReference','Evento ou referência');bind('categoryId','Categoria','text',opts('categories'));
-     const method=bind('methodId','Método','text',opts('methods'));
+     bind('purpose','Responsabilidade / Tarefa');bind('eventReference','Evento ou referência');bind('categoryId','Categoria','text',opts('categories',r.categoryId));
+     const method=bind('methodId','Método','text',opts('methods',r.methodId));
      method.onchange=()=>{r.methodId=method.value;r.currency=state.methods.find(x=>x.id===r.methodId)?.type==='coins'?'COINS':'USD';r.rate=r.currency==='COINS'?state.settings.coinsPerUsd:'1';draw()};
      const currencies=state.methods.find(x=>x.id===r.methodId)?.type==='coins'?[['COINS','Coins']]:[['USD','USD'],['BRL','BRL'],['EUR','EUR']];
      const cur=bind('currency','Moeda','text',currencies);cur.onchange=()=>{r.currency=cur.value;r.rate=cur.value==='USD'?'1':cur.value==='COINS'?state.settings.coinsPerUsd:'';draw()};

@@ -1,7 +1,7 @@
 // Official Pages output. Explicit opt-in; no fixture, SQL, private document or test is copied.
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const root=path.resolve(__dirname,'..','..');
-const files=['index.html','finance.css','bootstrap.mjs','api.mjs','app.mjs','critical-confirmation.mjs','expense-domain.mjs','expense-ui.mjs','planning-ui.mjs','events-ui.mjs','overview-ui.mjs','payment-list.mjs','payments-ui.mjs','report-domain.mjs','report-export.mjs','reports-ui.mjs','xlsx.mjs'];
+const files=['index.html','finance.css','bootstrap.mjs','api.mjs','app.mjs','beneficiary-ui.mjs','critical-confirmation.mjs','expense-domain.mjs','expense-ui.mjs','planning-ui.mjs','events-ui.mjs','overview-ui.mjs','payment-list.mjs','payments-ui.mjs','report-domain.mjs','report-export.mjs','reports-ui.mjs','xlsx.mjs'];
 const version='1.0.1',project='https://zuhozwndujsnnxkrcopk.supabase.co';
 function adminConfig(admin){
  const url=admin.match(/const SUPABASE_URL\s*=\s*"([^"]+)";/)?.[1],key=admin.match(/const SUPABASE_KEY\s*=\s*"([^"]+)";/)?.[1];

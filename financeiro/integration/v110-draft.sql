@@ -132,7 +132,7 @@ end $$;
 do $$
 declare v_name text;v_count integer;
 begin
- select count(*),min(conname) into v_count,v_name from pg_constraint where conrelid='tla_finance.expenses'::regclass and contype='c' and pg_get_constraintdef(oid) like '%work_state%' and pg_get_constraintdef(oid) like '%evaluation_reason%';
+ select count(*),min(conname::text) into v_count,v_name from pg_constraint where conrelid='tla_finance.expenses'::regclass and contype='c' and pg_get_constraintdef(oid) like '%work_state%' and pg_get_constraintdef(oid) like '%evaluation_reason%';
  if v_count<>1 then raise exception 'Unexpected existing evaluation constraint';end if;
  execute format('alter table tla_finance.expenses drop constraint %I',v_name);
 end $$;

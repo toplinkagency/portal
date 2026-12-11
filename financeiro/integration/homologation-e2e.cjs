@@ -46,17 +46,14 @@ async function test(){
   await tab(page,'A pagar');await payCard().getByRole('button',{name:'Registrar pagamento'}).click();
   await page.locator('input[name=amount]').fill('30');await page.locator('input[name=allocated]').fill('30');
   await page.locator('#editor').getByRole('button',{name:'Salvar',exact:true}).click();
-  await page.locator('#confirmation input').fill('incorrect-fixture-password');await page.getByRole('button',{name:'Confirmar operação'}).click();
-  await page.getByText(/Não foi possível confirmar a palavra-passe/).waitFor();
-  await page.locator('#editor').getByRole('button',{name:'Salvar',exact:true}).click();
-  await page.locator('#confirmation input').fill(password);await page.getByRole('button',{name:'Confirmar operação'}).click();
+  assert.equal(await page.locator('#confirmation').isVisible(),false);
   await page.getByText('Alteração salva.',{exact:true}).waitFor();await page.locator('#editor').waitFor({state:'hidden'});
   await payCard().getByText('Em atraso',{exact:true}).waitFor();await payCard().getByText('Histórico · 1 pagamento(s)',{exact:true}).waitFor();assert.match(await payCard().locator('.expense-value').innerText(),/20,00/);
   await tab(page,'Lista WhatsApp');await page.getByRole('button',{name:'Gerar lista'}).click();await page.getByLabel('Prévia WhatsApp').waitFor();
   assert.match(await page.getByLabel('Prévia WhatsApp').inputValue(),/20[,.]00/);
   await tab(page,'A pagar');await payCard().getByRole('button',{name:'Registrar pagamento'}).click();
   await page.locator('#editor').getByRole('button',{name:'Salvar',exact:true}).click();
-  await page.locator('#confirmation input').fill(password);await page.getByRole('button',{name:'Confirmar operação'}).click();
+  assert.equal(await page.locator('#confirmation').isVisible(),false);
   await page.locator('#editor').waitFor({state:'hidden'});await payCard().waitFor({state:'detached'});
   await tab(page,'Lançamentos');await payCard().getByText('Pago',{exact:true}).waitFor();
   await payCard().getByText('Histórico · 2 pagamento(s)',{exact:true}).click();
@@ -67,7 +64,7 @@ async function test(){
   await page.getByRole('link',{name:'Voltar ao Admin'}).click();await page.getByRole('button',{name:'Encerrar sessão'}).click();await page.getByText('Sessão encerrada.',{exact:true}).waitFor();
   await page.goto(origin+'/financeiro/');await page.getByText('Entre com a sua conta de Super Admin.').waitFor();assert.equal(await page.locator('#private').isVisible(),false);
   assert.deepEqual(errors,[]);
-  console.log('Real browser acceptance: login, role denial, PIX, wrong password, partial and full payment, history, XLSX and logout passed.');
+  console.log('Real browser acceptance: login, role denial, PIX, partial and full payment without password, history, XLSX and logout passed.');
  }finally{await browser.close()}
 }
 (async()=>{await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(8765,'127.0.0.1',resolve)});try{await test()}finally{server.close()}})().catch(e=>{console.error(e.message);process.exitCode=1;server.close()});

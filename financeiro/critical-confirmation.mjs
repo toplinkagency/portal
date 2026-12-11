@@ -1,6 +1,7 @@
 // One-time password entry. Never persist password or proof; no logging.
-const criticalActions={expense:['pay','reverse'],event:['movement','reverse','budget','sponsor_edit','allocation_edit','payout'],plan:['cancel'],profile:['save','delete'],catalog:['delete','settings']};
+const criticalActions={expense:['reverse'],event:['movement','reverse','budget','sponsor_edit','allocation_edit','payout'],plan:['cancel'],profile:['save','delete'],catalog:['delete','settings']};
 export function confirmationContext(kind,action,item,values,request){
+ if(kind==='beneficiary')return values.profiles?.length?{operation:'beneficiary:save',target:request,values:{id:item?.id??null,expected:item?.version==null?null:String(item.version),values}}:null;
  const scope=kind==='settings'?'catalog':Object.hasOwn(criticalActions,kind)?kind:'catalog';
  if(!criticalActions[scope].includes(action))return null;
  const expected=item?.version==null?null:String(item.version);

@@ -1,5 +1,6 @@
 # Financeiro — histórico de desenvolvimento
 ## 1.1.0 — desenvolvimento, não publicada
+- Formulário de beneficiário com múltiplas categorias/métodos, método habitual e dados opcionais por método, salvamento atômico, proteção seletiva dos dados sensíveis.
 - Candidata a migração aditiva: relações N:N de beneficiários, backfill, dados de recebimento em operação atômica com prova quando alterados, motivo opcional na avaliação e registro de pagamento sem prova obrigatória (reversões preservam a prova). Ainda não aplicada em produção.
 - Dashboard mensal de remunerações, matriz de valores e calendário mensal/semanal/lista, com filtros e histórico de caixa.
 - Primeira etapa: pesquisa e filtros de beneficiários, seleção de datas no planejamento, valores Coins e datas curtas. Migração relacional e mudanças de autorização ainda não aprovadas pelos testes de release.

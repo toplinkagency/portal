@@ -6,7 +6,7 @@ export function paymentsUi({api,el,button,field,fields,form,openDialog,getState,
  function reset(){token++;list=null;selected.clear();rate='';method='';until='';from='';preview=null}
  function openProfile(b){
    const s=getState();openDialog('profile',b,'Dados de recebimento · '+b.name);
-   const options=s.methods.filter(m=>m.active||(b.profileMethods||[]).includes(m.id));
+   const linked=new Set([...(b.methodIds||[b.methodId]),...(b.profileMethods||[])]);const options=s.methods.filter(m=>linked.has(m.id)&&(m.active||(b.profileMethods||[]).includes(m.id)));
    field('profileMethod','Método','',[['','Selecione'],...options.map(m=>[m.id,m.name+((b.profileMethods||[]).includes(m.id)?' · cadastrado':'' )])]);
    const selector=form.elements.profileMethod,body=el('div');fields.append(body);
    const submit=form.querySelector('[type=submit]');submit.disabled=true;
@@ -15,7 +15,7 @@ export function paymentsUi({api,el,button,field,fields,form,openDialog,getState,
        const add=(name,label,value,opts)=>{const l=el('label',label),n=el(opts?'select':'input');n.name=name;n.autocomplete='off';if(opts){for(const x of opts){const o=el('option',x);o.value=x;n.append(o)}}else{n.type='text';n.maxLength=name==='holder'?150:300}n.value=value??'';n.required=name==='identifier'||(name==='holder'&&m.detailKind!=='poppo');l.append(n);body.append(l);return n};
        if(m.detailKind==='pix')add('identifierType','Tipo de chave',p?.identifierType||'CPF',['CPF','CNPJ','Email','Telefone','Aleatória']);
        add('identifier',types[m.detailKind]||types.custom,p?.identifier??(m.detailKind==='poppo'?b.poppo:''));
-       if(m.type!=='coins'||m.detailKind!=='poppo')add('holder','Titular',p?.holder??'');add('extra','Informação complementar · privada',p?.extra??'');
+       if(m.type!=='coins')add('holder','Titular',p?.holder??'');add('extra','Informação complementar · privada',p?.extra??'');
        const version=el('input');version.type='hidden';version.name='profileVersion';version.value=p?.version??'';body.append(version);
        const action=el('input');action.type='hidden';action.name='profileAction';action.value='save';body.append(action);
        if(p)body.append(button('Excluir dados deste método',()=>{if(confirm('Excluir os dados de recebimento deste método?')){action.value='delete';for(const n of body.querySelectorAll('input,select'))n.required=false;form.requestSubmit();action.value='save'}}));
