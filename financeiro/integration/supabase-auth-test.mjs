@@ -85,6 +85,22 @@ for(let i=0;i<5;i++){const attempt=await call('/rest/v1/rpc/tla_finance_confirma
 assert.equal((await edge(a.token,{...edgeBody,password})).status,429,'Rate limit');
 sql("delete from tla_finance.confirmation_attempts where actor='"+a.id+"';");
 console.log('Actual local Edge runtime: origin, password, organizer, payload binding, replay, expiry, rate limit and private issuance verified.');
+// No browser or reminder RPC runs during this test. Use the actual pg_cron worker.
+const today=ready.data.today;
+const day=new Date(today+'T00:00:00Z');day.setUTCDate(day.getUTCDate()-10);
+const created=await call('/rest/v1/rpc/tla_finance_expense',a.token,{p_action:'create',p_request:crypto.randomUUID(),p_values:{beneficiaryId:b.id,categoryId:c.id,methodId:m.id,purpose:'Scheduler Demo',currency:'USD',planned:'10',activityDate:day.toISOString().slice(0,10)}});
+assert.equal(created.status,200,'Scheduler fixture');const eid=created.data.expenses.find(x=>x.purpose==='Scheduler Demo').id;assert.match(eid,/^[a-f0-9-]{36}$/);
+assert.equal(sql("select count(*) from tla_finance.reminders where expense_id='"+eid+"';"),'0');
+sql("create extension if not exists pg_cron;");
+const schedule=readFileSync('financeiro/integration/reminder-schedule-review.sql','utf8');
+assert.ok(schedule.includes("'*/15 * * * *'"));
+sql(schedule.replace("'*/15 * * * *'","'* * * * *'"));
+try{
+ let count='0';for(let i=0;i<100;i++){count=sql("select count(*) from tla_finance.reminders where expense_id='"+eid+"' and kind='assessment';");if(count==='1')break;await sleep(1000)}
+ assert.equal(count,'1','Actual scheduler creates reminder without open portal');
+ assert.equal(sql("select count(*) from tla_finance.confirmations where expires_at<=clock_timestamp();"),'0','Expired confirmations cleaned');
+ console.log('Actual pg_cron worker generated persistent reminder without portal or RPC.');
+}finally{sql("select cron.unschedule('tla-finance-reminders');")}
 const touch=await call('/rest/v1/rpc/tla_session_touch',a.token,{p_activity:true});assert.equal(touch.status,200);assert.equal(touch.data,true);
 assert.match(a.session,/^[a-f0-9-]{36}$/);
 sql("update tla_security.devices set revoked_at=now(),reason='fixture' where id='"+a.session+"';");

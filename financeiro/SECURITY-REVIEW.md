@@ -13,3 +13,6 @@
 5. Install scheduler only with explicit production authorization. Verify job execution without portal open, missed-cycle behavior and cleanup. No background job configured in production.
 6. Confirm native Android/iOS/Windows devices, existing Events regression, secure menu and production build flags. Never merge/deploy before approval.
 7. Legacy preview is private and read-only; mapping real workbook, deduplication/reconciliation and unknown paid-date ledger import remain approval gates.
+
+## RC.1 evidence scope
+Actual Edge runtime and pg_cron worker are included in the disposable local stack acceptance workflow. The test probes origin denial, wrong password, organizer denial, valid proof, changed payload, expiry, replay, rate limit and revoked session. It also checks reminder creation without any portal or reminder RPC. Production service configuration, full-schema advisors, native devices and logging remain unverified. No production service or job was created.
