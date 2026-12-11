@@ -2,7 +2,7 @@ import {createClient} from "npm:@supabase/supabase-js@2.95.0";
 import {caller} from "../_shared/admin-session.ts";
 import {identifyFile} from "./file-validation.mjs";
 const site="https://toplinkagency.github.io";
-const headers={"Access-Control-Allow-Origin":site,"Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info, x-tla-attachment-id, x-tla-attachment-action","Access-Control-Allow-Methods":"POST, OPTIONS","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","Vary":"Origin"};
+const headers={"Access-Control-Allow-Origin":site,"Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info, x-tla-attachment-id, x-tla-attachment-action, x-tla-export-ticket","Access-Control-Allow-Methods":"POST, OPTIONS","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","Vary":"Origin"};
 const reply=(value:unknown,status=200)=>new Response(JSON.stringify(value),{status,headers:{...headers,"Content-Type":"application/json"}});
 const options={auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}};
 async function readBounded(req:Request,size:number):Promise<Uint8Array>{
@@ -17,18 +17,21 @@ Deno.serve(async(req:Request)=>{
  if(req.headers.get("origin")&&req.headers.get("origin")!==site)return reply({error:"Origem inválida."},403);
  const authorization=req.headers.get("authorization")||"",id=req.headers.get("x-tla-attachment-id")||"",action=req.headers.get("x-tla-attachment-action")||"";
  if(!/^Bearer [^\s]+$/i.test(authorization))return reply({error:"Sessão obrigatória."},401);
- if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)||!["upload","download","discard"].includes(action))return reply({error:"Pedido inválido."},400);
+ if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)||!["upload","download","discard","export-download"].includes(action))return reply({error:"Pedido inválido."},400);
  try{
   const db=caller(authorization);
-  const {data:record,error}=await db.rpc("tla_notes_attachment_access",{p_id:id});
+  const exportMode=action==="export-download",ticket=req.headers.get("x-tla-export-ticket")||"";
+  if(exportMode&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(ticket))return reply({error:"Pedido inválido."},400);
+  const access=()=>exportMode?db.rpc("tla_notes_export_attachment",{p_ticket:ticket,p_id:id}):db.rpc("tla_notes_attachment_access",{p_id:id});
+  const {data:record,error}=await access();
   if(error||!record)return reply({error:"Anexo indisponível."},403);
   const service=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,options),bucket=service.storage.from("tla-notes-private");
-  if(action==="download"){
-   if(record.status!=="ready"||record.removed_at)return reply({error:"Anexo indisponível."},409);
+  if(action==="download"||exportMode){
+   if(record.status!=="ready"||(!exportMode&&record.removed_at))return reply({error:"Anexo indisponível."},409);
    const result=await bucket.download(record.object_path);
    if(result.error||!result.data||result.data.size!==record.bytes)return reply({error:"Anexo indisponível."},503);
-   const fresh=await db.rpc("tla_notes_attachment_access",{p_id:id});
-   if(fresh.error||fresh.data?.status!=="ready"||fresh.data?.removed_at)return reply({error:"Anexo indisponível."},403);
+   const fresh=await access();
+   if(fresh.error||fresh.data?.status!=="ready"||(!exportMode&&fresh.data?.removed_at))return reply({error:"Anexo indisponível."},403);
    return new Response(result.data,{headers:{...headers,"Content-Type":"application/octet-stream","Content-Disposition":"attachment"}});
   }
   let bytes:Uint8Array|undefined,hash:string|null=null;

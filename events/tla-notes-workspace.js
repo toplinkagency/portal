@@ -2,6 +2,7 @@
 import {createNotesEditor,noteText} from "./tla-notes-editor.js";
 import {createAttachmentPanel} from "./tla-notes-attachments.js";
 import {createPlanning} from "./tla-notes-planning.js";
+import {exportOne,exportAll} from "./tla-notes-export.js";
 export function createNotesWorkspace(client,onClosed=()=>{}) {
  const el=(tag,attrs={},text)=>{const n=document.createElement(tag);for(const [k,v] of Object.entries(attrs)){if(k==="class")n.className=v;else n.setAttribute(k,String(v));}if(text!==undefined)n.textContent=text;return n;};
  const button=(label,action,cls="")=>{const b=el("button",{type:"button",class:cls},label);b.addEventListener("click",action);return b;};
@@ -21,6 +22,7 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
  const body=rich.element;
  const actions=el("div",{class:"notes-tools"}),move=select("Mover nota",[["","Notas rápidas"]]),history=el("div",{class:"notes-stack"});
  const empty=el("p",{},"Selecione uma nota ou crie uma nova.");
+ const exportStatus=el("p",{class:"notes-status",role:"status"});
  let reminderTimer=0;
  let alive=true,opened=false,seq=0,selectionSeq=0,doc=null,dirty=false,saving=null,timer=0,searchTimer=0,view="active",folder=null,tag=null,organization={notebooks:[],tags:[]},pageOffset=0,conflict=false,expanded=new Set(),busy=false;
  const rpc=async(name,args={})=>{const {data,error}=await client.rpc("tla_notes_"+name,args);if(error){if(error.code==="PT401"||error.code==="42501")destroy();throw error;}return data;};
@@ -115,6 +117,8 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
   if(!doc)return;
   if(conflict){actions.append(button("Preservar como cópia",run(copyDraft)),button("Recarregar nota",run(async()=>{if(window.confirm("Descartar alterações locais?")){dirty=false;conflict=false;await openNote(doc.id);}})));return;}
   if(!doc.revision){actions.append(button("Guardar",run(save),"notes-primary"));return;}
+  const format=select("Formato de exportação",[["txt","TXT"],["md","Markdown"],["html","HTML"],["pdf","Imprimir / Guardar PDF"]]);
+  actions.append(format,button("Exportar nota",run(async()=>{if(!(await save())||!doc?.revision)return;exportOne(doc,format.value);show(format.value==="pdf"?"Escolha Guardar como PDF na janela de impressão.":"Exportação solicitada.","saved");})));
   if(doc.deleted_at){actions.append(button("Recuperar",run(()=>state("restore"))));return;}
   if(doc.archived_at){actions.append(button("Retirar do arquivo",run(()=>state("unarchive"))),button("Mover para lixeira",run(()=>state("trash"))));return;}
   actions.append(button("Guardar",run(save),"notes-primary"),button(doc.pinned?"Desafixar":"Fixar",run(()=>state(doc.pinned?"unpin":"pin"))),button(doc.favorite?"Remover favorito":"Favorito",run(()=>state(doc.favorite?"unfavorite":"favorite"))),button("Duplicar",run(duplicate)),button("Histórico",run(showHistory)),button("Arquivar",run(()=>state("archive"))),button("Lixeira",run(async()=>{if(window.confirm("Mover esta nota para a lixeira?"))await state("trash");})));
@@ -162,7 +166,7 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
  for(const [v,label] of [["active","Todas as notas"],["quick","Notas rápidas"],["pinned","Fixadas"],["favorites","Favoritos"],["templates","Modelos"],["archive","Arquivo"],["trash","Lixeira"]]){const b=button(label,run(()=>setView(v)));b.dataset.view=v;navItems.append(b);}
  navItems.append(remindersButton);
  append(header,el("h2",{id:"tla-notes-heading"},"Minhas notas"),button("Concentração",()=>{showPage("editor");frame.classList.toggle("notes-focus");}),button("Fechar",run(close)));
- append(nav,button("+ Nova nota",run(newNote),"notes-primary"),el("h3",{},"Biblioteca"),navItems,el("h3",{},"Meus cadernos"),button("+ Caderno ou secção",()=>editOrganization("folder")),folders,el("h3",{},"Etiquetas"),button("+ Etiqueta",()=>editOrganization("tag")),tags,orgForm);
+ append(nav,button("+ Nova nota",run(newNote),"notes-primary"),el("h3",{},"Biblioteca"),navItems,el("h3",{},"Meus cadernos"),button("+ Caderno ou secção",()=>editOrganization("folder")),folders,el("h3",{},"Etiquetas"),button("+ Etiqueta",()=>editOrganization("tag")),tags,orgForm,el("h3",{},"Dados pessoais"),button("Exportar todas as notas (ZIP)",run(async()=>{exportStatus.textContent="";try{await exportAll(client,rpc,()=>alive,t=>{if(alive)exportStatus.textContent=t;});}catch{if(alive)exportStatus.textContent="Não foi possível exportar. Confirme a palavra-passe, capacidade e ligação; nenhuma exportação parcial foi gerada.";}})),exportStatus);
  append(list,append(el("div",{class:"notes-tools"}),button("Organização",()=>showPage("nav"),"notes-mobile"),button("+ Nova nota",run(newNote),"notes-primary")),search,append(el("div",{class:"notes-tools"}),sort,viewMode),listingStatus,items,planning.element);
  append(form,title,body,actions,status,attachmentPanel.element,history);form.hidden=true;
  append(editor,button("Voltar às notas",()=>showPage("list"),"notes-mobile"),empty,form);

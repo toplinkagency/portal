@@ -23,6 +23,7 @@ async function main(){
   await page.route(api+"/tla-notes-workspace.js",r=>r.fulfill({contentType:"application/javascript",body:asset("tla-notes-workspace.js")}));
   await page.route(api+"/tla-notes-attachments.js",r=>r.fulfill({contentType:"application/javascript",body:asset("tla-notes-attachments.js")}));
   await page.route(api+"/tla-notes-planning.js",r=>r.fulfill({contentType:"application/javascript",body:asset("tla-notes-planning.js")}));
+  await page.route(api+"/tla-notes-export.js",r=>r.fulfill({contentType:"application/javascript",body:asset("tla-notes-export.js")}));
   await page.route(api+"/tla-notes-editor.js",r=>r.fulfill({contentType:"application/javascript",body:asset("tla-notes-editor.js")}));
   await page.route(api+"/tla-notes-workspace.css",r=>r.fulfill({contentType:"text/css",body:asset("tla-notes-workspace.css")}));
   await page.goto(api+"/notes-qa.html");
@@ -54,6 +55,7 @@ async function main(){
   const stored=await page.evaluate(async()=>{const {data,error}=await notesClient.rpc("tla_notes_search",{p_query:"Premiação"});if(error)throw Error(error.message);const r=await notesClient.rpc("tla_notes_read",{p_id:data[0].id});if(r.error)throw Error(r.error.message);return r.data.content;});
   assert.equal(stored.content[0].content[0].marks[0].type,"bold");
   assert.equal(stored.content[1].content[0].attrs.checked,true);
+  const downloading=page.waitForEvent("download");await dialog.getByRole("combobox",{name:"Formato de exportação"}).selectOption("md");await dialog.getByRole("button",{name:"Exportar nota",exact:true}).click();const downloaded=await downloading;assert.equal(downloaded.suggestedFilename(),"QA privada.md");const exported=fs.readFileSync(await downloaded.path(),"utf8");assert.match(exported,/\*\*Premiação de dezembro\*\*/);assert.match(exported,/- \[x\] Tarefa QA/);
   await dialog.getByRole("button",{name:"Fixar",exact:true}).click();
   await dialog.getByRole("button",{name:"Desafixar",exact:true}).waitFor();
   await dialog.getByRole("searchbox",{name:"Pesquisar notas"}).fill("premiacao");
