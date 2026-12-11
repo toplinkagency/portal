@@ -47,11 +47,11 @@ async function test(){
   await page.locator('input[name=amount]').fill('30');await page.locator('input[name=allocated]').fill('30');
   await page.locator('#editor').getByRole('button',{name:'Salvar',exact:true}).click();
   await page.locator('#confirmation input').fill('incorrect-fixture-password');await page.getByRole('button',{name:'Confirmar operação'}).click();
-  await page.locator('#error').getByText(/Não foi possível confirmar/).waitFor();
+  await page.getByText(/Não foi possível confirmar a palavra-passe/).waitFor();
   await page.locator('#editor').getByRole('button',{name:'Salvar',exact:true}).click();
   await page.locator('#confirmation input').fill(password);await page.getByRole('button',{name:'Confirmar operação'}).click();
   await page.getByText('Alteração salva.',{exact:true}).waitFor();await page.locator('#editor').waitFor({state:'hidden'});
-  await payCard().getByText('Parcialmente pago',{exact:true}).waitFor();
+  await payCard().getByText('Em atraso',{exact:true}).waitFor();await payCard().getByText('Histórico · 1 pagamento(s)',{exact:true}).waitFor();assert.match(await payCard().locator('.expense-value').innerText(),/20,00/);
   await tab(page,'Lista WhatsApp');await page.getByRole('button',{name:'Gerar lista'}).click();await page.getByLabel('Prévia WhatsApp').waitFor();
   assert.match(await page.getByLabel('Prévia WhatsApp').inputValue(),/20[,.]00/);
   await tab(page,'A pagar');await payCard().getByRole('button',{name:'Registrar pagamento'}).click();

@@ -15,3 +15,5 @@ O build local é testado quanto à lista de arquivos e rejeição de URLs/chaves
 
 ## Teste automatizado ponta a ponta
 O job homologation-e2e executa a mesma preparação local com --acceptance, sem servidor público. Playwright usa Chromium e o SDK Supabase genuíno (empacotado localmente com a versão fixada); nenhuma resposta de Auth/REST/Edge é simulada. O teste utiliza apenas localhost, contas e valores fictícios. Consulte o resultado do job no commit exato antes de considerar a homologação aprovada.
+
+O cenário de pagamento parcial mantém o estado prioritário Em atraso enquanto houver saldo vencido, e confirma o saldo restante e o histórico separadamente.
