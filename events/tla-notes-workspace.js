@@ -1,6 +1,7 @@
 /* Personal notes workspace, initial functional UI. No private content in browser storage. */
 import {createNotesEditor,noteText} from "./tla-notes-editor.js";
 import {createAttachmentPanel} from "./tla-notes-attachments.js";
+import {createPlanning} from "./tla-notes-planning.js";
 export function createNotesWorkspace(client,onClosed=()=>{}) {
  const el=(tag,attrs={},text)=>{const n=document.createElement(tag);for(const [k,v] of Object.entries(attrs)){if(k==="class")n.className=v;else n.setAttribute(k,String(v));}if(text!==undefined)n.textContent=text;return n;};
  const button=(label,action,cls="")=>{const b=el("button",{type:"button",class:cls},label);b.addEventListener("click",action);return b;};
@@ -20,6 +21,7 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
  const body=rich.element;
  const actions=el("div",{class:"notes-tools"}),move=select("Mover nota",[["","Notas rápidas"]]),history=el("div",{class:"notes-stack"});
  const empty=el("p",{},"Selecione uma nota ou crie uma nova.");
+ let reminderTimer=0;
  let alive=true,opened=false,seq=0,selectionSeq=0,doc=null,dirty=false,saving=null,timer=0,searchTimer=0,view="active",folder=null,tag=null,organization={notebooks:[],tags:[]},pageOffset=0,conflict=false,expanded=new Set(),busy=false;
  const rpc=async(name,args={})=>{const {data,error}=await client.rpc("tla_notes_"+name,args);if(error){if(error.code==="PT401"||error.code==="42501")destroy();throw error;}return data;};
  const attachmentPanel=createAttachmentPanel(client,rpc,()=>!!doc?.revision&&!doc.archived_at&&!doc.deleted_at&&!conflict&&!busy,()=>save());
@@ -29,6 +31,8 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
  const errorMessage=e=>e?.code==="PT401"||e?.code==="42501"?"Sessão sem acesso às notas.":e?.code==="23505"?"Já existe um elemento com esse nome.":"Não foi possível concluir. Tente novamente.";
  const fail=e=>{if(alive)show(errorMessage(e),"error");};
  const run=fn=>async()=>{if(!alive||busy)return;busy=true;setControls();try{await fn();}catch(e){fail(e);}finally{busy=false;if(alive)setControls();}};
+ const remindersButton=button("Lembretes",run(()=>setView("reminders")));remindersButton.dataset.view="reminders";
+ const planning=createPlanning({rpc,run,onDraft:async(name,content)=>{if(!(await leave())||!alive)return;renderDoc({id:crypto.randomUUID(),title:name,content,revision:0,notebook_id:null});mark();},onOpen:openNote,onCount:n=>{remindersButton.textContent=n?"Lembretes ("+n+")":"Lembretes";}});
  const setControls=()=>{const disabled=busy||!!doc&&(!!doc.archived_at||!!doc.deleted_at);title.disabled=disabled;rich.setDisabled(disabled);move.disabled=disabled;attachmentPanel.setDisabled();};
  function mark(){if(!doc||!alive)return;dirty=true;show("Alterações por guardar");clearTimeout(timer);timer=setTimeout(()=>void save(),800);}
  async function save(){
@@ -115,11 +119,11 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
   if(doc.archived_at){actions.append(button("Retirar do arquivo",run(()=>state("unarchive"))),button("Mover para lixeira",run(()=>state("trash"))));return;}
   actions.append(button("Guardar",run(save),"notes-primary"),button(doc.pinned?"Desafixar":"Fixar",run(()=>state(doc.pinned?"unpin":"pin"))),button(doc.favorite?"Remover favorito":"Favorito",run(()=>state(doc.favorite?"unfavorite":"favorite"))),button("Duplicar",run(duplicate)),button("Histórico",run(showHistory)),button("Arquivar",run(()=>state("archive"))),button("Lixeira",run(async()=>{if(window.confirm("Mover esta nota para a lixeira?"))await state("trash");})));
   move.replaceChildren(el("option",{value:""},"Notas rápidas"));for(const n of organization.notebooks.filter(n=>!n.deleted_at&&!n.archived_at))move.append(el("option",{value:n.id},n.name));move.value=doc.notebook_id||"";
-  actions.append(move,button("Mover",run(changeFolder)));
+  actions.append(move,button("Mover",run(changeFolder)),button("Guardar como modelo",run(async()=>{if(!(await save())||!doc?.revision)return;if(await planning.saveTemplate(doc))show("Modelo guardado.","saved");})),button("Adicionar lembrete",run(async()=>{if(!(await save())||!doc?.revision)return;await setView("reminders");if(alive)planning.reminderForm(doc);})));
   if(organization.tags.length){const tagChoice=select("Etiqueta",organization.tags.map(t=>[t.id,t.name]));actions.append(tagChoice,button("Adicionar etiqueta",run(()=>assignTag(tagChoice.value,true))),button("Remover etiqueta",run(()=>assignTag(tagChoice.value,false))));}
  }
  function activeNav(){for(const b of nav.querySelectorAll("button[data-view]"))b.setAttribute("aria-current",String(!folder&&!tag&&b.dataset.view===view));}
- async function setView(v,n=null,t=null){view=v;folder=n;tag=t;activeNav();renderNav();showPage("list");await loadList(true);}
+ async function setView(v,n=null,t=null){view=v;folder=n;tag=t;activeNav();renderNav();showPage("list");const special=["templates","reminders"].includes(v);search.hidden=items.hidden=listingStatus.hidden=sort.parentElement.hidden=special;if(!special)planning.hide();await loadList(true);}
  async function loadOrganization(){const data=await rpc("organization");if(!alive)return;organization=data;renderNav();if(doc)renderActions();}
  function renderNav(){
   folders.replaceChildren();tags.replaceChildren();
@@ -133,7 +137,7 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
   if(tag){const t=organization.tags.find(x=>x.id===tag);if(t){tags.append(button("Editar etiqueta",()=>editOrganization("tag",t)),button("Eliminar etiqueta",run(()=>removeOrganization("tag",t))));}}
  }
  async function loadList(reset=true){
-  if(!alive)return;const gen=++seq;if(reset)pageOffset=0;listingStatus.textContent="A carregar…";
+  if(!alive)return;if(["templates","reminders"].includes(view)){++seq;await planning.refresh(view);return;}const gen=++seq;if(reset)pageOffset=0;listingStatus.textContent="A carregar…";
   try{const rows=await rpc("search",{p_query:search.value,p_view:view,p_notebook:folder,p_tags:tag?[tag]:null,p_sort:sort.value,p_limit:50,p_offset:pageOffset});
    if(!alive||gen!==seq)return;
    if(reset||pageOffset===0)items.replaceChildren();else items.querySelector(".notes-more")?.remove();
@@ -145,7 +149,7 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
  }
  async function preferences(){await rpc("preferences",{p_view:viewMode.value,p_sort:sort.value});if(alive)await loadList(true);}
  async function close(){if(await leave())destroy();}
- function destroy(){if(!alive)return;alive=false;seq++;selectionSeq++;clearTimeout(timer);clearTimeout(searchTimer);window.removeEventListener("beforeunload",beforeUnload);window.removeEventListener("online",online);window.removeEventListener("offline",offline);document.removeEventListener("visibilitychange",visibility);clearDoc();search.value="";items.replaceChildren();folders.replaceChildren();tags.replaceChildren();orgForm.replaceChildren();if(dialog.open)dialog.close();dialog.remove();stylesheet.remove();onClosed();}
+ function destroy(){if(!alive)return;alive=false;clearInterval(reminderTimer);planning.destroy();seq++;selectionSeq++;clearTimeout(timer);clearTimeout(searchTimer);window.removeEventListener("beforeunload",beforeUnload);window.removeEventListener("online",online);window.removeEventListener("offline",offline);document.removeEventListener("visibilitychange",visibility);clearDoc();search.value="";items.replaceChildren();folders.replaceChildren();tags.replaceChildren();orgForm.replaceChildren();if(dialog.open)dialog.close();dialog.remove();stylesheet.remove();onClosed();}
  function beforeUnload(e){if(dirty||saving||attachmentPanel.hasPending()){e.preventDefault();e.returnValue="";}}
  function online(){if(dirty)void save();else if(opened)void loadList(true);}
  function offline(){if(dirty)show("Sem ligação. Alterações por guardar.","error");}
@@ -155,13 +159,14 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
  sort.addEventListener("change",run(preferences));viewMode.addEventListener("change",run(preferences));
  dialog.addEventListener("cancel",e=>{e.preventDefault();void run(close)();});
  window.addEventListener("beforeunload",beforeUnload);window.addEventListener("online",online);window.addEventListener("offline",offline);document.addEventListener("visibilitychange",visibility);
- for(const [v,label] of [["active","Todas as notas"],["quick","Notas rápidas"],["pinned","Fixadas"],["favorites","Favoritos"],["archive","Arquivo"],["trash","Lixeira"]]){const b=button(label,run(()=>setView(v)));b.dataset.view=v;navItems.append(b);}
+ for(const [v,label] of [["active","Todas as notas"],["quick","Notas rápidas"],["pinned","Fixadas"],["favorites","Favoritos"],["templates","Modelos"],["archive","Arquivo"],["trash","Lixeira"]]){const b=button(label,run(()=>setView(v)));b.dataset.view=v;navItems.append(b);}
+ navItems.append(remindersButton);
  append(header,el("h2",{id:"tla-notes-heading"},"Minhas notas"),button("Concentração",()=>{showPage("editor");frame.classList.toggle("notes-focus");}),button("Fechar",run(close)));
  append(nav,button("+ Nova nota",run(newNote),"notes-primary"),el("h3",{},"Biblioteca"),navItems,el("h3",{},"Meus cadernos"),button("+ Caderno ou secção",()=>editOrganization("folder")),folders,el("h3",{},"Etiquetas"),button("+ Etiqueta",()=>editOrganization("tag")),tags,orgForm);
- append(list,append(el("div",{class:"notes-tools"}),button("Organização",()=>showPage("nav"),"notes-mobile"),button("+ Nova nota",run(newNote),"notes-primary")),search,append(el("div",{class:"notes-tools"}),sort,viewMode),listingStatus,items);
+ append(list,append(el("div",{class:"notes-tools"}),button("Organização",()=>showPage("nav"),"notes-mobile"),button("+ Nova nota",run(newNote),"notes-primary")),search,append(el("div",{class:"notes-tools"}),sort,viewMode),listingStatus,items,planning.element);
  append(form,title,body,actions,status,attachmentPanel.element,history);form.hidden=true;
  append(editor,button("Voltar às notas",()=>showPage("list"),"notes-mobile"),empty,form);
  append(grid,nav,list,editor);append(frame,header,grid);dialog.append(frame);document.body.append(dialog);
- async function open(){if(!alive||opened)return;opened=true;dialog.showModal();showPage("list");activeNav();try{const prefs=await rpc("preferences");if(!alive)return;sort.value=prefs.sort_mode;viewMode.value=prefs.view_mode;await Promise.all([loadOrganization(),loadList(true)]);}catch(e){if(alive)listingStatus.textContent=errorMessage(e);}}
+ async function open(){if(!alive||opened)return;opened=true;dialog.showModal();showPage("list");activeNav();try{const prefs=await rpc("preferences");if(!alive)return;sort.value=prefs.sort_mode;viewMode.value=prefs.view_mode;await Promise.all([loadOrganization(),loadList(true),planning.count()]);if(alive)reminderTimer=setInterval(()=>{if(!document.hidden)void planning.count();},60000);}catch(e){if(alive)listingStatus.textContent=errorMessage(e);}}
  return Object.freeze({open,destroy,hasUnsaved:()=>dirty||!!saving||attachmentPanel.hasPending()});
 }
