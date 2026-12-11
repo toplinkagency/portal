@@ -54,22 +54,40 @@ let missing;
 for(let i=0;i<20;i++){missing=await call('/rest/v1/rpc/tla_finance_profile',a.token,body);if(missing.data?.code==='P0001')break;await sleep(1000)}
 assert.equal(missing.data?.code,'P0001','Profile mutation must require confirmation');
 const request={p_operation:'profile:save',p_target:b.id,p_values:{values:body.p_values,method:m.id,expected:'1'}};
-let attempt;for(let i=0;i<20;i++){attempt=await call('/rest/v1/rpc/tla_finance_confirmation_begin',a.token,request);if(attempt.status!==404)break;await sleep(1000)}assert.equal(attempt.status,200,'Confirmation begin: '+attempt.data?.code);
-assert.ok(attempt.data.attempt);
-const issue={p_attempt:attempt.data.attempt,p_actor:a.id};
-assert.ok((await call('/rest/v1/rpc/tla_finance_confirmation_issue',a.token,issue)).status>=400);
-const badPassword=await call('/auth/v1/token?grant_type=password',anon,{email:'super@example.invalid',password:'incorrect-fixture-password'});assert.ok(badPassword.status>=400);
-const checkedPassword=await call('/auth/v1/token?grant_type=password',anon,{email:'super@example.invalid',password});assert.equal(checkedPassword.status,200);
-// Simulates the trusted issuer after a real Auth password verification, not the deployed Edge runtime.
-const localLogout=await call('/auth/v1/logout?scope=local',checkedPassword.data.access_token,{});assert.ok(localLogout.status>=200&&localLogout.status<300);
-let issued;for(let i=0;i<20;i++){issued=await call('/rest/v1/rpc/tla_finance_confirmation_issue',service,issue,service);if(issued.status!==404)break;await sleep(1000)}assert.equal(issued.status,200,'Service issuance: '+issued.data?.code);
-body.p_values._proof=issued.data;
+const edgePath='/functions/v1/tla-finance-security';
+const edgeBody={operation:request.p_operation,target:request.p_target,values:request.p_values};
+async function edge(token,payload,origin='https://toplinkagency.github.io'){
+ const res=await fetch(api+edgePath,{method:'POST',headers:{apikey:anon,Authorization:'Bearer '+token,'Content-Type':'application/json',Origin:origin},body:JSON.stringify(payload)});
+ let data;try{data=await res.json()}catch{data=null}return {status:res.status,data,cache:res.headers.get('cache-control')};
+}
+// First request may cold-start the actual runtime; never retry a financial mutation.
+let probe;
+for(let i=0;i<20;i++){probe=await edge(a.token,{...edgeBody,password:'fixture'},'https://invalid.example');if(probe.status===403)break;await sleep(1000)}
+assert.equal(probe.status,403,'Edge origin restriction');
+const wrong=await edge(a.token,{...edgeBody,password:'incorrect-fixture-password'});assert.equal(wrong.status,403,'Wrong password');
+assert.equal((await edge(o.token,{...edgeBody,password})).status,403,'Organizer edge access');
+const verified=await edge(a.token,{...edgeBody,password});assert.equal(verified.status,200,'Actual Edge confirmation: '+verified.status);assert.match(verified.cache??'',/no-store/);
+assert.match(verified.data.proof,/^[a-f0-9-]{36}$/);
+body.p_values._proof=verified.data.proof;
 const modified={...body,p_values:{...body.p_values,identifier:'changed@example.invalid'}};
 assert.equal((await call('/rest/v1/rpc/tla_finance_profile',a.token,modified)).data?.code,'P0001');
 assert.equal((await call('/rest/v1/rpc/tla_finance_profile',a.token,body)).status,200);
 assert.equal((await call('/rest/v1/rpc/tla_finance_profile',a.token,body)).data?.code,'P0001');
+const nextBody={...body,p_expected:'2',p_values:{identifierType:'Email',identifier:'third@example.invalid',holder:'Demo'}};
+const nextContext={operation:'profile:save',target:b.id,values:{values:nextBody.p_values,method:m.id,expected:'2'}};
+const expiring=await edge(a.token,{...nextContext,password});assert.equal(expiring.status,200,'Second actual confirmation');assert.match(expiring.data.proof,/^[a-f0-9-]{36}$/);
+sql("update tla_finance.confirmations set expires_at=now()-interval '1 second' where id='"+expiring.data.proof+"';");
+nextBody.p_values._proof=expiring.data.proof;
+assert.equal((await call('/rest/v1/rpc/tla_finance_profile',a.token,nextBody)).data?.code,'P0001','Expired proof');
+const issue={p_attempt:expiring.data.proof,p_actor:a.id};
+assert.ok((await call('/rest/v1/rpc/tla_finance_confirmation_issue',a.token,issue)).status>=400,'Client cannot issue proof');
+for(let i=0;i<5;i++){const attempt=await call('/rest/v1/rpc/tla_finance_confirmation_begin',a.token,request);assert.equal(attempt.status,200);assert.ok(attempt.data.attempt)}
+assert.equal((await edge(a.token,{...edgeBody,password})).status,429,'Rate limit');
+sql("delete from tla_finance.confirmation_attempts where actor='"+a.id+"';");
+console.log('Actual local Edge runtime: origin, password, organizer, payload binding, replay, expiry, rate limit and private issuance verified.');
 const touch=await call('/rest/v1/rpc/tla_session_touch',a.token,{p_activity:true});assert.equal(touch.status,200);assert.equal(touch.data,true);
 assert.match(a.session,/^[a-f0-9-]{36}$/);
 sql("update tla_security.devices set revoked_at=now(),reason='fixture' where id='"+a.session+"';");
+assert.equal((await edge(a.token,{...edgeBody,password})).status,403,'Revoked session cannot obtain proof');
 const revoked=await read(a.token);assert.equal(revoked.status,401);assert.equal(revoked.data.code,'PT401');
 console.log('Real local Supabase Auth + REST: Super Admin, organizer, blocked, anonymous, profile privacy, activity and revoked JWT verified.');

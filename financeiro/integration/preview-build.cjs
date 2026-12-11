@@ -19,6 +19,8 @@ function addFinancePreview(target){
  replaceOnce(/const SUPABASE_URL\s*=\s*"[^"]+";/,'const SUPABASE_URL = '+JSON.stringify(url)+';');
  replaceOnce(/const SUPABASE_KEY\s*=\s*"[^"]+";/,'const SUPABASE_KEY = '+JSON.stringify(key)+';');
  replaceOnce(/<div id="v47-account-tools">/,'<a id="finance-menu-link" href="../financeiro/" hidden>Financeiro</a><div id="v47-account-tools">');
+ replaceOnce(/function showLogin\(message = ""\) \{/,'function showLogin(message = "") {\n  document.getElementById("finance-menu-link").hidden=true;');
+ replaceOnce(/function showFirstPassword\(\) \{/,'function showFirstPassword() {\n  document.getElementById("finance-menu-link").hidden=true;');
  const anchor='window.TLASecurity.start(supabase,user.id,isSuperAdmin);';
  replaceOnce(new RegExp(anchor.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')), 'document.getElementById("finance-menu-link").hidden=!isSuperAdmin;\n  if(isSuperAdmin&&new URLSearchParams(location.search).get("return")==="financeiro"){location.replace("../financeiro/");return;}\n  '+anchor);
  fs.writeFileSync(adminPath,admin);

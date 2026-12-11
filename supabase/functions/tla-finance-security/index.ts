@@ -5,13 +5,15 @@ const headers={"Access-Control-Allow-Origin":site,"Access-Control-Allow-Headers"
 const reply=(value:unknown,status=200)=>new Response(JSON.stringify(value),{status,headers});
 const options={auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}};
 Deno.serve(async(request:Request)=>{
- if(request.method==="OPTIONS")return new Response(null,{status:204,headers});
+ if(request.method==="OPTIONS"){if(request.headers.get("origin")!==site)return reply({error:"Origem inválida."},403);return new Response(null,{status:204,headers})}
  if(request.method!=="POST")return reply({error:"Método inválido."},405);
  const origin=request.headers.get("origin");if(origin&&origin!==site)return reply({error:"Origem inválida."},403);
  const authorization=request.headers.get("authorization")||"";if(!/^Bearer [^\s]+$/i.test(authorization))return reply({error:"Sessão obrigatória."},401);
  try{
-  const raw=await request.text();if(raw.length>70000)return reply({error:"Pedido demasiado grande."},413);
-  const body=JSON.parse(raw);
+  const reader=request.body?.getReader();if(!reader)return reply({error:"Pedido inválido."},400);const decoder=new TextDecoder();let raw="",bytes=0;
+  for(;;){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>70000){await reader.cancel();return reply({error:"Pedido demasiado grande."},413)}raw+=decoder.decode(value,{stream:true})}raw+=decoder.decode();
+  let body;try{body=JSON.parse(raw)}catch{return reply({error:"Pedido inválido."},400)}
+  if(!body||typeof body!=="object"||Array.isArray(body))return reply({error:"Pedido inválido."},400);
   if(typeof body.password!=="string"||!body.password.length||body.password.length>256||typeof body.operation!=="string"||typeof body.target!=="string"||!body.values||Array.isArray(body.values)||typeof body.values!=="object")return reply({error:"Pedido inválido."},400);
   const db=caller(authorization);
   const {data:attempt,error}=await db.rpc("tla_finance_confirmation_begin",{p_operation:body.operation,p_target:body.target,p_values:body.values});

@@ -85,7 +85,7 @@ jobs:
         run: node financeiro/integration/browser-qa.cjs
   supabase-auth-qa:
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -96,5 +96,5 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: '2.81.1'
-      - name: Local Supabase Auth and PostgREST (isolated)
+      - name: Local Supabase Auth, PostgREST and Edge (isolated)
         run: bash financeiro/integration/supabase-auth-test.sh
