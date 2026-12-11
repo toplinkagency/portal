@@ -47,6 +47,27 @@ const save=await call('/rest/v1/rpc/tla_finance_profile',a.token,{p_action:'save
 assert.equal(save.status,200);assert.ok(!JSON.stringify(save.data).includes('demo@example.invalid'));
 const denied=await call('/rest/v1/rpc/tla_finance_profile',o.token,{p_action:'read',p_beneficiary:b.id,p_method:m.id});
 assert.ok(denied.status>=400);
+// Apply the new security gate after legacy contracts; use real Auth to verify credentials.
+sql(readFileSync('financeiro/integration/critical-confirmation-draft.sql','utf8'));sql("notify pgrst,'reload schema';");
+const body={p_action:'save',p_beneficiary:b.id,p_method:m.id,p_expected:'1',p_values:{identifierType:'Email',identifier:'second@example.invalid',holder:'Demo'}};
+let missing;
+for(let i=0;i<20;i++){missing=await call('/rest/v1/rpc/tla_finance_profile',a.token,body);if(missing.data?.code==='P0001')break;await sleep(1000)}
+assert.equal(missing.data?.code,'P0001','Profile mutation must require confirmation');
+const request={p_operation:'profile:save',p_target:b.id,p_values:{values:body.p_values,method:m.id,expected:'1'}};
+const attempt=await call('/rest/v1/rpc/tla_finance_confirmation_begin',a.token,request);assert.equal(attempt.status,200);
+assert.ok(attempt.data.attempt);
+const issue={p_attempt:attempt.data.attempt,p_actor:a.id};
+assert.ok((await call('/rest/v1/rpc/tla_finance_confirmation_issue',a.token,issue)).status>=400);
+const badPassword=await call('/auth/v1/token?grant_type=password',anon,{email:'super@example.invalid',password:'incorrect-fixture-password'});assert.ok(badPassword.status>=400);
+const checkedPassword=await call('/auth/v1/token?grant_type=password',anon,{email:'super@example.invalid',password});assert.equal(checkedPassword.status,200);
+// Simulates the trusted issuer after a real Auth password verification, not the deployed Edge runtime.
+const localLogout=await call('/auth/v1/logout?scope=local',checkedPassword.data.access_token,{});assert.ok(localLogout.status>=200&&localLogout.status<300);
+const issued=await call('/rest/v1/rpc/tla_finance_confirmation_issue',service,issue,service);assert.equal(issued.status,200);
+body.p_values._proof=issued.data;
+const modified={...body,p_values:{...body.p_values,identifier:'changed@example.invalid'}};
+assert.equal((await call('/rest/v1/rpc/tla_finance_profile',a.token,modified)).data?.code,'P0001');
+assert.equal((await call('/rest/v1/rpc/tla_finance_profile',a.token,body)).status,200);
+assert.equal((await call('/rest/v1/rpc/tla_finance_profile',a.token,body)).data?.code,'P0001');
 const touch=await call('/rest/v1/rpc/tla_session_touch',a.token,{p_activity:true});assert.equal(touch.status,200);assert.equal(touch.data,true);
 assert.match(a.session,/^[a-f0-9-]{36}$/);
 sql("update tla_security.devices set revoked_at=now(),reason='fixture' where id='"+a.session+"';");
