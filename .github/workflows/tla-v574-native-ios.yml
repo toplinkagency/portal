@@ -41,7 +41,7 @@ jobs:
             method=testCandidate
           fi
           python3 tests/tla-v574-ios-fixture.py "$RUNNER_TEMP/tla-catalog/events"
-          if [ "$phase" = after ]; then python3 tests/tla-v577-native-fixture.py "$RUNNER_TEMP/tla-catalog/events"; fi
+          if [ "$phase" = after ]; then python3 tests/tla-v577-native-fixture.py "$RUNNER_TEMP/tla-catalog/events" --ios-catalog-link; fi
           python3 -m http.server 8766 --bind 127.0.0.1 --directory "$RUNNER_TEMP/tla-catalog/events" >"$RUNNER_TEMP/tla-ios-http.log" 2>&1 &
           curl --retry 8 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8766/ >/dev/null
           uname -m | tee test-results/v574-native-ios/architecture.txt

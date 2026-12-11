@@ -21,10 +21,16 @@ final class NativeCatalogQA: XCTestCase {
     private func verifyNotes() throws {
         var passed = false
         defer { if !passed { capture("diagnostic-tla-577-native-notes") } }
-        let address = try XCTUnwrap(addressField(), "Native Safari address field unavailable for Notes")
-        address.tap()
-        let editor = addressField() ?? address
-        editor.typeText("http://127.0.0.1:8766/notes-native-qa.html\n")
+        // The catalog can collapse Safari's address toolbar. Follow a local fixture-only
+        // hyperlink after the untouched catalog evidence has been captured.
+        let link = safari.links.matching(NSPredicate(format: "label ==[c] %@", "Abrir workspace de notas QA")).firstMatch
+        for _ in 0..<12 {
+            if link.exists && link.isHittable { break }
+            let web = safari.webViews.firstMatch
+            if web.exists && web.isHittable { web.swipeUp() } else { safari.swipeUp() }
+        }
+        guard link.exists && link.isHittable else { XCTFail("Local Notes navigation link unavailable in native Safari"); return }
+        link.tap()
         let launch = safari.buttons.matching(NSPredicate(format: "label ==[c] %@", "Abrir notas QA")).firstMatch
         guard launch.waitForExistence(timeout: 45) else { XCTFail("Notes native fixture failed to load"); return }
         launch.tap()

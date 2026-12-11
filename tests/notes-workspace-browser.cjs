@@ -77,7 +77,18 @@ async function main(){
   const stored=await page.evaluate(async()=>{const {data,error}=await notesClient.rpc("tla_notes_search",{p_query:"Premiação"});if(error)throw Error(error.message);const r=await notesClient.rpc("tla_notes_read",{p_id:data[0].id});if(r.error)throw Error(r.error.message);return r.data.content;});
   assert.equal(stored.content[0].content[0].marks[0].type,"bold");
   assert.equal(stored.content[1].content[0].attrs.checked,true);
-  const downloading=page.waitForEvent("download");await dialog.getByRole("combobox",{name:"Formato de exportação"}).selectOption("md");await dialog.getByRole("button",{name:"Exportar nota",exact:true}).click();const downloaded=await downloading;assert.equal(downloaded.suggestedFilename(),"QA privada.md");const exported=fs.readFileSync(await downloaded.path(),"utf8");assert.match(exported,/\*\*Premiação de dezembro\*\*/);assert.match(exported,/- \[x\] Tarefa QA/);
+  // WebKit can normalize spaces in a browser-provided download filename.
+  // Assert the exact filename requested by the app as well as the actual download and its content.
+  await page.evaluate(()=>{window.qaRequestedDownload=null;document.addEventListener("click",event=>{const a=event.target?.closest?.("a[download]");if(a)window.qaRequestedDownload=a.download;},true);});
+  const downloading=page.waitForEvent("download");
+  await dialog.getByRole("combobox",{name:"Formato de exportação"}).selectOption("md");
+  await dialog.getByRole("button",{name:"Exportar nota",exact:true}).click();
+  const downloaded=await downloading;
+  assert.equal(await page.evaluate(()=>window.qaRequestedDownload),"QA privada.md");
+  const actual=downloaded.suggestedFilename();
+  assert.ok(engineName==="webkit"?["QA privada.md","QA_privada.md"].includes(actual):actual==="QA privada.md","Unexpected exported filename: "+actual);
+  assert.equal(await downloaded.failure(),null);
+  const exported=fs.readFileSync(await downloaded.path(),"utf8");assert.match(exported,/\*\*Premiação de dezembro\*\*/);assert.match(exported,/- \[x\] Tarefa QA/);
   await dialog.getByRole("button",{name:"Fixar",exact:true}).click();
   await dialog.getByRole("button",{name:"Desafixar",exact:true}).waitFor();
   await dialog.getByRole("searchbox",{name:"Pesquisar notas"}).fill("premiacao");

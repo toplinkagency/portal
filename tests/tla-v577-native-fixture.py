@@ -37,3 +37,12 @@ document.getElementById("notes-open").addEventListener("click",async()=>{
 });
 window.__notesNativeReady=true;
 </script></body></html>''', encoding="utf-8")
+
+# Only the disposable iOS candidate catalog gets this navigation route. It is below
+# the initial viewport, so existing before/after catalog captures remain comparable.
+if "--ios-catalog-link" in sys.argv[2:]:
+    page = target / "index.html"
+    html = page.read_text(encoding="utf-8")
+    assert html.count("</body>") == 1, "Expected catalog body"
+    link = '<div style="margin-top:100vh;padding:24px;text-align:center"><a href="./notes-native-qa.html" style="display:inline-block;padding:16px;background:#fff;color:#111">Abrir workspace de notas QA</a></div>'
+    page.write_text(html.replace("</body>", link + "</body>", 1), encoding="utf-8")
