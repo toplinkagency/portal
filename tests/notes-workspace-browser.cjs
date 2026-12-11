@@ -1,0 +1,62 @@
+"use strict";
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const path=require("node:path");
+const {randomUUID}=require("node:crypto");
+const {chromium}=require("playwright");
+const {buildSync}=require("esbuild");
+const {createClient}=require("@supabase/supabase-js");
+process.loadEnvFile(path.join(process.env.RUNNER_TEMP,"auth-test.env"));
+const api=process.env.API_URL;
+assert.equal(api,"http://127.0.0.1:54321");
+const service=createClient(api,process.env.SERVICE_ROLE_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
+const root=path.join(__dirname,".."), asset=n=>fs.readFileSync(path.join(root,"events",n),"utf8");
+const sdk=buildSync({stdin:{contents:'export {createClient} from "@supabase/supabase-js"',resolveDir:root},platform:"browser",format:"iife",globalName:"SupabaseQA",bundle:true,write:false}).outputFiles[0].text;
+async function main(){
+ const credentials={email:randomUUID()+"@example.test",password:randomUUID()};
+ const user=await service.auth.admin.createUser({...credentials,email_confirm:true});assert.ifError(user.error);
+ assert.ifError((await service.from("admin_users").insert({user_id:user.data.user.id,role:"organizer"})).error);
+ const browser=await chromium.launch();
+ try{
+  const page=await browser.newPage({viewport:{width:1440,height:900}});
+  await page.route(api+"/notes-qa.html",r=>r.fulfill({contentType:"text/html",body:'<!doctype html><html lang="pt-PT"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+asset("tla-theme.css")+'</style><body></body></html>'}));
+  await page.route(api+"/tla-notes-workspace.js",r=>r.fulfill({contentType:"application/javascript",body:asset("tla-notes-workspace.js")}));
+  await page.route(api+"/tla-notes-workspace.css",r=>r.fulfill({contentType:"text/css",body:asset("tla-notes-workspace.css")}));
+  await page.goto(api+"/notes-qa.html");
+  await page.addScriptTag({content:sdk});
+  await page.evaluate(async({api,key,credentials})=>{
+   window.notesClient=SupabaseQA.createClient(api,key,{auth:{persistSession:false,autoRefreshToken:false}});
+   const {error}=await notesClient.auth.signInWithPassword(credentials);if(error)throw Error(error.message);
+   const {createNotesWorkspace}=await import(api+"/tla-notes-workspace.js");
+   window.workspace=createNotesWorkspace(notesClient);await workspace.open();
+  },{api,key:process.env.ANON_KEY,credentials});
+  const dialog=page.getByRole("dialog",{name:"Minhas notas"});
+  await dialog.getByText("Nenhuma nota encontrada.").waitFor();
+  await dialog.getByRole("button",{name:"+ Nova nota",exact:true}).first().click();
+  await dialog.getByRole("textbox",{name:"Título da nota"}).fill("QA privada");
+  await dialog.getByRole("textbox",{name:"Conteúdo da nota"}).fill("Premiação de dezembro");
+  await dialog.getByText("Guardado",{exact:true}).waitFor();
+  await dialog.getByRole("button",{name:"Fixar",exact:true}).click();
+  await dialog.getByRole("button",{name:"Desafixar",exact:true}).waitFor();
+  await dialog.getByRole("searchbox",{name:"Pesquisar notas"}).fill("premiacao");
+  await dialog.getByRole("button",{name:/Fixada · QA privada/}).waitFor();
+  assert.equal(await dialog.evaluate(n=>n.scrollWidth<=n.clientWidth),true);
+  fs.mkdirSync(path.join(root,"test-results"),{recursive:true});
+  await page.screenshot({path:path.join(root,"test-results/v577-notes-desktop.png")});
+  await page.setViewportSize({width:390,height:844});
+  await dialog.getByRole("button",{name:"Voltar às notas"}).click();
+  await dialog.getByRole("button",{name:/Fixada · QA privada/}).click();
+  await dialog.getByRole("textbox",{name:"Título da nota"}).waitFor();
+  await dialog.getByRole("textbox",{name:"Conteúdo da nota"}).fill("Texto atualizado no mobile");
+  await dialog.getByText("Guardado",{exact:true}).waitFor();
+  assert.equal(await dialog.evaluate(n=>n.scrollWidth<=n.clientWidth),true);
+  await page.screenshot({path:path.join(root,"test-results/v577-notes-mobile.png")});
+  await page.setViewportSize({width:320,height:780});
+  assert.equal(await dialog.evaluate(n=>n.scrollWidth<=n.clientWidth),true);
+  await dialog.getByRole("button",{name:"Fechar",exact:true}).click();
+  await dialog.waitFor({state:"detached"});
+  assert.equal(await page.locator("body").innerText(),"");
+  console.log("PASS: real notes workspace desktop/mobile, autosave, pin, search and DOM cleanup");
+ }finally{await browser.close();}
+}
+main().catch(e=>{console.error(e);process.exitCode=1;});
