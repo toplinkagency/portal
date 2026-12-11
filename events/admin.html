@@ -458,6 +458,7 @@
     <details id="admin-portal-menu" class="admin-menu">
       <summary data-icon="portal-menu" aria-controls="admin-tools-popover" aria-label="Menu do portal"><span>Menu do portal</span></summary>
       <div id="admin-tools-popover" class="admin-popover" aria-label="Menu do portal">
+        <button id="tla-notes-open" class="header-action" type="button" aria-haspopup="dialog" hidden>Minhas notas</button>
         <button id="tla-update-check" class="header-action" data-icon="refresh-cw" type="button">Verificar atualizações</button>
         <span id="tla-update-status" role="status" aria-live="polite" hidden></span>
         <div class="install-entry"><button id="install-admin" class="header-action" data-icon="app-add" type="button" aria-haspopup="dialog" hidden>Instalar</button><button type="button" class="install-help secondary" id="install-guide-help" aria-label="Guia de instalação" title="Guia de instalação" hidden><svg aria-hidden="true"><use href="./tla-public-icons.svg#info"></use></svg></button></div>
@@ -1199,6 +1200,38 @@ supabase.auth.onAuthStateChange(event => {
   if (event === "SIGNED_OUT") showLogin();
 });
 const $ = id => document.getElementById(id);
+// Notes are available only after the backend confirms the authenticated feature flag.
+let notesWorkspace=null, notesOwner=null, notesGeneration=0;
+const notesButton=$("tla-notes-open");
+function stopNotes(){
+ notesGeneration++;notesOwner=null;notesButton.hidden=true;
+ notesWorkspace?.destroy();notesWorkspace=null;
+}
+async function startNotes(userId){
+ if(notesOwner!==userId){stopNotes();notesOwner=userId;}
+ const generation=notesGeneration;
+ try{
+  const {data,error}=await supabase.rpc("tla_notes_status");
+  if(generation!==notesGeneration)return;
+  if(error||data!==true){notesButton.hidden=true;notesWorkspace?.destroy();notesWorkspace=null;return;}
+  notesButton.hidden=false;
+ }catch{if(generation===notesGeneration)notesButton.hidden=true;}
+}
+notesButton.addEventListener("click",async()=>{
+ if(notesButton.hidden||notesWorkspace||!notesOwner)return;
+ const generation=notesGeneration;
+ notesButton.disabled=true;notesButton.textContent="A abrir notas…";
+ try{
+  const {createNotesWorkspace}=await import("./tla-notes-workspace.js");
+  if(generation!==notesGeneration)return;
+  const {data,error}=await supabase.rpc("tla_notes_status");
+  if(generation!==notesGeneration||error||data!==true)return;
+  notesWorkspace=createNotesWorkspace(supabase,()=>{notesWorkspace=null;});
+  $("admin-portal-menu").open=false;
+  await notesWorkspace.open();
+ }catch{if(generation===notesGeneration)notesButton.title="Não foi possível abrir as notas. Tente novamente.";}
+ finally{notesButton.disabled=false;notesButton.textContent="Minhas notas";}
+});
 
 let activeRoundEvent = null;
 let createSponsors=TLASponsorAdmin.createEditor(document.getElementById("create-sponsors"));
@@ -1237,6 +1270,7 @@ function setMessage(id, message, ok = false) {
 
 
 function showLogin(message = "") {
+  stopNotes();
   window.TLASecurity.stop();
   $("retry-session").hidden=true;
   window.TLA_AUTOMATION?.stop();
@@ -1276,6 +1310,7 @@ function showAdmin(user, admin) {
     admin.role === "super_admin";
 
   window.TLASecurity.start(supabase,user.id,isSuperAdmin);
+  void startNotes(user.id);
   $("v410-capacity-panel").hidden = !isSuperAdmin;
   $("v416-github-panel").hidden = !isSuperAdmin;
   $("v411-recovery-panel").hidden = !isSuperAdmin;
@@ -1306,6 +1341,7 @@ function showAdmin(user, admin) {
 
 
 function showFirstPassword() {
+  stopNotes();
   $("admin-profile-menu").open=false;
   $("admin-profile-menu").hidden=true;
   window.TLAAdminHeader?.clearAccount();
