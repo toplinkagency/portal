@@ -1,9 +1,9 @@
 import {report,display} from './report-domain.mjs';
 import {reportWorkbook} from './report-export.mjs';
 export function reportsUi({api,el,button,getState,notify,denied,guard}){
- let filters={},reminders=null,stamp=0;
+ let filters={},reminders=null,stamp=0,loading=false;
  const options=(rows,key='name')=>[['','Todos'],...rows.map(x=>[x.id,x[key]])];
- function reset(){stamp++;filters={};reminders=null}
+ function reset(){stamp++;filters={};reminders=null;loading=false}
  function render(root,rerender){
   const s=getState();if(filters.month===undefined)filters.month=s.today.slice(0,7);
   const head=el('div',undefined,'panel-head');head.append(el('h2','Dashboard e relatórios'),button('Exportar Excel .xlsx',async()=>{const token=++stamp;try{const fresh=await api.read();if(token!==stamp||!guard()||!head.isConnected)return;const r=report(fresh,filters);const data=reportWorkbook(r);const blob=new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});const url=URL.createObjectURL(blob),a=el('a');a.href=url;a.download='TLA-Financeiro-'+(filters.month||'todos')+'.xlsx';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);notify('Excel gerado com os filtros atuais.')}catch(e){if(token===stamp&&guard()&&!denied(e))notify(e.message||'Não foi possível gerar o Excel.')}},'primary'));root.append(head);
@@ -22,10 +22,10 @@ export function reportsUi({api,el,button,getState,notify,denied,guard}){
   const details=el('details',undefined,'panel event-section');details.append(el('summary','Eventos e patrocinadores'));for(const e of r.prizeRows)details.append(el('p',e.name+' · Prêmio '+display(BigInt(0)+decimalFixed(e.prizeUsd))));for(const x of r.sponsorRows)details.append(el('p',x.eventName+' · '+x.name+' · Pendente '+display(decimalFixed(x.outstandingUsd))));root.append(details);
  }
  function decimalFixed(s){const [w,f='']=String(s??'0').split('.');return BigInt(w)*10n**18n+BigInt(f.padEnd(18,'0').slice(0,18))}
- async function loadReminders(action,id,root,rerender){const ticket=++stamp;try{const data=await api.reminders(action,id);if(ticket!==stamp||!guard()||!root.isConnected)return;reminders=data;rerender()}catch(e){if(ticket===stamp&&guard()&&!denied(e))notify(e.message||'Não foi possível carregar lembretes.')}}
+ async function loadReminders(action,id,root,rerender){if(loading)return;loading=true;const ticket=++stamp;try{const data=await api.reminders(action,id);if(ticket!==stamp||!guard()||!root.isConnected)return;reminders=data;rerender()}catch(e){if(ticket===stamp&&guard()&&!denied(e))notify(e.message||'Não foi possível carregar lembretes.')}finally{if(ticket===stamp)loading=false}}
  function reminderView(root,rerender){
   const section=el('section',undefined,'panel event-section');root.append(section);const head=el('div',undefined,'panel-head');head.append(el('h3','Lembretes financeiros'),button('Atualizar',()=>void loadReminders('read',null,section,rerender)));section.append(head);
-  if(!reminders){section.append(el('p','Atualize para verificar prazos e viragem Poppo.','muted'));return}
+  if(!reminders){section.append(el('p','Verificando prazos e viragem Poppo…','muted'));void loadReminders('read',null,section,rerender);return}
   section.append(el('p','Próxima viragem: '+reminders.rollover.replace('T',' ')+' BRT','muted'));
   const labels={assessment:'Avaliar trabalho',payment_due:'Vencimento próximo',overdue:'Pagamento em atraso',rollover:'Antes da viragem Poppo'};
   for(const x of reminders.items){const row=el('div',undefined,'item'),d=el('div');d.append(el('strong',labels[x.kind]),el('small',x.name+' · '+x.purpose+' · '+x.dueDate));row.append(d,button('Marcar como lido',()=>void loadReminders('ack',x.id,section,rerender)));section.append(row)}

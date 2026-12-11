@@ -35,11 +35,11 @@ export function report(state,filters={}){
  };
  return {filters,activity,payments,prizeRows,sponsorRows,movements,totals,groups:{beneficiary:group('beneficiary'),category:group('category'),method:group('method')}};
 }
-export function priorityRank(e,today,rollover){
+export function priorityRank(e,today,rollover,leadDays=1){
  if(e.workState==='pending')return e.activityDate<=today?3:6;
  if(e.payableDate>today)return 5;
  if(e.dueDate<today)return 0;
  if(e.dueDate===today)return 1;
- if(rollover&&e.currency==='COINS'&&today<=rollover.slice(0,10)&&e.payableDate<=today)return 2;
+ if(rollover&&e.currency==='COINS'&&e.payableDate<=today){const delta=(Date.parse(rollover.slice(0,10)+'T00:00:00Z')-Date.parse(today+'T00:00:00Z'))/86400000;if(delta>=0&&delta<=leadDays)return 2;}
  return 4;
 }

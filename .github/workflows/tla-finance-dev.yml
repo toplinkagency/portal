@@ -37,14 +37,24 @@ jobs:
           node --check financeiro/planning-ui.mjs
           node --check financeiro/events-ui.mjs
           node --check financeiro/payments-ui.mjs
-          node --test financeiro/dev/catalog.test.mjs financeiro/api.test.mjs financeiro/expense-domain.test.mjs financeiro/payment-list.test.mjs financeiro/integration/preview-build.test.cjs
+          node --check financeiro/reports-ui.mjs
+          node --test financeiro/dev/catalog.test.mjs financeiro/api.test.mjs financeiro/expense-domain.test.mjs financeiro/payment-list.test.mjs financeiro/report-domain.test.mjs financeiro/integration/preview-build.test.cjs
       - name: PostgreSQL fixture and transaction contracts (simulated Auth claims)
         env:
           PGPASSWORD: local_test_only
         run: |
-          for f in fixture-auth.sql schema-draft.sql gateway-draft.sql gateway-contract.test.sql gateway-transactions.test.sql expenses-draft.sql expenses-transactions.test.sql planning-draft.sql planning-transactions.test.sql events-draft.sql events-transactions.test.sql payment-profiles-draft.sql payment-profiles.test.sql; do
+          for f in fixture-auth.sql schema-draft.sql gateway-draft.sql gateway-contract.test.sql gateway-transactions.test.sql expenses-draft.sql expenses-transactions.test.sql planning-draft.sql planning-transactions.test.sql events-draft.sql events-transactions.test.sql payment-profiles-draft.sql payment-profiles.test.sql reminders-draft.sql reminders.test.sql; do
             psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 5432 -U postgres -d finance_test -f "financeiro/integration/$f"
           done
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate actual XLSX with independent reader
+        run: |
+          python -m pip install openpyxl==3.1.5
+          node financeiro/xlsx-fixture.mjs /tmp/finance-test.xlsx
+          python financeiro/xlsx-test.py /tmp/finance-test.xlsx
+          rm /tmp/finance-test.xlsx
       - name: Default Events build excludes Financeiro
         run: |
           node tools/build-events.cjs
