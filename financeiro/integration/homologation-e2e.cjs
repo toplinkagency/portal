@@ -36,7 +36,7 @@ async function test(){
   await page.goto(origin+'/financeiro/');await page.getByText('Entre com a sua conta de Super Admin.').waitFor();
   await login(page,'organizer@example.invalid');await page.getByText('Acesso exclusivo ao Super Admin.',{exact:true}).waitFor();
   await login(page,'super@example.invalid');await page.locator('#private').waitFor({state:'visible'});
-  await page.getByRole('heading',{name:'Auth Demo · Apresentação fictícia'}).waitFor();
+  await tab(page,'A pagar');await page.getByRole('heading',{name:'Auth Demo · Apresentação fictícia'}).waitFor();
   await tab(page,'Beneficiários');await page.getByRole('button',{name:'Dados de recebimento'}).click();
   await page.locator('input[name=identifier]').waitFor();assert.equal(await page.locator('input[name=identifier]').inputValue(),'demo@example.invalid');
   await page.locator('#editor').getByRole('button',{name:'Cancelar',exact:true}).click();

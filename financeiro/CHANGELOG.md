@@ -1,5 +1,6 @@
 # Financeiro — histórico de desenvolvimento
 ## 1.1.0 — desenvolvimento, não publicada
+- Dashboard mensal de remunerações, matriz de valores e calendário mensal/semanal/lista, com filtros e histórico de caixa.
 - Primeira etapa: pesquisa e filtros de beneficiários, seleção de datas no planejamento, valores Coins e datas curtas. Migração relacional e mudanças de autorização ainda não aprovadas pelos testes de release.
 
 ## 1.0.1 — UI/UX & Branding Maintenance

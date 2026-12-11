@@ -40,11 +40,11 @@ async function check(browserType,width,full){
  const page=await browser.newPage({viewport:{width,height:850},acceptDownloads:true});const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
  const url='http://127.0.0.1:'+server.address().port+'/index.html';
  await page.route('**/bootstrap.mjs',route=>route.fulfill({contentType:'text/javascript',body:boot(fixture)}));
- await page.goto(url);await page.locator('#private').waitFor({state:'visible'});await page.getByText('Nenhum lembrete ativo.').waitFor();
- assert.equal(await page.locator('nav button svg').count(),8);assert.equal(await page.locator('.finance-logo image').count(),1);assert.equal(await page.locator('.metrics .tla-fin-icon').count(),4);await noOverflow(page,'finance branding');
- for(const tab of ['A pagar','Lançamentos','Agenda','Beneficiários','Lista WhatsApp','Eventos','Relatórios','Configurações']){
+ await page.goto(url);await page.locator('#private').waitFor({state:'visible'});await page.getByRole('heading',{name:'Dashboard financeiro'}).waitFor();await page.locator('nav').getByRole('button',{name:'A pagar',exact:true}).click();await page.getByText('Nenhum lembrete ativo.').waitFor();
+ assert.equal(await page.locator('nav button svg').count(),9);assert.equal(await page.locator('.finance-logo image').count(),1);assert.equal(await page.locator('.metrics .tla-fin-icon').count(),4);await noOverflow(page,'finance branding');
+ for(const tab of ['Visão geral','A pagar','Lançamentos','Calendário','Beneficiários','Lista WhatsApp','Eventos','Relatórios','Configurações']){
   await page.locator('nav').getByRole('button',{name:tab,exact:true}).click();
-  await noOverflow(page,browserType.name()+' '+width+' '+tab)
+  if(tab==='Visão geral')await page.getByRole('heading',{name:'Matriz financeira por beneficiário'}).waitFor();if(tab==='Calendário')await page.locator('.finance-calendar-grid').waitFor();await noOverflow(page,browserType.name()+' '+width+' '+tab)
  }
  await page.locator('nav').getByRole('button',{name:'Beneficiários'}).click();
  await page.getByRole('button',{name:'Dados de recebimento'}).click();await page.locator('input[name=identifier]').waitFor();assert.equal(await page.locator('input[name=identifier]').inputValue(),'demo@example.invalid');await noOverflow(page,'profile modal');await page.getByRole('button',{name:'Cancelar',exact:true}).click();
