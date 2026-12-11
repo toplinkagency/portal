@@ -1,0 +1,19 @@
+// Read-only smoke test of the deployed Pages shell and anonymous denial. Never writes financial records.
+const assert=require('node:assert/strict');
+const root=new URL(process.env.PAGES_URL);if(root.protocol!=='https:'||root.hostname!=='toplinkagency.github.io')throw Error('Unexpected Pages origin');if(!root.pathname.endsWith('/'))root.pathname+='/';
+const sha=process.env.GITHUB_SHA;assert.match(sha,/^[a-f0-9]{40}$/);
+const read=async file=>{const r=await fetch(new URL(file,root),{cache:'no-store',signal:AbortSignal.timeout(20000)});if(!r.ok)throw Error('Pages smoke failed: '+file+' status '+r.status);return r.text()};
+(async()=>{
+ let v;for(let i=0;i<20;i++){try{v=JSON.parse(await read('financeiro/version.json?sha='+sha));if(v.gitSha===sha)break}catch{}await new Promise(r=>setTimeout(r,3000))}
+ assert.equal(v?.appVersion,'1.0.0');assert.equal(v?.gitSha,sha);
+ const html=await read('financeiro/index.html?sha='+sha);assert.match(html,/noindex,nofollow/);assert.match(html,/1\.0\.0 · Gestão financeira privada/);assert.match(html,/id="private" hidden/);
+ const admin=await read('events/admin.html?sha='+sha);assert.match(admin,/finance-menu-link[^>]*hidden/);assert.match(admin,/hidden=!isSuperAdmin/);
+ assert.equal(JSON.parse(await read('events/version.json?sha='+sha)).gitSha,sha);
+ const config=await read('financeiro/'+v.assets['config.mjs']);
+ const url=JSON.parse(config.match(/export const url=(.+);/)[1]),key=JSON.parse(config.match(/export const key=(.+);/)[1]);
+ assert.equal(url,'https://zuhozwndujsnnxkrcopk.supabase.co');assert.ok(key.startsWith('sb_publishable_')||(key.split('.').length===3&&JSON.parse(Buffer.from(key.split('.')[1],'base64url')).role==='anon'));
+ const response=await fetch(url+'/rest/v1/rpc/tla_finance_view',{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify({p_scope:'workbench',p_month:null}),signal:AbortSignal.timeout(20000)});
+ assert.ok([401,403].includes(response.status),'Anonymous finance call expected denial; got '+response.status);
+ await require('./backend-smoke.cjs').smokeBackend();
+ console.log('Official Financeiro shell, exact deployed SHA, existing Events identity and anonymous denial verified.');
+})().catch(e=>{console.error(e.message);process.exitCode=1});

@@ -1,0 +1,3 @@
+import {writeFileSync} from 'node:fs';import {report} from './report-domain.mjs';import {reportWorkbook} from './report-export.mjs';
+const state={expenses:[{id:'a',beneficiaryId:'b',beneficiaryName:'=Demo & Co',poppo:'0000123',categoryId:'c',categoryName:'Eventos',methodId:'m',methodName:'PIX',purpose:'Demo',activityDate:'2026-12-09',payableDate:'2026-12-10',dueDate:'2026-12-14',currency:'USD',rate:'1',planned:'50',due:'50',balance:'50',plannedUsd:'50',dueUsd:'50',balanceUsd:'50',paidUsd:'0',workState:'fulfilled',paymentState:'unpaid',payments:[]}],financialEvents:[]};
+writeFileSync(process.argv[2],reportWorkbook(report(state,{month:'2026-12'})));

@@ -88,6 +88,8 @@ for(const filename of fs.readdirSync(root)){
    fs.copyFileSync(full,path.join(target,filename));
  }
 }
+if(process.env.TLA_FINANCE_DEV==='1')require('../financeiro/integration/preview-build.cjs').addFinancePreview(target);
+if(process.env.TLA_FINANCE_RELEASE==='1')require('../financeiro/integration/production-build.cjs').addFinanceProduction(target,{sha,buildId});
 // Published-site total, NOT repository size. A fixed-width string gives this
 // file a stable byte length so the report includes its own exact byte count.
 // Only public build metadata is published; no API tokens or account billing.

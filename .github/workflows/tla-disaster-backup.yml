@@ -77,7 +77,7 @@ jobs:
         if: steps.preflight.outputs.ready == 'true'
         uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: '2.81.1'
 
       - name: Export database and exact repository source
         if: steps.preflight.outputs.ready == 'true'
@@ -88,6 +88,14 @@ jobs:
           supabase db dump --db-url "$TLA_BACKUP_DB_URL" -f "$TLA_BACKUP_STAGE_DIR/database/roles.sql" --role-only
           supabase db dump --db-url "$TLA_BACKUP_DB_URL" -f "$TLA_BACKUP_STAGE_DIR/database/schema.sql"
           supabase db dump --db-url "$TLA_BACKUP_DB_URL" -f "$TLA_BACKUP_STAGE_DIR/database/data.sql" --use-copy --data-only -x "storage.buckets_vectors" -x "storage.vector_indexes"
+          # Financeiro is optional until its release; fail closed if its live schema is present but omitted.
+          finance_present="$(psql -XAt -v ON_ERROR_STOP=1 "$TLA_BACKUP_DB_URL" -c "select to_regnamespace('tla_finance') is not null")"
+          if [[ "$finance_present" == "t" ]]; then
+            node tools/disaster-recovery/check-finance-coverage.cjs "$TLA_BACKUP_STAGE_DIR/database/schema.sql" "$TLA_BACKUP_STAGE_DIR/database/data.sql"
+          elif [[ "$finance_present" != "f" ]]; then
+            echo "::error::Could not determine Financeiro backup scope"
+            exit 1
+          fi
           git archive --format=tar --output="$TLA_BACKUP_STAGE_DIR/repository/source.tar" HEAD
           git bundle create "$TLA_BACKUP_STAGE_DIR/repository/full-history.bundle" --all
           test -s "$TLA_BACKUP_STAGE_DIR/database/schema.sql"

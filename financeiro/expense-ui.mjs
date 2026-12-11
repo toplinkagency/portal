@@ -1,0 +1,131 @@
+import {priorityRank} from './report-domain.mjs';
+import {amountInput,rateInput,usd,sumUsd,original,previewUsd,priority,pendingExpenses,positive,addDays} from './expense-domain.mjs';
+const dateLabel=s=>s?s.split('-').reverse().join('/'):'—';
+const workLabels={fulfilled:'Cumpriu',partial:'Cumpriu parcialmente',no_payment:'Sem pagamento'};
+export function expenseUi({api,el,button,field,fields,openDialog,choices,getState,notify,form,denied}){
+ let query='',month='',beneficiary='',pageView='',pageState=null,cursors=[null],pageToken=0;
+ function resetPage(){cursors=[null];pageToken++}
+ const make=(name,label,value,options,type)=>{field(name,label,value,options,type);return form.elements[name]};
+ const optional=(...args)=>{const x=make(...args);x.required=false;return x};
+ const moneyFields=(item,method,initialCurrency,initialRate,initialAmount,amountName,caption,optionalAmount=false)=>{
+   const state=getState(),cur=make('currency','Moeda',initialCurrency,[['USD','USD'],['BRL','BRL'],['EUR','EUR'],['COINS','Coins']]);
+   const rate=make('rate','Taxa · 1 USD = X unidades',initialRate);
+   const amount=(optionalAmount?optional:make)(amountName,caption,initialAmount);
+   const note=el('p','','muted');fields.append(note);
+   function refresh(reset=false){
+     const isCoins=state.methods.find(x=>x.id===method.value)?.type==='coins';
+     for(const o of cur.options)o.disabled=isCoins?o.value!=='COINS':o.value==='COINS';
+     if(isCoins)cur.value='COINS';else if(cur.value==='COINS')cur.value='USD';
+     if(reset)rate.value=cur.value==='COINS'?state.settings.coinsPerUsd:cur.value==='USD'?'1':'';
+     if(cur.value==='USD')rate.value='1';
+     rate.readOnly=cur.value==='USD';rate.inputMode='decimal';amount.inputMode=cur.value==='COINS'?'text':'decimal';
+     try{const a=amountInput(amount.value,cur.value,optionalAmount);note.textContent=a==null?'Valor por definir':original(a,cur.value)+' · Custo estimado '+previewUsd(a,rateInput(rate.value,cur.value));}catch{note.textContent='Informe o valor e a taxa para calcular o equivalente em USD.'}
+   }
+   method.addEventListener('change',()=>refresh(true));cur.addEventListener('change',()=>refresh(true));rate.addEventListener('input',()=>refresh());amount.addEventListener('input',()=>refresh());refresh();
+ };
+ function open(action,item=null,payment=null){
+   const state=getState();
+   const title={create:'Novo lançamento',edit:'Corrigir lançamento',evaluate:'Avaliar trabalho',pay:'Registrar pagamento',reverse:'Reverter pagamento'}[action];
+   openDialog(action,item,title,payment);
+   if(action==='create'||action==='edit'){
+     const ben=make('beneficiaryId','Beneficiário',item?.beneficiaryId??'',choices('beneficiaries',item?.beneficiaryId));
+     const cat=make('categoryId','Categoria',item?.categoryId??'',choices('categories',item?.categoryId));
+     const method=make('methodId','Método previsto',item?.methodId??'',choices('methods',item?.methodId));
+     make('purpose','Trabalho ou finalidade',item?.purpose??'').maxLength=200;
+     optional('eventReference','Evento ou referência (opcional)',item?.eventReference??'').maxLength=200;
+     const day=make('activityDate','Data da atividade',item?.activityDate??state.today,null,'date');
+     const start=optional('payableDate','Primeiro dia pagável',item?.payableDate??addDays(state.today,state.settings.payableAfterDays),null,'date');
+     const due=optional('dueDate','Vencimento',item?.dueDate??addDays(state.today,state.settings.dueAfterDays),null,'date');
+     day.addEventListener('change',()=>{if(day.value){start.value=addDays(day.value,state.settings.payableAfterDays);due.value=addDays(day.value,state.settings.dueAfterDays)}});
+     if(!item){const w=make('weeks','Ocorrências semanais',1,null,'number');w.min='1';w.max='52';w.step='1'}
+     const initial=item?.currency??(state.methods.find(x=>x.id===method.value)?.type==='coins'?'COINS':'USD');
+     moneyFields(item,method,initial,item?.rate??(initial==='COINS'?state.settings.coinsPerUsd:'1'),item?.planned==null?'':item.currency==='COINS'?item.planned.split('.')[0]:item.planned,'planned','Valor previsto (opcional)',true);
+     ben.addEventListener('change',()=>{const b=state.beneficiaries.find(x=>x.id===ben.value);if(b){cat.value=b.categoryId;method.value=b.methodId;method.dispatchEvent(new Event('change'))}});
+     if(item)make('reason','Motivo da correção','').maxLength=1000;
+   }else if(action==='evaluate'){
+     const select=make('workState','Resultado',item.workState==='pending'?'fulfilled':item.workState,[['fulfilled','Cumpriu'],['partial','Cumpriu parcialmente'],['no_payment','Sem pagamento · falta/outro motivo']]);
+     const due=optional('due','Valor final devido · '+item.currency,item.due==null?'':item.currency==='COINS'?item.due.split('.')[0]:item.due);const reason=optional('reason','Motivo',item.reason??'');reason.maxLength=1000;
+     const update=()=>{due.parentElement.hidden=select.value!=='partial';due.required=select.value==='partial';reason.required=select.value!=='fulfilled'||item.workState!=='pending'};
+     select.addEventListener('change',update);update();
+     fields.prepend(el('p','Previsto: '+original(item.planned,item.currency)+' · '+usd(item.plannedUsd),'muted'));
+   }else if(action==='pay'){
+     fields.append(el('p','Saldo: '+original(item.balance,item.currency)+' · '+usd(item.balanceUsd),'muted'));
+     const method=make('methodId','Método efetivamente utilizado',getState().methods.find(x=>x.id===item.methodId&&x.active)?item.methodId:'',choices('methods'));
+     const currency=item.currency;
+     moneyFields(item,method,currency,item.rate,currency==='COINS'?item.balance.split('.')[0]:item.balance,'amount','Valor efetivamente debitado');
+     make('allocated','Parcela que liquida a obrigação · '+item.currency,currency==='COINS'?item.balance.split('.')[0]:item.balance);
+     const paid=make('paidDate','Data efetiva do pagamento',state.today,null,'date');paid.min=item.payableDate;paid.max=state.today;
+     fields.append(el('p','O valor debitado e a parcela da obrigação são guardados separadamente. Confirme ambos; esta ação não envia dinheiro nem Coins.','muted'));
+   }else{
+     fields.append(el('p','Reverter '+original(payment.amount,payment.currency)+' registrado em '+dateLabel(payment.paidDate)+'. O pagamento original permanece no histórico.','muted'));
+     make('reason','Motivo da reversão','').maxLength=1000;
+   }
+ }
+ function payload(action,item,payment,values){
+   if(action==='create'||action==='edit'){
+     values.planned=amountInput(values.planned,values.currency,true);values.rate=rateInput(values.rate,values.currency);
+     return values;
+   }
+   if(action==='evaluate')return {workState:values.workState,due:values.workState==='partial'?amountInput(values.due,item.currency):null,reason:values.reason};
+   if(action==='pay'){
+     const v={...values,amount:amountInput(values.amount,values.currency),rate:rateInput(values.rate,values.currency),allocated:amountInput(values.allocated,item.currency)};
+     if(!positive(v.amount)||!positive(v.allocated))throw Error('Informe montantes positivos.');
+     return v;
+   }
+   return {paymentId:payment.id,reason:values.reason};
+ }
+ function card(e,today){
+   const p=el('article',undefined,'panel expense-card'),head=el('div',undefined,'panel-head'),info=el('div'),value=el('div',undefined,'expense-value');
+   info.append(el('h3',e.beneficiaryName+' · '+e.purpose),el('small',[e.categoryName,e.methodName,e.eventReference,dateLabel(e.activityDate)].filter(Boolean).join(' · ')));
+   const state=priority(e,today);const klass=state==='Pago'?'paid':state==='Em atraso'||state==='Sem pagamento'||state==='Cancelado'?'danger':'attention';
+   info.append(el('span',state,'expense-state '+klass));
+   value.append(el('strong',usd(e.balanceUsd??e.plannedUsd)),el('small',original(e.balance??e.planned,e.currency)));head.append(info,value);p.append(head);
+   const stats=el('div',undefined,'expense-stats');for(const [k,v] of [['Previsto',usd(e.plannedUsd)],['Devido',usd(e.dueUsd)],['Pago · custo real',usd(e.paidUsd)],['Vencimento',dateLabel(e.dueDate)]]){const n=el('div');n.append(el('small',k),el('strong',v));stats.append(n)}p.append(stats);
+   if(e.reason)p.append(el('p','Motivo: '+e.reason,'muted'));
+   const actions=el('div',undefined,'actions');
+   if(e.workState==='pending')actions.append(button('Corrigir',()=>open('edit',e)));
+   if(e.activityDate<=today&&!e.reason?.startsWith('Cancelado ·'))actions.append(button(e.workState==='pending'?'Avaliar':'Reavaliar',()=>open('evaluate',e)));
+   if(positive(e.balance)&&e.payableDate<=today)actions.append(button('Registrar pagamento',()=>open('pay',e),'primary'));
+   p.append(actions);
+   if(e.payments.length){const history=el('details');history.append(el('summary','Histórico · '+e.payments.length+' pagamento(s)'));
+     for(const x of e.payments){const r=el('div',undefined,'item');const description=el('div');description.append(el('strong',original(x.amount,x.currency)+' · '+usd(x.usd)),el('small',x.methodName+' · '+dateLabel(x.paidDate)+' · Liquidação: '+original(x.allocated,e.currency)));
+      if(x.reversal)description.append(el('span','Revertido · '+x.reversal.reason,'expense-state danger'));r.append(description);if(!x.reversal)r.append(button('Reverter',()=>open('reverse',e,x)));history.append(r)}p.append(history)}
+   return p;
+ }
+ function render(root,view,rerender){
+   const state=getState(),all=state.expenses??[],today=state.today;
+   if(!Array.isArray(state.expenses)||!today){root.append(el('p','Gateway de despesas indisponível. Atualize o ambiente isolado.','muted'));return}
+   const head=el('div',undefined,'panel-head');head.append(el('h2',view==='payable'?'A pagar':view==='agenda'?'Agenda financeira':'Lançamentos'),button('Novo lançamento',()=>open('create'),'primary'));root.append(head);
+   const rollover=state.nextRollover??'';
+   const list=view==='payable'?pendingExpenses(all).sort((a,b)=>priorityRank(a,today,rollover,state.settings.reminderLeadDays)-priorityRank(b,today,rollover,state.settings.reminderLeadDays)||a.dueDate.localeCompare(b.dueDate)):view==='agenda'?all.filter(e=>e.activityDate>=today&&e.workState==='pending').sort((a,b)=>a.activityDate.localeCompare(b.activityDate)||a.id.localeCompare(b.id)):all;
+   if(view==='expenses'||view==='agenda'){
+     const filters=el('div',undefined,'expense-filters');
+     const filter=(label,type,value,onChange,options)=>{const l=el('label',label),n=el(options?'select':'input');if(options){for(const [v,t] of options){const o=el('option',t);o.value=v;n.append(o)}}else n.type=type;n.value=value;n.addEventListener('change',()=>{onChange(n.value);resetPage();rerender()});l.append(n);filters.append(l)};
+     filter('Pesquisar','search',query,v=>query=v);filter('Mês da atividade','month',month,v=>month=v);
+     filter('Beneficiário','text',beneficiary,v=>beneficiary=v,[['','Todos'],...state.beneficiaries.map(b=>[b.id,b.name])]);root.append(filters);
+   }
+   const visible=view==='payable'?list:list.filter(e=>(!month||e.activityDate.startsWith(month))&&(!beneficiary||e.beneficiaryId===beneficiary)&&[e.beneficiaryName,e.purpose,e.poppo,e.eventReference].join(' ').toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR')));
+   const metrics=el('div',undefined,'expense-stats metrics');for(const [name,key] of [['Previsto','plannedUsd'],['Devido','dueUsd'],['Pago · custo real','paidUsd'],['Saldo a pagar','balanceUsd']]){const n=el('div',undefined,'panel');n.append(el('small',name),el('strong',sumUsd(visible,key)));metrics.append(n)}if(view==='payable')root.append(metrics);
+   if(view==='payable'){
+     const prizes=(state.financialEvents??[]).filter(e=>positive(e.undeliveredUsd)||positive(e.sponsorOutstandingUsd));
+     if(prizes.length){root.append(el('h3','Prêmios e patrocínios pendentes'));for(const e of prizes){const p=el('section',undefined,'panel event-section');p.append(el('h3',e.name),el('p','Falta entregar '+usd(e.undeliveredUsd)+' · Patrocínio por cumprir '+usd(e.sponsorOutstandingUsd),'muted'),el('p','Consulte Eventos para registrar a entrega. Valores separados das despesas de apresentação.','muted'));root.append(p)}}
+     const open=visible.filter(e=>e.workState!=='pending'),pending=visible.filter(e=>e.workState==='pending');
+     for(const [name,items] of [['Obrigações em aberto',open],['Trabalho por avaliar / valor por definir',pending]]){root.append(el('h3',name));if(!items.length)root.append(el('p','Nenhum registro.','muted'));for(const x of items)root.append(card(x,today))}
+    }else{
+     if(pageView!==view||pageState!==state){pageView=view;pageState=state;resetPage()}
+     const section=el('section');root.append(section);section.append(el('p','Carregando lançamentos…','muted'));
+     const ticket=++pageToken;
+     void api.expensePage({view,month,beneficiary,query,cursor:cursors.at(-1),limit:40}).then(data=>{
+       if(ticket!==pageToken||!section.isConnected||getState()!==state)return;
+       section.replaceChildren();
+       if(!Array.isArray(data?.items)){section.append(el('p','Resposta indisponível.','danger'),button('Tentar novamente',rerender));return}
+       if(data.totals){const stats=el('div',undefined,'expense-stats metrics');for(const [name,key] of [['Previsto','plannedUsd'],['Devido','dueUsd'],['Pago · custo real','paidUsd'],['Saldo a pagar','balanceUsd']]){const n=el('div',undefined,'panel');n.append(el('small',name),el('strong',usd(data.totals[key])));stats.append(n)}section.append(stats,el('p',data.totals.count+' lançamento(s) no filtro','muted'))}
+       if(!data.items.length)section.append(el('p','Nenhum lançamento encontrado.','muted'));
+       for(const x of data.items)section.append(card(x,today));
+       const controls=el('div',undefined,'actions'),back=button('Anterior',()=>{if(cursors.length>1){cursors.pop();rerender()}}),next=button('Próxima',()=>{if(data.next){cursors.push(data.next);rerender()}});
+       back.disabled=cursors.length===1;next.disabled=!data.next;controls.append(back,el('span','Página '+cursors.length),next);section.append(controls);
+     }).catch(e=>{if(ticket===pageToken&&section.isConnected&&getState()===state){section.replaceChildren(el('p','Não foi possível carregar a página.','danger'),button('Tentar novamente',rerender));if(denied(e))return}})
+   }
+ }
+ return {open,payload,render,reset:()=>{query='';month='';beneficiary='';pageView='';pageState=null;resetPage()}};
+}

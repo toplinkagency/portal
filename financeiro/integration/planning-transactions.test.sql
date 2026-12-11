@@ -1,0 +1,27 @@
+begin;
+set local role authenticated;
+do $$ declare s jsonb; b uuid;c uuid;m uuid;p uuid;v jsonb;r jsonb;id uuid;req uuid:=gen_random_uuid();d date:=((now() at time zone 'America/Sao_Paulo')::date+interval '1 month')::date;mon text;begin
+ perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);perform set_config('request.jwt.claim.sid','10000000-0000-0000-0000-000000000001',true);
+ d:=date_trunc('month',d)::date;mon:=to_char(d,'YYYY-MM');
+ s:=public.tla_finance_catalog('read');
+ select (x->>'id')::uuid into m from jsonb_array_elements(s->'methods') x where x->>'name'='Moedas Poppo';
+ select (x->>'id')::uuid into p from jsonb_array_elements(s->'methods') x where x->>'name'='PIX';
+ select (x->>'id')::uuid into c from jsonb_array_elements(s->'categories') x where x->>'name'='Eventos';
+ s:=public.tla_finance_catalog('add','beneficiaries',null,null,jsonb_build_object('name','Planejamento Demo','categoryId',c,'methodId',m));
+ select (x->>'id')::uuid into b from jsonb_array_elements(s->'beneficiaries') x where x->>'name'='Planejamento Demo';
+ r:=jsonb_build_object('categoryId',c,'methodId',m,'currency','COINS','planned','400000','purpose','Demo','activityDate',d);
+ v:=jsonb_build_object('beneficiaryId',b,'month',mon,'rows',jsonb_build_array(r,r||jsonb_build_object('methodId',p,'currency','USD','planned','50','activityDate',d+4),r||jsonb_build_object('planned',null,'activityDate',d+10)));
+ s:=public.tla_finance_plan('create',req,v);s:=public.tla_finance_plan('create',req,v);
+ if jsonb_array_length(s->'expenses')<>3 then raise exception 'Plan count';end if;
+ begin perform public.tla_finance_plan('create',gen_random_uuid(),v||jsonb_build_object('rows',jsonb_build_array(r,r||jsonb_build_object('activityDate',d-1))));raise exception 'Invalid batch accepted';exception when invalid_parameter_value then null;end;
+ s:=public.tla_finance_catalog('read');if jsonb_array_length(s->'expenses')<>3 then raise exception 'Batch atomicity';end if;
+ select (x->>'id')::uuid into id from jsonb_array_elements(s->'expenses') x where x->>'activityDate'=d::text;
+ s:=public.tla_finance_plan('edit',gen_random_uuid(),v||jsonb_build_object('reason','Ajuste','rows',jsonb_build_array(r||jsonb_build_object('id',id,'version','1','planned','500000'))));
+ if not exists(select from jsonb_array_elements(s->'expenses') x where x->>'id'=id::text and (x->>'planned')::numeric=500000) then raise exception 'Edit';end if;
+ s:=public.tla_finance_plan('cancel',gen_random_uuid(),v||jsonb_build_object('reason','Cancelamento','rows',jsonb_build_array(jsonb_build_object('id',id,'version','2'))));
+ if not exists(select from jsonb_array_elements(s->'expenses') x where x->>'id'=id::text and x->>'workState'='no_payment' and (x->>'due')::numeric=0) then raise exception 'Cancel';end if;
+ begin perform public.tla_finance_plan('edit',gen_random_uuid(),v||jsonb_build_object('reason','Não permitido','rows',jsonb_build_array(r||jsonb_build_object('id',id,'version','3'))));raise exception 'Closed row edited';exception when invalid_parameter_value then null;end;
+ s:=public.tla_finance_plan('recurring',gen_random_uuid(),jsonb_build_object('beneficiaryId',b,'month',mon,'rows',jsonb_build_array(r,r||jsonb_build_object('activityDate',(d+interval '1 month')::date))));
+ if jsonb_array_length(s->'expenses')<>5 then raise exception 'Monthly recurring';end if;
+ begin perform public.tla_finance_plan('recurring',gen_random_uuid(),jsonb_build_object('beneficiaryId',b,'month',mon,'rows',jsonb_build_array(r,r||jsonb_build_object('activityDate',(d+interval '1 month')::date,'planned','200000'))));raise exception 'Different recurring amounts';exception when invalid_parameter_value then null;end;
+end $$;rollback;

@@ -1,0 +1,44 @@
+# Financeiro — histórico de desenvolvimento
+## 1.0.0-rc.2 (não publicada)
+- Workbench sem histórico encerrado, relatórios com escopo de atividade/caixa e dados do planejamento e eventos sob demanda.
+- Totais completos por filtro na paginação, limites explícitos e bloqueio das antigas consultas integrais no navegador.
+- Modo de homologação local descartável com login e backend reais, somente dados fictícios.
+## 1.0.0-rc.1 (não publicada)
+- Testes de aceitação com Edge Runtime e pg_cron locais, reforço do menu Financeiro na sessão Admin e manifest de migração revisável.
+- Consulta periódica de revisão compacta evita recarregar todo o histórico sem alteração.
+- Publicação continua bloqueada até as verificações de produção e escalabilidade.
+## 1.0.0-beta.2 (não publicada)
+- Confirmação de palavra-passe para operações críticas, com prova de sessão e dados exatos, sem armazenamento da senha.
+- Paginação server-side para lançamentos e agenda; índices adicionais e teste com 10.000 registos fictícios.
+- Prévia local do legado com mapeamento explícito, duplicados e datas de pagamento desconhecidas.
+- Verificação de cobertura do backup e revisão dos bloqueios de publicação.
+## 1.0.0-beta.1 (não publicada)
+- Prêmios em Coins, ajustes de compromisso/distribuição e escopo explícito de pagamento de vencedores.
+- Contratos paralelos, restauro cifrado e proteção de arquivo de destino.
+- QA cross-browser e Supabase local com Auth/REST real; gate de publicação documentado.
+## 1.0.0-alpha.5 (não publicada)
+- Alertas persistentes, viragem Poppo, dashboard de atividade e caixa, filtros e Excel OOXML com nove abas.
+## 1.0.0-alpha.4.1 (não publicada)
+- Dados de recebimento por beneficiário e método, auditoria sem identificadores, lista WhatsApp de saldos pendentes com seleção, taxa PIX opcional e revalidação antes de copiar.
+## 1.0.0-alpha.4 (não publicada)
+- Eventos associados ou independentes, apresentações, prêmios, patrocinadores, distribuição, recebimentos, entregas diretas e reversões.
+- Totais separados, histórico operacional e teste integral de custo sem dupla contagem.
+## 1.0.0-alpha.3.1 (não publicada)
+- Planejamento mensal flexível, duplicação, edição em lote e cancelamento auditado.
+## 1.0.0-alpha.3 (não publicada)
+- Despesas individuais e recorrentes, avaliação, faltas, pagamentos e reversões com histórico e auditoria.
+- Precisão decimal, snapshots, saldo na moeda original e débito efetivo independente.
+- Ecrãs A pagar e Lançamentos, filtro básico e prévia de conversão.
+- Testes de contratos financeiros em PostgreSQL descartável; integração Auth real e QA pendentes.
+## 1.0.0-alpha.2 (não publicada)
+- Gateway RPC com validação de conta/sessão Super Admin, schema privado, auditoria, controlo otimista e referências.
+- Configurações persistentes e interface autenticada com retorno ao Admin, bloqueio de dados após sessão encerrada.
+- Build local isolado e desligado por defeito, sem alteração de release Events.
+- Testes de contrato do adaptador e SQL; execução real no Supabase e QA de navegador pendentes.
+## 1.0.0-alpha.1 (não publicada)
+- Demo local dos cadastros, estrutura inicial e SQL privado proposto.
+
+## 1.0.0 — release authorized; not yet published
+- Official Pages build with isolated assets and Super Admin navigation.
+- Fresh encrypted backup, atomic migration rehearsal, release permission checks and post-deployment smoke test required.
+- Manual user validation, native devices and historical import deferred by owner. No historical financial data imported.

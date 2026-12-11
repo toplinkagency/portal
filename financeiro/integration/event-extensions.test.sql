@@ -1,0 +1,35 @@
+begin;
+set local role authenticated;
+do $$
+declare s jsonb;e jsonb;id uuid;b uuid;c uuid;m uuid;sp uuid;a uuid;l jsonb;day date:=(now() at time zone 'America/Sao_Paulo')::date;
+begin
+ perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);perform set_config('request.jwt.claim.sid','10000000-0000-0000-0000-000000000001',true);
+ s:=public.tla_finance_catalog('read');
+ select (x->>'id')::uuid into m from jsonb_array_elements(s->'methods') x where x->>'name'='PIX';
+ select (x->>'id')::uuid into c from jsonb_array_elements(s->'categories') x where x->>'name'='Eventos';
+ s:=public.tla_finance_catalog('add','beneficiaries',null,null,jsonb_build_object('name','Vencedor Demo','categoryId',c,'methodId',m,'poppo','000321'));
+ select (x->>'id')::uuid into b from jsonb_array_elements(s->'beneficiaries') x where x->>'poppo'='000321';
+ s:=public.tla_finance_profile('save',b,m,null,'{"identifierType":"Email","identifier":"winner@example.invalid","holder":"Titular Demo"}');
+ s:=public.tla_finance_event('create',gen_random_uuid(),null,null,jsonb_build_object('name','Coins Demo','activityDate',day-1,'prizeCurrency','COINS','prizeAmount','990000','prizeRate','9900'));
+ e:=s->'financialEvents'->0;id:=(e->>'id')::uuid;
+ if e->>'prizeCurrency'<>'COINS' or (e->>'prizeUsd')::numeric<>100 or (e->>'prizeAmount')::numeric<>990000 then raise exception 'Original prize budget';end if;
+ s:=public.tla_finance_event('sponsor',gen_random_uuid(),id,1,'{"name":"Sponsor Demo","promisedUsd":"30"}');e:=s->'financialEvents'->0;sp:=(e->'sponsors'->0->>'id')::uuid;
+ s:=public.tla_finance_event('sponsor_edit',gen_random_uuid(),id,2,jsonb_build_object('sponsorId',sp,'name','Sponsor Demo','promisedUsd','40','reason','Ajuste'));
+ s:=public.tla_finance_event('allocation',gen_random_uuid(),id,3,'{"winner":"Vencedor Demo","poppo":"000321","allocatedUsd":"80"}');e:=s->'financialEvents'->0;a:=(e->'allocations'->0->>'id')::uuid;
+ s:=public.tla_finance_event('allocation_edit',gen_random_uuid(),id,4,jsonb_build_object('allocationId',a,'winner','Vencedor Demo','poppo','000321','allocatedUsd','100','reason','Ajuste'));
+ if jsonb_array_length(public.tla_finance_payment_list(m,day)->'rows')<>0 then raise exception 'Unassigned prize exported';end if;
+ s:=public.tla_finance_event('payout',gen_random_uuid(),id,5,jsonb_build_object('allocationId',a,'beneficiaryId',b,'methodId',m,'targetUsd','60','dueDate',day,'reason','TLA entrega 60'));
+ l:=public.tla_finance_payment_list(m,day);
+ if jsonb_array_length(l->'rows')<>1 or l->'rows'->0->>'source'<>'prize' or (l->'rows'->0->>'balance')::numeric<>60 then raise exception 'Assigned prize export';end if;
+ s:=public.tla_finance_event('movement',gen_random_uuid(),id,6,jsonb_build_object('kind','direct','sponsorId',sp,'allocationId',a,'methodId',m,'currency','USD','amount','40','allocatedUsd','40','date',day));
+ s:=public.tla_finance_event('movement',gen_random_uuid(),id,7,jsonb_build_object('kind','delivered','allocationId',a,'methodId',m,'currency','USD','amount','20','allocatedUsd','20','date',day));
+ l:=public.tla_finance_payment_list(m,day);
+ if (l->'rows'->0->>'balance')::numeric<>40 then raise exception 'Remaining TLA prize';end if;
+ begin perform public.tla_finance_event('sponsor_edit',gen_random_uuid(),id,8,jsonb_build_object('sponsorId',sp,'name','Sponsor Demo','promisedUsd','39','reason','Inválido'));raise exception 'Sponsor already delivered reduction';exception when invalid_parameter_value then null;end;
+ begin perform public.tla_finance_event('allocation_edit',gen_random_uuid(),id,8,jsonb_build_object('allocationId',a,'winner','Vencedor Demo','poppo','000321','allocatedUsd','99','reason','Inválido'));raise exception 'Allocation below designated scope';exception when invalid_parameter_value then null;end;
+ begin perform public.tla_finance_event('movement',gen_random_uuid(),id,8,jsonb_build_object('kind','delivered','allocationId',a,'methodId',m,'currency','USD','amount','41','allocatedUsd','41','date',day));raise exception 'Overdelivery';exception when invalid_parameter_value then null;end;
+ s:=public.tla_finance_event('movement',gen_random_uuid(),id,8,jsonb_build_object('kind','delivered','allocationId',a,'methodId',m,'currency','USD','amount','40','allocatedUsd','40','date',day));
+ if jsonb_array_length(public.tla_finance_payment_list(m,day)->'rows')<>0 then raise exception 'Paid prize exported';end if;
+ if jsonb_array_length(s->'expenses')<>0 then raise exception 'Prize duplicated in remuneration';end if;
+end $$;
+rollback;
