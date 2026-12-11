@@ -14,5 +14,6 @@ const read=async file=>{const r=await fetch(new URL(file,root),{cache:'no-store'
  assert.equal(url,'https://zuhozwndujsnnxkrcopk.supabase.co');assert.ok(key.startsWith('sb_publishable_')||(key.split('.').length===3&&JSON.parse(Buffer.from(key.split('.')[1],'base64url')).role==='anon'));
  const response=await fetch(url+'/rest/v1/rpc/tla_finance_view',{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify({p_scope:'workbench',p_month:null}),signal:AbortSignal.timeout(20000)});
  assert.ok([401,403].includes(response.status),'Anonymous finance call expected denial; got '+response.status);
+ await require('./backend-smoke.cjs').smokeBackend();
  console.log('Official Financeiro shell, exact deployed SHA, existing Events identity and anonymous denial verified.');
 })().catch(e=>{console.error(e.message);process.exitCode=1});
