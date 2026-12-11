@@ -1,4 +1,9 @@
 # Financeiro — histórico de desenvolvimento
+## 1.0.0-alpha.3 (não publicada)
+- Despesas individuais e recorrentes, avaliação, faltas, pagamentos e reversões com histórico e auditoria.
+- Precisão decimal, snapshots, saldo na moeda original e débito efetivo independente.
+- Ecrãs A pagar e Lançamentos, filtro básico e prévia de conversão.
+- Testes de contratos financeiros em PostgreSQL descartável; integração Auth real e QA pendentes.
 ## 1.0.0-alpha.2 (não publicada)
 - Gateway RPC com validação de conta/sessão Super Admin, schema privado, auditoria, controlo otimista e referências.
 - Configurações persistentes e interface autenticada com retorno ao Admin, bloqueio de dados após sessão encerrada.

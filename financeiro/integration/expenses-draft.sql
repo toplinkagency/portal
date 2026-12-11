@@ -175,7 +175,7 @@ begin
      end loop;
    else
      v_reason:=btrim(coalesce(p_values->>'reason',''));if length(v_reason) not between 1 and 1000 then raise invalid_parameter_value;end if;
-     update tla_finance.expenses set beneficiary_id=b.id,category_id=c.id,method_id=m.id,beneficiary_name=b.name,poppo_id=b.poppo_id,category_name=c.name,method_name=m.name,purpose=v_purpose,event_reference=v_event,activity_date=v_day,payable_date=v_pay,due_date=v_dead,currency=v_currency,units_per_usd=v_rate,planned=v_amount,version=version+1,updated_at=clock_timestamp() where id=e.id;
+     update tla_finance.expenses set beneficiary_id=b.id,category_id=c.id,method_id=m.id,beneficiary_name=case when e.beneficiary_id=b.id then e.beneficiary_name else b.name end,poppo_id=case when e.beneficiary_id=b.id then e.poppo_id else b.poppo_id end,category_name=case when e.category_id=c.id then e.category_name else c.name end,method_name=case when e.method_id=m.id then e.method_name else m.name end,purpose=v_purpose,event_reference=v_event,activity_date=v_day,payable_date=v_pay,due_date=v_dead,currency=v_currency,units_per_usd=v_rate,planned=v_amount,version=version+1,updated_at=clock_timestamp() where id=e.id;
    end if;
  elsif p_action='evaluate' then
    if e.activity_date>v_today then raise invalid_parameter_value;end if;

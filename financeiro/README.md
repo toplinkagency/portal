@@ -1,8 +1,8 @@
-# TLA Financeiro 1.0.0-alpha.2 — Fase A, integração de desenvolvimento
+# TLA Financeiro 1.0.0-alpha.3 — Fase B, desenvolvimento
 ## Demo sem Supabase
 Na raiz: python -m http.server 8000, abrir http://localhost:8000/financeiro/dev/. Demo alpha.1 em memória e com dados fictícios.
 ## Preview autenticado (não publicar)
-Requer Supabase descartável com Auth, admin_users e migrações de sessão Events 5.7.6. Aplicar integration/schema-draft.sql e integration/gateway-draft.sql apenas nesse ambiente. Usar chave anon/publishable, nunca service role. Definir TLA_FINANCE_DEV=1, TLA_FINANCE_SUPABASE_URL e TLA_FINANCE_SUPABASE_KEY para o ambiente isolado. Executar node tools/build-events.cjs e python -m http.server 8000 --directory .site. Abrir http://localhost:8000/financeiro/; login pelo Admin de teste. O build normal não inclui Financeiro; CI rejeita preview. A alteração de configuração afeta apenas o Admin do preview, não usar Events público para testar neste modo.
+Requer Supabase descartável com Auth, admin_users e migrações de sessão Events 5.7.6. Aplicar integration/schema-draft.sql, integration/gateway-draft.sql e integration/expenses-draft.sql apenas nesse ambiente. Usar chave anon/publishable, nunca service role. Definir TLA_FINANCE_DEV=1, TLA_FINANCE_SUPABASE_URL e TLA_FINANCE_SUPABASE_KEY para o ambiente isolado. Executar node tools/build-events.cjs e python -m http.server 8000 --directory .site. Abrir http://localhost:8000/financeiro/; login pelo Admin de teste. O build normal não inclui Financeiro; CI rejeita preview. A alteração de configuração afeta apenas o Admin do preview, não usar Events público para testar neste modo.
 ## Testes
 node --test financeiro/dev/catalog.test.mjs financeiro/api.test.mjs
 Executar integration/gateway-contract.test.sql no ambiente descartável. Testar com Super Admin, organizer, visitante, sessão revogada, expirada e duas sessões concorrentes reais; confirmar nenhum dado em caches/console. Testar browser e regressão Events/Admin antes de qualquer release.
@@ -11,3 +11,6 @@ Gateway e interface de catálogos/settings implementados em fonte; não aplicado
 
 ## CI isolada
 A branch de desenvolvimento tem workflow de contratos com PostgreSQL 17 descartável e claims Auth simuladas. Nenhum segredo de produção, deploy ou chamada ao Supabase de produção. O teste estrutural e transacional não substitui Auth real. Para uso manual em Node: inclua financeiro/integration/preview-build.test.cjs. O teste de concorrência verifica a rejeição de uma versão antiga de outra sessão, não uma carga paralela real.
+
+## Fase B
+Lançamentos isolados ou até 52 semanas, avaliação, faltas, pagamentos parciais e reversões. A parcela liquidada é na moeda original da obrigação; o débito efetivo conserva outra moeda/taxa quando aplicável. O servidor guarda valores decimais e taxa histórica, snapshots de nomes, trilha de auditoria e identificadores de pedido idempotentes. Uma tentativa ambígua deve ser reconciliada no histórico antes de repetir após fechar/recarregar a página. Corrigir dados base antes da avaliação; após avaliação, reavaliar o valor devido com motivo, sem apagar pagamentos. Eventos/prêmios, financiadores, viragem semanal e lembretes persistentes ainda não implementados; filtro básico por mês/beneficiário/pesquisa. Snapshot integral sem paginação nesta alpha; rever escalabilidade na Fase D. O teste PostgreSQL não simula transporte real ou concorrência paralela. Nenhum dado real.

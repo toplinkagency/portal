@@ -42,7 +42,7 @@ export function expenseUi({el,button,field,fields,openDialog,choices,getState,no
      if(item)make('reason','Motivo da correção','').maxLength=1000;
    }else if(action==='evaluate'){
      const select=make('workState','Resultado',item.workState==='pending'?'fulfilled':item.workState,[['fulfilled','Cumpriu'],['partial','Cumpriu parcialmente'],['no_payment','Sem pagamento · falta/outro motivo']]);
-     const due=optional('due','Valor final devido · '+item.currency,item.due??'');const reason=optional('reason','Motivo',item.reason??'');reason.maxLength=1000;
+     const due=optional('due','Valor final devido · '+item.currency,item.due==null?'':item.currency==='COINS'?item.due.split('.')[0]:item.due);const reason=optional('reason','Motivo',item.reason??'');reason.maxLength=1000;
      const update=()=>{due.parentElement.hidden=select.value!=='partial';due.required=select.value==='partial';reason.required=select.value!=='fulfilled'||item.workState!=='pending'};
      select.addEventListener('change',update);update();
      fields.prepend(el('p','Previsto: '+original(item.planned,item.currency)+' · '+usd(item.plannedUsd),'muted'));
