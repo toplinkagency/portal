@@ -54,8 +54,8 @@ let scoped;for(let i=0;i<20;i++){scoped=await read(a.token);if(scoped.status===2
 assert.ok((await call('/rest/v1/rpc/tla_finance_catalog',a.token,{p_action:'read'})).status>=400,'Legacy full snapshot exposed');
 const profileRead=await call('/rest/v1/rpc/tla_finance_profile_read',a.token,{p_beneficiary:b.id,p_method:m.id});assert.equal(profileRead.status,200);assert.equal(profileRead.data.profile.identifier,'demo@example.invalid');
 assert.ok((await call('/rest/v1/rpc/tla_finance_profile_read',o.token,{p_beneficiary:b.id,p_method:m.id})).status>=400);
-if(process.argv[3]==='--preview'){
- if(process.env.GITHUB_ACTIONS==='true')throw Error('Interactive mode forbidden in CI');
+if(['--preview','--acceptance'].includes(process.argv[3])){
+ if(process.argv[3]==='--preview'&&process.env.GITHUB_ACTIONS==='true')throw Error('Interactive mode forbidden in CI');
  const {buildLocal}=await import('./homologation-build.cjs');
  const today=scoped.data.today;
  for(const [purpose,offset,planned] of [['Apresentação fictícia',-10,'50'],['Marketing fictício',-1,'30'],['Ocorrência futura',5,'40']]){

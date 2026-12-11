@@ -12,3 +12,6 @@ A conta Super Admin deve entrar, a conta organizador deve ser rejeitada. Teste c
 O comando Ctrl+C encerra o servidor e executa limpeza da pilha local criada no diretório temporário. Os dados fictícios não são persistidos entre execuções. A configuração de origem CORS é alterada apenas na cópia temporária da Edge Function; a produção continua fixa.
 ## Limitações e gate
 O build local é testado quanto à lista de arquivos e rejeição de URLs/chaves impróprias. A execução interativa completa depende do computador local; o pipeline automatizado testa o backend e a UI separadamente. Não substitui a homologação do Admin Events completo, o teste nativo em celulares, a validação de privacidade de produção nem a aprovação de publicação.
+
+## Teste automatizado ponta a ponta
+O job homologation-e2e executa a mesma preparação local com --acceptance, sem servidor público. Playwright usa Chromium e o SDK Supabase genuíno (empacotado localmente com a versão fixada); nenhuma resposta de Auth/REST/Edge é simulada. O teste utiliza apenas localhost, contas e valores fictícios. Consulte o resultado do job no commit exato antes de considerar a homologação aprovada.

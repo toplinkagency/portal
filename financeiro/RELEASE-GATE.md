@@ -31,3 +31,5 @@ RC.1 optimization: periodic authenticated revision check avoids downloading hist
 - Native device and full Events schema tests are still required. A hosted isolated environment is not provisioned. The repository's migration history starts with an upgrade (V4.7.1), not an independently proven clean base schema; do not assume applying it to an empty Supabase instance reproduces production.
 
 - Homologação local descartável disponível como modo opt-in no script de QA; veja HOMOLOGATION.md. Não é ambiente hospedado, nem prova de homologação do Admin completo.
+
+- Homologação automatizada ponta a ponta adicionada: navegador Chromium + Supabase real local + Edge. Evidência exigida no job homologation-e2e; não substitui dispositivos físicos nem schema Events completo.

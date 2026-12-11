@@ -98,3 +98,20 @@ jobs:
           version: '2.81.1'
       - name: Local Supabase Auth, PostgREST, Edge and scheduler (isolated)
         run: bash financeiro/integration/supabase-auth-test.sh
+  homologation-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: supabase/setup-cli@v1
+        with:
+          version: '2.81.1'
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.65.2 esbuild@0.27.3 @supabase/supabase-js@2.95.0
+      - run: npx playwright install --with-deps chromium
+      - name: Real browser against isolated Supabase and Edge
+        run: bash financeiro/integration/supabase-auth-test.sh --acceptance
