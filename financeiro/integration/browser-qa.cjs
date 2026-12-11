@@ -17,6 +17,7 @@ let state=${JSON.stringify(state)},callback,denied=${denied};
 const ok=data=>({data,error:null});
 const db={functions:{invoke:async()=>ok({proof:'fixture-proof'})},auth:{getSession:async()=>({data:{session:{user:{id:'demo'}}},error:null}),onAuthStateChange:fn=>{callback=fn;return {data:{subscription:{unsubscribe(){}}}}}},rpc:async(name,args)=>{
  if(denied)return {data:null,error:{code:'42501'}};
+ if(name==='tla_finance_expense_page')return ok({items:args.p_view==='agenda'?[]:state.expenses,next:null});
  if(name==='tla_finance_reminders')return ok({items:[],history:[],rollover:'2026-12-13T13:00',localTime:'2026-12-11T09:00'});
  if(name==='tla_finance_payment_list')return ok({method:'PIX',detailKind:'pix',today:state.today,until:args.p_until,from:args.p_from,rows:[{id:'e',beneficiaryId:'b',name:'Beneficiário Demo',dueDate:'2026-12-10',currency:'USD',balance:'50',identifierType:'Email',identifier:'demo@example.invalid',holder:'Titular Demo'}]});
  if(name==='tla_finance_profile'&&args.p_action==='read')return ok({profile:{version:'1',identifierType:'Email',identifier:'demo@example.invalid',holder:'Titular Demo',extra:''}});

@@ -2,8 +2,9 @@ import {priorityRank} from './report-domain.mjs';
 import {amountInput,rateInput,usd,sumUsd,original,previewUsd,priority,pendingExpenses,positive,addDays} from './expense-domain.mjs';
 const dateLabel=s=>s?s.split('-').reverse().join('/'):'—';
 const workLabels={fulfilled:'Cumpriu',partial:'Cumpriu parcialmente',no_payment:'Sem pagamento'};
-export function expenseUi({el,button,field,fields,openDialog,choices,getState,notify,form}){
- let query='',month='',beneficiary='';
+export function expenseUi({api,el,button,field,fields,openDialog,choices,getState,notify,form}){
+ let query='',month='',beneficiary='',pageView='',pageState=null,cursors=[null],pageToken=0;
+ function resetPage(){cursors=[null];pageToken++}
  const make=(name,label,value,options,type)=>{field(name,label,value,options,type);return form.elements[name]};
  const optional=(...args)=>{const x=make(...args);x.required=false;return x};
  const moneyFields=(item,method,initialCurrency,initialRate,initialAmount,amountName,caption,optionalAmount=false)=>{
@@ -99,7 +100,7 @@ export function expenseUi({el,button,field,fields,openDialog,choices,getState,no
    const list=view==='payable'?pendingExpenses(all).sort((a,b)=>priorityRank(a,today,rollover,state.settings.reminderLeadDays)-priorityRank(b,today,rollover,state.settings.reminderLeadDays)||a.dueDate.localeCompare(b.dueDate)):view==='agenda'?all.filter(e=>e.activityDate>=today&&e.workState==='pending').sort((a,b)=>a.activityDate.localeCompare(b.activityDate)||a.id.localeCompare(b.id)):all;
    if(view==='expenses'||view==='agenda'){
      const filters=el('div',undefined,'expense-filters');
-     const filter=(label,type,value,onChange,options)=>{const l=el('label',label),n=el(options?'select':'input');if(options){for(const [v,t] of options){const o=el('option',t);o.value=v;n.append(o)}}else n.type=type;n.value=value;n.addEventListener('change',()=>{onChange(n.value);rerender()});l.append(n);filters.append(l)};
+     const filter=(label,type,value,onChange,options)=>{const l=el('label',label),n=el(options?'select':'input');if(options){for(const [v,t] of options){const o=el('option',t);o.value=v;n.append(o)}}else n.type=type;n.value=value;n.addEventListener('change',()=>{onChange(n.value);resetPage();rerender()});l.append(n);filters.append(l)};
      filter('Pesquisar','search',query,v=>query=v);filter('Mês da atividade','month',month,v=>month=v);
      filter('Beneficiário','text',beneficiary,v=>beneficiary=v,[['','Todos'],...state.beneficiaries.map(b=>[b.id,b.name])]);root.append(filters);
    }
@@ -110,7 +111,20 @@ export function expenseUi({el,button,field,fields,openDialog,choices,getState,no
      if(prizes.length){root.append(el('h3','Prêmios e patrocínios pendentes'));for(const e of prizes){const p=el('section',undefined,'panel event-section');p.append(el('h3',e.name),el('p','Falta entregar '+usd(e.undeliveredUsd)+' · Patrocínio por cumprir '+usd(e.sponsorOutstandingUsd),'muted'),el('p','Consulte Eventos para registrar a entrega. Valores separados das despesas de apresentação.','muted'));root.append(p)}}
      const open=visible.filter(e=>e.workState!=='pending'),pending=visible.filter(e=>e.workState==='pending');
      for(const [name,items] of [['Obrigações em aberto',open],['Trabalho por avaliar / valor por definir',pending]]){root.append(el('h3',name));if(!items.length)root.append(el('p','Nenhum registro.','muted'));for(const x of items)root.append(card(x,today))}
-   }else{if(!visible.length)root.append(el('p','Nenhum lançamento encontrado.','muted'));for(const x of visible)root.append(card(x,today))}
+    }else{
+     if(pageView!==view||pageState!==state){pageView=view;pageState=state;resetPage()}
+     const section=el('section');root.append(section);section.append(el('p','Carregando lançamentos…','muted'));
+     const ticket=++pageToken;
+     void api.expensePage({view,month,beneficiary,query,cursor:cursors.at(-1),limit:40}).then(data=>{
+       if(ticket!==pageToken||!section.isConnected||getState()!==state)return;
+       section.replaceChildren();
+       if(!Array.isArray(data?.items)){section.append(el('p','Resposta indisponível.','danger'),button('Tentar novamente',rerender));return}
+       if(!data.items.length)section.append(el('p','Nenhum lançamento encontrado.','muted'));
+       for(const x of data.items)section.append(card(x,today));
+       const controls=el('div',undefined,'actions'),back=button('Anterior',()=>{if(cursors.length>1){cursors.pop();rerender()}}),next=button('Próxima',()=>{if(data.next){cursors.push(data.next);rerender()}});
+       back.disabled=cursors.length===1;next.disabled=!data.next;controls.append(back,el('span','Página '+cursors.length),next);section.append(controls);
+     }).catch(e=>{if(ticket===pageToken&&section.isConnected&&getState()===state){section.replaceChildren(el('p','Não foi possível carregar a página.','danger'),button('Tentar novamente',rerender));if(['42501','PT401','PGRST301','PGRST302'].includes(e.code))notify('Sessão indisponível. Atualize o portal.')}})
+   }
  }
- return {open,payload,render,reset:()=>{query='';month='';beneficiary=''}};
+ return {open,payload,render,reset:()=>{query='';month='';beneficiary='';pageView='';pageState=null;resetPage()}};
 }

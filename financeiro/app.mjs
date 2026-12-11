@@ -8,7 +8,7 @@ import {createFinanceApi,isDenied} from './api.mjs';
 export function mount(db){
  const api=createFinanceApi(db),q=s=>document.querySelector(s),root=q('#view'),dialog=q('#editor'),form=q('#form'),fields=q('#fields'),status=q('#status'),error=q('#error'),gate=q('#gate'),content=q('#private');
  const passwordDialog=createPasswordDialog(document);
- const expenses=expenseUi({el:(...a)=>el(...a),button,field,fields,openDialog:openExpenseDialog,choices:(...a)=>choices(...a),getState:()=>state,notify:message,form});
+ const expenses=expenseUi({api,el:(...a)=>el(...a),button,field,fields,openDialog:openExpenseDialog,choices:(...a)=>choices(...a),getState:()=>state,notify:message,form});
  const planning=planningUi({el:(...a)=>el(...a),button,fields,form,openDialog:openExpenseDialog,getState:()=>state});
  const events=eventsUi({el:(...a)=>el(...a),button,field,fields,form,openDialog:openExpenseDialog,choices:(...a)=>choices(...a),getState:()=>state});
  const payments=paymentsUi({api,el:(...a)=>el(...a),button,field,fields,form,openDialog:openExpenseDialog,getState:()=>state,notify:message,guard:()=>!!state,denied:e=>{if(isDenied(e)){clear(e.message,true);return true}return false}});
@@ -61,7 +61,7 @@ export function mount(db){
    busy=true;const ticket=++generation;const submit=form.querySelector('[type=submit]');submit.disabled=true;
    try{
      const context=confirmationContext(kind,action,item,values,request);
-     if(context){let password=await passwordDialog.ask(context.operation);if(password===null||ticket!==generation)return false;let proof;try{proof=await api.confirm(context,password)}finally{password=''}if(ticket!==generation)return false;values=attachProof(kind,values,proof)}
+     if(context){let password=await passwordDialog.ask(context.operation);if(password===null||ticket!==generation){if(editing)editing.lastPayload=null;return false}let proof;try{proof=await api.confirm(context,password)}finally{password=''}if(ticket!==generation)return false;values=attachProof(kind,values,proof)}
      const next=kind==='profile'?await api.profile(action,item.id,values.method,values.version,values.values):kind==='event'?await api.event(action,request,item,values):kind==='plan'?await api.plan(action,request,values):kind==='expense'?await api.expense(action,request,item,values):kind==='settings'?await api.settings(item.version,values):await api.change(kind,action,item,values);
      if(ticket!==generation)return false;
      show(next);message('Alteração salva.');return true;
@@ -69,7 +69,7 @@ export function mount(db){
      if(ticket!==generation)return false;
      if(isDenied(e)){clear(e.message,true);return false}
      if(e.code==='40001'||e.code==='P0002'){if(dialog.open)dialog.close();busy=false;await refresh();if(state)message(e.message);return false}
-     if(dialog.open){error.textContent=e.message;if(['expense','plan','event'].includes(kind)&&['22023','22P02','23503','23505'].includes(e.code))editing.lastPayload=null}else message(e.message);
+     if(dialog.open){error.textContent=e.message;if(e.code==='CONFIRMATION'&&editing)editing.lastPayload=null;if(['expense','plan','event'].includes(kind)&&['22023','22P02','23503','23505'].includes(e.code))editing.lastPayload=null}else message(e.message);
      return false;
    }finally{busy=false;submit.disabled=false;if(pendingRefresh&&!refreshing)setTimeout(()=>void refresh(),0)}
  }

@@ -51,7 +51,7 @@ jobs:
           PGPASSWORD: local_test_only
         run: |
           python3 financeiro/integration/concurrency-test.py
-          psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 5432 -U postgres -d finance_test -f financeiro/integration/confirmation-fixture.sql -f financeiro/integration/critical-confirmation-draft.sql -f financeiro/integration/critical-confirmation.test.sql
+          psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 5432 -U postgres -d finance_test -f financeiro/integration/confirmation-fixture.sql -f financeiro/integration/critical-confirmation-draft.sql -f financeiro/integration/critical-confirmation.test.sql -f financeiro/integration/pagination-draft.sql -f financeiro/integration/pagination.test.sql
           bash financeiro/integration/restore-test.sh
       - uses: actions/setup-python@v5
         with:
