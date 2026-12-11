@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "events/**"
+      - "financeiro/**"
       - "docs/changelog*.json"
       - "tools/validate-changelog.cjs"
       - "tools/validate-install-evidence.cjs"
@@ -16,6 +17,7 @@ on:
     branches: [main]
     paths:
       - "events/**"
+      - "financeiro/**"
       - "docs/changelog*.json"
       - "tools/validate-changelog.cjs"
       - "tools/validate-install-evidence.cjs"
@@ -48,9 +50,13 @@ jobs:
           node tests/rounds-generator.test.cjs
           node --test tests/tla-v49.test.cjs tests/tla-v492.test.cjs tests/tla-v493.test.cjs tests/tla-v494.test.cjs tests/tla-v495.test.cjs tests/tla-v496.test.cjs tests/tla-v497.test.cjs tests/tla-v499.test.cjs tests/tla-v410.test.cjs tests/tla-v411.test.cjs tests/tla-v412.test.cjs tests/tla-v417.test.cjs tests/tla-v418.test.cjs tests/tla-v419.test.cjs tests/tla-v420.test.cjs tests/tla-v421.test.cjs
       - name: Build content-addressed assets and version manifest
+        env:
+          TLA_FINANCE_RELEASE: "1"
         run: node tools/build-events.cjs
       - name: Validate compiled HTML / resource hashes / rollback identifiers
         run: node --test tests/tla-v494-build.test.cjs
+      - name: Validate Financeiro release assembly
+        run: node --test financeiro/integration/production-build.test.cjs financeiro/integration/assemble-release-migration.test.cjs
       - name: Confirm public manifest and matching PWA assets
         run: node tests/tla-v51-assets.cjs
       - name: Require reviewed native captures before publishing
