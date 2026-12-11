@@ -1,0 +1,83 @@
+"use strict";
+const assert = require("node:assert/strict");
+const { randomUUID } = require("node:crypto");
+const path = require("node:path");
+const { createClient } = require("@supabase/supabase-js");
+
+process.loadEnvFile(path.join(process.env.RUNNER_TEMP, "auth-test.env"));
+const api = process.env.API_URL;
+assert.equal(api, "http://127.0.0.1:54321", "Disposable stack only");
+const opts = { auth: { persistSession: false, autoRefreshToken: false } };
+const service = createClient(api, process.env.SERVICE_ROLE_KEY, opts);
+const client = () => createClient(api, process.env.ANON_KEY, opts);
+const doc = text => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
+async function profile(role) {
+  const credentials = { email: randomUUID()+"@example.test", password: randomUUID() };
+  const created = await service.auth.admin.createUser({ ...credentials, email_confirm: true });
+  assert.ifError(created.error);
+  assert.ifError((await service.from("admin_users").insert({ user_id: created.data.user.id, role })).error);
+  const c = client();
+  assert.ifError((await c.auth.signInWithPassword(credentials)).error);
+  return { c, credentials, id: created.data.user.id };
+}
+async function rpc(c, name, args) {
+  const { data, error } = await c.rpc("tla_notes_"+name, args);
+  assert.ifError(error);
+  return data;
+}
+async function denied(c, name, args, codes=["42501","P0002","PT401"]) {
+  const { error } = await c.rpc("tla_notes_"+name, args);
+  assert.ok(error, name+" must be denied");
+  assert.ok(codes.includes(error.code), JSON.stringify(error));
+}
+async function main() {
+  const a = await profile("organizer"), b = await profile("organizer"), superAdmin = await profile("super_admin");
+  const second = client();
+  assert.ifError((await second.auth.signInWithPassword(a.credentials)).error);
+  assert.equal(await rpc(a.c,"status"), true);
+  await denied(client(),"list", {});
+  const id = randomUUID();
+  const args = { p_id:id, p_title:"private A", p_content:doc("alpha") };
+  const first = await rpc(a.c,"create",args);
+  assert.equal(first.revision,1);
+  assert.equal((await rpc(second,"read",{p_id:id})).title,"private A");
+  assert.equal((await rpc(a.c,"create",args)).id,id);
+  await denied(a.c,"create",{p_id:randomUUID(),p_title:"",p_content:{type:"doc",content:[]}},["22023"]);
+  await denied(a.c,"create",{p_id:randomUUID(),p_title:"invalid",p_content:{type:"doc",content:[{type:"script"}]}},["22023"]);
+  for (const other of [b.c,superAdmin.c]) {
+    assert.deepEqual(await rpc(other,"list",{}),[]);
+    await denied(other,"read",{p_id:id});
+    await denied(other,"save",{p_id:id,p_expected:1,p_title:"bad",p_content:doc("bad")});
+    await denied(other,"state",{p_id:id,p_expected:1,p_action:"trash"});
+    await denied(other,"create",args);
+  }
+  const writes = await Promise.all([
+    rpc(a.c,"save",{p_id:id,p_expected:1,p_title:"A",p_content:doc("one")}),
+    rpc(second,"save",{p_id:id,p_expected:1,p_title:"B",p_content:doc("two")})
+  ]);
+  assert.deepEqual(writes.map(x=>x.status).sort(),["conflict","saved"]);
+  const latest = await rpc(a.c,"read",{p_id:id});
+  assert.equal(latest.revision,2);
+  assert.equal((await rpc(a.c,"state",{p_id:id,p_expected:2,p_action:"archive"})).status,"saved");
+  assert.deepEqual(await rpc(a.c,"list",{}),[]);
+  assert.equal((await rpc(a.c,"list",{p_view:"archive"})).length,1);
+  assert.equal((await rpc(a.c,"save",{p_id:id,p_expected:3,p_title:"bad",p_content:doc("bad")})).status,"inactive");
+  assert.equal((await rpc(a.c,"state",{p_id:id,p_expected:3,p_action:"trash"})).status,"saved");
+  assert.equal((await rpc(a.c,"list",{p_view:"trash"})).length,1);
+  assert.equal((await rpc(a.c,"state",{p_id:id,p_expected:4,p_action:"restore"})).status,"saved");
+  assert.equal((await rpc(a.c,"state",{p_id:id,p_expected:5,p_action:"unarchive"})).status,"saved");
+  assert.equal((await rpc(a.c,"state",{p_id:id,p_expected:6,p_action:"pin"})).status,"saved");
+  assert.equal((await rpc(a.c,"list",{p_view:"pinned"})).length,1);
+  assert.equal((await rpc(a.c,"state",{p_id:id,p_expected:7,p_action:"favorite"})).status,"saved");
+  assert.equal((await rpc(a.c,"list",{p_view:"favorites"})).length,1);
+  const {error:blocked} = await service.from("admin_users").update({account_status:"blocked"}).eq("user_id",a.id);
+  // The fixture only grants INSERT/SELECT to service_role. Test revocation through the existing authenticated RPC instead.
+  if (!blocked) await denied(a.c,"read",{p_id:id});
+  else {
+    const { error } = await a.c.rpc("tla_security_revoke",{p_operation:"logout",p_target:a.id});
+    assert.ifError(error);
+    await denied(a.c,"read",{p_id:id});
+  }
+  console.log("PASS: real Auth/PostgREST notes isolation, concurrency, state transitions and revocation");
+}
+main().catch(e=>{console.error(e);process.exitCode=1;});
