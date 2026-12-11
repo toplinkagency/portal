@@ -30,6 +30,8 @@ Deno.serve(async(req:Request)=>{
    if(record.status!=="ready"||(!exportMode&&record.removed_at))return reply({error:"Anexo indisponível."},409);
    const result=await bucket.download(record.object_path);
    if(result.error||!result.data||result.data.size!==record.bytes)return reply({error:"Anexo indisponível."},503);
+   const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",await result.data.arrayBuffer())),v=>v.toString(16).padStart(2,"0")).join("");
+   if(hash!==record.sha256)return reply({error:"Não foi possível verificar a integridade do anexo."},503);
    const fresh=await access();
    if(fresh.error||fresh.data?.status!=="ready"||(!exportMode&&fresh.data?.removed_at))return reply({error:"Anexo indisponível."},403);
    return new Response(result.data,{headers:{...headers,"Content-Type":"application/octet-stream","Content-Disposition":"attachment"}});

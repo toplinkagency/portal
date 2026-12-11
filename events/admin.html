@@ -818,6 +818,11 @@
   </div>
 </details>
 
+<details id="tla-notes-personal-notifications" class="panel v47-top-section" hidden>
+ <summary><span>Lembretes pessoais</span> <span id="tla-notes-unread" class="v496-alert-count" role="status" aria-live="polite"></span></summary>
+ <div class="v47-section-inner"><p>Existem lembretes das suas notas por ler. Apenas você pode consultar o conteúdo.</p><button id="tla-notes-notification-open" class="secondary" type="button">Consultar meus lembretes</button></div>
+</details>
+
 <!-- GESTAO DE ADMINISTRADORES V3 -->
 
 <details id="accounts-panel" class="panel v47-top-section" hidden>
@@ -1208,10 +1213,13 @@ supabase.auth.onAuthStateChange(event => {
 });
 const $ = id => document.getElementById(id);
 // Notes are available only after the backend confirms the authenticated feature flag.
-let notesWorkspace=null, notesOwner=null, notesGeneration=0, notesCapacity=null;
-const notesButton=$("tla-notes-open");
+let notesWorkspace=null, notesOwner=null, notesGeneration=0, notesCapacity=null, notesNotificationTimer=0;
+const notesButton=$("tla-notes-open"),notesPersonal=$("tla-notes-personal-notifications"),notesUnread=$("tla-notes-unread");
+function hideNotesNotifications(){clearInterval(notesNotificationTimer);notesNotificationTimer=0;notesPersonal.hidden=true;notesPersonal.open=false;notesUnread.textContent="";}
+async function refreshNotesNotifications(){const gen=notesGeneration;if(!notesOwner||notesButton.hidden||document.hidden)return;try{const {data,error}=await supabase.rpc("tla_notes_unread_count");if(gen!==notesGeneration||!notesOwner||notesButton.hidden)return;if(error)throw error;const n=Number(data);notesPersonal.hidden=!Number.isSafeInteger(n)||n<=0;notesUnread.textContent=notesPersonal.hidden?"":String(n);if(notesPersonal.hidden)notesPersonal.open=false;}catch{if(gen===notesGeneration){notesPersonal.hidden=true;notesUnread.textContent="";}}}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)void refreshNotesNotifications();});
 function stopNotes(){
- notesGeneration++;notesOwner=null;notesButton.hidden=true;notesCapacity?.destroy();notesCapacity=null;
+ notesGeneration++;notesOwner=null;notesButton.hidden=true;hideNotesNotifications();notesCapacity?.destroy();notesCapacity=null;
  notesWorkspace?.destroy();notesWorkspace=null;
 }
 async function startNotes(userId,isSuperAdmin=false){
@@ -1222,12 +1230,15 @@ async function startNotes(userId,isSuperAdmin=false){
  try{
   const {data,error}=await supabase.rpc("tla_notes_status");
   if(generation!==notesGeneration)return;
-  if(error||data!==true){notesButton.hidden=true;notesWorkspace?.destroy();notesWorkspace=null;return;}
+  if(error||data!==true){notesButton.hidden=true;hideNotesNotifications();notesWorkspace?.destroy();notesWorkspace=null;return;}
   notesButton.hidden=false;
- }catch{if(generation===notesGeneration)notesButton.hidden=true;}
+  if(!notesNotificationTimer)notesNotificationTimer=setInterval(()=>void refreshNotesNotifications(),60000);
+  void refreshNotesNotifications();
+ }catch{if(generation===notesGeneration){notesButton.hidden=true;hideNotesNotifications();}}
 }
-notesButton.addEventListener("click",async()=>{
- if(notesButton.hidden||notesWorkspace||!notesOwner)return;
+async function openNotes(initialView="active"){
+ if(notesButton.hidden||!notesOwner)return;
+ if(notesWorkspace){if(initialView==="reminders")await notesWorkspace.showReminders();return;}
  const generation=notesGeneration;
  notesButton.disabled=true;notesButton.textContent="A abrir notas…";
  try{
@@ -1235,12 +1246,14 @@ notesButton.addEventListener("click",async()=>{
   if(generation!==notesGeneration)return;
   const {data,error}=await supabase.rpc("tla_notes_status");
   if(generation!==notesGeneration||error||data!==true)return;
-  notesWorkspace=createNotesWorkspace(supabase,()=>{notesWorkspace=null;});
+  notesWorkspace=createNotesWorkspace(supabase,()=>{notesWorkspace=null;void refreshNotesNotifications();});
   $("admin-portal-menu").open=false;
-  await notesWorkspace.open();
+  await notesWorkspace.open(initialView);
  }catch{if(generation===notesGeneration)notesButton.title="Não foi possível abrir as notas. Tente novamente.";}
  finally{notesButton.disabled=false;notesButton.textContent="Minhas notas";}
-});
+}
+notesButton.addEventListener("click",()=>void openNotes());
+$("tla-notes-notification-open").addEventListener("click",()=>void openNotes("reminders"));
 
 let activeRoundEvent = null;
 let createSponsors=TLASponsorAdmin.createEditor(document.getElementById("create-sponsors"));

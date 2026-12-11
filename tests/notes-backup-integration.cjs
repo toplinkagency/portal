@@ -20,7 +20,7 @@ async function main(){
   for(const d of ["database","repository","storage/files"])fs.mkdirSync(path.join(stage,d),{recursive:true});
   const schema=docker(["pg_dump","-U","postgres","-d","postgres","--schema=tla_notes","--schema-only","--no-owner","--no-privileges"]);
   const data=docker(["pg_dump","-U","postgres","-d","postgres","--schema=tla_notes","--data-only","--no-owner","--no-privileges"]);
-  const rows=JSON.parse(sql("postgres","select coalesce(json_agg(row_to_json(a)),'[]') from (select object_path,bytes,sha256 from tla_notes.attachments where status='ready') a;"));
+  const rows=JSON.parse(sql("postgres","select coalesce(json_agg(row_to_json(a)),'[]') from (select object_path,bytes,sha256 from tla_notes.attachments where status='ready' and source_attachment_id is null) a;"));
   assert.ok(rows.length>0,"Existing real Storage integration must have ready fixtures");
   const objects=[];
   for(const [i,r] of rows.entries()){
@@ -48,6 +48,7 @@ async function main(){
    "select count(*) from tla_notes.documents d left join tla_notes.notebooks n on n.owner_id=d.owner_id and n.id=d.notebook_id where d.notebook_id is not null and n.id is null",
    "select count(*) from tla_notes.notebooks n left join tla_notes.notebooks p on p.owner_id=n.owner_id and p.id=n.parent_id where n.parent_id is not null and p.id is null",
    "select count(*) from tla_notes.attachments a left join tla_notes.documents d on d.owner_id=a.owner_id and d.id=a.document_id where d.id is null",
+   "select count(*) from tla_notes.attachments a left join tla_notes.attachments root on root.owner_id=a.owner_id and root.id=a.source_attachment_id where a.source_attachment_id is not null and (root.id is null or root.source_attachment_id is not null or root.status<>\'ready\' or root.sha256 is distinct from a.sha256 or root.bytes<>a.bytes)",
    "select count(*) from tla_notes.versions v left join tla_notes.documents d on d.owner_id=v.owner_id and d.id=v.document_id where d.id is null",
    "select count(*) from tla_notes.reminders r left join tla_notes.documents d on d.owner_id=r.owner_id and d.id=r.document_id where d.id is null",
    "select count(*) from tla_notes.document_tags x left join tla_notes.documents d on d.owner_id=x.owner_id and d.id=x.document_id left join tla_notes.tags t on t.owner_id=x.owner_id and t.id=x.tag_id where d.id is null or t.id is null"

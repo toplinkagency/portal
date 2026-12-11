@@ -27,7 +27,7 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
  let reminderTimer=0;
  let alive=true,opened=false,seq=0,selectionSeq=0,doc=null,dirty=false,saving=null,timer=0,searchTimer=0,view="active",folder=null,tag=null,organization={notebooks:[],tags:[]},pageOffset=0,conflict=false,expanded=new Set(),busy=false;
  const rpc=async(name,args={})=>{const {data,error}=await client.rpc("tla_notes_"+name,args);if(error){if(error.code==="PT401"||error.code==="42501")destroy();throw error;}return data;};
- const attachmentPanel=createAttachmentPanel(client,rpc,()=>!!doc?.revision&&!doc.archived_at&&!doc.deleted_at&&!conflict&&!busy,()=>save());
+ const attachmentPanel=createAttachmentPanel(client,rpc,()=>!!doc?.revision&&!doc.archived_at&&!doc.deleted_at&&!conflict&&!busy,()=>save(),async id=>{if(!alive||doc?.id!==id)return;const gen=selectionSeq,d=await rpc("read",{p_id:id});if(!alive||gen!==selectionSeq||d.revision===doc.revision)return;if(dirty||saving||conflict){conflict=true;show("Os anexos ou a nota mudaram. Preserve a edição local ou recarregue.","error");renderActions();return;}const p=dialog.dataset.page;renderDoc(d);showPage(p);void loadList(true);void refreshCapacity();});
  const show=(message,state="")=>{if(alive){status.textContent=message;status.dataset.state=state;}};
  const textOf=noteText;
  const showPage=p=>{dialog.dataset.page=p;if(p!=="editor")frame.classList.remove("notes-focus");};
@@ -48,7 +48,7 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
   show("A guardar…");
   saving=(async()=>{try{
    const created=!target.revision;
-   const result=created?await rpc("create",{p_id:target.id,p_title:snapshotTitle,p_content:content}):await rpc("save",{p_id:target.id,p_expected:target.revision,p_title:snapshotTitle,p_content:content});
+   const result=created?await rpc("create_in_folder",{p_id:target.id,p_title:snapshotTitle,p_content:content,p_notebook:target.notebook_id||null}):await rpc("save",{p_id:target.id,p_expected:target.revision,p_title:snapshotTitle,p_content:content});
    if(!alive||gen!==selectionSeq)return false;
    if(!created&&result.status!=="saved"){conflict=true;show(result.status==="conflict"?"A nota foi alterada noutro dispositivo. Preserve uma cópia ou recarregue.":"A nota deixou de estar disponível para edição.","error");renderActions();return false;}
    doc={...target,...(created?result:{revision:result.revision,updated_at:result.updated_at}),title:snapshotTitle,content};
@@ -63,7 +63,7 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
  function clearDoc(){attachmentPanel.clear();selectionSeq++;clearTimeout(timer);doc=null;dirty=false;conflict=false;title.value="";rich.clear();history.replaceChildren();actions.replaceChildren();form.hidden=true;empty.hidden=false;show("");}
  function renderDoc(d){selectionSeq++;clearTimeout(timer);doc=d;dirty=false;conflict=false;title.value=d.title||"";rich.setContent(d.content);form.hidden=false;empty.hidden=true;history.replaceChildren();attachmentPanel.setDocument(d.revision?d.id:null);setControls();renderActions();show(d.revision?"Guardado":"Nova nota",d.revision?"saved":"");showPage("editor");}
  async function openNote(id){if(!(await leave())||!alive)return;const gen=++selectionSeq;show("A carregar…");try{const d=await rpc("read",{p_id:id});if(alive&&gen===selectionSeq)renderDoc(d);}catch(e){fail(e);}}
- async function newNote(){if(!(await leave())||!alive)return;renderDoc({id:crypto.randomUUID(),title:"",content:{type:"doc",content:[]},revision:0,notebook_id:null});}
+ async function newNote(){if(!(await leave())||!alive)return;renderDoc({id:crypto.randomUUID(),title:"",content:{type:"doc",content:[]},revision:0,notebook_id:folder||null});}
  async function state(action){if(!(await save())||!doc?.revision)return;const gen=selectionSeq;const result=await rpc("state",{p_id:doc.id,p_expected:doc.revision,p_action:action});if(!alive||gen!==selectionSeq)return;if(result.status!=="saved"){show("A nota mudou noutro dispositivo. Reabra-a.","error");return;}renderDoc(result.document);await loadList(true);}
  async function changeFolder(){if(!(await save())||!doc?.revision)return;const gen=selectionSeq;const result=await rpc("move",{p_id:doc.id,p_expected:doc.revision,p_notebook:move.value||null});if(!alive||gen!==selectionSeq)return;if(result.status!=="saved"){show("A nota mudou. Reabra-a.","error");return;}renderDoc(result.document);await loadList(true);}
  async function duplicate(){if(!(await save())||!doc?.revision)return;const gen=selectionSeq;const result=await rpc("duplicate",{p_id:doc.id,p_expected:doc.revision,p_new_id:crypto.randomUUID()});if(!alive||gen!==selectionSeq)return;if(result.status!=="saved"){show("Não foi possível duplicar esta revisão.","error");return;}renderDoc(result.document);await loadList(true);}
@@ -190,6 +190,6 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
  append(form,title,body,actions,status,attachmentPanel.element,history);form.hidden=true;
  append(editor,button("Voltar às notas",()=>showPage("list"),"notes-mobile"),empty,form);
  append(grid,nav,list,editor);append(frame,header,grid);dialog.append(frame);document.body.append(dialog);
- async function open(){if(!alive||opened)return;opened=true;dialog.showModal();showPage("list");activeNav();try{const prefs=await rpc("preferences");if(!alive)return;sort.value=prefs.sort_mode;viewMode.value=prefs.view_mode;await Promise.all([loadOrganization(),loadList(true),planning.count(),refreshCapacity()]);if(alive)reminderTimer=setInterval(()=>{if(!document.hidden)void planning.count();},60000);}catch(e){if(alive)listingStatus.textContent=errorMessage(e);}}
- return Object.freeze({open,destroy,hasUnsaved:()=>dirty||!!saving||attachmentPanel.hasPending()});
+ async function open(initialView="active"){if(!alive||opened)return;opened=true;view=initialView==="reminders"?"reminders":"active";dialog.showModal();showPage("list");if(view==="reminders"){search.hidden=items.hidden=listingStatus.hidden=sort.parentElement.hidden=true;}activeNav();try{const prefs=await rpc("preferences");if(!alive)return;sort.value=prefs.sort_mode;viewMode.value=prefs.view_mode;await Promise.all([loadOrganization(),loadList(true),planning.count(),refreshCapacity()]);if(alive)reminderTimer=setInterval(()=>{if(!document.hidden)void planning.count();},60000);}catch(e){if(alive)listingStatus.textContent=errorMessage(e);}}
+ return Object.freeze({open,destroy,showReminders:run(()=>setView("reminders")),hasUnsaved:()=>dirty||!!saving||attachmentPanel.hasPending()});
 }

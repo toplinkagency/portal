@@ -22,6 +22,7 @@ on:
       - "tests/notes-export.cjs"
       - "tests/notes-capacity.cjs"
       - "tests/notes-retention.cjs"
+      - "tests/notes-attachment-lifecycle.cjs"
       - "tests/notes-backup-coverage.test.cjs"
       - "tests/notes-backup-integration.cjs"
       - "tools/disaster-recovery/**"
@@ -99,11 +100,12 @@ jobs:
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211183500_tla_v577_notes_export_recovery.sql
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211213000_tla_v577_notes_capacity.sql
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211224500_tla_v577_notes_retention.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211225000_tla_v577_notes_attachment_lifecycle.sql
           psql "$DB" -v ON_ERROR_STOP=1 -c "UPDATE tla_notes.settings SET enabled=true WHERE singleton; NOTIFY pgrst, 'reload schema';"
           # Run every QA script in dependency order, preserving a failing exit status.
           # A browser regression must not suppress independent Auth/Storage diagnostics.
           result=0
-          for script in notes-auth notes-workspace-browser notes-attachments notes-reminders notes-export notes-capacity notes-retention notes-backup-integration; do
+          for script in notes-auth notes-workspace-browser notes-attachments notes-reminders notes-export notes-capacity notes-retention notes-attachment-lifecycle notes-backup-integration; do
             echo "::group::QA ${script}"
             if node "tests/${script}.cjs"; then
               echo "QA PASS: ${script}"

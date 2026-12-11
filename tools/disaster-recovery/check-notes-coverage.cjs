@@ -15,7 +15,7 @@ async function readSchema(file){
  }return {present,found};
 }
 async function readData(file){
- const found=new Set(),ready=new Map();let inCopy=false,columns=null,active=false;
+ const found=new Set(),ready=new Map(),physicalById=new Map(),aliases=[];let inCopy=false,columns=null,active=false;
  const reader=readline.createInterface({input:fs.createReadStream(file),crlfDelay:Infinity});
  for await(const line of reader){
   if(inCopy){
@@ -27,7 +27,9 @@ async function readData(file){
    if(!uuid.test(row.owner_id)||!uuid.test(row.document_id)||!uuid.test(row.id)||!/^\d+$/.test(row.bytes)||!digest.test(row.sha256))throw Error("Notes ready attachment metadata invalid");
    const bytes=Number(row.bytes),key=row.owner_id+"/"+row.document_id+"/"+row.id;
    if(!Number.isSafeInteger(bytes)||bytes<1||bytes>15728640||ready.has(key))throw Error("Notes ready attachment metadata invalid");
-   ready.set(key,{bytes,sha256:row.sha256});
+   const entry={bytes,sha256:row.sha256,owner:row.owner_id};
+   if(row.source_attachment_id&&row.source_attachment_id!=="\\N"){if(!uuid.test(row.source_attachment_id)||row.source_attachment_id===row.id)throw Error("Invalid notes attachment reference");aliases.push({...entry,source:row.source_attachment_id});}
+   else{if(physicalById.has(row.id))throw Error("Duplicate physical attachment");physicalById.set(row.id,entry);ready.set(key,entry);}
    continue;
   }
   if(!/^COPY .+ FROM stdin;$/i.test(line))continue;
@@ -39,6 +41,7 @@ async function readData(file){
   if(active){columns=m[2].split(",").map(x=>x.trim().replace(/^"|"$/g,""));if(!["id","owner_id","document_id","status","bytes","sha256"].every(x=>columns.includes(x)))throw Error("Notes attachment COPY columns missing");}
  }
  if(inCopy)throw Error("Incomplete COPY dump");
+ for(const a of aliases){const root=physicalById.get(a.source);if(!root||root.owner!==a.owner||root.bytes!==a.bytes||root.sha256!==a.sha256)throw Error("Notes backup attachment reference invalid");}
  return {found,ready};
 }
 async function verifyNotesCoverage(schemaFile,dataFile,buckets,objects,{required=false}={}){
