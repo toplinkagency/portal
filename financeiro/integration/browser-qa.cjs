@@ -15,7 +15,7 @@ const fixture={
 const boot=(state,denied=false)=>`import {mount} from './app.mjs';
 let state=${JSON.stringify(state)},callback,denied=${denied};
 const ok=data=>({data,error:null});
-const db={auth:{getSession:async()=>({data:{session:{user:{id:'demo'}}},error:null}),onAuthStateChange:fn=>{callback=fn;return {data:{subscription:{unsubscribe(){}}}}}},rpc:async(name,args)=>{
+const db={functions:{invoke:async()=>ok({proof:'fixture-proof'})},auth:{getSession:async()=>({data:{session:{user:{id:'demo'}}},error:null}),onAuthStateChange:fn=>{callback=fn;return {data:{subscription:{unsubscribe(){}}}}}},rpc:async(name,args)=>{
  if(denied)return {data:null,error:{code:'42501'}};
  if(name==='tla_finance_reminders')return ok({items:[],history:[],rollover:'2026-12-13T13:00',localTime:'2026-12-11T09:00'});
  if(name==='tla_finance_payment_list')return ok({method:'PIX',detailKind:'pix',today:state.today,until:args.p_until,from:args.p_from,rows:[{id:'e',beneficiaryId:'b',name:'Beneficiário Demo',dueDate:'2026-12-10',currency:'USD',balance:'50',identifierType:'Email',identifier:'demo@example.invalid',holder:'Titular Demo'}]});
@@ -49,7 +49,7 @@ async function check(browserType,width,full){
  await page.locator('nav').getByRole('button',{name:'Lista WhatsApp'}).click();await page.getByRole('button',{name:'Gerar lista'}).click();await page.getByLabel('Prévia WhatsApp').waitFor();assert.match(await page.getByLabel('Prévia WhatsApp').inputValue(),/demo@example.invalid/);await noOverflow(page,'payment list');
  if(full){
   await page.locator('nav').getByRole('button',{name:'Relatórios'}).click();const download=page.waitForEvent('download');await page.getByRole('button',{name:'Exportar Excel .xlsx'}).click();assert.match((await download).suggestedFilename(),/\.xlsx$/);
-  await page.locator('nav').getByRole('button',{name:'A pagar'}).click();await page.getByRole('button',{name:'Registrar pagamento'}).click();await page.getByRole('button',{name:'Salvar',exact:true}).click();await page.getByText('Alteração salva.').waitFor();await page.getByRole('button',{name:'Registrar pagamento'}).waitFor({state:'detached'});
+  await page.locator('nav').getByRole('button',{name:'A pagar'}).click();await page.getByRole('button',{name:'Registrar pagamento'}).click();await page.getByRole('button',{name:'Salvar',exact:true}).click();await page.locator('#confirmation input').fill('fixture-password');await page.getByRole('button',{name:'Confirmar operação'}).click();await page.getByText('Alteração salva.').waitFor();await page.getByRole('button',{name:'Registrar pagamento'}).waitFor({state:'detached'});
  }
  await page.evaluate(()=>window.testSignout());await page.locator('#private').waitFor({state:'hidden'});assert.equal(await page.locator('#view').innerText(),'');assert.equal(await page.locator('#fields').innerText(),'');
  assert.deepEqual(errors,[]);

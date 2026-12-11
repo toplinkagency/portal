@@ -1,3 +1,4 @@
+import {confirmationContext,attachProof,createPasswordDialog} from './critical-confirmation.mjs';
 import {reportsUi} from './reports-ui.mjs';
 import {paymentsUi} from './payments-ui.mjs';
 import {eventsUi} from './events-ui.mjs';
@@ -6,6 +7,7 @@ import {expenseUi} from './expense-ui.mjs';
 import {createFinanceApi,isDenied} from './api.mjs';
 export function mount(db){
  const api=createFinanceApi(db),q=s=>document.querySelector(s),root=q('#view'),dialog=q('#editor'),form=q('#form'),fields=q('#fields'),status=q('#status'),error=q('#error'),gate=q('#gate'),content=q('#private');
+ const passwordDialog=createPasswordDialog(document);
  const expenses=expenseUi({el:(...a)=>el(...a),button,field,fields,openDialog:openExpenseDialog,choices:(...a)=>choices(...a),getState:()=>state,notify:message,form});
  const planning=planningUi({el:(...a)=>el(...a),button,fields,form,openDialog:openExpenseDialog,getState:()=>state});
  const events=eventsUi({el:(...a)=>el(...a),button,field,fields,form,openDialog:openExpenseDialog,choices:(...a)=>choices(...a),getState:()=>state});
@@ -17,7 +19,7 @@ export function mount(db){
  function button(text,fn,cls){const b=el('button',text,cls);b.type='button';b.addEventListener('click',fn);return b}
  function message(text){status.textContent=text}
  function clear(text,login=false){
-   generation++;state=null;expenses.reset();planning.reset();events.reset();payments.reset();reports.reset();root.replaceChildren();fields.replaceChildren();status.textContent='';error.textContent='';editing=null;
+   generation++;passwordDialog.clear();state=null;expenses.reset();planning.reset();events.reset();payments.reset();reports.reset();root.replaceChildren();fields.replaceChildren();status.textContent='';error.textContent='';editing=null;
    if(dialog.open)dialog.close();content.hidden=true;gate.hidden=false;q('#gate-message').textContent=text;q('#retry').hidden=login;q('#login').hidden=!login;
  }
  function show(data){if(view==='payable')reports.invalidateReminders();state=data;gate.hidden=true;content.hidden=false;render()}
@@ -58,6 +60,8 @@ export function mount(db){
    if(busy||!state)return false;
    busy=true;const ticket=++generation;const submit=form.querySelector('[type=submit]');submit.disabled=true;
    try{
+     const context=confirmationContext(kind,action,item,values,request);
+     if(context){let password=await passwordDialog.ask(context.operation);if(password===null||ticket!==generation)return false;let proof;try{proof=await api.confirm(context,password)}finally{password=''}if(ticket!==generation)return false;values=attachProof(kind,values,proof)}
      const next=kind==='profile'?await api.profile(action,item.id,values.method,values.version,values.values):kind==='event'?await api.event(action,request,item,values):kind==='plan'?await api.plan(action,request,values):kind==='expense'?await api.expense(action,request,item,values):kind==='settings'?await api.settings(item.version,values):await api.change(kind,action,item,values);
      if(ticket!==generation)return false;
      show(next);message('Alteração salva.');return true;

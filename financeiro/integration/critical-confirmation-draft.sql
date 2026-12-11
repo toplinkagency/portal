@@ -37,7 +37,8 @@ declare v_id uuid;
 begin
  update tla_finance.confirmations set verified_at=clock_timestamp()
  where id=p_attempt and actor=p_actor and expires_at>clock_timestamp() and verified_at is null returning id into v_id;
- if v_id is null then raise insufficient_privilege;end if;return v_id;
+ if v_id is null then raise insufficient_privilege;end if;
+ delete from tla_finance.confirmation_attempts where actor=p_actor;return v_id;
 end $$;
 create function tla_finance.consume_confirmation(p_proof uuid,p_operation text,p_target uuid,p_values jsonb)
 returns void language plpgsql volatile set search_path='' as $$
@@ -59,7 +60,7 @@ begin
  perform tla_finance.assert_super_admin();
  perform pg_advisory_xact_lock(173951,1);
  perform tla_finance.assert_super_admin();
- if p_action in ('pay','reverse') then perform tla_finance.consume_confirmation((p_values->>'_proof')::uuid,'expense:'||p_action,p_request,p_values-'_proof');end if;
+ if p_action in ('pay','reverse') then perform tla_finance.consume_confirmation((p_values->>'_proof')::uuid,'expense:'||p_action,p_request,jsonb_build_object('values',p_values-'_proof','id',p_id,'expected',p_expected::text));end if;
  return tla_finance.tla_finance_expense(p_action,p_request,p_id,p_expected,p_values-'_proof');
 end $$;
 revoke all on function public.tla_finance_expense(text,uuid,uuid,bigint,jsonb) from public,anon,authenticated,service_role;
@@ -71,7 +72,7 @@ begin
  perform tla_finance.assert_super_admin();
  perform pg_advisory_xact_lock(173951,1);
  perform tla_finance.assert_super_admin();
- if p_action in ('movement','reverse','budget','sponsor_edit','allocation_edit','payout') then perform tla_finance.consume_confirmation((p_values->>'_proof')::uuid,'event:'||p_action,p_request,p_values-'_proof');end if;
+ if p_action in ('movement','reverse','budget','sponsor_edit','allocation_edit','payout') then perform tla_finance.consume_confirmation((p_values->>'_proof')::uuid,'event:'||p_action,p_request,jsonb_build_object('values',p_values-'_proof','id',p_id,'expected',p_expected::text));end if;
  return tla_finance.tla_finance_event(p_action,p_request,p_id,p_expected,p_values-'_proof');
 end $$;
 revoke all on function public.tla_finance_event(text,uuid,uuid,bigint,jsonb) from public,anon,authenticated,service_role;
@@ -83,7 +84,7 @@ begin
  perform tla_finance.assert_super_admin();
  perform pg_advisory_xact_lock(173951,1);
  perform tla_finance.assert_super_admin();
- if p_action='cancel' then perform tla_finance.consume_confirmation((p_values->>'_proof')::uuid,'plan:'||p_action,p_request,p_values-'_proof');end if;
+ if p_action='cancel' then perform tla_finance.consume_confirmation((p_values->>'_proof')::uuid,'plan:'||p_action,p_request,jsonb_build_object('values',p_values-'_proof'));end if;
  return tla_finance.tla_finance_plan(p_action,p_request,p_values-'_proof');
 end $$;
 revoke all on function public.tla_finance_plan(text,uuid,jsonb) from public,anon,authenticated,service_role;
@@ -95,7 +96,7 @@ begin
  perform tla_finance.assert_super_admin();
  perform pg_advisory_xact_lock(173951,1);
  perform tla_finance.assert_super_admin();
- if p_action in ('save','delete') then perform tla_finance.consume_confirmation((p_values->>'_proof')::uuid,'profile:'||p_action,p_beneficiary,p_values-'_proof');end if;
+ if p_action in ('save','delete') then perform tla_finance.consume_confirmation((p_values->>'_proof')::uuid,'profile:'||p_action,p_beneficiary,jsonb_build_object('values',p_values-'_proof','method',p_method,'expected',p_expected::text));end if;
  return tla_finance.tla_finance_profile(p_action,p_beneficiary,p_method,p_expected,p_values-'_proof');
 end $$;
 revoke all on function public.tla_finance_profile(text,uuid,uuid,bigint,jsonb) from public,anon,authenticated,service_role;
@@ -107,7 +108,7 @@ begin
  perform tla_finance.assert_super_admin();
  perform pg_advisory_xact_lock(173951,1);
  perform tla_finance.assert_super_admin();
- if p_action in ('delete','settings') then perform tla_finance.consume_confirmation((p_values->>'_proof')::uuid,'catalog:'||p_action,coalesce(p_id,'00000000-0000-0000-0000-000000000000'::uuid),p_values-'_proof');end if;
+ if p_action in ('delete','settings') then perform tla_finance.consume_confirmation((p_values->>'_proof')::uuid,'catalog:'||p_action,coalesce(p_id,'00000000-0000-0000-0000-000000000000'::uuid),jsonb_build_object('values',p_values-'_proof','kind',p_kind,'expected',p_expected::text));end if;
  return tla_finance.tla_finance_catalog(p_action,p_kind,p_id,p_expected,p_values-'_proof');
 end $$;
 revoke all on function public.tla_finance_catalog(text,text,uuid,bigint,jsonb) from public,anon,authenticated,service_role;
