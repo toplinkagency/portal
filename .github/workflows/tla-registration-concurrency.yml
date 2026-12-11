@@ -22,6 +22,7 @@ on:
       - "tests/notes-export.cjs"
       - "tests/notes-capacity.cjs"
       - "tests/notes-backup-coverage.test.cjs"
+      - "tests/notes-backup-integration.cjs"
       - "tools/disaster-recovery/**"
       - "events/tla-notes-privacy.js"
       - "events/tla-notes-capacity.js"
@@ -50,7 +51,7 @@ jobs:
   device-sessions:
     # Pin a supported Playwright OS; ubuntu-latest moved to 26.04.
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -103,6 +104,7 @@ jobs:
           node tests/notes-reminders.cjs
           node tests/notes-export.cjs
           node tests/notes-capacity.cjs
+          node tests/notes-backup-integration.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

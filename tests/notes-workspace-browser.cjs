@@ -78,7 +78,6 @@ async function main(){
   assert.equal(await dialog.evaluate(n=>n.scrollWidth<=n.clientWidth),true);
   await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent("pagehide",{persisted:true})));
   await dialog.waitFor({state:"detached"});
-  await dialog.waitFor({state:"detached"});
   assert.equal(await page.locator("body").innerText(),"");
   console.log("PASS: real notes workspace desktop/mobile, autosave, pin, search and DOM cleanup");
  }finally{await browser.close();}
