@@ -8,7 +8,7 @@ import {createFinanceApi,isDenied} from './api.mjs';
 export function mount(db){
  const api=createFinanceApi(db),q=s=>document.querySelector(s),root=q('#view'),dialog=q('#editor'),form=q('#form'),fields=q('#fields'),status=q('#status'),error=q('#error'),gate=q('#gate'),content=q('#private');
  const passwordDialog=createPasswordDialog(document);
- const expenses=expenseUi({api,el:(...a)=>el(...a),button,field,fields,openDialog:openExpenseDialog,choices:(...a)=>choices(...a),getState:()=>state,notify:message,form});
+ const expenses=expenseUi({api,el:(...a)=>el(...a),button,field,fields,openDialog:openExpenseDialog,choices:(...a)=>choices(...a),getState:()=>state,notify:message,form,denied:e=>{if(isDenied(e)){clear(e.message,true);return true}return false}});
  const planning=planningUi({el:(...a)=>el(...a),button,fields,form,openDialog:openExpenseDialog,getState:()=>state});
  const events=eventsUi({el:(...a)=>el(...a),button,field,fields,form,openDialog:openExpenseDialog,choices:(...a)=>choices(...a),getState:()=>state});
  const payments=paymentsUi({api,el:(...a)=>el(...a),button,field,fields,form,openDialog:openExpenseDialog,getState:()=>state,notify:message,guard:()=>!!state,denied:e=>{if(isDenied(e)){clear(e.message,true);return true}return false}});

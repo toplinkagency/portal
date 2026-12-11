@@ -54,7 +54,7 @@ let missing;
 for(let i=0;i<20;i++){missing=await call('/rest/v1/rpc/tla_finance_profile',a.token,body);if(missing.data?.code==='P0001')break;await sleep(1000)}
 assert.equal(missing.data?.code,'P0001','Profile mutation must require confirmation');
 const request={p_operation:'profile:save',p_target:b.id,p_values:{values:body.p_values,method:m.id,expected:'1'}};
-const attempt=await call('/rest/v1/rpc/tla_finance_confirmation_begin',a.token,request);assert.equal(attempt.status,200);
+let attempt;for(let i=0;i<20;i++){attempt=await call('/rest/v1/rpc/tla_finance_confirmation_begin',a.token,request);if(attempt.status!==404)break;await sleep(1000)}assert.equal(attempt.status,200,'Confirmation begin: '+attempt.data?.code);
 assert.ok(attempt.data.attempt);
 const issue={p_attempt:attempt.data.attempt,p_actor:a.id};
 assert.ok((await call('/rest/v1/rpc/tla_finance_confirmation_issue',a.token,issue)).status>=400);
@@ -62,7 +62,7 @@ const badPassword=await call('/auth/v1/token?grant_type=password',anon,{email:'s
 const checkedPassword=await call('/auth/v1/token?grant_type=password',anon,{email:'super@example.invalid',password});assert.equal(checkedPassword.status,200);
 // Simulates the trusted issuer after a real Auth password verification, not the deployed Edge runtime.
 const localLogout=await call('/auth/v1/logout?scope=local',checkedPassword.data.access_token,{});assert.ok(localLogout.status>=200&&localLogout.status<300);
-const issued=await call('/rest/v1/rpc/tla_finance_confirmation_issue',service,issue,service);assert.equal(issued.status,200);
+let issued;for(let i=0;i<20;i++){issued=await call('/rest/v1/rpc/tla_finance_confirmation_issue',service,issue,service);if(issued.status!==404)break;await sleep(1000)}assert.equal(issued.status,200,'Service issuance: '+issued.data?.code);
 body.p_values._proof=issued.data;
 const modified={...body,p_values:{...body.p_values,identifier:'changed@example.invalid'}};
 assert.equal((await call('/rest/v1/rpc/tla_finance_profile',a.token,modified)).data?.code,'P0001');

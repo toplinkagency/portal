@@ -2,7 +2,7 @@ import {priorityRank} from './report-domain.mjs';
 import {amountInput,rateInput,usd,sumUsd,original,previewUsd,priority,pendingExpenses,positive,addDays} from './expense-domain.mjs';
 const dateLabel=s=>s?s.split('-').reverse().join('/'):'—';
 const workLabels={fulfilled:'Cumpriu',partial:'Cumpriu parcialmente',no_payment:'Sem pagamento'};
-export function expenseUi({api,el,button,field,fields,openDialog,choices,getState,notify,form}){
+export function expenseUi({api,el,button,field,fields,openDialog,choices,getState,notify,form,denied}){
  let query='',month='',beneficiary='',pageView='',pageState=null,cursors=[null],pageToken=0;
  function resetPage(){cursors=[null];pageToken++}
  const make=(name,label,value,options,type)=>{field(name,label,value,options,type);return form.elements[name]};
@@ -123,7 +123,7 @@ export function expenseUi({api,el,button,field,fields,openDialog,choices,getStat
        for(const x of data.items)section.append(card(x,today));
        const controls=el('div',undefined,'actions'),back=button('Anterior',()=>{if(cursors.length>1){cursors.pop();rerender()}}),next=button('Próxima',()=>{if(data.next){cursors.push(data.next);rerender()}});
        back.disabled=cursors.length===1;next.disabled=!data.next;controls.append(back,el('span','Página '+cursors.length),next);section.append(controls);
-     }).catch(e=>{if(ticket===pageToken&&section.isConnected&&getState()===state){section.replaceChildren(el('p','Não foi possível carregar a página.','danger'),button('Tentar novamente',rerender));if(['42501','PT401','PGRST301','PGRST302'].includes(e.code))notify('Sessão indisponível. Atualize o portal.')}})
+     }).catch(e=>{if(ticket===pageToken&&section.isConnected&&getState()===state){section.replaceChildren(el('p','Não foi possível carregar a página.','danger'),button('Tentar novamente',rerender));if(denied(e))return}})
    }
  }
  return {open,payload,render,reset:()=>{query='';month='';beneficiary='';pageView='';pageState=null;resetPage()}};
