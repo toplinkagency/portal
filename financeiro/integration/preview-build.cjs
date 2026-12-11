@@ -6,7 +6,8 @@ function addFinancePreview(target){
  if(process.env.GITHUB_ACTIONS==='true')throw Error('Finance preview must never enter the publishing workflow');
  const url=process.env.TLA_FINANCE_SUPABASE_URL||'',key=process.env.TLA_FINANCE_SUPABASE_KEY||'';
  const u=new URL(url);
- if(!['http:','https:'].includes(u.protocol)||u.username||u.password||u.search||u.hash||u.hostname==='zuhozwndujsnnxkrcopk.supabase.co'||!key)throw Error('An isolated Supabase URL and public key are required');
+ if(!['http:','https:'].includes(u.protocol)||u.username||u.password||u.search||u.hash||u.hostname.replace(/\.$/,'')==='zuhozwndujsnnxkrcopk.supabase.co'||!key)throw Error('An isolated Supabase URL and public key are required');
+ if(u.protocol==='http:'&&!['localhost','127.0.0.1','[::1]'].includes(u.hostname))throw Error('Use HTTPS outside localhost');
  if(!(key.startsWith('sb_publishable_')||key.split('.').length===3))throw Error('Use only a public key');
  if(key.split('.').length===3){const claims=JSON.parse(Buffer.from(key.split('.')[1],'base64url').toString('utf8'));if(claims.role!=='anon')throw Error('Use only an anon key')}
  const files=['index.html','finance.css','bootstrap.mjs','api.mjs','app.mjs'];

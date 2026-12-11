@@ -45,7 +45,7 @@ export function mount(db){
  }
  async function mutate(kind,action,item,values={}){
    if(busy||!state)return false;
-   busy=true;const ticket=generation;const submit=form.querySelector('[type=submit]');submit.disabled=true;
+   busy=true;const ticket=++generation;const submit=form.querySelector('[type=submit]');submit.disabled=true;
    try{
      const next=kind==='settings'?await api.settings(item.version,values):await api.change(kind,action,item,values);
      if(ticket!==generation)return false;
@@ -89,11 +89,11 @@ export function mount(db){
  dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault()});
  for(const b of document.querySelectorAll('nav button'))b.addEventListener('click',()=>{view=b.dataset.view;status.textContent='';render()});
  q('#retry').addEventListener('click',()=>void refresh());
- db.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||!session){activeUser=null;clear('Sessão encerrada. Entre pelo Admin.',true)}else if(activeUser&&session.user.id!==activeUser){activeUser=null;clear('Conta alterada. Verificando nova sessão…');setTimeout(()=>void refresh(),0)}});
+ db.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||!session){activeUser=null;clear('Sessão encerrada. Entre pelo Admin.',true)}else if(!activeUser||session.user.id!==activeUser){activeUser=null;clear('Conta alterada. Verificando nova sessão…');setTimeout(()=>void refresh(),0)}});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh()});
  window.addEventListener('pageshow',e=>{if(e.persisted){clear('Verificando sessão…');void refresh()}});
  window.addEventListener('pagehide',()=>clear('Verificando sessão…'));
- const touch=async e=>{if(!e.isTrusted||!state||!activeUser||document.hidden||Date.now()-lastActivity<300000)return;lastActivity=Date.now();const ticket=generation;try{const {data,error}=await db.rpc('tla_session_touch',{p_activity:true});if(ticket===generation&&(data===false||isDenied(error)))clear('Sessão encerrada. Entre pelo Admin.',true)}catch{/* next checked operation remains authoritative */}};
+ const touch=async e=>{if(!e.isTrusted||!state||!activeUser||document.hidden||Date.now()-lastActivity<300000)return;lastActivity=Date.now();const ticket=generation;try{const {data,error}=await db.rpc('tla_session_touch',{p_activity:true});if(error)lastActivity=0;if(ticket===generation&&(data===false||isDenied(error)))clear('Sessão encerrada. Entre pelo Admin.',true)}catch{lastActivity=0;/* next checked operation remains authoritative */}};
  document.addEventListener('pointerdown',touch,true);document.addEventListener('keydown',touch,true);setInterval(()=>{if(!document.hidden)void refresh()},60000);
  void refresh();
 }
