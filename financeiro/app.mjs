@@ -25,7 +25,7 @@ export function mount(db){
      activeUser=data.session.user.id;const next=await api.read();if(ticket!==generation)return;
      // Keep an open editor and its expected version; a conflicting save must be rejected.
      if(dialog.open){state=next;return}
-     if(!state||JSON.stringify(state)!==JSON.stringify(next)||content.hidden)show(next);
+     if(!state||JSON.stringify(state)!==JSON.stringify(next)||content.hidden){if(view==='payment-list')payments.reset();show(next)}
    }catch(e){if(ticket===generation)clear(e.message||'Ligação indisponível. Tente novamente.',isDenied(e))}
    finally{refreshing=false;if(pendingRefresh&&!busy)setTimeout(()=>void refresh(),0)}
  }

@@ -10,7 +10,7 @@ export function buildPaymentList(data,selected,rate=''){
  if(rate){const r=String(rate).replace(',','.');if(!/^[0-9]{1,14}(?:\.[0-9]{1,6})?$/.test(r)||!/[1-9]/.test(r))throw Error('Taxa BRL/USD inválida.');if(data.detailKind!=='pix')throw Error('Conversão para BRL disponível apenas para PIX.');const [w,f='']=r.split('.');rateInt=BigInt(w+f.padEnd(6,'0'));}
  for(const e of data.rows){
    if(!ids.has(e.id))continue;
-   if(!e.identifier||(!e.holder&&data.detailKind!=='poppo')){missing.push({id:e.id,name:e.name,reason:'Dados de recebimento ausentes'});continue}
+   if(!e.identifier||/[\u0000-\u001f\u007f]/.test(e.identifier)||(!e.holder&&data.detailKind!=='poppo')){missing.push({id:e.id,name:e.name,reason:'Dados de recebimento ausentes'});continue}
    if(rateInt!==null&&!['USD','BRL'].includes(e.currency)){missing.push({id:e.id,name:e.name,reason:'Moeda não conversível nesta lista'});continue}
    const currency=rateInt!==null?'BRL':e.currency,key=e.beneficiaryId+'|'+currency;
    let g=groups.get(key);
@@ -24,7 +24,7 @@ export function buildPaymentList(data,selected,rate=''){
  const lines=['📋 *SOLICITAÇÃO DE PAGAMENTOS — TLA*','💳 *Método:* '+safe(data.method),'📅 Vencimentos '+(data.from?day(data.from)+' a ':'até ')+day(data.until),'Somente saldos já pagáveis e selecionados.'];
  if(rateInt!==null)lines.push('Taxa acordada: 1 USD = '+safe(rate.replace('.',','))+' BRL');
  lines.push('');
- entries.forEach((g,i)=>{lines.push(String(i+1).padStart(2,'0')+'. *'+safe(g.name)+' — '+fmt(g.amount,g.currency)+'*');if(g.holder)lines.push('Titular: '+safe(g.holder));lines.push((data.detailKind==='pix'?'Chave PIX ('+safe(g.type)+')':safe(g.type||'Identificador'))+': '+safe(g.identifier));if(g.count>1)lines.push('Lançamentos: '+g.count);if(rateInt!==null&&g.usd>0n)lines.push('Origem: '+fmt(g.usd,'USD')+(g.brl>0n?' + '+fmt(g.brl,'BRL'):''));lines.push('')});
+ entries.forEach((g,i)=>{lines.push(String(i+1).padStart(2,'0')+'. *'+safe(g.name)+' — '+fmt(g.amount,g.currency)+'*');if(g.holder)lines.push('Titular: '+safe(g.holder));lines.push((data.detailKind==='pix'?'Chave PIX ('+safe(g.type)+')':safe(g.type||'Identificador'))+': '+String(g.identifier));if(g.count>1)lines.push('Lançamentos: '+g.count);if(rateInt!==null&&g.usd>0n)lines.push('Origem: '+fmt(g.usd,'USD')+(g.brl>0n?' + '+fmt(g.brl,'BRL'):''));lines.push('')});
  lines.push('*TOTAL A PAGAR:* '+[...totals].map(([c,n])=>fmt(n,c)).join(' + '),'Beneficiários: '+new Set(entries.flatMap(g=>g.ids.map(id=>data.rows.find(x=>x.id===id).beneficiaryId))).size+' · Pagamentos agrupados: '+entries.length,'Por favor, confirmar os pagamentos realizados.');
  return {text:entries.length?lines.join('\n'):'',missing,entries:entries.length,ids:entries.flatMap(g=>g.ids)};
 }

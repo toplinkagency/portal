@@ -48,8 +48,8 @@ export function paymentsUi({api,el,button,field,fields,form,openDialog,getState,
    const warning=el('p','','danger');table.append(warning);
    preview=el('textarea');preview.readOnly=true;preview.rows=12;preview.setAttribute('aria-label','Prévia WhatsApp');table.append(preview);
    const copy=button('Copiar para WhatsApp',async()=>{if(!confirm('Confirma que a empresa destinatária está autorizada a receber estes dados? Verifique titular, chave, moeda e valores.'))return;
-      const before=preview.value,stamp=++token,chosen=[...selected];copy.disabled=true;
-      try{const fresh=await api.paymentList(method,until,from||null);if(stamp!==token||!guard()||!table.isConnected)return;const next=buildPaymentList(fresh,chosen,rate);if(next.text!==before){list=fresh;selected=new Set(chosen.filter(id=>fresh.rows.some(x=>x.id===id&&x.identifier)));rerender();notify('A lista mudou. Confira a nova prévia antes de copiar.');return}
+      const before=preview.value,stamp=++token,chosen=[...selected],chosenRate=rate;copy.disabled=true;
+      try{const fresh=await api.paymentList(method,until,from||null);if(stamp!==token||!guard()||!table.isConnected)return;const next=buildPaymentList(fresh,chosen,chosenRate);if(rate!==chosenRate||JSON.stringify([...selected])!==JSON.stringify(chosen)){notify('A seleção mudou. Gere a lista novamente.');return}if(next.text!==before){list=fresh;selected=new Set(chosen.filter(id=>fresh.rows.some(x=>x.id===id&&x.identifier)));rerender();notify('A lista mudou. Confira a nova prévia antes de copiar.');return}
        try{await navigator.clipboard.writeText(before);if(stamp===token&&guard())notify('Lista copiada. Cole no WhatsApp.')}catch{if(stamp===token&&guard()){preview.focus();preview.select();notify('Selecione e copie manualmente o texto da prévia.')}}}
       catch(e){if(stamp===token&&guard()&&!denied(e))notify(e.message||'Falha ao validar a lista.')}
       finally{if(stamp===token&&guard())copy.disabled=!preview.value}

@@ -5,3 +5,5 @@ test('group by beneficiary and currency, exclude missing details',()=>{const r=b
 test('PIX conversion uses precise decimal and groups BRL',()=>{const r=buildPaymentList(data,['a','c','d'],'5,123456');assert.equal(r.entries,1);assert.match(r.text,/R\$ 266,17/);assert.match(r.text,/US\$ 50,00/);assert.throws(()=>buildPaymentList(data,['a'],'0'))});
 test('selection, missing and unsupported currency never copy',()=>{assert.equal(buildPaymentList(data,['e']).text,'');const r=buildPaymentList({...data,rows:[{...a,currency:'EUR'}]},['a'],'5');assert.equal(r.text,'');assert.equal(r.missing.length,1)});
 test('no markdown injection or internal data',()=>{const r=buildPaymentList({...data,rows:[{...a,name:'Demo*\n_new_',purpose:'secret purpose'}]},['a']);assert.doesNotMatch(r.text,/secret purpose|_new_/);assert.match(r.text,/Demo new/)});
+
+test('recipient identifiers retain exact underscores and punctuation',()=>{const r=buildPaymentList({...data,rows:[{...a,identifier:'first_last+test@example.invalid'}]},['a']);assert.match(r.text,/first_last\+test@example\.invalid/)})
