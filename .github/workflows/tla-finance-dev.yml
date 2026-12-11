@@ -38,7 +38,7 @@ jobs:
           node --check financeiro/events-ui.mjs
           node --check financeiro/payments-ui.mjs
           node --check financeiro/reports-ui.mjs
-          node --test financeiro/dev/catalog.test.mjs financeiro/api.test.mjs financeiro/critical-confirmation.test.mjs financeiro/expense-domain.test.mjs financeiro/payment-list.test.mjs financeiro/report-domain.test.mjs financeiro/integration/preview-build.test.cjs financeiro/integration/release-manifest.test.cjs financeiro/integration/homologation-build.test.cjs financeiro/integration/production-build.test.cjs financeiro/integration/assemble-release-migration.test.cjs
+          node --test financeiro/overview-ui.test.mjs financeiro/dev/catalog.test.mjs financeiro/api.test.mjs financeiro/critical-confirmation.test.mjs financeiro/expense-domain.test.mjs financeiro/payment-list.test.mjs financeiro/report-domain.test.mjs financeiro/integration/preview-build.test.cjs financeiro/integration/release-manifest.test.cjs financeiro/integration/homologation-build.test.cjs financeiro/integration/production-build.test.cjs financeiro/integration/assemble-release-migration.test.cjs
       - name: PostgreSQL fixture and transaction contracts (simulated Auth claims)
         env:
           PGPASSWORD: local_test_only
@@ -52,6 +52,7 @@ jobs:
         run: |
           python3 financeiro/integration/concurrency-test.py
           psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 5432 -U postgres -d finance_test -f financeiro/integration/confirmation-fixture.sql -f financeiro/integration/critical-confirmation-draft.sql -f financeiro/integration/critical-confirmation.test.sql -f financeiro/integration/pagination-draft.sql -f financeiro/integration/pagination.test.sql -f financeiro/integration/revision-draft.sql -f financeiro/integration/revision.test.sql -f financeiro/integration/scoped-workbench-draft.sql -f financeiro/integration/scoped-workbench.test.sql
+          psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 5432 -U postgres -d finance_test -f financeiro/integration/v110-draft.sql -f financeiro/integration/v110.test.sql -f financeiro/integration/v110-release-privileges.sql
           bash financeiro/integration/restore-test.sh
       - uses: actions/setup-python@v5
         with:

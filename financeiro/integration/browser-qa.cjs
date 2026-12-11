@@ -40,18 +40,18 @@ async function check(browserType,width,full){
  const page=await browser.newPage({viewport:{width,height:850},acceptDownloads:true});const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
  const url='http://127.0.0.1:'+server.address().port+'/index.html';
  await page.route('**/bootstrap.mjs',route=>route.fulfill({contentType:'text/javascript',body:boot(fixture)}));
- await page.goto(url);await page.locator('#private').waitFor({state:'visible'});await page.getByText('Nenhum lembrete ativo.').waitFor();
- assert.equal(await page.locator('nav button svg').count(),8);assert.equal(await page.locator('.finance-logo image').count(),1);assert.equal(await page.locator('.metrics .tla-fin-icon').count(),4);await noOverflow(page,'finance branding');
- for(const tab of ['A pagar','Lançamentos','Agenda','Beneficiários','Lista WhatsApp','Eventos','Relatórios','Configurações']){
+ await page.goto(url);await page.locator('#private').waitFor({state:'visible'});await page.getByRole('heading',{name:'Dashboard financeiro'}).waitFor();await page.locator('nav').getByRole('button',{name:'A pagar',exact:true}).click();await page.getByText('Nenhum lembrete ativo.').waitFor();
+ assert.equal(await page.locator('nav button svg').count(),9);assert.equal(await page.locator('.finance-logo image').count(),1);assert.equal(await page.locator('.metrics .tla-fin-icon').count(),4);await noOverflow(page,'finance branding');
+ for(const tab of ['Visão geral','A pagar','Lançamentos','Calendário','Beneficiários','Lista WhatsApp','Eventos','Relatórios','Configurações']){
   await page.locator('nav').getByRole('button',{name:tab,exact:true}).click();
-  await noOverflow(page,browserType.name()+' '+width+' '+tab)
+  if(tab==='Visão geral'){await page.getByRole('heading',{name:'Matriz financeira por beneficiário'}).waitFor();await page.getByText('Valores nas moedas originais',{exact:true}).click();await page.getByText('Previsão anual · 2026',{exact:true}).click();await noOverflow(page,'annual and currency breakdown')}if(tab==='Calendário')await page.locator('.finance-calendar-grid').waitFor();await noOverflow(page,browserType.name()+' '+width+' '+tab)
  }
- await page.locator('nav').getByRole('button',{name:'Beneficiários'}).click();
+ await page.locator('nav').getByRole('button',{name:'Beneficiários'}).click();await page.getByRole('button',{name:'Editar',exact:true}).click();await page.getByText('Categorias associadas',{exact:true}).waitFor();await page.getByLabel('Chave PIX',{exact:true}).waitFor();assert.equal(await page.getByLabel('Chave PIX',{exact:true}).inputValue(),'demo@example.invalid');await page.locator('#editor').getByRole('button',{name:'Cancelar',exact:true}).click();
  await page.getByRole('button',{name:'Dados de recebimento'}).click();await page.locator('input[name=identifier]').waitFor();assert.equal(await page.locator('input[name=identifier]').inputValue(),'demo@example.invalid');await noOverflow(page,'profile modal');await page.getByRole('button',{name:'Cancelar',exact:true}).click();
  await page.locator('nav').getByRole('button',{name:'Lista WhatsApp'}).click();await page.getByRole('button',{name:'Gerar lista'}).click();await page.getByLabel('Prévia WhatsApp').waitFor();assert.match(await page.getByLabel('Prévia WhatsApp').inputValue(),/demo@example.invalid/);await noOverflow(page,'payment list');
  if(full){
   await page.locator('nav').getByRole('button',{name:'Relatórios'}).click();await page.getByText('Por mês de atividade · remunerações').waitFor();const download=page.waitForEvent('download');await page.getByRole('button',{name:'Exportar Excel .xlsx'}).click();assert.match((await download).suggestedFilename(),/\.xlsx$/);
-  await page.locator('nav').getByRole('button',{name:'A pagar'}).click();await page.getByRole('button',{name:'Registrar pagamento'}).click();await page.getByRole('button',{name:'Salvar',exact:true}).click();await page.locator('#confirmation input').fill('fixture-password');await page.getByRole('button',{name:'Confirmar operação'}).click();await page.getByText('Alteração salva.').waitFor();await page.getByRole('button',{name:'Registrar pagamento'}).waitFor({state:'detached'});
+  await page.locator('nav').getByRole('button',{name:'A pagar'}).click();await page.getByRole('button',{name:'Registrar pagamento'}).click();await page.getByRole('button',{name:'Salvar',exact:true}).click();assert.equal(await page.locator('#confirmation').isVisible(),false);await page.getByText('Alteração salva.').waitFor();await page.getByRole('button',{name:'Registrar pagamento'}).waitFor({state:'detached'});
  }
  await page.evaluate(()=>window.testSignout());await page.locator('#private').waitFor({state:'hidden'});assert.equal(await page.locator('#view').innerText(),'');assert.equal(await page.locator('#fields').innerText(),'');
  assert.deepEqual(errors,[]);

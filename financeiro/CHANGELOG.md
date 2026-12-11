@@ -1,4 +1,11 @@
 # Financeiro — histórico de desenvolvimento
+## 1.1.0 — Financial Planning & Beneficiary Management · 11/12/2026
+- Workflow de pré-publicação: backup cifrado completo V1.0, verificação do hash e artefacto, ensaio isolado do esquema real, comparação de definições do Events e inventário da cobertura das novas tabelas. Preflight e QA aprovados no commit 8d0bcb2; backup cifrado verificado antes da migração.
+- Formulário de beneficiário com múltiplas categorias/métodos, método habitual e dados opcionais por método, salvamento atômico, proteção seletiva dos dados sensíveis.
+- Migração aditiva: relações N:N de beneficiários, backfill, dados de recebimento em operação atômica com prova quando alterados, motivo opcional na avaliação e registro de pagamento sem prova obrigatória (reversões preservam a prova). Aplicada em produção sob a versão 20261211204352.
+- Dashboard mensal e previsão anual dos compromissos em aberto, valores por moeda original, matriz por beneficiário com estado visual, calendário mensal/semanal/lista, filtros e histórico de caixa. Prêmios atribuídos à TLA são apresentados em separado, sem duplicar remunerações ou entregas diretas de patrocinadores. Navegação para detalhes de despesas e eventos.
+- Primeira etapa: pesquisa e filtros de beneficiários, seleção de datas no planejamento, valores Coins e datas curtas. Migração relacional, permissões e alterações de autorização validadas; contagens e hashes dos registos existentes preservados. Publicação frontend sujeita ao smoke test de Pages.
+
 ## 1.0.1 — UI/UX & Branding Maintenance
 - Financeiro integrado à navegação principal do Admin, com ícones nos três acessos e autorização Super Admin preservada.
 - Logo e favicon oficiais reutilizados, inclusive nos assets fingerprinted de produção.
