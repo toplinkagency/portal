@@ -17,7 +17,7 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
  const body=el("textarea",{class:"notes-body","aria-label":"Conteúdo da nota",placeholder:"Escreva a sua nota…",rows:"12"});
  const actions=el("div",{class:"notes-tools"}),move=select("Mover nota",[["","Notas rápidas"]]),history=el("div",{class:"notes-stack"});
  const empty=el("p",{},"Selecione uma nota ou crie uma nova.");
- let alive=true,opened=false,seq=0,selectionSeq=0,doc=null,dirty=false,saving=null,timer=0,searchTimer=0,view="active",folder=null,tag=null,organization={notebooks:[],tags:[]},pageOffset=0,conflict=false,richLocked=false,expanded=new Set();
+ let alive=true,opened=false,seq=0,selectionSeq=0,doc=null,dirty=false,saving=null,timer=0,searchTimer=0,view="active",folder=null,tag=null,organization={notebooks:[],tags:[]},pageOffset=0,conflict=false,richLocked=false,expanded=new Set(),busy=false;
  const rpc=async(name,args={})=>{const {data,error}=await client.rpc("tla_notes_"+name,args);if(error)throw error;return data;};
  const show=(message,state="")=>{if(alive){status.textContent=message;status.dataset.state=state;}};
  const plain=content=>content?.type==="doc"&&Array.isArray(content.content)&&content.content.every(b=>b.type==="paragraph"&&!b.attrs&&(b.content||[]).every(n=>n.type==="text"&&!n.marks?.length));
@@ -26,8 +26,8 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
  const showPage=p=>{dialog.dataset.page=p;if(p!=="editor")frame.classList.remove("notes-focus");};
  const errorMessage=e=>e?.code==="PT401"||e?.code==="42501"?"Sessão sem acesso às notas.":e?.code==="23505"?"Já existe um elemento com esse nome.":"Não foi possível concluir. Tente novamente.";
  const fail=e=>{if(alive)show(errorMessage(e),"error");};
- const run=fn=>async()=>{try{await fn();}catch(e){fail(e);}};
- const setControls=()=>{const disabled=!!doc&&(!!doc.archived_at||!!doc.deleted_at);title.disabled=disabled;body.disabled=disabled||richLocked;move.disabled=disabled;};
+ const run=fn=>async()=>{if(!alive||busy)return;busy=true;setControls();try{await fn();}catch(e){fail(e);}finally{busy=false;if(alive)setControls();}};
+ const setControls=()=>{const disabled=busy||!!doc&&(!!doc.archived_at||!!doc.deleted_at);title.disabled=disabled;body.disabled=disabled||richLocked;move.disabled=disabled;};
  function mark(){if(!doc||!alive)return;dirty=true;show("Alterações por guardar");clearTimeout(timer);timer=setTimeout(()=>void save(),800);}
  async function save(){
   clearTimeout(timer);
@@ -100,11 +100,11 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
  function beforeUnload(e){if(dirty||saving){e.preventDefault();e.returnValue="";}}
  function online(){if(dirty)void save();else if(opened)void loadList(true);}
  function offline(){if(dirty)show("Sem ligação. Alterações por guardar.","error");}
- function visibility(){if(!document.hidden&&opened&&alive){void loadList(true);if(doc?.revision&&!dirty&&!saving&&!conflict){const id=doc.id,gen=selectionSeq;void rpc("read",{p_id:id}).then(d=>{if(alive&&gen===selectionSeq&&!dirty&&!saving&&d.revision!==doc?.revision)renderDoc(d);}).catch(fail);}}}
+ function visibility(){if(!document.hidden&&opened&&alive){void loadList(true);if(doc?.revision&&!dirty&&!saving&&!conflict&&!busy){const id=doc.id,gen=selectionSeq;void rpc("read",{p_id:id}).then(d=>{if(alive&&gen===selectionSeq&&!dirty&&!saving&&!busy&&d.revision!==doc?.revision)renderDoc(d);}).catch(fail);}}}
  title.addEventListener("input",mark);body.addEventListener("input",mark);
  search.addEventListener("input",()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>void loadList(true),250);});
  sort.addEventListener("change",run(preferences));viewMode.addEventListener("change",run(preferences));
- dialog.addEventListener("cancel",e=>{e.preventDefault();void close();});
+ dialog.addEventListener("cancel",e=>{e.preventDefault();void run(close)();});
  window.addEventListener("beforeunload",beforeUnload);window.addEventListener("online",online);window.addEventListener("offline",offline);document.addEventListener("visibilitychange",visibility);
  for(const [v,label] of [["active","Todas as notas"],["quick","Notas rápidas"],["pinned","Fixadas"],["favorites","Favoritos"],["archive","Arquivo"],["trash","Lixeira"]]){const b=button(label,run(()=>setView(v)));b.dataset.view=v;navItems.append(b);}
  append(header,el("h2",{id:"tla-notes-heading"},"Minhas notas"),button("Concentração",()=>{showPage("editor");frame.classList.toggle("notes-focus");}),button("Fechar",run(close)));
