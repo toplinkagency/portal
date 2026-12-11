@@ -37,3 +37,19 @@ test("pre-notes backup remains compatible and explicit required scope fails clos
  await assert.rejects(verifyNotesCoverage(f.schema,f.data,[],[],{required:true}),/coverage/);
  }finally{fs.rmSync(f.root,{recursive:true,force:true});}
 });
+
+
+test("alias backup resolves immutable same-owner root and rejects missing or mismatched references",async()=>{
+ const f=fixture();try{
+  const alias=crypto.randomUUID(),aliasDoc=crypto.randomUUID(),source=fs.readFileSync(f.data,"utf8");
+  const original=[id,owner,doc,"ready",bytes.length,hash].join("\t");
+  const row=[alias,owner,aliasDoc,"ready",bytes.length,hash,id].join("\t");
+  const data=source.replace("bytes, sha256)","bytes, sha256, source_attachment_id)").replace(original,original+"\t\\N\n"+row);
+  fs.writeFileSync(f.data,data);
+  assert.deepEqual(await verifyNotesCoverage(f.schema,f.data,[f.bucket],[f.obj]),{present:true,ready:1,objects:1});
+  fs.writeFileSync(f.data,data.replace(row,row.replace(owner,crypto.randomUUID())));
+  await assert.rejects(verifyNotesCoverage(f.schema,f.data,[f.bucket],[f.obj]),/reference invalid/);
+  fs.writeFileSync(f.data,data.replace(row,row.replace(hash,"0".repeat(64))));
+  await assert.rejects(verifyNotesCoverage(f.schema,f.data,[f.bucket],[f.obj]),/reference invalid/);
+ }finally{fs.rmSync(f.root,{recursive:true,force:true});}
+});

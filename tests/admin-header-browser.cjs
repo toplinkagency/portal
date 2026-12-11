@@ -118,6 +118,10 @@ async function checkGeometry(page,context){
        assert.equal(await workspace.evaluate(n=>n.scrollWidth<=n.clientWidth+1),true);
        await workspace.getByRole("button",{name:"Fechar",exact:true}).click();
        await workspace.waitFor({state:"detached"});
+       const reminders=enabled.locator("#tla-notes-personal-notifications");await reminders.waitFor({state:"visible"});assert.equal(await reminders.locator("#tla-notes-unread").textContent(),"2");
+       await reminders.locator("summary").click();await reminders.getByRole("button",{name:"Consultar meus lembretes"}).click();await workspace.waitFor({state:"visible"});
+       await workspace.getByRole("heading",{name:"Lembretes pessoais",exact:true}).waitFor();
+       await workspace.getByRole("button",{name:"Fechar",exact:true}).click();await workspace.waitFor({state:"detached"});
        assert.deepEqual(enabledErrors,[],name+" notes entry JS errors");
      }finally{await enabled.close();}
      console.log(name+": 11 widths, landscape, 3 zoom levels, roles, menus, focus, drafts, updates, shortcut and gated notes entry passed.");

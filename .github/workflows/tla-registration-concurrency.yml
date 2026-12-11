@@ -23,6 +23,7 @@ on:
       - "tests/notes-capacity.cjs"
       - "tests/notes-retention.cjs"
       - "tests/notes-attachment-lifecycle.cjs"
+      - "tests/notes-browser-matrix.cjs"
       - "tests/notes-backup-coverage.test.cjs"
       - "tests/notes-backup-integration.cjs"
       - "tools/disaster-recovery/**"
@@ -84,7 +85,7 @@ jobs:
       - name: Exercise five profiles, token renewal, revocation and security panels
         run: |
           npm install --no-save --ignore-scripts --no-audit --no-fund @supabase/supabase-js@2.95.0 playwright@1.65.2 esbuild@0.25.12
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps chromium firefox webkit
           node tests/session-auth-browser.cjs
       - name: Validate private notes in disposable Auth and PostgreSQL
         run: |
@@ -105,7 +106,7 @@ jobs:
           # Run every QA script in dependency order, preserving a failing exit status.
           # A browser regression must not suppress independent Auth/Storage diagnostics.
           result=0
-          for script in notes-auth notes-workspace-browser notes-attachments notes-reminders notes-export notes-capacity notes-retention notes-attachment-lifecycle notes-backup-integration; do
+          for script in notes-auth notes-workspace-browser notes-attachments notes-reminders notes-export notes-capacity notes-retention notes-attachment-lifecycle notes-backup-integration notes-browser-matrix; do
             echo "::group::QA ${script}"
             if node "tests/${script}.cjs"; then
               echo "QA PASS: ${script}"

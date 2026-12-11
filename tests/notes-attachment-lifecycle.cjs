@@ -50,6 +50,13 @@ async function main(){
   assert.ok((await service.storage.from("tla-notes-private").download(reserved.object_path)).error);
   assert.equal((await rpc(a.c,"my_capacity")).used_bytes,0);
  }finally{psql("update tla_notes.settings set retention_enabled=false,backup_verified_at=null where singleton;");}
+ // Leave a fresh root/reference pair for the actual encrypted restore test.
+ const surviving=await rpc(a.c,"create_in_folder",{p_id:randomUUID(),p_title:"Restore reference QA",p_content:content,p_notebook:folder});
+ const survivingAttachment=randomUUID();await rpc(a.c,"attachment_reserve",{p_id:survivingAttachment,p_document:surviving.id,p_filename:"restore-reference.txt",p_bytes:bytes.length});
+ assert.ifError((await invoke(a.c,survivingAttachment,"upload",new Blob([bytes]))).error);
+ const current=await rpc(a.c,"read",{p_id:surviving.id});
+ const clone=await rpc(a.c,"duplicate",{p_id:surviving.id,p_new_id:randomUUID(),p_expected:current.revision});
+ assert.equal((await rpc(a.c,"attachments",{p_document:clone.document.id})).items[0].source_attachment_id,survivingAttachment);
  console.log("PASS: atomic folder creation, shared immutable attachment references, history restoration, owner-only unread counts and actual guarded Storage cleanup");
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

@@ -24,6 +24,8 @@ async function open(page,origin,superAdmin,management=true,notesEnabled=false){
      rpc:async(name,args)=>{
        let data=[];
        if(name==="tla_notes_status")data=notesEnabled===true;
+       if(name==="tla_notes_unread_count")data=notesEnabled?2:0;
+       if(name==="tla_notes_reminders")data={items:[],unread:2};
        if(name==="tla_notes_preferences")data={view_mode:"list",sort_mode:"updated",timezone:null};
        if(name==="tla_notes_organization")data={notebooks:[],tags:[]};
        if(name==="tla_notes_search")data=[];

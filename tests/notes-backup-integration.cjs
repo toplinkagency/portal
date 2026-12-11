@@ -22,6 +22,7 @@ async function main(){
   const data=docker(["pg_dump","-U","postgres","-d","postgres","--schema=tla_notes","--data-only","--no-owner","--no-privileges"]);
   const rows=JSON.parse(sql("postgres","select coalesce(json_agg(row_to_json(a)),'[]') from (select object_path,bytes,sha256 from tla_notes.attachments where status='ready' and source_attachment_id is null) a;"));
   assert.ok(rows.length>0,"Existing real Storage integration must have ready fixtures");
+  assert.ok(Number(sql("postgres","select count(*) from tla_notes.attachments where source_attachment_id is not null"))>0,"Actual reference fixture required");
   const objects=[];
   for(const [i,r] of rows.entries()){
    const response=await service.storage.from("tla-notes-private").download(r.object_path);assert.ifError(response.error);const bytes=Buffer.from(await response.data.arrayBuffer());assert.equal(bytes.length,r.bytes);assert.equal(sha(bytes),r.sha256);
@@ -54,6 +55,7 @@ async function main(){
    "select count(*) from tla_notes.document_tags x left join tla_notes.documents d on d.owner_id=x.owner_id and d.id=x.document_id left join tla_notes.tags t on t.owner_id=x.owner_id and t.id=x.tag_id where d.id is null or t.id is null"
   ];
   for(const q of integrity)assert.equal(sql(restoreDb,q),"0");
+  assert.equal(sql(restoreDb,"select count(*) from tla_notes.versions v cross join lateral unnest(v.attachment_ids) x(id) left join tla_notes.attachments a on a.owner_id=v.owner_id and a.document_id=v.document_id and a.id=x.id where a.id is null"),"0");
   const created=await service.storage.createBucket(bucket,{public:false,fileSizeLimit:15728640,allowedMimeTypes:["application/octet-stream"]});assert.ifError(created.error);
   for(const obj of objects){
    const bytes=fs.readFileSync(path.join(dest,obj.file));assert.equal(sha(bytes),obj.sha256);
