@@ -1,5 +1,6 @@
 # Financeiro — histórico de desenvolvimento
-## 1.1.0 — desenvolvimento, não publicada
+## 1.1.0 — candidata a release, não publicada
+- Workflow de pré-publicação: backup cifrado completo V1.0, verificação do hash e artefacto, ensaio isolado do esquema real, comparação de definições do Events e inventário da cobertura das novas tabelas. A migração de produção continua bloqueada até estes resultados e a validação do commit final.
 - Formulário de beneficiário com múltiplas categorias/métodos, método habitual e dados opcionais por método, salvamento atômico, proteção seletiva dos dados sensíveis.
 - Candidata a migração aditiva: relações N:N de beneficiários, backfill, dados de recebimento em operação atômica com prova quando alterados, motivo opcional na avaliação e registro de pagamento sem prova obrigatória (reversões preservam a prova). Ainda não aplicada em produção.
 - Dashboard mensal de remunerações, matriz de valores e calendário mensal/semanal/lista, com filtros e histórico de caixa.
