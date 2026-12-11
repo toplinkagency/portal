@@ -20,7 +20,7 @@ const db={functions:{invoke:async()=>ok({proof:'fixture-proof'})},auth:{getSessi
  if(name==='tla_finance_expense_page')return ok({items:args.p_view==='agenda'?[]:state.expenses,next:null});
  if(name==='tla_finance_reminders')return ok({items:[],history:[],rollover:'2026-12-13T13:00',localTime:'2026-12-11T09:00'});
  if(name==='tla_finance_payment_list')return ok({method:'PIX',detailKind:'pix',today:state.today,until:args.p_until,from:args.p_from,rows:[{id:'e',beneficiaryId:'b',name:'Beneficiário Demo',dueDate:'2026-12-10',currency:'USD',balance:'50',identifierType:'Email',identifier:'demo@example.invalid',holder:'Titular Demo'}]});
- if(name==='tla_finance_profile'&&args.p_action==='read')return ok({profile:{version:'1',identifierType:'Email',identifier:'demo@example.invalid',holder:'Titular Demo',extra:''}});
+ if(name==='tla_finance_profile_read'||(name==='tla_finance_profile'&&args.p_action==='read'))return ok({profile:{version:'1',identifierType:'Email',identifier:'demo@example.invalid',holder:'Titular Demo',extra:''}});
  if((name==='tla_finance_expense'||(name==='tla_finance_workbench_mutation'&&args.p_domain==='expense'))&&args.p_action==='pay'){state.expenses[0]={...state.expenses[0],version:'3',balance:'0',balanceUsd:'0',paymentState:'paid',paidUsd:'50',payments:[{id:'p',methodId:'m',methodName:'PIX',currency:'USD',rate:'1',amount:'50',allocated:'50',usd:'50',paidDate:state.today,reversal:null}]};return ok(state)}
  return ok(state)
 }};

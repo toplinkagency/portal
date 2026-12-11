@@ -15,6 +15,7 @@ do $$
 declare s jsonb;r jsonb;page jsonb;v_b uuid;v_c uuid;v_m uuid;v_open uuid;v_event uuid;
 begin
  perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);perform set_config('request.jwt.claim.sid','10000000-0000-0000-0000-000000000001',true);
+ begin perform public.tla_finance_catalog('read');raise exception 'Legacy gateway accessible';exception when insufficient_privilege then null;end;
  s:=public.tla_finance_view();
  if jsonb_array_length(s->'expenses')<>0 then raise exception 'Closed history leaked into workbench';end if;
  r:=public.tla_finance_view('report','2025-03-01');
@@ -39,6 +40,7 @@ begin
 end $$;
 reset role;
 do $$ begin
+ if has_function_privilege('authenticated','public.tla_finance_catalog(text,text,uuid,bigint,jsonb)','EXECUTE') or has_function_privilege('authenticated','public.tla_finance_expense(text,uuid,uuid,bigint,jsonb)','EXECUTE') then raise exception 'Legacy gateway grant';end if;
  if has_function_privilege('anon','public.tla_finance_view(text,date)','EXECUTE') or has_function_privilege('anon','public.tla_finance_workbench_mutation(text,text,uuid,uuid,bigint,text,uuid,jsonb)','EXECUTE') then raise exception 'Anonymous exposure';end if;
 end $$;
 rollback;

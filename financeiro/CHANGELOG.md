@@ -1,4 +1,7 @@
 # Financeiro — histórico de desenvolvimento
+## 1.0.0-rc.2 (não publicada)
+- Workbench sem histórico encerrado, relatórios com escopo de atividade/caixa e dados do planejamento e eventos sob demanda.
+- Totais completos por filtro na paginação, limites explícitos e bloqueio das antigas consultas integrais no navegador.
 ## 1.0.0-rc.1 (não publicada)
 - Testes de aceitação com Edge Runtime e pg_cron locais, reforço do menu Financeiro na sessão Admin e manifest de migração revisável.
 - Consulta periódica de revisão compacta evita recarregar todo o histórico sem alteração.

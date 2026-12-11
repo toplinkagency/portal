@@ -36,3 +36,6 @@ Aplicar event-extensions-draft.sql após reminders-draft.sql. Prêmios em Coins 
 
 ## Beta.2
 Após event-extensions-draft.sql aplicar critical-confirmation-draft.sql e pagination-draft.sql. A confirmação crítica exige a Edge Function tla-finance-security (não publicada), com prova única e efêmera. A paginação de histórico/agenda retorna até 40 linhas por página; agregados ainda usam snapshot integral. Consultar SECURITY-REVIEW.md, RELEASE-GATE.md e LEGACY-IMPORT.md. O backup e agendador de produção não foram ativados.
+
+## RC.2
+Aplicar revision-draft.sql e scoped-workbench-draft.sql depois de pagination-draft.sql. A interface usa tla_finance_view, tla_finance_workbench_mutation e tla_finance_profile_read; antigos gateways integrais não são executáveis pelo navegador. Limites e critérios de publicação em RELEASE-GATE.md. Nenhuma alteração de produção.

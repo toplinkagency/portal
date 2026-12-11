@@ -1,4 +1,4 @@
-# Financeiro V1.0.0-rc.1 — Release gate
+# Financeiro V1.0.0-rc.2 — Release gate
 **Status: development; publication prohibited until explicit approval and all required gates pass.**
 ## Deploy/rollback
 - Never merge the development branch or activate Financeiro in the normal Pages build while the gate is open. SQL drafts are not automatic migrations.
@@ -16,7 +16,7 @@
 - A failed gate must be fixed and re-run; historical failed commits remain red. Record the exact tested commit.
 
 ## RC.1 — Release acceptance and migration preparation
-- Generate the ordered review manifest locally: `node financeiro/integration/release-manifest.cjs`. Its hashes identify the eleven exact SQL drafts and related integration files. It does not create active migrations or deploy anything.
+- Generate the ordered review manifest locally: `node financeiro/integration/release-manifest.cjs`. Its hashes identify the twelve exact SQL drafts and related integration files. It does not create active migrations or deploy anything.
 - Before release: after approval, create migration names using the installed CLI (`supabase migration new`), stage reviewed SQL in that order, rehearse against a disposable full Events schema, run advisors, and verify migration history. Do not copy fixture/test SQL into migrations. Do not run `db push` until the explicit production decision.
 - The local Auth suite now exercises the actual Edge runtime and actual pg_cron worker; test schedule uses one-minute cadence in a disposable local stack only. Production remains 15 minutes and is not installed. Results must be read from the exact commit CI, not inferred from code.
 - Admin preview hides the link on logout and first-password views and checks the current authorized Super Admin role before showing or following return navigation. Full Events/Admin stack still requires homologation.
@@ -24,3 +24,8 @@
 - Full-snapshot scalability, real devices, production privacy/log review and approved migration remain blockers. RC.1 is not a production release.
 
 RC.1 optimization: periodic authenticated revision check avoids downloading historical records when unchanged. The initial load, full export and mutation snapshots still require a bounded data architecture before high-volume production.
+
+## RC.2 bounded history
+- Browser reads/mutations now use scoped workbench RPCs; full-history legacy browser grants revoked. Workbench returns unresolved expenses (2,000 cap), report loads activity OR payment month (5,000 expense cap), planning loads selected/prior month per person (100 per month), event presentations load matching date (500 cap). History pages keep exact filtered aggregates. Limits reject excess rather than truncate or create incomplete reports.
+- Remaining scalability: all financial event details and catalog entries are still included in scoped responses; open-workbench and report limits require further pagination/aggregation for larger agencies. The 2,000 open-record cap can block workbench mutations and must be monitored before release. Legacy full snapshot remains private for restore verification only. No silent loss of accounting data.
+- Native device and full Events schema tests are still required. A hosted isolated environment is not provisioned. The repository's migration history starts with an upgrade (V4.7.1), not an independently proven clean base schema; do not assume applying it to an empty Supabase instance reproduces production.

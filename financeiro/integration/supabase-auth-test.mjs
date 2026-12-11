@@ -33,7 +33,7 @@ async function account(email,role,active=true){
  return {id,token:login.data.access_token,session:JSON.parse(Buffer.from(login.data.access_token.split('.')[1],'base64url')).session_id};
 }
 const a=await account('super@example.invalid','super_admin'),o=await account('organizer@example.invalid','organizer'),blocked=await account('blocked@example.invalid','super_admin',false);
-const read=token=>call('/rest/v1/rpc/tla_finance_catalog',token,{p_action:'read'});
+let read=token=>call('/rest/v1/rpc/tla_finance_catalog',token,{p_action:'read'});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let ready;
 for(let i=0;i<20;i++){ready=await read(a.token);if(ready.status===200)break;await sleep(1000)}
@@ -49,9 +49,14 @@ const denied=await call('/rest/v1/rpc/tla_finance_profile',o.token,{p_action:'re
 assert.ok(denied.status>=400);
 // Apply the new security gate after legacy contracts; use real Auth to verify credentials.
 sql(readFileSync('financeiro/integration/critical-confirmation-draft.sql','utf8'));sql(readFileSync('financeiro/integration/pagination-draft.sql','utf8'));sql(readFileSync('financeiro/integration/revision-draft.sql','utf8'));sql(readFileSync('financeiro/integration/scoped-workbench-draft.sql','utf8'));sql("notify pgrst,'reload schema';");
-const body={p_action:'save',p_beneficiary:b.id,p_method:m.id,p_expected:'1',p_values:{identifierType:'Email',identifier:'second@example.invalid',holder:'Demo'}};
+read=token=>call('/rest/v1/rpc/tla_finance_view',token,{p_scope:'workbench',p_month:null});
+let scoped;for(let i=0;i<20;i++){scoped=await read(a.token);if(scoped.status===200)break;await sleep(1000)}assert.equal(scoped.status,200,'Scoped workbench available');
+assert.ok((await call('/rest/v1/rpc/tla_finance_catalog',a.token,{p_action:'read'})).status>=400,'Legacy full snapshot exposed');
+const profileRead=await call('/rest/v1/rpc/tla_finance_profile_read',a.token,{p_beneficiary:b.id,p_method:m.id});assert.equal(profileRead.status,200);assert.equal(profileRead.data.profile.identifier,'demo@example.invalid');
+assert.ok((await call('/rest/v1/rpc/tla_finance_profile_read',o.token,{p_beneficiary:b.id,p_method:m.id})).status>=400);
+const body={p_domain:'profile',p_action:'save',p_id:b.id,p_method:m.id,p_expected:'1',p_values:{identifierType:'Email',identifier:'second@example.invalid',holder:'Demo'}};
 let missing;
-for(let i=0;i<20;i++){missing=await call('/rest/v1/rpc/tla_finance_profile',a.token,body);if(missing.data?.code==='P0001')break;await sleep(1000)}
+for(let i=0;i<20;i++){missing=await call('/rest/v1/rpc/tla_finance_workbench_mutation',a.token,body);if(missing.data?.code==='P0001')break;await sleep(1000)}
 assert.equal(missing.data?.code,'P0001','Profile mutation must require confirmation');
 const request={p_operation:'profile:save',p_target:b.id,p_values:{values:body.p_values,method:m.id,expected:'1'}};
 const edgePath='/functions/v1/tla-finance-security';
@@ -70,15 +75,15 @@ const verified=await edge(a.token,{...edgeBody,password});assert.equal(verified.
 assert.match(verified.data.proof,/^[a-f0-9-]{36}$/);
 body.p_values._proof=verified.data.proof;
 const modified={...body,p_values:{...body.p_values,identifier:'changed@example.invalid'}};
-assert.equal((await call('/rest/v1/rpc/tla_finance_profile',a.token,modified)).data?.code,'P0001');
-assert.equal((await call('/rest/v1/rpc/tla_finance_profile',a.token,body)).status,200);
-assert.equal((await call('/rest/v1/rpc/tla_finance_profile',a.token,body)).data?.code,'P0001');
+assert.equal((await call('/rest/v1/rpc/tla_finance_workbench_mutation',a.token,modified)).data?.code,'P0001');
+assert.equal((await call('/rest/v1/rpc/tla_finance_workbench_mutation',a.token,body)).status,200);
+assert.equal((await call('/rest/v1/rpc/tla_finance_workbench_mutation',a.token,body)).data?.code,'P0001');
 const nextBody={...body,p_expected:'2',p_values:{identifierType:'Email',identifier:'third@example.invalid',holder:'Demo'}};
 const nextContext={operation:'profile:save',target:b.id,values:{values:nextBody.p_values,method:m.id,expected:'2'}};
 const expiring=await edge(a.token,{...nextContext,password});assert.equal(expiring.status,200,'Second actual confirmation');assert.match(expiring.data.proof,/^[a-f0-9-]{36}$/);
 sql("update tla_finance.confirmations set expires_at=now()-interval '1 second' where id='"+expiring.data.proof+"';");
 nextBody.p_values._proof=expiring.data.proof;
-assert.equal((await call('/rest/v1/rpc/tla_finance_profile',a.token,nextBody)).data?.code,'P0001','Expired proof');
+assert.equal((await call('/rest/v1/rpc/tla_finance_workbench_mutation',a.token,nextBody)).data?.code,'P0001','Expired proof');
 const issue={p_attempt:expiring.data.proof,p_actor:a.id};
 assert.ok((await call('/rest/v1/rpc/tla_finance_confirmation_issue',a.token,issue)).status>=400,'Client cannot issue proof');
 for(let i=0;i<5;i++){const attempt=await call('/rest/v1/rpc/tla_finance_confirmation_begin',a.token,request);assert.equal(attempt.status,200);assert.ok(attempt.data.attempt)}
@@ -88,7 +93,7 @@ console.log('Actual local Edge runtime: origin, password, organizer, payload bin
 // No browser or reminder RPC runs during this test. Use the actual pg_cron worker.
 const today=ready.data.today;
 const day=new Date(today+'T00:00:00Z');day.setUTCDate(day.getUTCDate()-10);
-const created=await call('/rest/v1/rpc/tla_finance_expense',a.token,{p_action:'create',p_request:crypto.randomUUID(),p_values:{beneficiaryId:b.id,categoryId:c.id,methodId:m.id,purpose:'Scheduler Demo',currency:'USD',planned:'10',activityDate:day.toISOString().slice(0,10)}});
+const created=await call('/rest/v1/rpc/tla_finance_workbench_mutation',a.token,{p_domain:'expense',p_action:'create',p_request:crypto.randomUUID(),p_values:{beneficiaryId:b.id,categoryId:c.id,methodId:m.id,purpose:'Scheduler Demo',currency:'USD',planned:'10',activityDate:day.toISOString().slice(0,10)}});
 assert.equal(created.status,200,'Scheduler fixture');const eid=created.data.expenses.find(x=>x.purpose==='Scheduler Demo').id;assert.match(eid,/^[a-f0-9-]{36}$/);
 assert.equal(sql("select count(*) from tla_finance.reminders where expense_id='"+eid+"';"),'0');
 sql("create extension if not exists pg_cron;");

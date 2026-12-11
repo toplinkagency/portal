@@ -108,4 +108,13 @@ begin
  return jsonb_build_object('items',v_items,'totals',v_totals,'next',case when v_last is null then null else jsonb_build_object('date',v_last->>'activityDate','id',v_last->>'id') end);
 end $$;
 
+-- Legacy full-history gateways are no longer browser-callable.
+create function public.tla_finance_profile_read(p_beneficiary uuid,p_method uuid) returns jsonb language plpgsql volatile security definer set search_path='' as $$
+begin
+ perform tla_finance.assert_super_admin();
+ return public.tla_finance_profile('read',p_beneficiary,p_method,null,'{}'::jsonb);
+end $$;
+revoke all on function public.tla_finance_profile_read(uuid,uuid) from public,anon,authenticated,service_role;
+grant execute on function public.tla_finance_profile_read(uuid,uuid) to authenticated;
+revoke all on function public.tla_finance_catalog(text,text,uuid,bigint,jsonb),public.tla_finance_expense(text,uuid,uuid,bigint,jsonb),public.tla_finance_event(text,uuid,uuid,bigint,jsonb),public.tla_finance_plan(text,uuid,jsonb),public.tla_finance_profile(text,uuid,uuid,bigint,jsonb) from public,anon,authenticated,service_role;
 commit;
