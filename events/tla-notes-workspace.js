@@ -120,7 +120,23 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
   if(!doc.revision){actions.append(button("Guardar",run(save),"notes-primary"));return;}
   const format=select("Formato de exportação",[["txt","TXT"],["md","Markdown"],["html","HTML"],["pdf","Imprimir / Guardar PDF"]]);
   actions.append(format,button("Exportar nota",run(async()=>{if(!(await save())||!doc?.revision)return;exportOne(doc,format.value);show(format.value==="pdf"?"Escolha Guardar como PDF na janela de impressão.":"Exportação solicitada.","saved");})));
-  if(doc.deleted_at){actions.append(button("Recuperar",run(()=>state("restore"))));return;}
+  if(doc.deleted_at){
+   actions.append(button("Recuperar",run(()=>state("restore"))),button("Eliminar definitivamente",run(async()=>{
+    const id=doc.id,revision=doc.revision,gen=selectionSeq;
+    const preview=await rpc("purge_preview",{p_id:id});if(!alive||gen!==selectionSeq)return;
+    const messages={attachments_protected:"Esta nota tem anexos. A eliminação física ainda está protegida.",retention_paused:"A eliminação definitiva está temporariamente desativada por segurança.",export_active:"Existe uma exportação em curso. Tente novamente depois.",not_trashed:"A nota já não está na lixeira.",conflict:"A nota foi alterada noutro dispositivo. Reabra-a."};
+    if(preview.revision!==revision){show(messages.conflict,"error");return;}
+    if(preview.status!=="eligible"){show(messages[preview.status]||"Operação indisponível.","error");return;}
+    if(!window.TLASecurity?.proof){show("Confirmação de palavra-passe indisponível.","error");return;}
+    if(!confirm("Eliminar esta nota definitivamente, incluindo o histórico e os lembretes? Esta operação não pode ser desfeita no portal."))return;
+    const proof=await window.TLASecurity.proof("notes_purge",id,"Confirmar eliminação definitiva da sua nota privada");
+    if(!alive||gen!==selectionSeq)return;
+    const result=await rpc("purge",{p_id:id,p_expected:revision,p_proof:proof});
+    if(!alive||gen!==selectionSeq)return;
+    if(result.status!=="purged"){show(messages[result.status]||"Não foi possível eliminar a nota.","error");return;}
+    clearDoc();showPage("list");await loadList(true);if(alive)listingStatus.textContent="Nota eliminada definitivamente.";
+   })));return;
+  }
   if(doc.archived_at){actions.append(button("Retirar do arquivo",run(()=>state("unarchive"))),button("Mover para lixeira",run(()=>state("trash"))));return;}
   actions.append(button("Guardar",run(save),"notes-primary"),button(doc.pinned?"Desafixar":"Fixar",run(()=>state(doc.pinned?"unpin":"pin"))),button(doc.favorite?"Remover favorito":"Favorito",run(()=>state(doc.favorite?"unfavorite":"favorite"))),button("Duplicar",run(duplicate)),button("Histórico",run(showHistory)),button("Arquivar",run(()=>state("archive"))),button("Lixeira",run(async()=>{if(window.confirm("Mover esta nota para a lixeira?"))await state("trash");})));
   move.replaceChildren(el("option",{value:""},"Notas rápidas"));for(const n of organization.notebooks.filter(n=>!n.deleted_at&&!n.archived_at))move.append(el("option",{value:n.id},n.name));move.value=doc.notebook_id||"";

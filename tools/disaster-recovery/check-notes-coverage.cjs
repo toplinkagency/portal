@@ -2,7 +2,7 @@
 // Cross-check SQL snapshot with archived Storage bytes, including removed ready objects.
 // Never print identifiers, filenames, SQL contents, or private metadata.
 const fs=require("node:fs"),readline=require("node:readline");
-const tables=["settings","notebooks","documents","tags","document_tags","versions","templates","preferences","attachments","reminders","export_grants","capacity_audit"];
+const tables=["settings","notebooks","documents","tags","document_tags","versions","templates","preferences","attachments","reminders","export_grants","capacity_audit","retention_audit"];
 const bucketId="tla-notes-private";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const digest=/^[0-9a-f]{64}$/;
