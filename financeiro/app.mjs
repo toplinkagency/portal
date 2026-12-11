@@ -1,3 +1,4 @@
+import {paymentsUi} from './payments-ui.mjs';
 import {eventsUi} from './events-ui.mjs';
 import {planningUi} from './planning-ui.mjs';
 import {expenseUi} from './expense-ui.mjs';
@@ -7,13 +8,14 @@ export function mount(db){
  const expenses=expenseUi({el:(...a)=>el(...a),button,field,fields,openDialog:openExpenseDialog,choices:(...a)=>choices(...a),getState:()=>state,notify:message,form});
  const planning=planningUi({el:(...a)=>el(...a),button,fields,form,openDialog:openExpenseDialog,getState:()=>state});
  const events=eventsUi({el:(...a)=>el(...a),button,field,fields,form,openDialog:openExpenseDialog,choices:(...a)=>choices(...a),getState:()=>state});
+ const payments=paymentsUi({api,el:(...a)=>el(...a),button,field,fields,form,openDialog:openExpenseDialog,getState:()=>state,notify:message,guard:()=>!!state,denied:e=>{if(isDenied(e)){clear(e.message,true);return true}return false}});
  const labels={methods:'Métodos de pagamento',categories:'Categorias',beneficiaries:'Beneficiários',settings:'Taxas, prazos e lembretes'};
  let state=null,view='payable',editing=null,busy=false,generation=0,activeUser=null,lastActivity=0,refreshing=false,pendingRefresh=false;
  const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};
  function button(text,fn,cls){const b=el('button',text,cls);b.type='button';b.addEventListener('click',fn);return b}
  function message(text){status.textContent=text}
  function clear(text,login=false){
-   generation++;state=null;expenses.reset();planning.reset();events.reset();root.replaceChildren();fields.replaceChildren();status.textContent='';error.textContent='';editing=null;
+   generation++;state=null;expenses.reset();planning.reset();events.reset();payments.reset();root.replaceChildren();fields.replaceChildren();status.textContent='';error.textContent='';editing=null;
    if(dialog.open)dialog.close();content.hidden=true;gate.hidden=false;q('#gate-message').textContent=text;q('#retry').hidden=login;q('#login').hidden=!login;
  }
  function show(data){state=data;gate.hidden=true;content.hidden=false;render()}
@@ -33,7 +35,7 @@ export function mount(db){
    input.value=value??'';input.required=!['description','poppo'].includes(name);l.append(input);fields.append(l);
  }
  const choices=(k,current)=>[['','Selecione'],...state[k].filter(x=>x.active||x.id===current).map(x=>[x.id,x.name+(x.active?'':' (arquivado)')])];
- function openExpenseDialog(action,item,title,payment){editing={kind:action.startsWith('event:')?'event':action==='plan'?'plan':'expense',action:action.startsWith('event:')?action.slice(6):action,item,payment,request:crypto.randomUUID(),lastPayload:null};fields.replaceChildren();error.textContent='';q('#editor-title').textContent=title;dialog.showModal()}
+ function openExpenseDialog(action,item,title,payment){editing={kind:action==='profile'?'profile':action.startsWith('event:')?'event':action==='plan'?'plan':'expense',action:action.startsWith('event:')?action.slice(6):action,item,payment,request:crypto.randomUUID(),lastPayload:null};fields.replaceChildren();error.textContent='';q('#editor-title').textContent=title;dialog.showModal()}
  function open(kind,item){
    if(busy||!state)return;editing={kind,item};fields.replaceChildren();error.textContent='';q('#editor-title').textContent=kind==='settings'?labels.settings:(item?'Editar · ':'Adicionar · ')+labels[kind];
    if(kind==='settings'){
@@ -54,7 +56,7 @@ export function mount(db){
    if(busy||!state)return false;
    busy=true;const ticket=++generation;const submit=form.querySelector('[type=submit]');submit.disabled=true;
    try{
-     const next=kind==='event'?await api.event(action,request,item,values):kind==='plan'?await api.plan(action,request,values):kind==='expense'?await api.expense(action,request,item,values):kind==='settings'?await api.settings(item.version,values):await api.change(kind,action,item,values);
+     const next=kind==='profile'?await api.profile(action,item.id,values.method,values.version,values.values):kind==='event'?await api.event(action,request,item,values):kind==='plan'?await api.plan(action,request,values):kind==='expense'?await api.expense(action,request,item,values):kind==='settings'?await api.settings(item.version,values):await api.change(kind,action,item,values);
      if(ticket!==generation)return false;
      show(next);message('Alteração salva.');return true;
    }catch(e){
@@ -71,6 +73,7 @@ export function mount(db){
      const item=el('article',undefined,'item'),info=el('div'),actions=el('div',undefined,'actions');info.append(el('h3',x.name));
      const subtitle=kind==='methods'?(x.type==='coins'?'Coins':'Monetário'):kind==='categories'?(x.description||'Sem descrição'):[state.categories.find(c=>c.id===x.categoryId)?.name,state.methods.find(m=>m.id===x.methodId)?.name,x.poppo&&'ID '+x.poppo].filter(Boolean).join(' · ');
      info.append(el('small',subtitle),el('span',x.active?'● Ativo':'○ Arquivado','state'+(x.active?'':' archived')));
+     if(kind==='beneficiaries'){info.append(el('small',(x.profileMethods?.length||0)+' método(s) com dados de recebimento'));actions.append(button('Dados de recebimento',()=>payments.openProfile(x)))}
      if(x.usage)info.append(el('small',x.usage+' referência(s) associada(s)'));
      actions.append(button('Editar',()=>open(kind,x)),button(x.active?'Arquivar':'Reativar',()=>{if(confirm(x.active?'Arquivar? Não aparecerá nas novas escolhas.':'Reativar este registro?'))void mutate(kind,x.active?'archive':'restore',x)}),button('Excluir',()=>{if(x.usage){message('Em uso. Arquive para preservar as referências.');return}if(confirm('Excluir definitivamente '+x.name+'?'))void mutate(kind,'delete',x)}));
      item.append(info,actions);section.append(item);
@@ -90,13 +93,16 @@ export function mount(db){
    if(view==='settings'){const grid=el('div',undefined,'grid');grid.append(panel('methods'),panel('categories'));root.append(grid,settings());return}
    if(view==='beneficiaries'){root.append(panel('beneficiaries'));return}
    if(view==='events'){events.render(root,render);return}
+   if(view==='payment-list'){payments.render(root,render);return}
+   if(view==='payable'){root.append(button('Copiar pagamentos · WhatsApp',()=>{view='payment-list';render()},'primary'))}
    if(view==='expenses'||view==='agenda'){const tools=el('div',undefined,'actions');tools.append(button('Planejamento mensal',()=>planning.open(),'primary'));root.append(tools)}
    expenses.render(root,view,render);
  }
- form.addEventListener('submit',async e=>{e.preventDefault();if(!editing||busy)return;const {kind,item}=editing;let values=Object.fromEntries(new FormData(form));if(kind==='event'){try{values=events.payload(editing.action,item,editing.payment,values);const serialized=JSON.stringify(values);if(editing.lastPayload&&editing.lastPayload!==serialized)throw Error('Dados alterados após tentativa. Confira o histórico antes de repetir.');if(!editing.lastPayload&&['movement','reverse','budget'].includes(editing.action)&&!confirm('Confirmar esta alteração financeira?'))return;editing.lastPayload=serialized;if(await mutate(kind,editing.action,item,values,editing.request))dialog.close()}catch(e){error.textContent=e.message}return}if(kind==='plan'){try{const p=planning.payload();const serialized=JSON.stringify(p);if(editing.lastPayload&&editing.lastPayload!==serialized)throw Error('Dados alterados após tentativa. Confira o histórico antes de repetir.');if(!editing.lastPayload&&!confirm('Confirmar '+p.values.rows.length+' ocorrências?'))return;editing.lastPayload=serialized;if(await mutate(kind,p.action,null,p.values,editing.request))dialog.close()}catch(e){error.textContent=e.message}return}if(kind==='expense'){try{values=expenses.payload(editing.action,item,editing.payment,values);const serialized=JSON.stringify(values);if(editing.lastPayload&&editing.lastPayload!==serialized){error.textContent='Os dados mudaram após uma tentativa. Feche, atualize e confirme o histórico antes de tentar novamente.';return}if(!editing.lastPayload&&['pay','reverse'].includes(editing.action)&&!confirm(editing.action==='pay'?'Confirma o valor debitado, a parcela liquidada e a data? Nenhuma transferência será enviada.':'Confirma a reversão deste pagamento?'))return;editing.lastPayload=serialized;if(await mutate(kind,editing.action,item,values,editing.request))dialog.close();}catch(e){error.textContent=e.message}return}if(kind==='settings')values.coinsPerUsd=String(values.coinsPerUsd).trim().replace(',','.');if(await mutate(kind,kind==='settings'?'settings':item?'edit':'add',item,values))dialog.close()});
+ form.addEventListener('submit',async e=>{e.preventDefault();if(!editing||busy)return;const {kind,item}=editing;let values=Object.fromEntries(new FormData(form));if(kind==='profile'){try{const p=payments.profilePayload(values);if(await mutate(kind,p.action,item,p))dialog.close()}catch(e){error.textContent=e.message}return}if(kind==='event'){try{values=events.payload(editing.action,item,editing.payment,values);const serialized=JSON.stringify(values);if(editing.lastPayload&&editing.lastPayload!==serialized)throw Error('Dados alterados após tentativa. Confira o histórico antes de repetir.');if(!editing.lastPayload&&['movement','reverse','budget'].includes(editing.action)&&!confirm('Confirmar esta alteração financeira?'))return;editing.lastPayload=serialized;if(await mutate(kind,editing.action,item,values,editing.request))dialog.close()}catch(e){error.textContent=e.message}return}if(kind==='plan'){try{const p=planning.payload();const serialized=JSON.stringify(p);if(editing.lastPayload&&editing.lastPayload!==serialized)throw Error('Dados alterados após tentativa. Confira o histórico antes de repetir.');if(!editing.lastPayload&&!confirm('Confirmar '+p.values.rows.length+' ocorrências?'))return;editing.lastPayload=serialized;if(await mutate(kind,p.action,null,p.values,editing.request))dialog.close()}catch(e){error.textContent=e.message}return}if(kind==='expense'){try{values=expenses.payload(editing.action,item,editing.payment,values);const serialized=JSON.stringify(values);if(editing.lastPayload&&editing.lastPayload!==serialized){error.textContent='Os dados mudaram após uma tentativa. Feche, atualize e confirme o histórico antes de tentar novamente.';return}if(!editing.lastPayload&&['pay','reverse'].includes(editing.action)&&!confirm(editing.action==='pay'?'Confirma o valor debitado, a parcela liquidada e a data? Nenhuma transferência será enviada.':'Confirma a reversão deste pagamento?'))return;editing.lastPayload=serialized;if(await mutate(kind,editing.action,item,values,editing.request))dialog.close();}catch(e){error.textContent=e.message}return}if(kind==='settings')values.coinsPerUsd=String(values.coinsPerUsd).trim().replace(',','.');if(await mutate(kind,kind==='settings'?'settings':item?'edit':'add',item,values))dialog.close()});
  q('#cancel').addEventListener('click',()=>{if(!busy)dialog.close()});
  dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault()});
- for(const b of document.querySelectorAll('nav button'))b.addEventListener('click',()=>{view=b.dataset.view;status.textContent='';render()});
+ dialog.addEventListener('close',()=>{fields.replaceChildren();form.querySelector('[type=submit]').disabled=false;editing=null});
+ for(const b of document.querySelectorAll('nav button'))b.addEventListener('click',()=>{if(view==='payment-list'&&b.dataset.view!==view)payments.reset();view=b.dataset.view;status.textContent='';render()});
  q('#retry').addEventListener('click',()=>void refresh());
  db.auth.onAuthStateChange((event,session)=>{if(event==='INITIAL_SESSION')return;if(event==='SIGNED_OUT'||!session){activeUser=null;clear('Sessão encerrada. Entre pelo Admin.',true)}else if(!activeUser||session.user.id!==activeUser){activeUser=null;clear('Conta alterada. Verificando nova sessão…');setTimeout(()=>void refresh(),0)}});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh()});

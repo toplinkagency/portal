@@ -10,7 +10,7 @@ function addFinancePreview(target){
  if(u.protocol==='http:'&&!['localhost','127.0.0.1','[::1]'].includes(u.hostname))throw Error('Use HTTPS outside localhost');
  if(!(key.startsWith('sb_publishable_')||key.split('.').length===3))throw Error('Use only a public key');
  if(key.split('.').length===3){const claims=JSON.parse(Buffer.from(key.split('.')[1],'base64url').toString('utf8'));if(claims.role!=='anon')throw Error('Use only an anon key')}
- const files=['index.html','finance.css','bootstrap.mjs','api.mjs','app.mjs','expense-domain.mjs','expense-ui.mjs','planning-ui.mjs','events-ui.mjs'];
+ const files=['index.html','finance.css','bootstrap.mjs','api.mjs','app.mjs','expense-domain.mjs','expense-ui.mjs','planning-ui.mjs','events-ui.mjs','payment-list.mjs','payments-ui.mjs'];
  const dest=path.join(target,'financeiro');fs.mkdirSync(dest,{recursive:true});
  for(const f of files)fs.copyFileSync(path.join(root,'financeiro',f),path.join(dest,f));
  fs.writeFileSync(path.join(dest,'config.mjs'),'export const url='+JSON.stringify(url)+';\nexport const key='+JSON.stringify(key)+';\n');
