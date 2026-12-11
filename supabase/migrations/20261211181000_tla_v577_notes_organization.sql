@@ -114,6 +114,11 @@ begin
   if p_expected is null or p_expected<>v_row.revision then return jsonb_build_object('status','conflict','revision',v_row.revision); end if;
  end if;
  if p_action='delete' then
+  -- Lock affected documents in deterministic order and invalidate stale clients.
+  perform d.id from tla_notes.documents d join tla_notes.document_tags dt on dt.owner_id=d.owner_id and dt.document_id=d.id
+   where dt.owner_id=v_owner and dt.tag_id=p_id order by d.id for update of d;
+  update tla_notes.documents d set revision=d.revision+1,updated_at=clock_timestamp()
+   where d.owner_id=v_owner and exists(select 1 from tla_notes.document_tags dt where dt.owner_id=v_owner and dt.document_id=d.id and dt.tag_id=p_id);
   delete from tla_notes.tags where owner_id=v_owner and id=p_id;
   return jsonb_build_object('status','deleted');
  end if;
