@@ -6,6 +6,7 @@ on:
     paths:
       - "tools/disaster-recovery/**"
       - "tests/tla-v411-recovery.test.cjs"
+      - "tests/notes-backup-coverage.test.cjs"
       - "events/tla-v411-recovery.*"
       - "events/admin.html"
       - ".github/workflows/tla-disaster-backup.yml"
@@ -15,6 +16,7 @@ on:
     paths:
       - "tools/disaster-recovery/**"
       - "tests/tla-v411-recovery.test.cjs"
+      - "tests/notes-backup-coverage.test.cjs"
       - "events/tla-v411-recovery.*"
       - "events/admin.html"
       - ".github/workflows/tla-disaster-backup.yml"
@@ -45,6 +47,6 @@ jobs:
           node --check tools/disaster-recovery/restore-storage.cjs
           node --check events/tla-v411-recovery.js
       - name: Unit tests — authenticated archives and malicious files
-        run: node --test tests/tla-v411-recovery.test.cjs
+        run: node --test tests/tla-v411-recovery.test.cjs tests/notes-backup-coverage.test.cjs
       - name: Verify GitHub Pages build
         run: node tools/build-events.cjs

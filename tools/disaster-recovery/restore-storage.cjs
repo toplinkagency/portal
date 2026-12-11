@@ -55,6 +55,8 @@ async function restoreStorage(root) {
   const current=Array.isArray(currentData)?currentData:currentData.data;
   if (!Array.isArray(current)) throw new Error("Resposta de buckets inesperada.");
   const existing=new Set(current.map(b=>b.id));
+  const notesBucket=manifest.storage_buckets.find(b=>b.id==="tla-notes-private");
+  if(notesBucket){if(notesBucket.public!==false)throw Error("Backup notes bucket must be private");const target=current.find(b=>b.id==="tla-notes-private");if(target&&target.public!==false)throw Error("Destination notes bucket must be private");}
   for (const bucket of manifest.storage_buckets) {
     if (!/^[a-zA-Z0-9_-]{1,100}$/.test(bucket.id))throw new Error("ID de bucket inválido.");
     if (existing.has(bucket.id)) continue;

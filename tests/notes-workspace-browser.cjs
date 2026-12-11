@@ -20,6 +20,7 @@ async function main(){
  try{
   const page=await browser.newPage({viewport:{width:1440,height:900}});
   await page.route(api+"/notes-qa.html",r=>r.fulfill({contentType:"text/html",body:'<!doctype html><html lang="pt-PT"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+asset("tla-theme.css")+'</style><body></body></html>'}));
+  await page.route(api+"/tla-notes-privacy.js",r=>r.fulfill({contentType:"application/javascript",body:asset("tla-notes-privacy.js")}));
   await page.route(api+"/tla-notes-workspace.js",r=>r.fulfill({contentType:"application/javascript",body:asset("tla-notes-workspace.js")}));
   await page.route(api+"/tla-notes-attachments.js",r=>r.fulfill({contentType:"application/javascript",body:asset("tla-notes-attachments.js")}));
   await page.route(api+"/tla-notes-planning.js",r=>r.fulfill({contentType:"application/javascript",body:asset("tla-notes-planning.js")}));
@@ -30,7 +31,8 @@ async function main(){
   await page.goto(api+"/notes-qa.html");
   await page.addScriptTag({content:sdk});
   await page.evaluate(async({api,key,credentials})=>{
-   window.notesClient=SupabaseQA.createClient(api,key,{auth:{persistSession:false,autoRefreshToken:false}});
+   const {createPrivateNotesFetch}=await import(api+"/tla-notes-privacy.js");
+   window.notesClient=SupabaseQA.createClient(api,key,{auth:{persistSession:false,autoRefreshToken:false},global:{fetch:createPrivateNotesFetch(api)}});
    const {error}=await notesClient.auth.signInWithPassword(credentials);if(error)throw Error(error.message);
    const {createNotesWorkspace}=await import(api+"/tla-notes-workspace.js");
    window.workspace=createNotesWorkspace(notesClient);await workspace.open();
@@ -74,7 +76,8 @@ async function main(){
   await page.screenshot({path:path.join(root,"test-results/v577-notes-mobile.png")});
   await page.setViewportSize({width:320,height:780});
   assert.equal(await dialog.evaluate(n=>n.scrollWidth<=n.clientWidth),true);
-  await dialog.getByRole("button",{name:"Fechar",exact:true}).click();
+  await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent("pagehide",{persisted:true})));
+  await dialog.waitFor({state:"detached"});
   await dialog.waitFor({state:"detached"});
   assert.equal(await page.locator("body").innerText(),"");
   console.log("PASS: real notes workspace desktop/mobile, autosave, pin, search and DOM cleanup");
