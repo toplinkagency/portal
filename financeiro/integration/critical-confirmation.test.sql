@@ -39,7 +39,7 @@ begin
  begin perform public.tla_finance_expense('pay',req,e,2,v);raise exception 'Proof replay accepted';exception when raise_exception then if sqlerrm<>'FINANCE_CONFIRMATION_REQUIRED' then raise;end if;end;
 end $$;
 reset role;
-do $ begin
+do $$ begin
  if has_function_privilege('authenticated','tla_finance.tla_finance_expense(text,uuid,uuid,bigint,jsonb)','EXECUTE') then raise exception 'Private gateway bypass';end if;
  if exists(select from tla_finance.requests where payload?'_proof') then raise exception 'Proof stored in request ledger';end if;
  if has_function_privilege('anon','public.tla_finance_confirmation_begin(text,uuid,jsonb)','EXECUTE') or has_function_privilege('authenticated','public.tla_finance_confirmation_issue(uuid,uuid)','EXECUTE') then raise exception 'Proof grants';end if;
