@@ -48,7 +48,7 @@ assert.equal(save.status,200);assert.ok(!JSON.stringify(save.data).includes('dem
 const denied=await call('/rest/v1/rpc/tla_finance_profile',o.token,{p_action:'read',p_beneficiary:b.id,p_method:m.id});
 assert.ok(denied.status>=400);
 // Apply the new security gate after legacy contracts; use real Auth to verify credentials.
-sql(readFileSync('financeiro/integration/critical-confirmation-draft.sql','utf8'));sql(readFileSync('financeiro/integration/pagination-draft.sql','utf8'));sql(readFileSync('financeiro/integration/revision-draft.sql','utf8'));sql("notify pgrst,'reload schema';");
+sql(readFileSync('financeiro/integration/critical-confirmation-draft.sql','utf8'));sql(readFileSync('financeiro/integration/pagination-draft.sql','utf8'));sql(readFileSync('financeiro/integration/revision-draft.sql','utf8'));sql(readFileSync('financeiro/integration/scoped-workbench-draft.sql','utf8'));sql("notify pgrst,'reload schema';");
 const body={p_action:'save',p_beneficiary:b.id,p_method:m.id,p_expected:'1',p_values:{identifierType:'Email',identifier:'second@example.invalid',holder:'Demo'}};
 let missing;
 for(let i=0;i<20;i++){missing=await call('/rest/v1/rpc/tla_finance_profile',a.token,body);if(missing.data?.code==='P0001')break;await sleep(1000)}

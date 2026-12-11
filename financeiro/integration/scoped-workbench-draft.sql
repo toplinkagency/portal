@@ -76,4 +76,36 @@ begin
 end $$;
 revoke all on function public.tla_finance_event_expenses(uuid) from public,anon,authenticated,service_role;
 grant execute on function public.tla_finance_event_expenses(uuid) to authenticated;
+create or replace function public.tla_finance_expense_page(p_view text,p_month date default null,p_beneficiary uuid default null,p_query text default '',p_cursor_date date default null,p_cursor_id uuid default null,p_limit integer default 40)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare v_items jsonb;v_totals jsonb;v_count integer;v_last jsonb;v_query text:=lower(btrim(coalesce(p_query,'')));v_today date:=(statement_timestamp() at time zone 'America/Sao_Paulo')::date;
+begin
+ perform tla_finance.assert_super_admin();
+ if p_view is null or p_view not in ('expenses','agenda') or p_limit is null or p_limit not between 1 and 100 or length(v_query)>200 or (p_cursor_date is null)<>(p_cursor_id is null) or (p_month is not null and extract(day from p_month)<>1) then raise invalid_parameter_value;end if;
+ with selected as materialized (
+  select e.id,e.activity_date from tla_finance.expenses e
+  where (p_month is null or (e.activity_date>=p_month and e.activity_date<p_month+interval '1 month'))
+  and (p_beneficiary is null or e.beneficiary_id=p_beneficiary)
+  and (v_query='' or strpos(lower(concat_ws(' ',e.beneficiary_name,e.purpose,e.poppo_id,e.event_reference)),v_query)>0)
+  and (p_view<>'agenda' or (e.activity_date>=v_today and e.work_state='pending'))
+  and (p_cursor_date is null or (p_view='agenda' and (e.activity_date,e.id)>(p_cursor_date,p_cursor_id)) or (p_view='expenses' and (e.activity_date,e.id)<(p_cursor_date,p_cursor_id)))
+  order by case when p_view='agenda' then e.activity_date end asc,case when p_view='agenda' then e.id end asc,
+   case when p_view='expenses' then e.activity_date end desc,case when p_view='expenses' then e.id end desc
+  limit p_limit+1
+ ), ranked as (select *,row_number() over(order by case when p_view='agenda' then activity_date end asc,case when p_view='agenda' then id end asc,case when p_view='expenses' then activity_date end desc,case when p_view='expenses' then id end desc) rn from selected)
+ select coalesce(jsonb_agg(tla_finance.expense_json(id) order by rn) filter(where rn<=p_limit),'[]'::jsonb),count(*) into v_items,v_count from ranked;
+ if v_count>p_limit then v_last:=v_items->(p_limit-1);end if;
+ -- Totals cover the entire filtered selection, not just this page.
+ select jsonb_build_object('plannedUsd',coalesce(sum(tla_finance.usd(e.planned,e.units_per_usd)),0)::text,'dueUsd',coalesce(sum(tla_finance.usd(e.due,e.units_per_usd)),0)::text,'paidUsd',coalesce(sum(a.paid),0)::text,'balanceUsd',coalesce(sum(tla_finance.usd(e.due-a.allocated,e.units_per_usd)),0)::text,'count',count(*))
+ into v_totals from tla_finance.expenses e cross join lateral (
+ select coalesce(sum(p.allocated_amount),0) allocated,coalesce(sum(tla_finance.usd(p.original_amount,p.units_per_usd)),0) paid
+ from tla_finance.payments p where p.expense_id=e.id and not exists(select from tla_finance.reversals r where r.payment_id=p.id)
+ ) a
+ where (p_month is null or (e.activity_date>=p_month and e.activity_date<p_month+interval '1 month'))
+ and (p_beneficiary is null or e.beneficiary_id=p_beneficiary)
+ and (v_query='' or strpos(lower(concat_ws(' ',e.beneficiary_name,e.purpose,e.poppo_id,e.event_reference)),v_query)>0)
+ and (p_view<>'agenda' or (e.activity_date>=v_today and e.work_state='pending'));
+ return jsonb_build_object('items',v_items,'totals',v_totals,'next',case when v_last is null then null else jsonb_build_object('date',v_last->>'activityDate','id',v_last->>'id') end);
+end $$;
+
 commit;

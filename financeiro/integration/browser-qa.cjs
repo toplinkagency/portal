@@ -21,7 +21,7 @@ const db={functions:{invoke:async()=>ok({proof:'fixture-proof'})},auth:{getSessi
  if(name==='tla_finance_reminders')return ok({items:[],history:[],rollover:'2026-12-13T13:00',localTime:'2026-12-11T09:00'});
  if(name==='tla_finance_payment_list')return ok({method:'PIX',detailKind:'pix',today:state.today,until:args.p_until,from:args.p_from,rows:[{id:'e',beneficiaryId:'b',name:'Beneficiário Demo',dueDate:'2026-12-10',currency:'USD',balance:'50',identifierType:'Email',identifier:'demo@example.invalid',holder:'Titular Demo'}]});
  if(name==='tla_finance_profile'&&args.p_action==='read')return ok({profile:{version:'1',identifierType:'Email',identifier:'demo@example.invalid',holder:'Titular Demo',extra:''}});
- if(name==='tla_finance_expense'&&args.p_action==='pay'){state.expenses[0]={...state.expenses[0],version:'3',balance:'0',balanceUsd:'0',paymentState:'paid',paidUsd:'50',payments:[{id:'p',methodId:'m',methodName:'PIX',currency:'USD',rate:'1',amount:'50',allocated:'50',usd:'50',paidDate:state.today,reversal:null}]};return ok(state)}
+ if((name==='tla_finance_expense'||(name==='tla_finance_workbench_mutation'&&args.p_domain==='expense'))&&args.p_action==='pay'){state.expenses[0]={...state.expenses[0],version:'3',balance:'0',balanceUsd:'0',paymentState:'paid',paidUsd:'50',payments:[{id:'p',methodId:'m',methodName:'PIX',currency:'USD',rate:'1',amount:'50',allocated:'50',usd:'50',paidDate:state.today,reversal:null}]};return ok(state)}
  return ok(state)
 }};
 window.testSignout=()=>callback('SIGNED_OUT',null);
@@ -49,7 +49,7 @@ async function check(browserType,width,full){
  await page.getByRole('button',{name:'Dados de recebimento'}).click();await page.locator('input[name=identifier]').waitFor();assert.equal(await page.locator('input[name=identifier]').inputValue(),'demo@example.invalid');await noOverflow(page,'profile modal');await page.getByRole('button',{name:'Cancelar',exact:true}).click();
  await page.locator('nav').getByRole('button',{name:'Lista WhatsApp'}).click();await page.getByRole('button',{name:'Gerar lista'}).click();await page.getByLabel('Prévia WhatsApp').waitFor();assert.match(await page.getByLabel('Prévia WhatsApp').inputValue(),/demo@example.invalid/);await noOverflow(page,'payment list');
  if(full){
-  await page.locator('nav').getByRole('button',{name:'Relatórios'}).click();const download=page.waitForEvent('download');await page.getByRole('button',{name:'Exportar Excel .xlsx'}).click();assert.match((await download).suggestedFilename(),/\.xlsx$/);
+  await page.locator('nav').getByRole('button',{name:'Relatórios'}).click();await page.getByText('Por mês de atividade · remunerações').waitFor();const download=page.waitForEvent('download');await page.getByRole('button',{name:'Exportar Excel .xlsx'}).click();assert.match((await download).suggestedFilename(),/\.xlsx$/);
   await page.locator('nav').getByRole('button',{name:'A pagar'}).click();await page.getByRole('button',{name:'Registrar pagamento'}).click();await page.getByRole('button',{name:'Salvar',exact:true}).click();await page.locator('#confirmation input').fill('fixture-password');await page.getByRole('button',{name:'Confirmar operação'}).click();await page.getByText('Alteração salva.').waitFor();await page.getByRole('button',{name:'Registrar pagamento'}).waitFor({state:'detached'});
  }
  await page.evaluate(()=>window.testSignout());await page.locator('#private').waitFor({state:'hidden'});assert.equal(await page.locator('#view').innerText(),'');assert.equal(await page.locator('#fields').innerText(),'');

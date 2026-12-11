@@ -9,8 +9,8 @@ export function mount(db){
  const api=createFinanceApi(db,{scoped:true}),q=s=>document.querySelector(s),root=q('#view'),dialog=q('#editor'),form=q('#form'),fields=q('#fields'),status=q('#status'),error=q('#error'),gate=q('#gate'),content=q('#private');
  const passwordDialog=createPasswordDialog(document);
  const expenses=expenseUi({api,el:(...a)=>el(...a),button,field,fields,openDialog:openExpenseDialog,choices:(...a)=>choices(...a),getState:()=>state,notify:message,form,denied:e=>{if(isDenied(e)){clear(e.message,true);return true}return false}});
- const planning=planningUi({api,el:(...a)=>el(...a),button,fields,form,openDialog:openExpenseDialog,getState:()=>state});
- const events=eventsUi({api,el:(...a)=>el(...a),button,field,fields,form,openDialog:openExpenseDialog,choices:(...a)=>choices(...a),getState:()=>state});
+ const planning=planningUi({api,denied:e=>{if(isDenied(e)){clear(e.message,true);return true}return false},el:(...a)=>el(...a),button,fields,form,openDialog:openExpenseDialog,getState:()=>state});
+ const events=eventsUi({api,denied:e=>{if(isDenied(e)){clear(e.message,true);return true}return false},el:(...a)=>el(...a),button,field,fields,form,openDialog:openExpenseDialog,choices:(...a)=>choices(...a),getState:()=>state});
  const payments=paymentsUi({api,el:(...a)=>el(...a),button,field,fields,form,openDialog:openExpenseDialog,getState:()=>state,notify:message,guard:()=>!!state,denied:e=>{if(isDenied(e)){clear(e.message,true);return true}return false}});
  const reports=reportsUi({api,updateState:show,el:(...a)=>el(...a),button,getState:()=>state,notify:message,guard:()=>!!state,denied:e=>{if(isDenied(e)){clear(e.message,true);return true}return false}});
  const labels={methods:'Métodos de pagamento',categories:'Categorias',beneficiaries:'Beneficiários',settings:'Taxas, prazos e lembretes'};

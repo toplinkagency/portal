@@ -119,6 +119,7 @@ export function expenseUi({api,el,button,field,fields,openDialog,choices,getStat
        if(ticket!==pageToken||!section.isConnected||getState()!==state)return;
        section.replaceChildren();
        if(!Array.isArray(data?.items)){section.append(el('p','Resposta indisponível.','danger'),button('Tentar novamente',rerender));return}
+       if(data.totals){const stats=el('div',undefined,'expense-stats metrics');for(const [name,key] of [['Previsto','plannedUsd'],['Devido','dueUsd'],['Pago · custo real','paidUsd'],['Saldo a pagar','balanceUsd']]){const n=el('div',undefined,'panel');n.append(el('small',name),el('strong',usd(data.totals[key])));stats.append(n)}section.append(stats,el('p',data.totals.count+' lançamento(s) no filtro','muted'))}
        if(!data.items.length)section.append(el('p','Nenhum lançamento encontrado.','muted'));
        for(const x of data.items)section.append(card(x,today));
        const controls=el('div',undefined,'actions'),back=button('Anterior',()=>{if(cursors.length>1){cursors.pop();rerender()}}),next=button('Próxima',()=>{if(data.next){cursors.push(data.next);rerender()}});

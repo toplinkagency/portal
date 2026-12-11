@@ -9,3 +9,5 @@ test('conflicts returned as explicit error',async()=>{const {db}=mock({data:null
 test('malformed response fails closed',async()=>{const {db}=mock({data:{methods:[]},error:null});await assert.rejects(createFinanceApi(db).read(),e=>e.code==='PROTOCOL')});
 
 test('revision is a bounded authorized token',async()=>{const token='0123456789abcdef0123456789abcdef';const {db,calls}=mock({data:token,error:null});assert.equal(await createFinanceApi(db).revision(),token);assert.deepEqual(calls[0],['tla_finance_revision',{}]);await assert.rejects(createFinanceApi(mock({data:{},error:null}).db).revision(),e=>e.code==='PROTOCOL')});
+
+test('scoped UI sends only authorized scoped reads and writes',async()=>{const {db,calls}=mock();const api=createFinanceApi(db,{scoped:true});await api.read();await api.report('2026-12');await api.expense('pay','r',{id:'e',version:'2'},{amount:'50',_proof:'p'});assert.deepEqual(calls[0],['tla_finance_view',{p_scope:'workbench',p_month:null}]);assert.deepEqual(calls[1],['tla_finance_view',{p_scope:'report',p_month:'2026-12-01'}]);assert.equal(calls[2][0],'tla_finance_workbench_mutation');assert.equal(calls[2][1].p_values._proof,'p')});

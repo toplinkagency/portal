@@ -1,5 +1,5 @@
 import {amountInput,rateInput,previewUsd,addDays,sumUsd} from './expense-domain.mjs';
-export function planningUi({api,el,button,fields,form,openDialog,getState}){
+export function planningUi({api,denied,el,button,fields,form,openDialog,getState}){
  let monthCache=null,token=0;let rows=[],mode='create',month='',ben='',reason='',repeatCount=3;
  const make=(parent,label,type,value,options=null)=>{const l=el('label',label),n=el(options?'select':'input');if(options){for(const [v,t] of options){const o=el('option',t);o.value=v;n.append(o)}}else n.type=type;n.value=value??'';l.append(n);parent.append(l);return n};
  const opts=(kind)=>[['','Selecione'],...getState()[kind].filter(x=>x.active).map(x=>[x.id,x.name])];
@@ -18,7 +18,7 @@ export function planningUi({api,el,button,fields,form,openDialog,getState}){
    if(!ben||!month){fields.append(el('p','Selecione beneficiário e mês.','muted'));return}
    const controls=el('div',undefined,'actions');fields.append(controls);
    const cacheKey=ben+'|'+month;
-   if(!monthCache||monthCache.key!==cacheKey){const message=el('p','Carregando ocorrências do mês…','muted');fields.append(message);const ticket=++token;const prev=addDays(month+'-01',-1).slice(0,7);void Promise.all([api.expensePage({view:'expenses',month,beneficiary:ben,query:'',limit:100}),api.expensePage({view:'expenses',month:prev,beneficiary:ben,query:'',limit:100})]).then(([a,b])=>{if(ticket!==token||!message.isConnected)return;if(a.next||b.next){message.textContent='Mais de 100 ocorrências num mês. Utilize Lançamentos para edição individual.';return}monthCache={key:cacheKey,current:a.items,previous:b.items};draw()}).catch(()=>{if(ticket===token&&message.isConnected){message.textContent='Não foi possível carregar o mês.';fields.append(button('Tentar novamente',draw))}});return}
+   if(!monthCache||monthCache.key!==cacheKey){const message=el('p','Carregando ocorrências do mês…','muted');fields.append(message);const ticket=++token;const prev=addDays(month+'-01',-1).slice(0,7);void Promise.all([api.expensePage({view:'expenses',month,beneficiary:ben,query:'',limit:100}),api.expensePage({view:'expenses',month:prev,beneficiary:ben,query:'',limit:100})]).then(([a,b])=>{if(ticket!==token||!message.isConnected)return;if(a.next||b.next){message.textContent='Mais de 100 ocorrências num mês. Utilize Lançamentos para edição individual.';return}monthCache={key:cacheKey,current:a.items,previous:b.items};draw()}).catch(e=>{if(ticket===token&&message.isConnected&&!denied(e)){message.textContent='Não foi possível carregar o mês.';fields.append(button('Tentar novamente',draw))}});return}
    const inMonth=monthCache.current;
    if(mode==='recurring'){
      if(!rows.length)rows=[blank(month+'-01')];
