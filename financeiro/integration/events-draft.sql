@@ -78,7 +78,7 @@ create function tla_finance.event_json(p_id uuid) returns jsonb language sql sta
  coalesce(sum(tla_finance.usd(q.original_amount,q.units_per_usd)) filter(where r.movement_id is null and q.kind='delivered'),0) sent,
  coalesce(sum(tla_finance.usd(q.original_amount,q.units_per_usd)) filter(where r.movement_id is null and q.kind='received'),0) received,
  coalesce(sum(q.allocated_usd) filter(where r.movement_id is null and q.kind='direct'),0) direct,
- coalesce(jsonb_agg(jsonb_build_object('id',q.id,'kind',q.kind,'sponsorId',q.sponsor_id,'allocationId',q.allocation_id,'methodName',q.method_name,'currency',q.currency,'amount',q.original_amount::text,'rate',q.units_per_usd::text,'allocatedUsd',q.allocated_usd::text,'date',q.movement_date,'reversal',r.reason) order by q.movement_date,q.id),'[]'::jsonb) items
+ coalesce(jsonb_agg(jsonb_build_object('id',q.id,'kind',q.kind,'sponsorId',q.sponsor_id,'allocationId',q.allocation_id,'methodId',q.method_id,'methodName',q.method_name,'currency',q.currency,'amount',q.original_amount::text,'rate',q.units_per_usd::text,'allocatedUsd',q.allocated_usd::text,'date',q.movement_date,'reversal',r.reason) order by q.movement_date,q.id),'[]'::jsonb) items
  from tla_finance.prize_movements q left join tla_finance.prize_reversals r on r.movement_id=q.id where q.event_id=e.id) m
  where e.id=p_id
 $$;

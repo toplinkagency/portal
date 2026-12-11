@@ -1,3 +1,4 @@
+import {reportsUi} from './reports-ui.mjs';
 import {paymentsUi} from './payments-ui.mjs';
 import {eventsUi} from './events-ui.mjs';
 import {planningUi} from './planning-ui.mjs';
@@ -9,13 +10,14 @@ export function mount(db){
  const planning=planningUi({el:(...a)=>el(...a),button,fields,form,openDialog:openExpenseDialog,getState:()=>state});
  const events=eventsUi({el:(...a)=>el(...a),button,field,fields,form,openDialog:openExpenseDialog,choices:(...a)=>choices(...a),getState:()=>state});
  const payments=paymentsUi({api,el:(...a)=>el(...a),button,field,fields,form,openDialog:openExpenseDialog,getState:()=>state,notify:message,guard:()=>!!state,denied:e=>{if(isDenied(e)){clear(e.message,true);return true}return false}});
+ const reports=reportsUi({api,el:(...a)=>el(...a),button,getState:()=>state,notify:message,guard:()=>!!state,denied:e=>{if(isDenied(e)){clear(e.message,true);return true}return false}});
  const labels={methods:'Métodos de pagamento',categories:'Categorias',beneficiaries:'Beneficiários',settings:'Taxas, prazos e lembretes'};
  let state=null,view='payable',editing=null,busy=false,generation=0,activeUser=null,lastActivity=0,refreshing=false,pendingRefresh=false;
  const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};
  function button(text,fn,cls){const b=el('button',text,cls);b.type='button';b.addEventListener('click',fn);return b}
  function message(text){status.textContent=text}
  function clear(text,login=false){
-   generation++;state=null;expenses.reset();planning.reset();events.reset();payments.reset();root.replaceChildren();fields.replaceChildren();status.textContent='';error.textContent='';editing=null;
+   generation++;state=null;expenses.reset();planning.reset();events.reset();payments.reset();reports.reset();root.replaceChildren();fields.replaceChildren();status.textContent='';error.textContent='';editing=null;
    if(dialog.open)dialog.close();content.hidden=true;gate.hidden=false;q('#gate-message').textContent=text;q('#retry').hidden=login;q('#login').hidden=!login;
  }
  function show(data){state=data;gate.hidden=true;content.hidden=false;render()}
@@ -85,16 +87,17 @@ export function mount(db){
    const p=el('section',undefined,'panel'),h=el('div',undefined,'panel-head'),s=state.settings;
    h.append(el('h2',labels.settings),button('Editar',()=>open('settings',s),'primary'));p.append(h);
    for(const [k,v] of [['Taxa Coins/USD',s.coinsPerUsd],['Primeiro dia pagável','+'+s.payableAfterDays+' dia(s)'],['Vencimento','+'+s.dueAfterDays+' dia(s)'],['Antecedência',s.reminderLeadDays+' dia(s)'],['Horário Brasília',s.reminderTime]]){const r=el('div',undefined,'item');r.append(el('span',k),el('strong',v));p.append(r)}
-   p.append(el('p','As novas taxas e prazos serão aplicados somente a novos lançamentos. Lembretes ativos entram na Fase D.','muted'));return p;
+   p.append(el('p','As novas taxas e prazos serão aplicados somente a novos lançamentos. Os lembretes utilizam o horário configurado; consulte A pagar.','muted'));return p;
  }
  function render(){
    if(!state)return;for(const b of document.querySelectorAll('nav button')){if(b.dataset.view===view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}
    root.replaceChildren();
    if(view==='settings'){const grid=el('div',undefined,'grid');grid.append(panel('methods'),panel('categories'));root.append(grid,settings());return}
    if(view==='beneficiaries'){root.append(panel('beneficiaries'));return}
+   if(view==='reports'){reports.render(root,render);return}
    if(view==='events'){events.render(root,render);return}
    if(view==='payment-list'){payments.render(root,render);return}
-   if(view==='payable'){root.append(button('Copiar pagamentos · WhatsApp',()=>{view='payment-list';render()},'primary'))}
+   if(view==='payable'){reports.reminderView(root,render);root.append(button('Copiar pagamentos · WhatsApp',()=>{view='payment-list';render()},'primary'))}
    if(view==='expenses'||view==='agenda'){const tools=el('div',undefined,'actions');tools.append(button('Planejamento mensal',()=>planning.open(),'primary'));root.append(tools)}
    expenses.render(root,view,render);
  }

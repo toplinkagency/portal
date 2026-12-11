@@ -37,6 +37,11 @@ create function tla_finance.sync_reminders(p_now timestamptz) returns void langu
  on conflict(expense_id,kind,cycle) do nothing
 $$;
 revoke all on function tla_finance.next_rollover(timestamptz),tla_finance.reminder_candidates(timestamptz),tla_finance.sync_reminders(timestamptz) from public,anon,authenticated,service_role;
+alter function tla_finance.snapshot() rename to profiles_snapshot;
+create function tla_finance.snapshot() returns jsonb language sql stable set search_path='' as $$
+ select tla_finance.profiles_snapshot() || jsonb_build_object('nextRollover',to_char(tla_finance.next_rollover(statement_timestamp()),'YYYY-MM-DD"T"HH24:MI'))
+$$;
+revoke all on function tla_finance.snapshot() from public,anon,authenticated,service_role;
 create function public.tla_finance_reminders(p_action text default 'read',p_id uuid default null)
 returns jsonb language plpgsql volatile security definer set search_path='' as $$
 declare v_now timestamptz:=statement_timestamp();v_rows jsonb;v_history jsonb;

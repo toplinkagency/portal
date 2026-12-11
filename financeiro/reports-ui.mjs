@@ -1,0 +1,36 @@
+import {report,display} from './report-domain.mjs';
+import {reportWorkbook} from './report-export.mjs';
+export function reportsUi({api,el,button,getState,notify,denied,guard}){
+ let filters={},reminders=null,stamp=0;
+ const options=(rows,key='name')=>[['','Todos'],...rows.map(x=>[x.id,x[key]])];
+ function reset(){stamp++;filters={};reminders=null}
+ function render(root,rerender){
+  const s=getState();if(filters.month===undefined)filters.month=s.today.slice(0,7);
+  const head=el('div',undefined,'panel-head');head.append(el('h2','Dashboard e relatórios'),button('Exportar Excel .xlsx',async()=>{const token=++stamp;try{const fresh=await api.read();if(token!==stamp||!guard()||!head.isConnected)return;const r=report(fresh,filters);const data=reportWorkbook(r);const blob=new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});const url=URL.createObjectURL(blob),a=el('a');a.href=url;a.download='TLA-Financeiro-'+(filters.month||'todos')+'.xlsx';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);notify('Excel gerado com os filtros atuais.')}catch(e){if(token===stamp&&guard()&&!denied(e))notify(e.message||'Não foi possível gerar o Excel.')}},'primary'));root.append(head);
+  const form=el('div',undefined,'expense-filters');root.append(form);
+  const add=(key,label,type,opts)=>{const l=el('label',label),n=el(opts?'select':'input');if(opts){for(const [v,t] of opts){const o=el('option',t);o.value=v;n.append(o)}}else n.type=type;n.value=filters[key]??'';n.onchange=()=>{filters[key]=n.value;stamp++;rerender()};l.append(n);form.append(l)};
+  add('month','Mês','month');add('beneficiary','Beneficiário','text',options(s.beneficiaries));add('category','Categoria','text',options(s.categories));add('method','Método','text',options(s.methods));add('event','Evento','text',options(s.financialEvents));add('sponsor','Patrocinador','text',options(s.financialEvents.flatMap(e=>e.sponsors.map(x=>({...x,name:e.name+' · '+x.name})))));add('status','Estado atual da obrigação','text',[['','Todos'],['not_due','Por avaliar'],['unpaid','Pendente'],['partial','Parcial'],['paid','Pago'],['closed','Encerrado']]);
+  root.append(button('Limpar filtros · todos os meses',()=>{filters={month:''};stamp++;rerender()}));
+  const r=report(s,filters),t=r.totals;
+  function metrics(title,items){root.append(el('h3',title));const grid=el('div',undefined,'expense-stats');for(const [label,k] of items){const p=el('section',undefined,'panel');p.append(el('small',label),el('strong',display(t[k])));grid.append(p)}root.append(grid)}
+  metrics('Por mês de atividade · remunerações',[['Previsto','planned'],['Devido','due'],['Saldo aberto','balance'],['Pago acumulado','activityPaid']]);
+  root.append(el('p',t.unknown+' valor(es) por definir · '+t.unassessed+' trabalho(s) por avaliar. Valores desconhecidos não contam como zero confirmado.','muted'));
+  metrics('Por mês de pagamento efetivo · caixa',[['Remunerações pagas','cashPaid'],['Prêmios enviados TLA','sent'],['Patrocínio recebido','received'],['Custo líquido TLA','net']]);
+  metrics('Eventos por mês de atividade',[['Prêmio total','prize'],['Compromisso TLA','tlaPrize'],['Sponsor prometido','sponsorPromised'],['Sponsor pendente','sponsorOutstanding']]);
+  root.append(el('p','Os valores de caixa incluem pagamentos de atividades de meses anteriores. Métodos previstos filtram atividade; métodos efetivos filtram caixa. Prêmios são separados e não duplicam apresentações. Filtros de beneficiário, categoria e estado limitam remunerações; filtro de patrocinador limita patrocínios/movimentos. Reversões anulam o registro, não comprovam reembolso.','muted'));
+  for(const [key,title] of [['beneficiary','Por beneficiário'],['category','Por categoria'],['method','Por método']]){const p=el('details',undefined,'panel event-section');p.append(el('summary',title+' · '+r.groups[key].length));for(const g of r.groups[key]){const d=el('div',undefined,'item');d.append(el('strong',g.name),el('small','Previsto '+display(g.planned)+' · Devido '+display(g.due)+' · Saldo '+display(g.balance)+' · Pago efetivo '+display(g.cashPaid)));p.append(d)}if(!r.groups[key].length)p.append(el('p','Sem resultados.','muted'));root.append(p)}
+  const details=el('details',undefined,'panel event-section');details.append(el('summary','Eventos e patrocinadores'));for(const e of r.prizeRows)details.append(el('p',e.name+' · Prêmio '+display(BigInt(0)+decimalFixed(e.prizeUsd))));for(const x of r.sponsorRows)details.append(el('p',x.eventName+' · '+x.name+' · Pendente '+display(decimalFixed(x.outstandingUsd))));root.append(details);
+ }
+ function decimalFixed(s){const [w,f='']=String(s??'0').split('.');return BigInt(w)*10n**18n+BigInt(f.padEnd(18,'0').slice(0,18))}
+ async function loadReminders(action,id,root,rerender){const ticket=++stamp;try{const data=await api.reminders(action,id);if(ticket!==stamp||!guard()||!root.isConnected)return;reminders=data;rerender()}catch(e){if(ticket===stamp&&guard()&&!denied(e))notify(e.message||'Não foi possível carregar lembretes.')}}
+ function reminderView(root,rerender){
+  const section=el('section',undefined,'panel event-section');root.append(section);const head=el('div',undefined,'panel-head');head.append(el('h3','Lembretes financeiros'),button('Atualizar',()=>void loadReminders('read',null,section,rerender)));section.append(head);
+  if(!reminders){section.append(el('p','Atualize para verificar prazos e viragem Poppo.','muted'));return}
+  section.append(el('p','Próxima viragem: '+reminders.rollover.replace('T',' ')+' BRT','muted'));
+  const labels={assessment:'Avaliar trabalho',payment_due:'Vencimento próximo',overdue:'Pagamento em atraso',rollover:'Antes da viragem Poppo'};
+  for(const x of reminders.items){const row=el('div',undefined,'item'),d=el('div');d.append(el('strong',labels[x.kind]),el('small',x.name+' · '+x.purpose+' · '+x.dueDate));row.append(d,button('Marcar como lido',()=>void loadReminders('ack',x.id,section,rerender)));section.append(row)}
+  if(!reminders.items.length)section.append(el('p','Nenhum lembrete ativo.','muted'));
+  const history=el('details');history.append(el('summary','Histórico · últimos '+reminders.history.length));for(const x of reminders.history)history.append(el('p',labels[x.kind]+' · '+x.name+' · '+x.cycle+(x.acknowledgedAt?' · Lido':''),'muted'));section.append(history);
+ }
+ return {render,reminderView,reset,loadReminders};
+}

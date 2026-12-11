@@ -1,3 +1,4 @@
+import {priorityRank} from './report-domain.mjs';
 import {amountInput,rateInput,usd,sumUsd,original,previewUsd,priority,pendingExpenses,positive,addDays} from './expense-domain.mjs';
 const dateLabel=s=>s?s.split('-').reverse().join('/'):'—';
 const workLabels={fulfilled:'Cumpriu',partial:'Cumpriu parcialmente',no_payment:'Sem pagamento'};
@@ -94,7 +95,8 @@ export function expenseUi({el,button,field,fields,openDialog,choices,getState,no
    const state=getState(),all=state.expenses??[],today=state.today;
    if(!Array.isArray(state.expenses)||!today){root.append(el('p','Gateway de despesas indisponível. Atualize o ambiente isolado.','muted'));return}
    const head=el('div',undefined,'panel-head');head.append(el('h2',view==='payable'?'A pagar':view==='agenda'?'Agenda financeira':'Lançamentos'),button('Novo lançamento',()=>open('create'),'primary'));root.append(head);
-   const list=view==='payable'?pendingExpenses(all):view==='agenda'?all.filter(e=>e.activityDate>=today&&e.workState==='pending').sort((a,b)=>a.activityDate.localeCompare(b.activityDate)||a.id.localeCompare(b.id)):all;
+   const rollover=state.nextRollover??'';
+   const list=view==='payable'?pendingExpenses(all).sort((a,b)=>priorityRank(a,today,rollover)-priorityRank(b,today,rollover)||a.dueDate.localeCompare(b.dueDate)):view==='agenda'?all.filter(e=>e.activityDate>=today&&e.workState==='pending').sort((a,b)=>a.activityDate.localeCompare(b.activityDate)||a.id.localeCompare(b.id)):all;
    if(view==='expenses'||view==='agenda'){
      const filters=el('div',undefined,'expense-filters');
      const filter=(label,type,value,onChange,options)=>{const l=el('label',label),n=el(options?'select':'input');if(options){for(const [v,t] of options){const o=el('option',t);o.value=v;n.append(o)}}else n.type=type;n.value=value;n.addEventListener('change',()=>{onChange(n.value);rerender()});l.append(n);filters.append(l)};
