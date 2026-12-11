@@ -1,0 +1,54 @@
+// Real local GoTrue-issued JWTs + PostgREST RPC, using the checked-in production session policy.
+import {readFileSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
+import assert from 'node:assert/strict';
+const cfg=JSON.parse(readFileSync(process.argv[2],'utf8'));
+const api=cfg.API_URL,anon=cfg.ANON_KEY??cfg.PUBLISHABLE_KEY,service=cfg.SERVICE_ROLE_KEY??cfg.SECRET_KEY,db=cfg.DB_URL;
+assert.ok(api&&anon&&service&&db,'Missing local stack config');
+for(const u of [api,db])assert.ok(['127.0.0.1','localhost','[::1]'].includes(new URL(u).hostname),'Only loopback targets allowed');
+function sql(s){
+ const r=spawnSync('psql',['-X','-qAt','-v','ON_ERROR_STOP=1',db],{input:s,encoding:'utf8',timeout:45000});
+ if(r.status!==0)throw Error('Local schema/test SQL failed: '+(r.stderr??'').slice(0,2000));
+ return r.stdout.trim();
+}
+sql("create table public.admin_users(user_id uuid primary key,role text not null,is_active boolean not null,account_status text not null,must_change_password boolean not null);create table public.events(id uuid primary key,name text not null,event_date date not null);");
+const policy=readFileSync('supabase/migrations/20261208235229_admin_session_policy.sql','utf8');
+const end=policy.indexOf('create function public.tla_security_history(');assert.ok(end>0);
+sql(policy.slice(0,end));
+sql(readFileSync('supabase/migrations/20261209010514_isolate_admin_session_pre_request.sql','utf8'));
+sql("revoke all on function public.tla_session_touch(boolean,text,text) from public,anon;grant execute on function public.tla_session_touch(boolean,text,text) to authenticated;alter role authenticator set pgrst.db_pre_request='public.tla_session_pre_request';notify pgrst,'reload config';");
+for(const file of ['schema-draft.sql','gateway-draft.sql','expenses-draft.sql','planning-draft.sql','events-draft.sql','payment-profiles-draft.sql','reminders-draft.sql','event-extensions-draft.sql'])sql(readFileSync('financeiro/integration/'+file,'utf8'));
+sql("notify pgrst,'reload schema';");
+async function call(path,token,body,key=anon){
+ const r=await fetch(api+path,{method:'POST',headers:{apikey:key,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)});
+ let j;try{j=await r.json()}catch{j=null}return {status:r.status,data:j}
+}
+const password='Only-local-fixture-passphrase-2026!';
+async function account(email,role,active=true){
+ const create=await call('/auth/v1/admin/users',service,{email,password,email_confirm:true},service);
+ assert.ok(create.status>=200&&create.status<300,'Local Auth user creation failed: '+create.status);
+ const id=create.data.id;assert.match(id,/^[a-f0-9-]{36}$/);
+ sql("insert into public.admin_users values('"+id+"','"+role+"',"+active+",'"+(active?'active':'blocked')+"',false);");
+ const login=await call('/auth/v1/token?grant_type=password',anon,{email,password});assert.equal(login.status,200,'Local Auth login');
+ return {id,token:login.data.access_token,session:JSON.parse(Buffer.from(login.data.access_token.split('.')[1],'base64url')).session_id};
+}
+const a=await account('super@example.invalid','super_admin'),o=await account('organizer@example.invalid','organizer'),blocked=await account('blocked@example.invalid','super_admin',false);
+const read=token=>call('/rest/v1/rpc/tla_finance_catalog',token,{p_action:'read'});
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let ready;
+for(let i=0;i<20;i++){ready=await read(a.token);if(ready.status===200)break;await sleep(1000)}
+assert.equal(ready.status,200,'Finance RPC via real Auth and REST');assert.equal(ready.data.methods.length,7);
+for(const token of [anon,o.token,blocked.token])assert.ok((await read(token)).status>=400,'Denied user could read finance');
+const m=ready.data.methods.find(x=>x.name==='PIX'),c=ready.data.categories[0];
+const add=await call('/rest/v1/rpc/tla_finance_catalog',a.token,{p_action:'add',p_kind:'beneficiaries',p_values:{name:'Auth Demo',categoryId:c.id,methodId:m.id,poppo:'0000123'}});
+assert.equal(add.status,200,'Authorized mutation failed');
+const b=add.data.beneficiaries[0];
+const save=await call('/rest/v1/rpc/tla_finance_profile',a.token,{p_action:'save',p_beneficiary:b.id,p_method:m.id,p_expected:null,p_values:{identifierType:'Email',identifier:'demo@example.invalid',holder:'Demo'}});
+assert.equal(save.status,200);assert.ok(!JSON.stringify(save.data).includes('demo@example.invalid'));
+const denied=await call('/rest/v1/rpc/tla_finance_profile',o.token,{p_action:'read',p_beneficiary:b.id,p_method:m.id});
+assert.ok(denied.status>=400);
+const touch=await call('/rest/v1/rpc/tla_session_touch',a.token,{p_activity:true});assert.equal(touch.status,200);assert.equal(touch.data,true);
+assert.match(a.session,/^[a-f0-9-]{36}$/);
+sql("update tla_security.devices set revoked_at=now(),reason='fixture' where id='"+a.session+"';");
+const revoked=await read(a.token);assert.equal(revoked.status,401);assert.equal(revoked.data.code,'PT401');
+console.log('Real local Supabase Auth + REST: Super Admin, organizer, blocked, anonymous, profile privacy, activity and revoked JWT verified.');

@@ -1,4 +1,8 @@
 # Financeiro — histórico de desenvolvimento
+## 1.0.0-beta.1 (não publicada)
+- Prêmios em Coins, ajustes de compromisso/distribuição e escopo explícito de pagamento de vencedores.
+- Contratos paralelos, restauro cifrado e proteção de arquivo de destino.
+- QA cross-browser e Supabase local com Auth/REST real; gate de publicação documentado.
 ## 1.0.0-alpha.5 (não publicada)
 - Alertas persistentes, viragem Poppo, dashboard de atividade e caixa, filtros e Excel OOXML com nove abas.
 ## 1.0.0-alpha.4.1 (não publicada)

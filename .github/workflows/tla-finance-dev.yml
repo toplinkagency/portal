@@ -81,3 +81,18 @@ jobs:
       - run: npx playwright install --with-deps chromium firefox webkit
       - name: Finance browser QA with synthetic API
         run: node financeiro/integration/browser-qa.cjs
+  supabase-auth-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: supabase/setup-cli@v1
+        with:
+          version: '2.81.1'
+      - name: Local Supabase Auth and PostgREST (isolated)
+        run: bash financeiro/integration/supabase-auth-test.sh

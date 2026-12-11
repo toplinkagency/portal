@@ -6,5 +6,6 @@ const {encryptFile,decryptFile,sha256}=require('../../tools/disaster-recovery/cr
  const bytes=fs.readFileSync(enc);bytes[Math.floor(bytes.length/2)]^=1;fs.writeFileSync(bad,bytes);
  await assert.rejects(decryptFile(bad,rejected,pass));assert.equal(fs.existsSync(rejected),false);
  await assert.rejects(decryptFile(enc,rejected,'wrong-password-for-testing'));assert.equal(fs.existsSync(rejected),false);
- console.log('AES-GCM archive authenticated; corruption and wrong password rejected.');
+ fs.writeFileSync(rejected,'existing file');await assert.rejects(decryptFile(enc,rejected,pass));assert.equal(fs.readFileSync(rejected,'utf8'),'existing file');
+ console.log('AES-GCM archive authenticated; corruption, wrong password and existing destination protected.');
 })().catch(e=>{console.error(e.message);process.exitCode=1});

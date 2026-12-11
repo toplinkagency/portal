@@ -67,11 +67,14 @@ async function decryptFile(source, destination, passphrase) {
   const key = derive(passphrase, salt);
   const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv);
   decipher.setAuthTag(tag);
+  // Reserve the destination before entering the cleanup scope. Never delete an existing file.
+  try { fs.writeFileSync(destination, Buffer.alloc(0), { flag: "wx", mode: 0o600 }); }
+  catch (error) { key.fill(0); throw error; }
   try {
     await pipeline(
       fs.createReadStream(source, { start: HEADER_BYTES, end: size - TAG_BYTES - 1 }),
       decipher,
-      fs.createWriteStream(destination, { flags: "wx", mode: 0o600 }),
+      fs.createWriteStream(destination, { flags: "w", mode: 0o600 }),
     );
   } catch {
     fs.rmSync(destination, { force: true });
