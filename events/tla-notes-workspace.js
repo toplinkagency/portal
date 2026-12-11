@@ -18,7 +18,7 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
  const actions=el("div",{class:"notes-tools"}),move=select("Mover nota",[["","Notas rápidas"]]),history=el("div",{class:"notes-stack"});
  const empty=el("p",{},"Selecione uma nota ou crie uma nova.");
  let alive=true,opened=false,seq=0,selectionSeq=0,doc=null,dirty=false,saving=null,timer=0,searchTimer=0,view="active",folder=null,tag=null,organization={notebooks:[],tags:[]},pageOffset=0,conflict=false,richLocked=false,expanded=new Set(),busy=false;
- const rpc=async(name,args={})=>{const {data,error}=await client.rpc("tla_notes_"+name,args);if(error)throw error;return data;};
+ const rpc=async(name,args={})=>{const {data,error}=await client.rpc("tla_notes_"+name,args);if(error){if(error.code==="PT401"||error.code==="42501")destroy();throw error;}return data;};
  const show=(message,state="")=>{if(alive){status.textContent=message;status.dataset.state=state;}};
  const plain=content=>content?.type==="doc"&&Array.isArray(content.content)&&content.content.every(b=>b.type==="paragraph"&&!b.attrs&&(b.content||[]).every(n=>n.type==="text"&&!n.marks?.length));
  const textOf=content=>(content?.content||[]).map(b=>(b.content||[]).map(n=>n.text??(n.type==="hardBreak"?"\n":"")).join("")).join("\n");
