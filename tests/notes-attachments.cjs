@@ -24,7 +24,17 @@ async function main(){
  const bucket=a.storage.from("tla-notes-private");
  assert.ok((await bucket.upload(row.object_path,bytes,{contentType:"application/octet-stream"})).error,"Direct Storage write denied");
  assert.ok((await invoke(b,id,"upload",new Blob([bytes]))).error,"Other admin denied");
- const valid=await invoke(a,id,"upload",new Blob([bytes],{type:"application/octet-stream"}));assert.ifError(valid.error);assert.equal(valid.data.status,"ready");
+ // Exercise the real deployed Origin contract independently of the browser fixture.
+ const {data:sessionData,error:sessionError}=await a.auth.getSession();assert.ifError(sessionError);
+ const uploadHeaders={apikey:process.env.ANON_KEY,authorization:"Bearer "+sessionData.session.access_token,"content-type":"application/octet-stream","x-tla-attachment-id":id,"x-tla-attachment-action":"upload"};
+ for(const origin of [api,"https://untrusted.example"]){
+  const rejected=await fetch(api+"/functions/v1/tla-notes-attachments",{method:"POST",headers:{...uploadHeaders,origin},body:bytes});
+  assert.equal(rejected.status,403,"Untrusted browser origin must be rejected");
+  assert.equal((await rejected.json()).error,"Origem inválida.");
+ }
+ assert.equal((await rpc(a,"attachments",{p_document:docId})).items[0].status,"pending");
+ const accepted=await fetch(api+"/functions/v1/tla-notes-attachments",{method:"POST",headers:{...uploadHeaders,origin:"https://toplinkagency.github.io"},body:bytes});
+ assert.equal(accepted.status,200);assert.equal((await accepted.json()).status,"ready");
  assert.equal((await rpc(a,"attachments",{p_document:docId})).items[0].status,"ready");
  for(const c of [b,superAdmin,client()]){await deny(c,"attachment_access",{p_id:id});assert.ok((await invoke(c,id,"download")).error);}
  assert.ok((await bucket.download(row.object_path)).error,"Direct Storage read denied");

@@ -21,6 +21,15 @@ async function main(){
  const browser=await engine.launch();
  try{
   const page=await browser.newPage({viewport:{width:1440,height:900}});
+  // The actual browser fixture is served from the disposable loopback stack.
+  // Simulate only the official portal Origin at the Edge boundary; bytes, Auth,
+  // Storage, ownership, revision and response all use the real local service.
+  // No production endpoint, CORS or authorization policy is changed.
+  await page.route(api+"/functions/v1/tla-notes-attachments",async route=>{
+   assert.equal(new URL(route.request().url()).origin,api);
+   const headers=await route.request().allHeaders();
+   await route.continue({headers:{...headers,origin:"https://toplinkagency.github.io"}});
+  });
   await page.route(api+"/notes-qa.html",r=>r.fulfill({contentType:"text/html",body:'<!doctype html><html lang="pt-PT"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+asset("tla-theme.css")+'</style><body></body></html>'}));
   await page.route(api+"/tla-notes-privacy.js",r=>r.fulfill({contentType:"application/javascript",body:asset("tla-notes-privacy.js")}));
   await page.route(api+"/tla-notes-workspace.js",r=>r.fulfill({contentType:"application/javascript",body:asset("tla-notes-workspace.js")}));
@@ -90,7 +99,9 @@ async function main(){
   const choosing=page.waitForEvent("filechooser");
   await dialog.getByRole("button",{name:"Imagem",exact:true}).click();
   const chooser=await choosing;
+  const uploadResponse=page.waitForResponse(response=>response.url()===api+"/functions/v1/tla-notes-attachments"&&response.request().headers()["x-tla-attachment-action"]==="upload");
   await chooser.setFiles({name:"qa-pixel.png",mimeType:"image/png",buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAGUlEQVR4nGO8ty6CgRTARJLqUQ2jGoaUBgD7WQIE+gq2uAAAAABJRU5ErkJggg==","base64")});
+  const uploadResult=await uploadResponse;assert.equal(uploadResult.status(),200,"Real Edge image upload failed: "+await uploadResult.text());
   const figure=dialog.locator(".notes-inline-image").first();await figure.waitFor();await figure.scrollIntoViewIfNeeded();
   await figure.locator("img").waitFor({state:"visible"});await page.waitForFunction(()=>{const img=document.querySelector(".notes-inline-image img");return img?.complete&&img.naturalWidth>0;});
   assert.match(await figure.locator("img").getAttribute("src"),/^blob:/);

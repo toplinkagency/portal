@@ -32,7 +32,8 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
   if(!imageTypes.has(file.type)&&!(/\.(png|jpe?g|gif|webp)$/i.test(file.name))){show("Formato de imagem não suportado.","error");return;}
   if(!(await save())||doc?.id!==target||!doc.revision){show("Escreva um título ou texto antes de inserir uma imagem.","error");return;}
   const uploaded=await attachmentPanel.uploadFile(file);
-  if(!alive||doc?.id!==target||!uploaded)return;
+  if(!alive||doc?.id!==target)return;
+  if(!uploaded){attachmentsDisclosure.open=true;show("Não foi possível inserir a imagem. Consulte os anexos para verificar o envio ou tentar novamente.","error");return;}
   if(conflict||busy||!imageTypes.has(uploaded.mime)){show("Imagem anexada. Resolva a edição pendente antes de a inserir na nota.","error");return;}
   if(!rich.insertImage(uploaded.id,uploaded.filename,index))show("Imagem anexada. Utilize Gerir anexos para a inserir na nota.","error");
  }
