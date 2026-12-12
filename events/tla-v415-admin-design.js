@@ -27,6 +27,15 @@ const I={
  "users-round":[["path",{d:"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M16 3.13a4 4 0 0 1 0 7.75M22 21v-2a4 4 0 0 0-3-3.87"}],["circle",{cx:9,cy:7,r:4}]],
  "archive":[["rect",{x:3,y:4,width:18,height:4,rx:1}],["path",{d:"M5 8v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4"}]],
  "palette":[["circle",{cx:13.5,cy:6.5,r:.5}],["circle",{cx:17.5,cy:10.5,r:.5}],["circle",{cx:8.5,cy:7.5,r:.5}],["circle",{cx:6.5,cy:12.5,r:.5}],["path",{d:"M12 22a10 10 0 1 1 10-10 4 4 0 0 1-4 4h-1.5a2.5 2.5 0 0 0-2.5 2.5A3.5 3.5 0 0 1 12 22Z"}]],
+ "notebook":[["rect",{x:5,y:3,width:15,height:18,rx:2}],["path",{d:"M9 3v18M3 7h4M3 12h4M3 17h4M12 8h5M12 12h5"}]],
+ "folder":[["path",{d:"M3 5h6l2 2h10v13H3z"}]],
+ "star":[["path",{d:"m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"}]],
+ "pin":[["path",{d:"m15 3 6 6-4 1-3 5-2 2-5-5 2-2 5-3zM7 17l-4 4"}]],
+ "trash":[["path",{d:"M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"}]],
+ "paperclip":[["path",{d:"m8 13 7-7a3 3 0 0 1 4 4l-9 9a5 5 0 0 1-7-7l9-9"}]],
+ "tag":[["path",{d:"M3 3h8l10 10-8 8L3 11zM7 7h.01"}]],
+ "save":[["path",{d:"M4 3h13l3 3v15H4zM8 3v7h8V3M8 21v-7h8v7"}]],
+ "plus":[["path",{d:"M12 5v14M5 12h14"}]],
  "database":[["ellipse",{cx:12,cy:5,rx:9,ry:3}],["path",{d:"M3 5v14a9 3 0 0 0 18 0V5M3 12a9 3 0 0 0 18 0"}]],
  "github":[["path",{d:"M9 19c-4.3 1.4-4.3-2.5-6-3m12 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"}]],
  "shield-check":[["path",{d:"M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"}],["path",{d:"m9 12 2 2 4-4"}]],
@@ -92,6 +101,7 @@ function metric(symbol,text){
 window.TLAEventManagement=Object.freeze({section:eventSection,areaHeading,metric});
 const SECTIONS=[
  {id:"v496-notifications-panel",title:"Notificações",icon:"bell",area:"operational"},
+ {id:"tla-notes-personal-notifications",title:"Lembretes pessoais",icon:"bell",area:"operational"},
  {id:"events-section",title:"Gestão de eventos",icon:"calendar-days",area:"operational"},
  {id:"accounts-panel",title:"Gestão de administradores",icon:"users-round",area:"operational"},
  {id:"archive-section",title:"Arquivo",icon:"archive",area:"operational"},
@@ -99,6 +109,7 @@ const SECTIONS=[
  {id:"v410-capacity-panel",title:"Capacidade Supabase",icon:"database",area:"infrastructure"},
  {id:"v416-github-panel",title:"Capacidade GitHub",icon:"github",area:"infrastructure"},
  {id:"v411-recovery-panel",title:"Backup e recuperação",icon:"shield-check",area:"infrastructure"},
+ {id:"tla-notes-capacity-panel",title:"Capacidade e Gestão de Notas",icon:"notebook",area:"infrastructure"},
  {id:"version-history-panel",title:"Histórico de versões",icon:"clock",area:"infrastructure"}
 ];
 const areas=[
@@ -130,7 +141,7 @@ function decorate(entry,node){
  if(sum.dataset.tlaDsReady==="true")return;
  // Existing IDs are moved, never cloned, so JS notification/capacity updates
  // continue to own the exact same elements.
- const stats=[...sum.querySelectorAll("#v496-notifications-badge, #v496-notifications-zero, #archive-count, #v410-capacity-summary-state, #v416-github-summary, #v411-recovery-state, #history-version")];
+ const stats=[...sum.querySelectorAll("#v496-notifications-badge, #v496-notifications-zero, #archive-count, #v410-capacity-summary-state, #v416-github-summary, #v411-recovery-state, #history-version, #tla-notes-capacity-state, #tla-notes-unread")];
  let heading;
  if(entry.id==="events-section"){
    const previous=sum.textContent?.match(/\((\d+)\)/);

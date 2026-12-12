@@ -458,7 +458,7 @@
     <details id="admin-portal-menu" class="admin-menu">
       <summary data-icon="portal-menu" aria-controls="admin-tools-popover" aria-label="Menu do portal"><span>Menu do portal</span></summary>
       <div id="admin-tools-popover" class="admin-popover" aria-label="Menu do portal">
-        <button id="tla-notes-open" class="header-action" type="button" aria-haspopup="dialog" hidden>Minhas notas</button>
+        <button id="tla-notes-open" class="header-action" data-icon="notebook" type="button" aria-haspopup="dialog" hidden><span>Minhas notas</span></button>
         <button id="tla-update-check" class="header-action" data-icon="refresh-cw" type="button">Verificar atualizações</button>
         <span id="tla-update-status" role="status" aria-live="polite" hidden></span>
         <div class="install-entry"><button id="install-admin" class="header-action" data-icon="app-add" type="button" aria-haspopup="dialog" hidden>Instalar</button><button type="button" class="install-help secondary" id="install-guide-help" aria-label="Guia de instalação" title="Guia de instalação" hidden><svg aria-hidden="true"><use href="./tla-public-icons.svg#info"></use></svg></button></div>
@@ -608,6 +608,7 @@
 <nav id="v5-nav" class="v5-nav" aria-label="Painel administrativo">
   <button type="button" data-view="overview" aria-pressed="true" aria-controls="v5-overview">Visão geral</button>
   <button type="button" data-view="management" aria-pressed="false" aria-controls="tla-ds-sections">Gestão</button>
+  <button id="tla-notes-nav" type="button" aria-haspopup="dialog" hidden><svg class="tla-ds-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="3" width="15" height="18" rx="2"/><path d="M9 3v18M3 7h4M3 12h4M3 17h4M12 8h5M12 12h5"/></svg><span>Minhas notas</span></button>
 </nav>
 <section id="v5-overview" aria-labelledby="v5-title">
   <header class="v5-heading">
@@ -705,7 +706,7 @@
 </details>
 
 <details id="tla-notes-capacity-panel" class="v410-capacity-panel" hidden>
- <summary><span>Capacidade e Gestão de Notas</span><span class="muted" data-notes-capacity-summary>A verificar…</span></summary>
+ <summary><span>Capacidade e Gestão de Notas</span><span id="tla-notes-capacity-state" data-notes-capacity-summary data-level="neutral">A verificar…</span></summary>
  <div class="v410-capacity-content" data-notes-capacity-body></div>
 </details>
 
@@ -1214,12 +1215,14 @@ supabase.auth.onAuthStateChange(event => {
 const $ = id => document.getElementById(id);
 // Notes are available only after the backend confirms the authenticated feature flag.
 let notesWorkspace=null, notesOwner=null, notesGeneration=0, notesCapacity=null, notesNotificationTimer=0;
-const notesButton=$("tla-notes-open"),notesPersonal=$("tla-notes-personal-notifications"),notesUnread=$("tla-notes-unread");
+const notesButton=$("tla-notes-open"),notesNav=$("tla-notes-nav"),notesPersonal=$("tla-notes-personal-notifications"),notesUnread=$("tla-notes-unread");
+function setNotesVisible(visible){notesButton.hidden=!visible;notesNav.hidden=!visible;}
+function setNotesOpening(opening){for(const b of [notesButton,notesNav]){b.disabled=opening;b.querySelector("span").textContent=opening?"A abrir notas…":"Minhas notas";}}
 function hideNotesNotifications(){clearInterval(notesNotificationTimer);notesNotificationTimer=0;notesPersonal.hidden=true;notesPersonal.open=false;notesUnread.textContent="";}
 async function refreshNotesNotifications(){const gen=notesGeneration;if(!notesOwner||notesButton.hidden||document.hidden)return;try{const {data,error}=await supabase.rpc("tla_notes_unread_count");if(gen!==notesGeneration||!notesOwner||notesButton.hidden)return;if(error)throw error;const n=Number(data);notesPersonal.hidden=!Number.isSafeInteger(n)||n<=0;notesUnread.textContent=notesPersonal.hidden?"":String(n);if(notesPersonal.hidden)notesPersonal.open=false;}catch{if(gen===notesGeneration){notesPersonal.hidden=true;notesUnread.textContent="";}}}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)void refreshNotesNotifications();});
 function stopNotes(){
- notesGeneration++;notesOwner=null;notesButton.hidden=true;hideNotesNotifications();notesCapacity?.destroy();notesCapacity=null;
+ notesGeneration++;notesOwner=null;setNotesVisible(false);setNotesOpening(false);hideNotesNotifications();notesCapacity?.destroy();notesCapacity=null;
  notesWorkspace?.destroy();notesWorkspace=null;
 }
 async function startNotes(userId,isSuperAdmin=false){
@@ -1230,17 +1233,18 @@ async function startNotes(userId,isSuperAdmin=false){
  try{
   const {data,error}=await supabase.rpc("tla_notes_status");
   if(generation!==notesGeneration)return;
-  if(error||data!==true){notesButton.hidden=true;hideNotesNotifications();notesWorkspace?.destroy();notesWorkspace=null;return;}
-  notesButton.hidden=false;
+  if(isSuperAdmin&&!error){const state=$("tla-notes-capacity-state");state.textContent=data===true?"Ativo":"Desativado";state.dataset.level=data===true?"normal":"neutral";}
+  if(error||data!==true){setNotesVisible(false);hideNotesNotifications();notesWorkspace?.destroy();notesWorkspace=null;return;}
+  setNotesVisible(true);
   if(!notesNotificationTimer)notesNotificationTimer=setInterval(()=>void refreshNotesNotifications(),60000);
   void refreshNotesNotifications();
- }catch{if(generation===notesGeneration){notesButton.hidden=true;hideNotesNotifications();}}
+ }catch{if(generation===notesGeneration){setNotesVisible(false);hideNotesNotifications();}}
 }
 async function openNotes(initialView="active"){
- if(notesButton.hidden||!notesOwner)return;
+ if(notesButton.hidden||!notesOwner||notesButton.disabled)return;
  if(notesWorkspace){if(initialView==="reminders")await notesWorkspace.showReminders();return;}
  const generation=notesGeneration;
- notesButton.disabled=true;notesButton.textContent="A abrir notas…";
+ setNotesOpening(true);
  try{
   const {createNotesWorkspace}=await import("./tla-notes-workspace.js");
   if(generation!==notesGeneration)return;
@@ -1249,10 +1253,11 @@ async function openNotes(initialView="active"){
   notesWorkspace=createNotesWorkspace(supabase,()=>{notesWorkspace=null;void refreshNotesNotifications();});
   $("admin-portal-menu").open=false;
   await notesWorkspace.open(initialView);
- }catch{if(generation===notesGeneration)notesButton.title="Não foi possível abrir as notas. Tente novamente.";}
- finally{notesButton.disabled=false;notesButton.textContent="Minhas notas";}
+ }catch{if(generation===notesGeneration){notesWorkspace?.destroy();notesWorkspace=null;for(const b of [notesButton,notesNav])b.title="Não foi possível abrir as notas. Tente novamente.";}}
+ finally{if(generation===notesGeneration)setNotesOpening(false);}
 }
 notesButton.addEventListener("click",()=>void openNotes());
+notesNav.addEventListener("click",()=>void openNotes());
 $("tla-notes-notification-open").addEventListener("click",()=>void openNotes("reminders"));
 
 let activeRoundEvent = null;
