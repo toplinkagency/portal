@@ -24,25 +24,21 @@ async function main(){
   page.setDefaultTimeout(20000);page.setDefaultNavigationTimeout(20000);
   let edgeUploads=0,edgeDownloads=0;
   const stage=label=>console.log("QA "+engineName+": "+label);
-  // The actual browser fixture is served from the disposable loopback stack.
-  // Simulate only the official portal Origin at the Edge boundary; bytes, Auth,
-  // Storage, ownership, revision and response all use the real local service.
-  // No production endpoint, CORS or authorization policy is changed.
-  await page.route(api+"/functions/v1/tla-notes-attachments",async route=>{
-   const request=route.request();
-   try{
-    assert.equal(new URL(request.url()).origin,api);
-    const headers=await request.allHeaders();
-    const action=headers["x-tla-attachment-action"];
-    // APIRequestContext, rather than browser network interception, applies
-    // the official Origin explicitly. Return the actual local Edge response.
-    const response=await route.fetch({headers:{...headers,origin:"https://toplinkagency.github.io"},timeout:15000,maxRedirects:0});
-    if(action==="upload")edgeUploads++;if(action==="download")edgeDownloads++;
-    stage("real Edge "+(action||request.method())+" HTTP "+response.status());
-    await route.fulfill({response});
-    await response.dispose();
-   }catch(error){stage("Edge forwarding failed: "+(error?.name||"Error"));await route.abort("failed").catch(()=>{});}
-
+  // Cross-engine test transport: read the actual Fetch Request in the browser,
+  // transfer raw bytes explicitly and call only the real disposable Edge service.
+  // This avoids engine-specific Playwright interception of Blob upload bodies.
+  await page.exposeBinding("qaNotesEdge",async({page:source},request)=>{
+   assert.equal(source,page);assert.equal(request.url,api+"/functions/v1/tla-notes-attachments");
+   assert.equal(request.method,"POST");
+   const headers=new Headers(request.headers);
+   headers.delete("content-length");headers.delete("host");headers.set("origin","https://toplinkagency.github.io");
+   const body=Buffer.from(request.body);
+   const action=headers.get("x-tla-attachment-action");
+   const response=await fetch(request.url,{method:"POST",headers,body,redirect:"error",signal:AbortSignal.timeout(15000)});
+   const bytes=Buffer.from(await response.arrayBuffer());
+   if(action==="upload"){edgeUploads++;stage("real Edge upload HTTP "+response.status+" ("+body.length+" bytes)");}
+   if(action==="download"){edgeDownloads++;stage("real Edge download HTTP "+response.status);}
+   return {status:response.status,headers:[...response.headers].filter(([key])=>!["content-encoding","content-length","transfer-encoding"].includes(key)),body:[...bytes]};
   });
   await page.route(api+"/notes-qa.html",r=>r.fulfill({contentType:"text/html",body:'<!doctype html><html lang="pt-PT"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+asset("tla-theme.css")+'</style><body></body></html>'}));
   await page.route(api+"/tla-notes-privacy.js",r=>r.fulfill({contentType:"application/javascript",body:asset("tla-notes-privacy.js")}));
@@ -74,7 +70,16 @@ async function main(){
   await page.addScriptTag({content:sdk});
   await page.evaluate(async({api,key,credentials})=>{
    const {createPrivateNotesFetch}=await import(api+"/tla-notes-privacy.js");
-   window.notesClient=SupabaseQA.createClient(api,key,{auth:{persistSession:false,autoRefreshToken:false},global:{fetch:createPrivateNotesFetch(api)}});
+   const realFetch=window.fetch.bind(window);
+   window.qaEdgeResponses=[];
+   const qaFetch=async(input,init)=>{
+    const req=new Request(input,init);
+    if(req.url!==api+"/functions/v1/tla-notes-attachments")return realFetch(input,init);
+    const result=await window.qaNotesEdge({url:req.url,method:req.method,headers:[...req.headers],body:[...new Uint8Array(await req.arrayBuffer())]});
+    window.qaEdgeResponses.push({action:req.headers.get("x-tla-attachment-action"),status:result.status});
+    return new Response(new Uint8Array(result.body),{status:result.status,headers:result.headers});
+   };
+   window.notesClient=SupabaseQA.createClient(api,key,{auth:{persistSession:false,autoRefreshToken:false},global:{fetch:createPrivateNotesFetch(api,qaFetch)}});
    const {error}=await notesClient.auth.signInWithPassword(credentials);if(error)throw Error(error.message);
    const {createNotesWorkspace}=await import(api+"/tla-notes-workspace.js");
    window.workspace=createNotesWorkspace(notesClient);await workspace.open();
@@ -117,10 +122,12 @@ async function main(){
   await dialog.getByRole("button",{name:"Imagem",exact:true}).click();
   const chooser=await choosing;
   stage("image file picker opened");
-  const uploadResponse=page.waitForResponse(response=>response.url()===api+"/functions/v1/tla-notes-attachments"&&response.request().headers()["x-tla-attachment-action"]==="upload",{timeout:20000});uploadResponse.catch(()=>{});
+
   await chooser.setFiles({name:"qa-pixel.png",mimeType:"image/png",buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAGUlEQVR4nGO8ty6CgRTARJLqUQ2jGoaUBgD7WQIE+gq2uAAAAABJRU5ErkJggg==","base64")});
   stage("image file selected");
-  const uploadResult=await uploadResponse;assert.equal(uploadResult.status(),200,"Real Edge image upload failed");assert.equal(edgeUploads,1,"Must upload through the actual isolated Edge function");
+  await page.waitForFunction(()=>window.qaEdgeResponses.some(r=>r.action==="upload"),null,{timeout:20000});
+  const uploadStatus=await page.evaluate(()=>window.qaEdgeResponses.find(r=>r.action==="upload").status);
+  assert.equal(uploadStatus,200,"Real Edge image upload failed");assert.equal(edgeUploads,1,"Must upload through the actual isolated Edge function");
   const figure=dialog.locator(".notes-inline-image").first();await figure.waitFor();await figure.scrollIntoViewIfNeeded();
   await figure.locator("img").waitFor({state:"visible"});await page.waitForFunction(()=>{const img=document.querySelector(".notes-inline-image img");return img?.complete&&img.naturalWidth>0;});
   assert.match(await figure.locator("img").getAttribute("src"),/^blob:/);assert.ok(edgeDownloads>=1,"Must download private image through the actual isolated Edge function");
