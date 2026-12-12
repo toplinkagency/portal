@@ -106,7 +106,7 @@ jobs:
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211225000_tla_v577_notes_attachment_lifecycle.sql
           psql "$DB" -v ON_ERROR_STOP=1 -c "UPDATE tla_notes.settings SET enabled=true WHERE singleton; NOTIFY pgrst, 'reload schema';"
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/operations/v112-admin-session-authorization.sql
-          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261212133000_tla_v579_notes_inline_images.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261212160819_tla_v579_notes_inline_images.sql
           # Run every QA script in dependency order, preserving a failing exit status.
           # A browser regression must not suppress independent Auth/Storage diagnostics.
           result=0
