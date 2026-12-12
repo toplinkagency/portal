@@ -56,15 +56,7 @@ jobs:
           node tests/v472-contracts.cjs
       - name: Automated security and regression tests
         run: |
-          node --test tests/tla-v48.test.cjs
-          node --test tests/tla-v481.test.cjs
-          node --test tests/tla-v49.test.cjs
-          node --test tests/tla-v492.test.cjs
-          node --test tests/tla-v493.test.cjs
-          node --test tests/tla-v494.test.cjs
-          node --test tests/tla-v495.test.cjs
-          node --test tests/tla-v496.test.cjs
-          node --test tests/tla-v497.test.cjs
+          node --test tests/tla-v48.test.cjs tests/tla-v481.test.cjs tests/tla-v49.test.cjs tests/tla-v492.test.cjs tests/tla-v493.test.cjs tests/tla-v494.test.cjs tests/tla-v495.test.cjs tests/tla-v496.test.cjs tests/tla-v497.test.cjs
       - name: Validate hashed Pages build and version manifests
         run: |
           node tools/build-events.cjs

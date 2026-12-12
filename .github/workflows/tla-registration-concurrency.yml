@@ -17,6 +17,25 @@ on:
       - "tools/start-session-qa.sh"
       - "tests/session-qa-start.sh"
       - "tests/session-auth-browser.cjs"
+      - "tests/notes-auth.cjs"
+      - "tests/notes-reminders.cjs"
+      - "tests/notes-export.cjs"
+      - "tests/notes-capacity.cjs"
+      - "tests/notes-retention.cjs"
+      - "tests/notes-attachment-lifecycle.cjs"
+      - "tests/notes-browser-matrix.cjs"
+      - "tests/notes-backup-coverage.test.cjs"
+      - "tests/notes-backup-integration.cjs"
+      - "tools/disaster-recovery/**"
+      - "events/tla-notes-privacy.js"
+      - "events/tla-notes-capacity.js"
+      - "events/tla-notes-export.js"
+      - "events/tla-notes-planning.js"
+      - "tests/notes-attachments.cjs"
+      - "events/tla-notes-attachments.js"
+      - "tests/notes-workspace-browser.cjs"
+      - "events/tla-notes-workspace.*"
+      - "events/admin.html"
       - "tests/fixtures/session-auth.sql"
       - "tests/fixtures/registration-contract.sql"
       - "tests/fixtures/sponsor-legacy-lifecycle.sql"
@@ -26,11 +45,16 @@ on:
 permissions:
   contents: read
 
+# Cancel obsolete CI runs for the same PR; manual runs are independent.
+concurrency:
+  group: tla-registration-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   device-sessions:
     # Pin a supported Playwright OS; ubuntu-latest moved to 26.04.
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -49,7 +73,7 @@ jobs:
           supabase init
           cp -r "$GITHUB_WORKSPACE/supabase/functions" supabase/
           cp "$GITHUB_WORKSPACE/tests/fixtures/local-published.ts" supabase/functions/tla-security/published.ts
-          printf '\n[functions.tla-security]\nverify_jwt = false\n' >> supabase/config.toml
+          printf '\n[functions.tla-security]\nverify_jwt = false\n\n[functions.tla-notes-attachments]\nverify_jwt = false\n' >> supabase/config.toml
           bash "$GITHUB_WORKSPACE/tests/session-qa-start.sh"
           bash "$GITHUB_WORKSPACE/tools/start-session-qa.sh"
           umask 077
@@ -61,13 +85,45 @@ jobs:
       - name: Exercise five profiles, token renewal, revocation and security panels
         run: |
           npm install --no-save --ignore-scripts --no-audit --no-fund @supabase/supabase-js@2.95.0 playwright@1.65.2 esbuild@0.25.12
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps chromium firefox webkit
           node tests/session-auth-browser.cjs
+      - name: Validate private notes in disposable Auth and PostgreSQL
+        run: |
+          DB=postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211180000_tla_v577_notes_foundation.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/tests/v577_notes_foundation.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211180500_tla_v577_notes_document_api.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211181000_tla_v577_notes_organization.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211181500_tla_v577_notes_productivity.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211182000_tla_v577_notes_rich_editor.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211182500_tla_v577_notes_attachments.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211183000_tla_v577_notes_reminders.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211183500_tla_v577_notes_export_recovery.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211213000_tla_v577_notes_capacity.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211224500_tla_v577_notes_retention.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211225000_tla_v577_notes_attachment_lifecycle.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -c "UPDATE tla_notes.settings SET enabled=true WHERE singleton; NOTIFY pgrst, 'reload schema';"
+          # Run every QA script in dependency order, preserving a failing exit status.
+          # A browser regression must not suppress independent Auth/Storage diagnostics.
+          result=0
+          for script in notes-auth notes-workspace-browser notes-attachments notes-reminders notes-export notes-capacity notes-retention notes-attachment-lifecycle notes-backup-integration notes-browser-matrix; do
+            echo "::group::QA ${script}"
+            if node "tests/${script}.cjs"; then
+              echo "QA PASS: ${script}"
+            else
+              echo "::error::QA failed: ${script}"
+              result=1
+            fi
+            echo "::endgroup::"
+          done
+          exit "$result"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: tla-session-layout
-          path: test-results/v56-*.png
+          path: |
+            test-results/v56-*.png
+            test-results/v577-notes-*.png
           if-no-files-found: ignore
           retention-days: 7
   isolated-postgres:

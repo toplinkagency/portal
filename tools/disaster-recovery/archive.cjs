@@ -132,7 +132,9 @@ async function verifyArchive(encryptedSource, passphrase) {
         throw new Error("Objeto Storage não corresponde ao manifesto.");
       }
     }
+    const notes=await require("./check-notes-coverage.cjs").verifyNotesCoverage(path.join(unpacked,"database/schema.sql"),path.join(unpacked,"database/data.sql"),parsed.storage_buckets||[],parsed.storage_objects||[]);
     return {
+      notes_coverage:notes,
       format: parsed.format,
       created_utc: parsed.created_utc,
       git_sha: parsed.git_sha,

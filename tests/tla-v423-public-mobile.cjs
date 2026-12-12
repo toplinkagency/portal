@@ -72,6 +72,9 @@ async function checkMobile(engine, device) {
     assert.equal(new Set(layout.styles).size, layout.styles.length, "Duplicate stylesheet");
 
     await page.waitForFunction(() => !!window.TLA_APP_UPDATES);
+    assert.equal(await page.evaluate(()=>window.TLA_APP_UPDATES.currentBuild),manifest.buildId,"Initial page and manifest must identify the same build");
+    // Complete the startup manifest check before changing the test deployment.
+    await page.evaluate(()=>window.TLA_APP_UPDATES.check());
     build = "qa-next-deployment";
     const updated = page.waitForURL(url => url.searchParams.get("tla_build") === build);
     await page.clock.fastForward(61000);

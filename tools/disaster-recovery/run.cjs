@@ -7,6 +7,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { snapshotStorage } = require("./storage.cjs");
+const { verifyNotesCoverage } = require("./check-notes-coverage.cjs");
 const { packPrepared, verifyArchive, extractArchive } = require("./archive.cjs");
 
 async function main() {
@@ -20,6 +21,8 @@ async function main() {
     const dest = process.env.TLA_BACKUP_OUTPUT_DIR;
     if (!stage || !dest) throw new Error("Caminhos de trabalho de backup não configurados.");
     const { buckets, objects } = await snapshotStorage(stage);
+    const notes=await verifyNotesCoverage(path.join(stage,"database/schema.sql"),path.join(stage,"database/data.sql"),buckets,objects,{required:process.env.TLA_BACKUP_REQUIRE_NOTES==="true"});
+    console.log("NOTES_BACKUP_COVERAGE "+JSON.stringify(notes));
     const file = path.join(dest,
       "TLA-Events-" + new Date().toISOString().replace(/[:.]/g, "-") + ".tla.enc");
     const result = await packPrepared(stage, file, passphrase, {

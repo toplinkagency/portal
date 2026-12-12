@@ -6,6 +6,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 const {webcrypto} = require("node:crypto");
+const {assertInlineScripts}=require("./fixtures/inline-script-syntax.cjs");
 
 const root = path.resolve(__dirname, "..");
 const read = file => fs.readFileSync(path.join(root, file), "utf8");
@@ -20,17 +21,7 @@ test("V4.8: all touched browser scripts parse", () => {
   ]) {
     assert.doesNotThrow(() => new vm.Script(read(file), {filename:file}), file);
   }
-  for(const file of ["events/admin.html","events/index.html"]){
-    const html=read(file);
-    const scripts=[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)]
-      .map(m=>m[1]).filter(x=>x.trim());
-    assert.ok(scripts.length>0, file);
-    for(const script of scripts) {
-      // The admin inline ES module imports the published Supabase ESM client.
-      const body=script.replace(/^\s*import\s+\{\s*createClient\s*\}\s+from\s*[\s\S]*?;\s*/, "");
-      assert.doesNotThrow(()=>new vm.Script(body, {filename:file}), file);
-    }
-  }
+  for(const file of ["events/admin.html","events/index.html"])assertInlineScripts(read(file),file);
 });
 
 test("V4.8: reset credentials have exactly eight CSPRNG characters", () => {
@@ -143,4 +134,27 @@ test("V4.8: account notice self-clears without page refresh", () => {
   assert.match(admin,/create-admin-form"\)\.addEventListener\("input"/);
   assert.match(admin,/TLA_V471_PARTICIPANTS\?\.mount/);
   assert.match(admin,/tla-v471-participant-actions\.js/);
+});
+
+
+test("Inline JavaScript validation checks module imports without stripping source",()=>{
+ const good='<script type="module">import {x} from "./a.js"; import {y} from "./b.js"; const z=x+y;</script><script>const ok=true;</script>';
+ assert.equal(assertInlineScripts(good,"fixture.html"),2);
+ assert.throws(()=>assertInlineScripts('<script type="module">import {x from "./a.js";</script>',"bad-module.html"));
+ assert.throws(()=>assertInlineScripts('<script>import {x} from "./a.js";</script>',"bad-classic.html"));
+ assert.throws(()=>assertInlineScripts('<script type="module">const broken=;</script>',"bad-body.html"));
+});
+
+test("Private Notes HTTP cache policy is scoped to the project's notes endpoints",async()=>{
+ const source=read("events/tla-notes-privacy.js");
+ const {createPrivateNotesFetch}=await import("data:text/javascript;base64,"+Buffer.from(source).toString("base64"));
+ const base="https://fixture.supabase.co",calls=[];
+ const transport=async(input,init)=>{calls.push({input,init});return "response";};
+ const fetch=createPrivateNotesFetch(base,transport);
+ const init={method:"POST",headers:{authorization:"Bearer test-only"},cache:"force-cache"};
+ for(const url of [base+"/rest/v1/rpc/tla_notes_read",base+"/rest/v1/rpc/tla_notes_export",base+"/functions/v1/tla-notes-attachments?test=1",new URL(base+"/rest/v1/rpc/tla_notes_status"),new Request(base+"/rest/v1/rpc/tla_notes_search")]){
+  assert.equal(await fetch(url,init),"response");const call=calls.at(-1);assert.equal(call.input,url);assert.equal(call.init.cache,"no-store");assert.equal(call.init.method,"POST");assert.equal(call.init.headers,init.headers);
+ }
+ for(const url of [base+"/auth/v1/token",base+"/rest/v1/rpc/tla_finance_view",base+"/rest/v1/rpc/tla_admin_login_state_v2","https://other.example/rest/v1/rpc/tla_notes_read",base+"/rest/v1/rpc/tla_notes_read/extra"]){await fetch(url,init);assert.equal(calls.at(-1).init,init);}
+ assert.equal(init.cache,"force-cache","Caller request options must not be mutated");
 });

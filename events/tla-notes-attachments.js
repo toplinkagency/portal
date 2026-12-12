@@ -1,0 +1,45 @@
+/* Private attachment panel: no URLs persisted, no inline PDF/office or HTML rendering. */
+export function createAttachmentPanel(client,rpc,canEdit,ensureSaved,onChanged=async()=>{}){
+ const el=(tag,attrs={},text)=>{const n=document.createElement(tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(text!==undefined)n.textContent=text;return n;};
+ const root=el("section",{class:"notes-attachments","aria-label":"Anexos privados",hidden:""});
+ const status=el("p",{class:"notes-status",role:"status"}),usage=el("p",{class:"notes-status"}),list=el("div",{class:"notes-stack"}),preview=el("div",{class:"notes-attachment-preview"});
+ const upload=el("input",{type:"file",accept:".png,.jpg,.jpeg,.gif,.webp,.pdf,.txt,.csv,.docx,.xlsx,.pptx","aria-label":"Adicionar anexo"}),label=el("label",{},"Adicionar imagem ou ficheiro");
+ label.append(upload);root.append(el("h3",{},"Anexos privados"),usage,label,status,list,preview);
+ let current=null,gen=0,active=false,objectURL=null,fileMax=15728640;
+ const mb=n=>(Number(n)/1048576).toFixed(2)+" MB";
+ function clearPreview(){if(objectURL){URL.revokeObjectURL(objectURL);objectURL=null;}preview.replaceChildren();}
+ function disable(){upload.disabled=active||!current||!canEdit();}
+ function feedback(text,error=false){status.textContent=text;status.dataset.state=error?"error":"";}
+ function button(text,fn){const b=el("button",{type:"button"},text);b.disabled=active;b.addEventListener("click",()=>void execute(fn));return b;}
+ async function invoke(id,action,body={}){const {data,error}=await client.functions.invoke("tla-notes-attachments",{headers:{"x-tla-attachment-id":id,"x-tla-attachment-action":action},body});if(error)throw error;return data;}
+ async function execute(fn){if(active||!current)return;const g=gen;active=true;disable();try{await fn(g);}catch{if(g===gen)feedback("Não foi possível concluir. Verifique a ligação e tente novamente.",true);}finally{active=false;disable();if(g===gen){try{await onChanged(current);}catch{/* Existing save/refresh paths surface unavailable sessions. */}if(g===gen)await refresh();}}}
+ async function refresh(){if(!current)return;const g=gen,id=current;try{
+  const r=await rpc("attachments",{p_document:id});if(g!==gen)return;
+  fileMax=r.file_max_bytes;const pct=r.max_bytes>0?Math.floor(r.used_bytes*100/r.max_bytes):0;usage.textContent=mb(r.used_bytes)+" de "+mb(r.max_bytes)+" utilizados · "+pct+"% · máximo "+mb(fileMax)+" por ficheiro"+(pct>=100?" · Limite atingido":pct>=90?" · Capacidade crítica":pct>=80?" · Limite próximo":"");list.replaceChildren();
+  if(!r.items.length)list.append(el("p",{class:"notes-status"},"Sem anexos."));
+  for(const a of r.items){
+   const row=el("div",{class:"notes-attachment-row"}),info=el("div",{class:"notes-stack"}),controls=el("div",{class:"notes-tools"});
+   info.append(el("strong",{},a.filename),el("small",{},mb(a.bytes)+" · "+(a.cleanup_pending?"Eliminação física em curso":a.removed_at?"Removido — recuperável":{ready:"Disponível",pending:"Por enviar",failed:"Envio interrompido",uploading:"Envio em curso",deleting:"A remover"}[a.status]||a.status)));
+   if(a.cleanup_pending){controls.append(el("small",{},"Ficheiro protegido durante limpeza."));}
+   else if(a.status==="ready"&&!a.removed_at){
+    controls.append(button("Descarregar",async(g)=>{const blob=await invoke(a.id,"download");if(g!==gen||!(blob instanceof Blob))return;const url=URL.createObjectURL(new Blob([blob],{type:"application/octet-stream"}));const link=el("a",{href:url,download:a.filename});document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}));
+    if(a.mime.startsWith("image/"))controls.append(button("Pré-visualizar",async(g)=>{const blob=await invoke(a.id,"download");if(g!==gen||!(blob instanceof Blob))return;clearPreview();objectURL=URL.createObjectURL(new Blob([blob],{type:a.mime}));const img=el("img",{src:objectURL,alt:a.filename,loading:"lazy"});img.addEventListener("error",()=>{clearPreview();feedback("Não foi possível apresentar esta imagem.",true);});preview.append(img,button("Fechar pré-visualização",async()=>clearPreview()));}));
+    if(canEdit())controls.append(button("Remover",async(g)=>{if(!confirm("Remover este anexo? Pode recuperá-lo posteriormente."))return;await rpc("attachment_state",{p_id:a.id,p_action:"remove"});if(g===gen)clearPreview();}));
+   }else if(a.removed_at&&canEdit())controls.append(button("Recuperar",async()=>{await rpc("attachment_state",{p_id:a.id,p_action:"restore"});}));
+   else if(["pending","failed"].includes(a.status)&&canEdit())controls.append(button("Descartar reserva",async()=>{if(confirm("Descartar este envio incompleto?"))await invoke(a.id,"discard");}));
+   row.append(info,controls);list.append(row);
+  }
+  disable();
+ }catch{if(g===gen)feedback("Não foi possível carregar os anexos.",true);}}
+ upload.addEventListener("change",()=>{const f=upload.files?.[0];upload.value="";if(!f||!current||!canEdit())return;void execute(async(g)=>{
+  if(f.size<1||f.size>fileMax){feedback("O ficheiro excede o limite ou está vazio.",true);return;}
+  if(!(await ensureSaved())||g!==gen)return;
+  feedback("A reservar espaço…");
+  const a=await rpc("attachment_reserve",{p_id:crypto.randomUUID(),p_document:current,p_filename:f.name,p_bytes:f.size});if(g!==gen)return;
+  feedback("A enviar e verificar o ficheiro…");
+  const result=await invoke(a.id,"upload",new Blob([f],{type:"application/octet-stream"}));if(g!==gen)return;
+  if(result?.status!=="ready")throw Error("upload");feedback("Anexo guardado.");
+ });});
+ function setDocument(id){if(id===current){if(id)void refresh();return;}gen++;current=id;clearPreview();list.replaceChildren();usage.textContent="";status.textContent="";upload.value="";root.hidden=!id;disable();if(id)void refresh();}
+ return Object.freeze({element:root,setDocument,refresh,clear:()=>setDocument(null),setDisabled:disable,hasPending:()=>active});
+}

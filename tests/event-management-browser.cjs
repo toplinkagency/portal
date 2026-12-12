@@ -8,8 +8,8 @@ fs.mkdirSync(root,{recursive:true});
 const current="http://127.0.0.1:8765",baseline="http://127.0.0.1:8767";
 const widths=[320,360,375,390,412,430,768,1024,1280,1440,1920,2560];
 const names=["Gestão rápida de inscrições e vagas","Resumo de ocupação","Gerir participantes e grupos","Libertar vagas TLA/Sponsor para Público","Automatizações do evento","Banner do evento","Requisito mínimo para participar","Configuração de patrocinadores","Configuração · Auditoria avançada"];
-async function open(page,origin,superAdmin,management=true){
- await page.addInitScript(superAdmin=>{
+async function open(page,origin,superAdmin,management=true,notesEnabled=false){
+ await page.addInitScript(({superAdmin,notesEnabled})=>{
    const id="00000000-0000-4000-8000-000000000001";
    const day=offset=>new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(Date.now()+offset*86400000));
    const eventDay=day(1);
@@ -23,6 +23,12 @@ async function open(page,origin,superAdmin,management=true){
      from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:null})})})}),functions:{invoke:async()=>({error:{message:"Indisponível"}})},
      rpc:async(name,args)=>{
        let data=[];
+       if(name==="tla_notes_status")data=notesEnabled===true;
+       if(name==="tla_notes_unread_count")data=notesEnabled?2:0;
+       if(name==="tla_notes_reminders")data={items:[],unread:2};
+       if(name==="tla_notes_preferences")data={view_mode:"list",sort_mode:"updated",timezone:null};
+       if(name==="tla_notes_organization")data={notebooks:[],tags:[]};
+       if(name==="tla_notes_search")data=[];
        if(name==="tla_admin_login_state_v2")data=[{display_name:"Conta de demonstração",role:superAdmin?"super_admin":"organizer",is_active:true,account_status:"active",must_change_password:false}];
        if(name==="tla_v5_dashboard"){
          const sample={id,name:"Chair Challenge",day:event.event_date,first_time:eventDay+"T22:00:00Z",capacity:32,confirmed:12,pending:2,waiting:0,archived:false,status:"open"};
@@ -40,7 +46,7 @@ async function open(page,origin,superAdmin,management=true){
        return {data};
      }
    };
- },superAdmin);
+ },{superAdmin,notesEnabled});
  await page.route("**/*",route=>{
    const url=new URL(route.request().url());
    if(url.origin===origin){

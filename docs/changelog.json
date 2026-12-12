@@ -9,6 +9,42 @@
   },
   "releases": [
     {
+      "version": "5.7.7",
+      "title": "Personal Notes & Workspace",
+      "changes": [
+        {
+          "type": "feature",
+          "text": "Área privada Minhas notas com cadernos, secções, etiquetas, pesquisa, editor, checklists e modelos pessoais."
+        },
+        {
+          "type": "feature",
+          "text": "Anexos privados, lembretes, histórico, arquivo, lixeira e exportações individuais ou integrais."
+        },
+        {
+          "type": "security",
+          "text": "Isolamento por administrador, confirmação de palavra-passe para operações críticas, controlo de concorrência e proteção contra cache privado."
+        },
+        {
+          "type": "infra",
+          "text": "Capacidade agregada, referências de anexos, verificação de backup cifrado e recuperação isolada, com retenção sujeita à autorização operacional."
+        },
+        {
+          "type": "improvement",
+          "text": "Atalho Financeiro abre em novo separador, preservando a página administrativa."
+        }
+      ],
+      "prs": [
+        71
+      ],
+      "commits": [
+        "41bb27f34051fe1ed6d70d6e9a93092ace137b75",
+        "487fa0900f399b607d0f2b6967f49767c06a4006"
+      ],
+      "organizerSummary": "Minhas notas permite organizar notas privadas, tarefas, cadernos, anexos e lembretes, com pesquisa e recuperação. O acesso Financeiro abre num novo separador quando autorizado.",
+      "integrated": null,
+      "publication": null
+    },
+    {
       "version": "5.7.6",
       "title": "Withdrawal Request & Vacancy Recovery",
       "changes": [

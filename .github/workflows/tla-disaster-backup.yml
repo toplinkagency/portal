@@ -96,6 +96,13 @@ jobs:
             echo "::error::Could not determine Financeiro backup scope"
             exit 1
           fi
+          notes_present="$(psql -XAt -v ON_ERROR_STOP=1 "$TLA_BACKUP_DB_URL" -c "select to_regnamespace('tla_notes') is not null")"
+          if [[ "$notes_present" == "t" ]]; then
+            echo "TLA_BACKUP_REQUIRE_NOTES=true" >> "$GITHUB_ENV"
+          elif [[ "$notes_present" != "f" ]]; then
+            echo "::error::Could not determine private notes backup scope"
+            exit 1
+          fi
           git archive --format=tar --output="$TLA_BACKUP_STAGE_DIR/repository/source.tar" HEAD
           git bundle create "$TLA_BACKUP_STAGE_DIR/repository/full-history.bundle" --all
           test -s "$TLA_BACKUP_STAGE_DIR/database/schema.sql"

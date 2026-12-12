@@ -1,0 +1,118 @@
+"use strict";
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const path=require("node:path");
+const {randomUUID}=require("node:crypto");
+const {chromium,firefox,webkit}=require("playwright");
+const engineName=process.env.TLA_NOTES_BROWSER||"chromium",engine={chromium,firefox,webkit}[engineName];assert.ok(engine,"Unknown Notes test browser");
+const {buildSync}=require("esbuild");
+const {createClient}=require("@supabase/supabase-js");
+const {integrateFinanceNav}=require("../financeiro/integration/production-build.cjs");
+process.loadEnvFile(path.join(process.env.RUNNER_TEMP,"auth-test.env"));
+const api=process.env.API_URL;
+assert.equal(api,"http://127.0.0.1:54321");
+const service=createClient(api,process.env.SERVICE_ROLE_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
+const root=path.join(__dirname,".."), asset=n=>fs.readFileSync(path.join(root,"events",n),"utf8");
+const sdk=buildSync({stdin:{contents:'export {createClient} from "@supabase/supabase-js"',resolveDir:root},platform:"browser",format:"iife",globalName:"SupabaseQA",bundle:true,write:false}).outputFiles[0].text;
+async function main(){
+ const credentials={email:randomUUID()+"@example.test",password:randomUUID()};
+ const user=await service.auth.admin.createUser({...credentials,email_confirm:true});assert.ifError(user.error);
+ assert.ifError((await service.from("admin_users").insert({user_id:user.data.user.id,role:"organizer"})).error);
+ const browser=await engine.launch();
+ try{
+  const page=await browser.newPage({viewport:{width:1440,height:900}});
+  await page.route(api+"/notes-qa.html",r=>r.fulfill({contentType:"text/html",body:'<!doctype html><html lang="pt-PT"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+asset("tla-theme.css")+'</style><body></body></html>'}));
+  await page.route(api+"/tla-notes-privacy.js",r=>r.fulfill({contentType:"application/javascript",body:asset("tla-notes-privacy.js")}));
+  await page.route(api+"/tla-notes-workspace.js",r=>r.fulfill({contentType:"application/javascript",body:asset("tla-notes-workspace.js")}));
+  await page.route(api+"/tla-notes-attachments.js",r=>r.fulfill({contentType:"application/javascript",body:asset("tla-notes-attachments.js")}));
+  await page.route(api+"/tla-notes-planning.js",r=>r.fulfill({contentType:"application/javascript",body:asset("tla-notes-planning.js")}));
+  await page.route(api+"/tla-notes-export.js",r=>r.fulfill({contentType:"application/javascript",body:asset("tla-notes-export.js")}));
+  await page.route(api+"/tla-notes-capacity.js",r=>r.fulfill({contentType:"application/javascript",body:asset("tla-notes-capacity.js")}));
+  await page.route(api+"/tla-notes-editor.js",r=>r.fulfill({contentType:"application/javascript",body:asset("tla-notes-editor.js")}));
+  await page.route(api+"/tla-notes-workspace.css",r=>r.fulfill({contentType:"text/css",body:asset("tla-notes-workspace.css")}));
+  // Exercise the actual Financeiro popup contract once; all engines run the Notes workflow.
+  if(engineName==="chromium"){
+  const sourceNav=asset("admin.html").match(/<nav id="v5-nav"[^>]*>[\s\S]*?<\/nav>/)?.[0];
+  assert.ok(sourceNav,"Actual ADMIN navigation missing");
+  const compiledNav=integrateFinanceNav(sourceNav);
+  assert.match(compiledNav,/id="finance-menu-link"[^>]*target="_blank"[^>]*rel="noopener noreferrer"[^>]*hidden/);
+  const menu=compiledNav.replace(/(<a id="finance-menu-link"[^>]*?) hidden>/,"$1>");
+  assert.notEqual(menu,compiledNav,"Super Admin fixture must expose the Financeiro link");
+  await page.context().route(api+"/events/finance-nav-qa.html",r=>r.fulfill({contentType:"text/html",body:"<!doctype html><title>Admin fixture</title><input id=unsaved value=preserve>"+menu}));
+  await page.context().route(api+"/financeiro/",r=>r.fulfill({contentType:"text/html",body:"<!doctype html><title>Financeiro fixture</title>"}));
+  await page.goto(api+"/events/finance-nav-qa.html");
+  await page.locator("#unsaved").fill("Alterações não guardadas");
+  const original=page.url();const opening=page.context().waitForEvent("page");await page.locator("#finance-menu-link").click();const popup=await opening;await popup.waitForURL(api+"/financeiro/");await popup.waitForLoadState("domcontentloaded");
+  assert.equal(popup.url(),api+"/financeiro/");assert.equal(await popup.evaluate(()=>window.opener===null),true);assert.equal(page.url(),original);assert.equal(await page.locator("#unsaved").inputValue(),"Alterações não guardadas");await popup.close();
+  console.log("PASS: actual compiled Financeiro link opens a separate context and preserves unsaved Admin input");
+  }
+  await page.goto(api+"/notes-qa.html");
+  await page.addScriptTag({content:sdk});
+  await page.evaluate(async({api,key,credentials})=>{
+   const {createPrivateNotesFetch}=await import(api+"/tla-notes-privacy.js");
+   window.notesClient=SupabaseQA.createClient(api,key,{auth:{persistSession:false,autoRefreshToken:false},global:{fetch:createPrivateNotesFetch(api)}});
+   const {error}=await notesClient.auth.signInWithPassword(credentials);if(error)throw Error(error.message);
+   const {createNotesWorkspace}=await import(api+"/tla-notes-workspace.js");
+   window.workspace=createNotesWorkspace(notesClient);await workspace.open();
+  },{api,key:process.env.ANON_KEY,credentials});
+  const dialog=page.getByRole("dialog",{name:"Minhas notas"});
+  await dialog.getByText("Nenhuma nota encontrada.").waitFor();
+  await dialog.getByRole("button",{name:"+ Nova nota",exact:true}).first().click();
+  await dialog.getByRole("textbox",{name:"Título da nota"}).fill("QA privada");
+  await dialog.getByRole("textbox",{name:"Conteúdo da nota"}).fill("Premiação de dezembro");
+  await dialog.getByText("Guardado",{exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>[localStorage,sessionStorage].some(storage=>Object.keys(storage).some(key=>String(storage.getItem(key)).includes("Premiação de dezembro")))),false,"Private note content must not enter web storage");
+  const field=dialog.getByRole("textbox",{name:"Conteúdo da nota"});
+  await field.focus();await page.keyboard.press("ControlOrMeta+a");await page.keyboard.press("ArrowRight");
+  await field.evaluate(n=>{const r=document.createRange();r.selectNodeContents(n);const s=getSelection();s.removeAllRanges();s.addRange(r);n.dispatchEvent(new MouseEvent("mouseup",{bubbles:true}));});
+  await dialog.getByRole("button",{name:"Negrito",exact:true}).click();
+  await field.locator("strong").waitFor();
+  await dialog.getByText("Guardado",{exact:true}).waitFor();
+  await dialog.getByRole("combobox",{name:"Tipo de bloco"}).first().selectOption("taskList");
+  await dialog.getByRole("button",{name:"Adicionar bloco",exact:true}).first().click();
+  await dialog.getByRole("textbox",{name:"Bloco de texto 2"}).fill("Tarefa QA");
+  await dialog.getByRole("checkbox",{name:"Concluir tarefa 1"}).check();
+  await dialog.getByText("1 de 1 concluídas · 100%").waitFor();
+  await dialog.getByText("Guardado",{exact:true}).waitFor();
+  const stored=await page.evaluate(async()=>{const {data,error}=await notesClient.rpc("tla_notes_search",{p_query:"Premiação"});if(error)throw Error(error.message);const r=await notesClient.rpc("tla_notes_read",{p_id:data[0].id});if(r.error)throw Error(r.error.message);return r.data.content;});
+  assert.equal(stored.content[0].content[0].marks[0].type,"bold");
+  assert.equal(stored.content[1].content[0].attrs.checked,true);
+  // WebKit can normalize spaces in a browser-provided download filename.
+  // Assert the exact filename requested by the app as well as the actual download and its content.
+  await page.evaluate(()=>{window.qaRequestedDownload=null;document.addEventListener("click",event=>{const a=event.target?.closest?.("a[download]");if(a)window.qaRequestedDownload=a.download;},true);});
+  const downloading=page.waitForEvent("download");
+  await dialog.getByRole("combobox",{name:"Formato de exportação"}).selectOption("md");
+  await dialog.getByRole("button",{name:"Exportar nota",exact:true}).click();
+  const downloaded=await downloading;
+  assert.equal(await page.evaluate(()=>window.qaRequestedDownload),"QA privada.md");
+  const actual=downloaded.suggestedFilename();
+  assert.ok(engineName==="webkit"?["QA privada.md","QA_privada.md"].includes(actual):actual==="QA privada.md","Unexpected exported filename: "+actual);
+  assert.equal(await downloaded.failure(),null);
+  const exported=fs.readFileSync(await downloaded.path(),"utf8");assert.match(exported,/\*\*Premiação de dezembro\*\*/);assert.match(exported,/- \[x\] Tarefa QA/);
+  await dialog.getByRole("button",{name:"Fixar",exact:true}).click();
+  await dialog.getByRole("button",{name:"Desafixar",exact:true}).waitFor();
+  await dialog.getByRole("searchbox",{name:"Pesquisar notas"}).fill("premiacao");
+  await dialog.getByRole("button",{name:/Fixada · QA privada/}).waitFor();
+  assert.equal(await dialog.evaluate(n=>n.scrollWidth<=n.clientWidth),true);
+  fs.mkdirSync(path.join(root,"test-results"),{recursive:true});
+  await page.screenshot({path:path.join(root,"test-results/v577-notes-"+engineName+"-desktop.png")});
+  await page.setViewportSize({width:390,height:844});
+  await dialog.getByRole("button",{name:"Voltar às notas"}).click();
+  await dialog.getByRole("button",{name:/Fixada · QA privada/}).click();
+  await dialog.getByRole("textbox",{name:"Título da nota"}).waitFor();
+  await dialog.getByRole("textbox",{name:"Conteúdo da nota"}).fill("Texto atualizado no mobile");
+  await dialog.getByText("Guardado",{exact:true}).waitFor();
+  assert.equal(await dialog.evaluate(n=>n.scrollWidth<=n.clientWidth),true);
+  await page.screenshot({path:path.join(root,"test-results/v577-notes-"+engineName+"-mobile.png")});
+  await page.setViewportSize({width:320,height:780});
+  assert.equal(await dialog.evaluate(n=>n.scrollWidth<=n.clientWidth),true);
+  await dialog.getByRole("button",{name:"Fechar",exact:true}).click();await dialog.waitFor({state:"detached"});
+  await page.evaluate(async()=>{const {createNotesWorkspace}=await import("/tla-notes-workspace.js");window.workspace=createNotesWorkspace(window.notesClient);await workspace.open();});
+  await dialog.getByRole("button",{name:/Fixada · QA privada/}).waitFor();
+  await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent("pagehide",{persisted:true})));
+  await dialog.waitFor({state:"detached"});
+  assert.equal(await page.locator("body").innerText(),"");
+  console.log("PASS: real notes workspace "+engineName+" desktop/mobile, autosave, pin, search and DOM cleanup");
+ }finally{await browser.close();}
+}
+main().catch(e=>{console.error(e);process.exitCode=1;});

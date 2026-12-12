@@ -69,7 +69,13 @@ async function checkGeometry(page,context){
      await security.click();await edit.click();await page.locator("#own-name").fill("Nome por guardar");
      await portal.click();assert.equal(await account.getAttribute("aria-expanded"),"false");assert.equal(await page.locator(".admin-menu[open]").count(),1);
      assert.ok(await page.evaluate(()=>window.TLA_APP_UPDATES.isDirty()));
-     assert.deepEqual(await page.locator("#admin-tools-popover .header-action").allTextContents(),["Verificar atualizações","Instalar","Portal público"]);
+     // The new feature must not change the existing menu while disabled.
+     const notes=page.locator("#tla-notes-open");
+     assert.equal(await notes.count(),1);
+     assert.equal(await notes.textContent(),"Minhas notas");
+     assert.equal(await notes.isVisible(),false,"Notes must be hidden until the backend flag is enabled");
+     assert.deepEqual(await page.locator("#admin-tools-popover .header-action").allTextContents(),["Minhas notas","Verificar atualizações","Instalar","Portal público"]);
+     assert.deepEqual(await page.locator("#admin-tools-popover .header-action:not(#tla-notes-open)").allTextContents(),["Verificar atualizações","Instalar","Portal público"]);
      assert.equal(await page.locator("#admin-tools-popover a").getAttribute("href"),"./");
      assert.ok(await page.locator(".admin-bar .header-action").evaluateAll(els=>els.every(el=>getComputedStyle(el).backgroundImage==="none")),"Header actions must remain secondary");
      const contrast=await page.locator(".admin-bar .header-action").evaluateAll(els=>els.map(el=>{
@@ -93,7 +99,33 @@ async function checkGeometry(page,context){
      await install.click();assert.ok(await page.evaluate(()=>window.qaPrompt));assert.ok(await install.isVisible());
      await page.evaluate(()=>dispatchEvent(new Event("appinstalled")));assert.equal(await install.isVisible(),false);
      await page.locator(".admin-brand").click();assert.equal(await page.locator(".admin-menu[open]").count(),0);
-     assert.deepEqual(errors,[],name+" JS errors");console.log(name+": 11 widths, landscape, 3 zoom levels, roles, menus, focus, drafts, updates and shortcut passed.");
+     assert.deepEqual(errors,[],name+" JS errors");
+     // Exercise the real admin entry point in a separate feature-enabled UI fixture.
+     // Real database authorization is covered separately by notes-auth.cjs.
+     const enabled=await browser.newPage(options);
+     try{
+       const enabledErrors=[];enabled.on("pageerror",err=>enabledErrors.push(err.message));
+       await open(enabled,origin,superAdmin,false,true);
+       await enabled.locator("#admin-portal-menu>summary").click();
+       const entry=enabled.locator("#tla-notes-open");
+       await entry.waitFor({state:"visible"});
+       assert.equal(await entry.getAttribute("aria-haspopup"),"dialog");
+       await checkGeometry(enabled,name+" notes enabled");
+       await entry.click();
+       const workspace=enabled.getByRole("dialog",{name:"Minhas notas"});
+       await workspace.waitFor({state:"visible"});
+       await workspace.getByText("Nenhuma nota encontrada.").waitFor();
+       assert.equal(await workspace.evaluate(n=>n.scrollWidth<=n.clientWidth+1),true);
+       await workspace.getByRole("button",{name:"Fechar",exact:true}).click();
+       await workspace.waitFor({state:"detached"});
+       await enabled.locator('[data-view="management"]').click();
+       const reminders=enabled.locator("#tla-notes-personal-notifications");await reminders.waitFor({state:"visible"});assert.equal(await reminders.locator("#tla-notes-unread").textContent(),"2");
+       await reminders.locator("summary").click();await reminders.getByRole("button",{name:"Consultar meus lembretes"}).click();await workspace.waitFor({state:"visible"});
+       await workspace.getByRole("heading",{name:"Lembretes pessoais",exact:true}).waitFor();
+       await workspace.getByRole("button",{name:"Fechar",exact:true}).click();await workspace.waitFor({state:"detached"});
+       assert.deepEqual(enabledErrors,[],name+" notes entry JS errors");
+     }finally{await enabled.close();}
+     console.log(name+": 11 widths, landscape, 3 zoom levels, roles, menus, focus, drafts, updates, shortcut and gated notes entry passed.");
    }finally{await browser.close();}
  }
 })().catch(err=>{console.error(err);process.exitCode=1;});
