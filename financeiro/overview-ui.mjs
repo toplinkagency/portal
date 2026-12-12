@@ -47,6 +47,16 @@ export function calendarWeekMonths(day){const first=calendarWeekStart(day);retur
 const monthName=m=>new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(m+'-01T00:00:00Z'));
 const shiftMonth=(m,n)=>{const d=new Date(m+'-01T00:00:00Z');d.setUTCMonth(d.getUTCMonth()+n);return d.toISOString().slice(0,7)};
 const amountLabel=items=>{const unknown=items.filter(r=>r.value===null).length,known=items.length-unknown;return unknown?(known?display(sum(items))+' + ?':'A definir'):display(sum(items))};
+// Compact mobile display only. Full exact USD values remain in the accessible label and details.
+export function calendarCompactAmount(items){
+ const unknown=items.some(r=>r.value===null),known=items.some(r=>r.value!==null);
+ if(!known)return '?';
+ const value=Number(decimal(sum(items))),abs=Math.abs(value);
+ const unit=abs>=1e12?[1e12,'T']:abs>=1e9?[1e9,'B']:abs>=1e6?[1e6,'M']:abs>=1000?[1000,'k']:[1,''];
+ const digits=unit[0]>1?1:abs>=100?0:2;
+ const text=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:digits,useGrouping:false}).format(value/unit[0])+unit[1];
+ return text+(unknown?'+?':'');
+}
 
 export function overviewUi({api,el,button,getState,denied,openExpense,openPlanning,openEvent,expenseCard}){
  let month='',filter={},cache=null,ticket=0,mode='month',selected='',failed=false,filtersOpen=false;
@@ -116,7 +126,7 @@ export function overviewUi({api,el,button,getState,denied,openExpense,openPlanni
     const items=byDay.get(day)||[],summary=calendarSummary(items,s.today),b=el('button',undefined,'finance-calendar-day '+summary.kind);b.type='button';b.dataset.date=day;b.dataset.kind=summary.kind;b.setAttribute('aria-pressed',String(selected===day));if(day===s.today)b.setAttribute('aria-current','date');
     b.setAttribute('aria-label',dateLabel(day)+' · '+calendarLabels[summary.kind]+(items.length?' · '+items.length+' registro(s) · '+amountLabel(items):''));
     const top=el('span',undefined,'finance-calendar-day-top');top.append(el('span',String(+day.slice(8)),'finance-calendar-number'));if(items.length)top.append(el('span',String(items.length),'finance-calendar-count'));b.append(top);
-    if(items.length){const indicators=el('span',undefined,'finance-calendar-indicators');for(const kind of summary.kinds){const dot=el('span',undefined,'finance-calendar-dot '+kind);dot.setAttribute('aria-hidden','true');indicators.append(dot)}indicators.append(el('span',calendarLabels[summary.kind],'finance-calendar-state-text'));b.append(indicators,el('span',amountLabel(items),'finance-calendar-amount'))}
+    if(items.length){const indicators=el('span',undefined,'finance-calendar-indicators');for(const kind of summary.kinds){const dot=el('span',undefined,'finance-calendar-dot '+kind);dot.setAttribute('aria-hidden','true');indicators.append(dot)}indicators.append(el('span',calendarLabels[summary.kind],'finance-calendar-state-text'));const amount=el('span',undefined,'finance-calendar-amount');amount.append(el('span',amountLabel(items),'finance-calendar-amount-full'),el('span',calendarCompactAmount(items),'finance-calendar-amount-compact'));b.append(indicators,amount)}
     if(day===s.today)b.classList.add('is-today');
     b.addEventListener('click',()=>{selected=day;if(!day.startsWith(month))month=day.slice(0,7);failed=false;rerender();root.querySelector('[data-date="'+day+'"]')?.focus({preventScroll:true})});grid.append(b);
    }cal.append(grid);
@@ -132,7 +142,7 @@ export function overviewUi({api,el,button,getState,denied,openExpense,openPlanni
     const values=el('div',undefined,'finance-calendar-values');values.append(el('span',calendarLabels[kind],'finance-calendar-status '+kind),el('strong',r.value===null?'A definir':display(r.value)+' USD'));if(r.originalAmount!=null&&r.currency)values.append(el('small',original(r.originalAmount,r.currency)));top.append(identity,values);line.append(top);
     if(r.expense){const disclosure=el('details',undefined,'finance-calendar-disclosure');disclosure.append(el('summary','Ver lançamento'),expenseCard(r.expense));line.append(disclosure)}else line.append(button('Ver evento',()=>openEvent(r.eventId),'finance-calendar-event-action'));group.append(line);
    }details.append(group)}
-  cal.append(el('p','Valores em USD. Pago: data efetiva; devido e previsto: vencimento. Prêmios TLA atribuídos estão incluídos sem duplicar apresentações.','finance-calendar-note'));
+  cal.append(el('p','Valores em USD. No celular, os valores podem aparecer abreviados (k = mil, M = milhão); consulte o dia para o valor exato. Pago: data efetiva; devido e previsto: vencimento. Prêmios TLA atribuídos incluídos sem duplicar apresentações.','finance-calendar-note'));
   function drawDetails(target,items){target.replaceChildren(el('h3','Lançamentos do período selecionado'));for(const r of items){const line=el('div',undefined,'item');const text=el('div');text.append(el('strong',r.expense?r.name+' · '+r.expense.purpose:r.eventName+' · '+r.name+' · Prêmio'),el('small',dateLabel(r.date)+' · '+status[r.kind]+' · '+(r.value===null?'Por definir':display(r.value))+(r.originalAmount!=null&&r.currency!=='USD'?' · '+original(r.originalAmount,r.currency):'')));line.append(text);if(r.expense){const detail=el('details');detail.append(el('summary','Ver lançamento'),expenseCard(r.expense));line.append(detail)}else line.append(button('Ver evento',()=>openEvent(r.eventId)));target.append(line)}if(!items.length)target.append(el('p','Nenhum compromisso nesta seleção.','muted'))}
  }
  return {render,reset};

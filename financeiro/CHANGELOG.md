@@ -1,6 +1,7 @@
 # Financeiro — histórico de desenvolvimento
 ## 1.1.1 — Calendar Visual Upgrade & Workflow Cleanup · candidata
 - Calendário financeiro com cores e rótulos por estado, vencidos separados devidos, dias mistos, legenda, resumo por período, navegação localizada e cartões de detalhe. Semana atravessa meses/anos sem omitir o segundo mês; lista agrupada por data. Sem mudanças de schema, autorização ou cálculos financeiros.
+- Ajuste visual móvel após inspeção de capturas: nomes de modos numa linha, montantes compactos sem quebrar dígitos (valor exato nos detalhes e rótulos acessíveis).
 - QA sintético de todos os estados, filtros, moedas, seleção, semanas entre meses e layout em Chromium, Firefox e WebKit (320–1920px), com capturas sintéticas. Runner Ubuntu 24.04 e tempo de instalação controlado.
 - Histórico preservado: run 48866596094 (a00943a) falhou no gate de privilégios; corrigido e validado no run 48867488904 antes da migração. Run 48867190632 (30dc2c4) falhou antes dos testes por HTTP 403 no repositório Microsoft de dependências do Ubuntu 26.04; run final 48872022461 passou. Não reexecutar preflight pré-migração sobre o schema já migrado. Nenhum histórico apagado.
 
