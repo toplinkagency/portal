@@ -46,7 +46,11 @@ async function main(){
    if(action==="download"){edgeDownloads++;stage("real Edge download HTTP "+response.status);}
    return {status:response.status,headers:[...response.headers].filter(([key])=>!["content-encoding","content-length","transfer-encoding"].includes(key)),body:[...bytes]};
   });
-  await page.route(api+"/notes-qa.html",r=>r.fulfill({contentType:"text/html",body:'<!doctype html><html lang="pt-PT"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+asset("tla-theme.css")+'</style><body></body></html>'}));
+  // Reproduce production's cascade, including the global details styles absent from the previous fixture.
+  const adminHtml=asset("admin.html");
+  const adminStyles=Array.from(adminHtml.matchAll(/<style[^>]*>([\s\S]*?)<\/style>|<link\b[^>]*href="\.\/([^"?]+\.css)(?:\?[^"]*)?"[^>]*>/gi),m=>m[1]??asset(m[2])).join("\n");
+  assert.ok(adminStyles.includes("details {")&&adminStyles.includes("margin: 20px 0"),"ADMIN details cascade must be included");
+  await page.route(api+"/notes-qa.html",r=>r.fulfill({contentType:"text/html",body:'<!doctype html><html lang="pt-PT"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+adminStyles+'</style><body class="admin-page"></body></html>'}));
   await page.route(api+"/tla-notes-privacy.js",r=>r.fulfill({contentType:"application/javascript",body:asset("tla-notes-privacy.js")}));
   await page.route(api+"/tla-notes-workspace.js",r=>r.fulfill({contentType:"application/javascript",body:asset("tla-notes-workspace.js")}));
   await page.route(api+"/tla-notes-attachments.js",r=>r.fulfill({contentType:"application/javascript",body:asset("tla-notes-attachments.js")}));
@@ -198,8 +202,34 @@ async function main(){
   await dialog.getByText("Guardado",{exact:true}).waitFor();
   assert.equal(await dialog.evaluate(n=>n.scrollWidth<=n.clientWidth),true);
   await page.screenshot({path:path.join(root,"test-results/v577-notes-"+engineName+"-mobile.png")});
-  await page.setViewportSize({width:320,height:780});
-  assert.equal(await dialog.evaluate(n=>n.scrollWidth<=n.clientWidth),true);
+  // One matrix in the existing authenticated test, no additional workflow.
+  for(const [width,height] of [[320,640],[360,800],[393,852],[430,932],[768,1024],[640,360]]){
+   await page.setViewportSize({width,height});
+   await dialog.locator(".notes-rich-tools").scrollIntoViewIfNeeded();
+   const geometry=await dialog.evaluate(n=>{const toolbar=n.querySelector(".notes-rich-tools"),parts=[...toolbar.querySelectorAll(":scope > button,:scope > details > summary")],r=toolbar.getBoundingClientRect();return {controls:parts.map(p=>{const b=p.getBoundingClientRect();return {w:b.width,h:b.height,left:b.left,right:b.right,top:b.top};}),left:r.left,right:r.right,titleBorder:parseFloat(getComputedStyle(n.querySelector(".notes-title")).borderTopWidth),concentration:!![...n.querySelectorAll("button")].find(b=>b.textContent==="Concentração")};});
+   assert.equal(geometry.concentration,false);assert.ok(geometry.titleBorder>=1);
+   assert.ok(geometry.controls.every(p=>p.w>=36&&p.w<=48&&p.h>=36&&p.h<=48&&p.left>=geometry.left-1&&p.right<=geometry.right+1&&Math.abs(p.top-geometry.controls[0].top)<=2),"Compact single-row toolbar at "+width+": "+JSON.stringify(geometry));
+   const insert=dialog.locator('summary[aria-label="Inserir conteúdo"]'),more=dialog.locator('summary[aria-label="Mais formatação"]');
+   await insert.click();await dialog.locator(".notes-format-more[open] .notes-format-menu").waitFor();
+   await more.click({force:true});await page.waitForFunction(()=>document.querySelectorAll(".notes-format-more[open],.notes-action-menu[open],.notes-block-disclosure[open]").length===1&&document.querySelector('summary[aria-label="Mais formatação"]').parentElement.open);
+   await dialog.getByRole("group",{name:"Cor do texto"}).waitFor();
+   await page.waitForFunction(()=>{const n=document.querySelector(".notes-format-more[open] .notes-format-menu"),r=n.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&r.top>=-1&&r.bottom<=innerHeight+1&&r.width>0;});
+   if(width===320||width===393)await page.screenshot({path:path.join(root,"test-results/v5710-notes-"+engineName+"-"+width+"-menu.png")});
+   await more.click({force:true});
+  }
+  await page.setViewportSize({width:390,height:844});
+  await dialog.getByRole("button",{name:"Voltar às notas"}).click();
+  await dialog.getByRole("button",{name:"Arquivar nota: QA privada",exact:true}).click();
+  await dialog.getByText("Nota arquivada.",{exact:true}).waitFor();
+  await dialog.getByRole("button",{name:"Organização",exact:true}).click();await dialog.getByRole("button",{name:"Arquivo",exact:true}).click();
+  await dialog.getByRole("button",{name:"Retirar do arquivo: QA privada",exact:true}).click();await dialog.getByText("Nota retirada do arquivo.",{exact:true}).waitFor();
+  await dialog.getByRole("button",{name:"Organização",exact:true}).click();await dialog.getByRole("button",{name:"Todas as notas",exact:true}).click();
+  await dialog.getByRole("button",{name:/Fixada · QA privada/}).click();
+  page.once("dialog",d=>d.accept());await dialog.getByRole("button",{name:"Eliminar nota atual",exact:true}).click();await dialog.getByText("Nota movida para a lixeira.",{exact:true}).waitFor();
+  await dialog.getByRole("button",{name:"Organização",exact:true}).click();await dialog.getByRole("button",{name:"Lixeira",exact:true}).click();
+  await dialog.getByRole("button",{name:"Recuperar nota: QA privada",exact:true}).click();await dialog.getByText("Nota recuperada.",{exact:true}).waitFor();
+  await dialog.getByRole("button",{name:"Organização",exact:true}).click();await dialog.getByRole("button",{name:"Todas as notas",exact:true}).click();
+  await page.setViewportSize({width:320,height:780});assert.equal(await dialog.evaluate(n=>n.scrollWidth<=n.clientWidth),true);
   await dialog.getByRole("button",{name:"Fechar",exact:true}).click();await dialog.waitFor({state:"detached"});
   await page.evaluate(async()=>{const {createNotesWorkspace}=await import("/tla-notes-workspace.js");window.workspace=createNotesWorkspace(window.notesClient);await workspace.open();});
   await dialog.getByRole("button",{name:/Fixada · QA privada/}).waitFor();
