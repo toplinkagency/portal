@@ -32,5 +32,4 @@ begin
  if not found then raise exception using errcode='42501',message='Confirmação de palavra-passe necessária.';end if;
  insert into tla_security.history(owner_id,actor,session_id,event) values(v_owner,v_owner,tla_security.sid(),'authorized_'||p_operation);
 end $$;
-revoke all on function public.tla_security_consume(uuid,text,uuid) from public,anon,authenticated,service_role;
-grant execute on function public.tla_security_consume(uuid,text,uuid) to authenticated;
+-- CREATE OR REPLACE preserves the existing verified function ACL and ownership.

@@ -32,7 +32,12 @@ final class NativeCatalogQA: XCTestCase {
         guard link.exists && link.isHittable else { XCTFail("Local Notes navigation link unavailable in native Safari"); return }
         link.tap()
         let launch = safari.buttons.matching(NSPredicate(format: "label ==[c] %@", "Abrir notas QA")).firstMatch
-        guard launch.waitForExistence(timeout: 45) else { XCTFail("Notes native fixture failed to load"); return }
+        let ready = safari.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] %@", "Notas QA prontas")).firstMatch
+        guard ready.waitForExistence(timeout: 45) else { XCTFail("Notes native modules did not initialize"); return }
+        guard launch.waitForExistence(timeout: 15) else { XCTFail("Notes native fixture failed to load"); return }
+        let actionable = NSPredicate(format: "exists == true AND hittable == true AND enabled == true")
+        let available = XCTNSPredicateExpectation(predicate: actionable, object: launch)
+        guard XCTWaiter.wait(for: [available], timeout: 15) == .completed else { XCTFail("Notes launch button not actionable"); return }
         launch.tap()
         let note = safari.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Nota privada QA")).firstMatch
         guard note.waitForExistence(timeout: 30) else { XCTFail("Native notes list unavailable"); return }

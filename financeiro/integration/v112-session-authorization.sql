@@ -15,4 +15,4 @@ begin
  if v_id is null then raise exception using errcode='P0001',message='FINANCE_CONFIRMATION_REQUIRED';end if;
  insert into tla_finance.audit(actor,action,entity,entity_id,after_state) values(auth.uid(),'confirmed','critical_operations',p_target,jsonb_build_object('operation',p_operation));
 end $$;
-revoke all on function tla_finance.consume_confirmation(uuid,text,uuid,jsonb) from public,anon,authenticated,service_role;
+-- CREATE OR REPLACE preserves the existing verified function ACL and ownership.

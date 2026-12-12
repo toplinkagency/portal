@@ -35,7 +35,12 @@ cp "$stage/sql.out" "$stage/before"
 { printf 'begin;\n'; cat financeiro/integration/v112-session-authorization.sql supabase/operations/v112-admin-session-authorization.sql; printf '\ncommit;\n'; } > "$stage/v112.sql"
 run_file "$stage/v112.sql"
 run_file financeiro/integration/v112-schema-fingerprint.sql
-cmp -s "$stage/before" "$stage/sql.out" || { echo "Unexpected schema/ACL changes"; exit 1; }
+if ! cmp -s "$stage/before" "$stage/sql.out"; then
+  echo "Unexpected schema/ACL changes (1=functions, 2=tables, 3=RLS, 4=constraints)"
+  awk 'NR==FNR{before[FNR]=$0;next}before[FNR]!=$0{print "Fingerprint mismatch at section " FNR}' "$stage/before" "$stage/sql.out"
+  exit 1
+fi
 run_file financeiro/integration/v110-release-privileges.sql
+psql -XAt -v ON_ERROR_STOP=1 "$db" -c "select (not has_function_privilege('authenticated','tla_finance.consume_confirmation(uuid,text,uuid,jsonb)','EXECUTE') and not has_function_privilege('anon','tla_finance.consume_confirmation(uuid,text,uuid,jsonb)','EXECUTE') and not has_function_privilege('service_role','tla_finance.consume_confirmation(uuid,text,uuid,jsonb)','EXECUTE') and has_function_privilege('authenticated','public.tla_security_consume(uuid,text,uuid)','EXECUTE') and not has_function_privilege('anon','public.tla_security_consume(uuid,text,uuid)','EXECUTE') and not has_function_privilege('service_role','public.tla_security_consume(uuid,text,uuid)','EXECUTE'))::int" | grep -qx 1
 psql -XAt -v ON_ERROR_STOP=1 "$db" -c "select (position('session_authorized' in pg_get_functiondef('tla_finance.consume_confirmation(uuid,text,uuid,jsonb)'::regprocedure))>0 and position('session_authorized_' in pg_get_functiondef('public.tla_security_consume(uuid,text,uuid)'::regprocedure))>0)::int" | grep -qx 1
 echo 'Schema rehearsal passed: only two function bodies changed; function ACLs, RLS and other application definitions preserved.'
