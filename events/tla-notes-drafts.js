@@ -20,7 +20,7 @@ export function createDraftJournal(owner,storage=localStorage){
     if(r?.v!==1||!Number.isSafeInteger(r.at)||r.at>Date.now()+60000||typeof r.salt!=="string"||typeof r.iv!=="string"||typeof r.data!=="string")continue;
     if(Date.now()-r.at>TTL){storage.removeItem(name);continue;}
     if(bytes(r.salt).length!==16||bytes(r.iv).length!==12)continue;
-    found.push({slot,...r});
+    found.push({slot,v:r.v,at:r.at,salt:r.salt,iv:r.iv,data:r.data});
    }catch{/* Corrupt records are not overwritten or exposed. */}
   }
   return found.sort((a,b)=>b.at-a.at);
@@ -42,7 +42,7 @@ export function createDraftJournal(owner,storage=localStorage){
  function enqueue(work){const result=queue.then(work);queue=result.catch(()=>{});return result;}
  function write(slot,payload){
   if(closed||!key||!validatePayload(payload))return Promise.resolve(false);
-  const name=full(slot),k=key,s=salt,plain=enc.encode(JSON.stringify(payload));if(plain.length>MAX_BYTES)return Promise.resolve(false);
+  const name=full(slot),k=key,s=salt,plain=enc.encode(JSON.stringify(payload));if(plain.length>MAX_BYTES){plain.fill(0);return Promise.resolve(false);}
   return enqueue(async()=>{try{
    if(!storage.getItem(name)&&records().length>=MAX_RECORDS)return false;
    const at=Date.now(),iv=crypto.getRandomValues(new Uint8Array(12));
