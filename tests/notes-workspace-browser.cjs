@@ -69,8 +69,13 @@ async function main(){
   await dialog.getByRole("button",{name:"Negrito",exact:true}).click();
   await field.locator("strong").waitFor();
   await dialog.getByText("Guardado",{exact:true}).waitFor();
-  await dialog.locator("summary[aria-label=\"Inserir conteúdo\"]").click();
-  await dialog.getByRole("button",{name:"Checklist",exact:true}).click();
+  await dialog.locator('summary[aria-label="Inserir conteúdo"]').waitFor();
+  await field.evaluate(n=>{n.focus();const r=document.createRange();r.selectNodeContents(n);r.collapse(false);const s=getSelection();s.removeAllRanges();s.addRange(r);});
+  await page.keyboard.press("Enter");
+  const next=dialog.getByRole("textbox",{name:"Bloco de texto 2"});
+  await next.fill("/checklist");
+  await dialog.getByRole("group",{name:"Comandos rápidos"}).getByRole("button",{name:"Checklist",exact:true}).waitFor();
+  await next.press("Enter");
   await dialog.getByRole("textbox",{name:"Bloco de texto 2"}).fill("Tarefa QA");
   await dialog.getByRole("checkbox",{name:"Concluir tarefa 1"}).check();
   await dialog.getByText("1 de 1 concluídas · 100%").waitFor();

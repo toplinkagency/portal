@@ -20,7 +20,7 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
  const viewMode=select("Vista",[["list","Lista"],["cards","Cartões"]]);
  const listingStatus=el("p",{class:"notes-status",role:"status"}),status=el("p",{class:"notes-status notes-save-status",role:"status","aria-live":"polite"});
  const form=el("div",{class:"notes-document"}),title=el("input",{class:"notes-title","aria-label":"Título da nota",placeholder:"Sem título",maxlength:"500",autocomplete:"off"});
- const rich=createNotesEditor(()=>mark());
+ const rich=createNotesEditor(()=>mark(),async()=>{if(!(await save())||!doc?.revision){show("Escreva um título ou texto antes de adicionar um anexo.","error");return;}attachmentsDisclosure.open=true;attachmentsDisclosure.scrollIntoView({block:"nearest"});});
  const body=rich.element;
  const actions=el("div",{class:"notes-note-actions"}),move=select("Mover nota",[["","Notas rápidas"]]),history=el("div",{class:"notes-stack"});
  const empty=el("p",{},"Selecione uma nota ou crie uma nova.");
@@ -29,7 +29,7 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
  let alive=true,opened=false,seq=0,selectionSeq=0,doc=null,dirty=false,saving=null,timer=0,searchTimer=0,view="active",folder=null,tag=null,organization={notebooks:[],tags:[]},pageOffset=0,conflict=false,expanded=new Set(),busy=false;
  const rpc=async(name,args={})=>{const {data,error}=await client.rpc("tla_notes_"+name,args);if(error){if(error.code==="PT401"||error.code==="42501")destroy();throw error;}return data;};
  const attachmentPanel=createAttachmentPanel(client,rpc,()=>!!doc?.revision&&!doc.archived_at&&!doc.deleted_at&&!conflict&&!busy,()=>save(),async id=>{if(!alive||doc?.id!==id)return;const gen=selectionSeq,d=await rpc("read",{p_id:id});if(!alive||gen!==selectionSeq||d.revision===doc.revision)return;if(dirty||saving||conflict){conflict=true;show("Os anexos ou a nota mudaram. Preserve a edição local ou recarregue.","error");renderActions();return;}const p=dialog.dataset.page;renderDoc(d);showPage(p);void loadList(true);void refreshCapacity();});
- const show=(message,state="")=>{if(alive){status.textContent=message;status.dataset.state=state;}};
+ const show=(message,state="")=>{if(alive){status.textContent=message;status.dataset.state=state;if(state==="error"&&dirty&&!conflict){const retry=button("Tentar novamente",()=>void save(),"notes-retry");status.append(document.createTextNode(" "),retry);}}};
  const textOf=noteText;
  const disclosure=(label,cls="")=>{const d=el("details",{class:cls});d.append(el("summary",{},label));return d;};
  const attachmentsDisclosure=disclosure("Anexos privados","notes-disclosure notes-attachments-disclosure");attachmentsDisclosure.hidden=true;attachmentsDisclosure.append(attachmentPanel.element);
@@ -66,7 +66,7 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
  }
  async function leave(){if(attachmentPanel.hasPending()){show("Aguarde a conclusão da operação do anexo.","error");return false;}if(!dirty&&!saving)return true;if(await save())return true;return window.confirm("Existem alterações não sincronizadas. Pretende descartá-las? Se cancelar, poderá tentar guardar novamente com Ctrl/Cmd + S.");}
  function clearDoc(){attachmentPanel.clear();attachmentsDisclosure.open=false;attachmentsDisclosure.hidden=true;selectionSeq++;clearTimeout(timer);doc=null;dirty=false;conflict=false;title.value="";rich.clear();history.replaceChildren();actions.replaceChildren();form.hidden=true;empty.hidden=false;show("");}
- function renderDoc(d){selectionSeq++;clearTimeout(timer);doc=d;dirty=false;conflict=false;title.value=d.title||"";rich.setContent(d.content);form.hidden=false;empty.hidden=true;history.replaceChildren();attachmentPanel.setDocument(d.revision?d.id:null);attachmentsDisclosure.hidden=!d.revision;attachmentsDisclosure.open=false;setControls();renderActions();show(d.revision?"Guardado":"Nova nota",d.revision?"saved":"");showPage("editor");}
+ function renderDoc(d){const preserveAttachments=doc?.id===d.id&&attachmentsDisclosure.open;selectionSeq++;clearTimeout(timer);doc=d;dirty=false;conflict=false;title.value=d.title||"";rich.setContent(d.content);form.hidden=false;empty.hidden=true;history.replaceChildren();attachmentPanel.setDocument(d.revision?d.id:null);attachmentsDisclosure.hidden=!d.revision;attachmentsDisclosure.open=!!preserveAttachments;setControls();renderActions();show(d.revision?"Guardado":"Nova nota",d.revision?"saved":"");showPage("editor");}
  async function openNote(id){if(!(await leave())||!alive)return;const gen=++selectionSeq;show("A carregar…");try{const d=await rpc("read",{p_id:id});if(alive&&gen===selectionSeq)renderDoc(d);}catch(e){fail(e);}}
  async function newNote(){if(!(await leave())||!alive)return;renderDoc({id:crypto.randomUUID(),title:"",content:{type:"doc",content:[]},revision:0,notebook_id:folder||null});}
  async function state(action){if(!(await save())||!doc?.revision)return;const gen=selectionSeq;const result=await rpc("state",{p_id:doc.id,p_expected:doc.revision,p_action:action});if(!alive||gen!==selectionSeq)return;if(result.status!=="saved"){show("A nota mudou noutro dispositivo. Reabra-a.","error");return;}renderDoc(result.document);await loadList(true);}
@@ -191,6 +191,8 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
  function offline(){if(dirty)show("Sem ligação. Alterações por guardar.","error");}
  function visibility(){if(!document.hidden&&opened&&alive){void loadList(true);if(doc?.revision&&!dirty&&!saving&&!conflict&&!busy){const id=doc.id,gen=selectionSeq;void rpc("read",{p_id:id}).then(d=>{if(alive&&gen===selectionSeq&&!dirty&&!saving&&!busy&&d.revision!==doc?.revision){const p=dialog.dataset.page;renderDoc(d);showPage(p);}}).catch(fail);}}}
  title.addEventListener("input",mark);
+ body.addEventListener("dragover",event=>{if(!Array.from(event.dataTransfer?.types||[]).includes("Files"))return;event.preventDefault();});
+ body.addEventListener("drop",event=>{const files=event.dataTransfer?.files;if(!files?.length)return;const dropped=Array.from(files);event.preventDefault();if(!doc||doc.archived_at||doc.deleted_at||conflict||busy)return;const targetId=doc.id;void (async()=>{if(!(await save())||doc?.id!==targetId||!doc?.revision){show("Escreva um título ou texto antes de adicionar um anexo.","error");return;}attachmentsDisclosure.open=true;attachmentsDisclosure.scrollIntoView({block:"nearest"});if(dropped.length!==1){show("Adicione um ficheiro de cada vez.","error");return;}await attachmentPanel.uploadFile(dropped[0]);})();});
  search.addEventListener("input",()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>void loadList(true),250);});
  sort.addEventListener("change",run(preferences));viewMode.addEventListener("change",run(preferences));
  dialog.addEventListener("cancel",e=>{e.preventDefault();const openMenu=actions.querySelector("details[open]");if(openMenu){openMenu.open=false;return;}if(frame.classList.contains("notes-focus")){frame.classList.remove("notes-focus");focusButton.setAttribute("aria-pressed","false");return;}void run(close)();});

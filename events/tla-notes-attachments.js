@@ -3,12 +3,13 @@ export function createAttachmentPanel(client,rpc,canEdit,ensureSaved,onChanged=a
  const el=(tag,attrs={},text)=>{const n=document.createElement(tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(text!==undefined)n.textContent=text;return n;};
  const root=el("section",{class:"notes-attachments","aria-label":"Anexos privados",hidden:""});
  const status=el("p",{class:"notes-status",role:"status"}),usage=el("p",{class:"notes-status"}),list=el("div",{class:"notes-stack"}),preview=el("div",{class:"notes-attachment-preview"});
- const upload=el("input",{type:"file",accept:".png,.jpg,.jpeg,.gif,.webp,.pdf,.txt,.csv,.docx,.xlsx,.pptx","aria-label":"Adicionar anexo"}),label=el("label",{},"Adicionar imagem ou ficheiro");
- label.append(upload);root.append(el("h3",{},"Anexos privados"),usage,label,status,list,preview);
+ const upload=el("input",{type:"file",accept:".png,.jpg,.jpeg,.gif,.webp,.pdf,.txt,.csv,.docx,.xlsx,.pptx","aria-label":"Adicionar anexo",class:"notes-native-file",tabindex:"-1"}),label=el("div",{class:"notes-upload-target"});
+ const choose=el("button",{type:"button"},"Adicionar ficheiro");choose.addEventListener("click",()=>upload.click());
+ label.append(upload,choose,el("span",{class:"notes-status"},"ou arraste um ficheiro para aqui"));root.append(usage,label,status,list,preview);
  let current=null,gen=0,active=false,objectURL=null,fileMax=15728640;
  const mb=n=>(Number(n)/1048576).toFixed(2)+" MB";
  function clearPreview(){if(objectURL){URL.revokeObjectURL(objectURL);objectURL=null;}preview.replaceChildren();}
- function disable(){upload.disabled=active||!current||!canEdit();}
+ function disable(){upload.disabled=choose.disabled=active||!current||!canEdit();}
  function feedback(text,error=false){status.textContent=text;status.dataset.state=error?"error":"";}
  function button(text,fn){const b=el("button",{type:"button"},text);b.disabled=active;b.addEventListener("click",()=>void execute(fn));return b;}
  async function invoke(id,action,body={}){const {data,error}=await client.functions.invoke("tla-notes-attachments",{headers:{"x-tla-attachment-id":id,"x-tla-attachment-action":action},body});if(error)throw error;return data;}
@@ -31,7 +32,7 @@ export function createAttachmentPanel(client,rpc,canEdit,ensureSaved,onChanged=a
   }
   disable();
  }catch{if(g===gen)feedback("Não foi possível carregar os anexos.",true);}}
- upload.addEventListener("change",()=>{const f=upload.files?.[0];upload.value="";if(!f||!current||!canEdit())return;void execute(async(g)=>{
+ async function uploadFile(f){if(!f||!current||!canEdit()||active)return;await execute(async(g)=>{
   if(f.size<1||f.size>fileMax){feedback("O ficheiro excede o limite ou está vazio.",true);return;}
   if(!(await ensureSaved())||g!==gen)return;
   feedback("A reservar espaço…");
@@ -39,7 +40,11 @@ export function createAttachmentPanel(client,rpc,canEdit,ensureSaved,onChanged=a
   feedback("A enviar e verificar o ficheiro…");
   const result=await invoke(a.id,"upload",new Blob([f],{type:"application/octet-stream"}));if(g!==gen)return;
   if(result?.status!=="ready")throw Error("upload");feedback("Anexo guardado.");
- });});
+ });}
+ upload.addEventListener("change",()=>{const f=upload.files?.[0];upload.value="";void uploadFile(f);});
+ label.addEventListener("dragover",e=>{if(Array.from(e.dataTransfer?.types||[]).includes("Files")){e.preventDefault();label.dataset.drag="true";}});
+ label.addEventListener("dragleave",()=>delete label.dataset.drag);
+ label.addEventListener("drop",e=>{e.preventDefault();delete label.dataset.drag;const files=Array.from(e.dataTransfer?.files||[]);if(files.length!==1){feedback("Adicione um ficheiro de cada vez.",true);return;}void uploadFile(files[0]);});
  function setDocument(id){if(id===current){if(id)void refresh();return;}gen++;current=id;clearPreview();list.replaceChildren();usage.textContent="";status.textContent="";upload.value="";root.hidden=!id;disable();if(id)void refresh();}
- return Object.freeze({element:root,setDocument,refresh,clear:()=>setDocument(null),setDisabled:disable,hasPending:()=>active});
+ return Object.freeze({element:root,setDocument,refresh,uploadFile,clear:()=>setDocument(null),setDisabled:disable,hasPending:()=>active});
 }
