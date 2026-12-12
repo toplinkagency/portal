@@ -23,9 +23,15 @@
         {
           "type": "improvement",
           "text": "Ícones consistentes nas ações principais das notas e atualização das definições de capacidade após gravação."
+        },
+        {
+          "type": "fix",
+          "text": "Isolamento do teste de capacidade GitHub relativamente aos novos painéis de notas."
         }
       ],
-      "prs": [],
+      "prs": [
+        75
+      ],
       "commits": [
         "22d029a3705d8a2a91a3f946bb0b8807d5b70a8d"
       ],

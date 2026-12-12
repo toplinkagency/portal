@@ -7,11 +7,23 @@ const BASE="http://127.0.0.1:8765";
 const OUT=path.resolve(__dirname,"../test-results");
 fs.mkdirSync(OUT,{recursive:true});
 const source=fs.readFileSync(path.resolve(__dirname,"../events/admin.html"),"utf8");
-const first=source.indexOf('<!-- V4.16 — CAPACIDADE GITHUB');
-const last=source.indexOf('<!-- V4.11 — BACKUP',first);
-if(first<0||last<=first)throw Error("V4.16 GitHub panel missing");
-const panel=source.slice(first,last).replace('id="v416-github-panel" class="v416-github-panel" hidden',
+// Extract exactly the GitHub disclosure, including its nested disclosures.
+ // Comment-to-comment extraction also captured adjacent Notes panels.
+function extractGitHubPanel(source){
+ const first=source.indexOf('<details id="v416-github-panel"');
+ if(first<0)throw Error("V4.16 GitHub panel missing");
+ const tags=/<\/?details\b[^>]*>/gi;tags.lastIndex=first;
+ let depth=0,tag;
+ while((tag=tags.exec(source))){
+   if(tag[0].startsWith("</"))depth--;else depth++;
+   if(depth===0)return source.slice(first,tags.lastIndex);
+ }
+ throw Error("V4.16 GitHub panel not closed");
+}
+const panel=extractGitHubPanel(source).replace('id="v416-github-panel" class="v416-github-panel" hidden',
  'id="v416-github-panel" class="v416-github-panel"');
+assert.ok(!panel.includes('id="tla-notes-capacity-panel"'),"GitHub fixture must not capture neighboring Notes panels");
+assert.ok(panel.includes('id="v416-github-metrics"'),"GitHub metrics must remain in the fixture");
 const mock={
  repository:"toplinkagency/portal",checkedAt:"2026-12-06T23:59:53Z",
  repoVisibility:"public",repoPlan:null,pagesStatus:"built",
