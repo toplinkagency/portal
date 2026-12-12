@@ -41,7 +41,7 @@
       ],
       "integrated": null,
       "publication": null,
-      "organizerSummary": "Minhas notas passa a estar acessível diretamente na navegação administrativa, também para o Super Admin. As notas continuam privadas e individuais. O resumo das automatizações passa a apresentar cada operação numa linha própria, em ordem cronológica."
+      "organizerSummary": "Acesso direto a Minhas notas para Admin e Super Admin, mantendo a privacidade individual. Automatizações apresentadas em lista cronológica, com data, hora BRT, categoria e estado."
     },
     {
       "version": "5.7.7",
