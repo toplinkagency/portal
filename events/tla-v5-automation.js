@@ -133,6 +133,28 @@
       x?.scheduled?x.scheduled+" agendadas":countsLoaded||x?"Sem agendamentos":"A consultar…";
     badge.dataset.status=x?.paused||x?.failed?"attention":x?.scheduled?"info":"inactive";
   }
+  const previewDate=new Intl.DateTimeFormat("pt-PT",{timeZone:scope,day:"2-digit",month:"2-digit",year:"2-digit"});
+  const previewTime=new Intl.DateTimeFormat("pt-PT",{timeZone:scope,hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+  function paintEventSchedule(list,status,data){
+    if(!Array.isArray(data?.items))throw Error("Cronograma indisponível. Tente novamente.");
+    const scheduled=data.items.filter(o=>o.state==="scheduled").sort((a,b)=>Date.parse(a.due_at)-Date.parse(b.due_at)||String(a.id).localeCompare(String(b.id)));
+    const total=Number.isSafeInteger(data.total)&&data.total>=scheduled.length?data.total:scheduled.length;
+    list.replaceChildren();
+    status.textContent=total?total+(total===1?" operação programada":" operações programadas"):"Nenhuma automatização agendada.";
+    for(const o of scheduled.slice(0,5)){
+      const line=el("li",undefined,"v5a-preview-row"),when=el("time",undefined,"v5a-preview-when");
+      when.dateTime=o.due_at;
+      const date=new Date(o.due_at);
+      when.append(el("strong",previewDate.format(date)),el("small",previewTime.format(date)+" BRT"));
+      const detail=el("div",undefined,"v5a-preview-detail");
+      detail.append(el("strong",kinds[o.kind]||"Operação"),el("small",o.sponsor_name?"Sponsor · "+o.sponsor_name:(cats[o.category]||"Gerais")));
+      const state=el("span",data.paused||o.paused?"Pausada":"Agendada","v5a-preview-state");
+      state.dataset.state=data.paused||o.paused?"paused":"scheduled";
+      line.append(when,detail,state);list.append(line);
+    }
+    list.hidden=!scheduled.length;
+    if(total>Math.min(scheduled.length,5))status.textContent+=" · "+(total-Math.min(scheduled.length,5))+" adicionais em Ver cronograma";
+  }
   function mount(card,event){const panel=el("details",undefined,"v5a-event");const summary=el("summary","Automatizações do evento");
     const badge=el("span","A consultar…","automation-count");summary.append(badge);panel.append(summary);
     window.TLAEventManagement?.section(panel,"zap","Automatizações do evento",badge);
@@ -141,10 +163,21 @@
     area.append(button("Duplicar evento",()=>copyWizard("event",{event:event.event_id})));
     if(superUser)area.append(button("Guardar como template",()=>copyWizard("template",{event:event.event_id})));
     if(!event.archived){area.append(button("Ver cronograma",()=>manager(event.event_id,event.event_name)),button("Agendar operação",()=>schedule(event.event_id)));}
-    const status=message(area,"");panel.addEventListener("toggle",async()=>{if(!panel.open||!api)return;try{const d=await view(event.event_id);
-      summarize(summary,d);
-      status.textContent=d.items.filter(o=>o.state==="scheduled").map(o=>stamp(o.due_at)+" · "+titleOf(o)).slice(0,5).join(" / ");
-    }catch(e){badge.dataset.status="error";badge.textContent="Estado indisponível";status.textContent=e.message;}});}
+    const preview=el("div",undefined,"v5a-preview"),status=message(preview,""),list=el("ol",undefined,"v5a-preview-list");
+    status.classList.add("v5a-preview-summary");list.setAttribute("aria-label","Operações programadas em BRT");list.hidden=true;preview.append(list);area.append(preview);
+    let request=0;
+    panel.addEventListener("toggle",async()=>{
+      const serial=++request;if(!panel.open||!api)return;
+      const currentGeneration=generation;status.textContent="A carregar cronograma…";list.replaceChildren();list.hidden=true;
+      try{
+        const d=await view(event.event_id,{state:"scheduled",sort:"next"});
+        if(serial!==request||currentGeneration!==generation||!panel.open||!panel.isConnected)return;
+        summarize(summary,d);paintEventSchedule(list,status,d);
+      }catch(e){
+        if(serial!==request||currentGeneration!==generation||!panel.open||!panel.isConnected)return;
+        list.replaceChildren();list.hidden=true;badge.dataset.status="error";badge.textContent="Estado indisponível";status.textContent=e.message;
+      }
+    });}
   function configEditor(host,config){
     const base=field(host,"Nome base do evento",input("text",config.base||""));
     function area(label,key){const x=el("textarea");x.rows=2;x.value=config[key]||"";return field(host,label,x);}

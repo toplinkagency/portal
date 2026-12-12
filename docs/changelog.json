@@ -27,6 +27,10 @@
         {
           "type": "fix",
           "text": "Isolamento do teste de capacidade GitHub relativamente aos novos painéis de notas."
+        },
+        {
+          "type": "design",
+          "text": "Cronograma de automatizações organizado por operação, data e hora BRT, categoria/patrocinador e estado, com ordenação cronológica, leitura móvel e indicação das operações adicionais."
         }
       ],
       "prs": [
@@ -37,7 +41,7 @@
       ],
       "integrated": null,
       "publication": null,
-      "organizerSummary": "Minhas notas passa a estar acessível diretamente na navegação administrativa, também para o Super Admin. As notas continuam privadas e individuais."
+      "organizerSummary": "Minhas notas passa a estar acessível diretamente na navegação administrativa, também para o Super Admin. As notas continuam privadas e individuais. O resumo das automatizações passa a apresentar cada operação numa linha própria, em ordem cronológica."
     },
     {
       "version": "5.7.7",

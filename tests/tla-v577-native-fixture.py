@@ -9,8 +9,8 @@ if not (target / "tla-notes-workspace.js").is_file():
     raise SystemExit("Native Notes candidate source missing")
 (target / "notes-native-qa.html").write_text(r'''<!doctype html>
 <html lang="pt-PT"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Native Notes QA</title><link rel="stylesheet" href="./tla-theme.css">
-</head><body><main><h1>Validação de notas</h1><button id="notes-open" type="button">Abrir notas QA</button></main>
+<title>Native Notes QA</title><link rel="stylesheet" href="./tla-theme.css"><link rel="stylesheet" href="./tla-notes-workspace.css">
+</head><body><main><h1>Validação de notas</h1><button id="notes-open" type="button" disabled>Abrir notas QA</button><p id="notes-fixture-status" role="status">A carregar módulos das notas</p></main>
 <script type="module">
 import {createNotesWorkspace} from "./tla-notes-workspace.js";
 const id="a1234567-0000-4000-8000-000000000057";
@@ -32,10 +32,24 @@ const client={rpc:async(name,args={})=>{
  return {data:clone(data),error:null};
 }};
 let workspace=null;
-document.getElementById("notes-open").addEventListener("click",async()=>{
- if(workspace)return;workspace=createNotesWorkspace(client,()=>{workspace=null;});await workspace.open();
+const launch=document.getElementById("notes-open"),fixtureStatus=document.getElementById("notes-fixture-status");
+function reportFailure(error){fixtureStatus.textContent="Falha QA: "+String(error?.message||error);console.error(error);}
+window.addEventListener("error",event=>reportFailure(event.error||event.message));
+window.addEventListener("unhandledrejection",event=>reportFailure(event.reason));
+launch.addEventListener("click",async()=>{
+ if(workspace)return;launch.disabled=true;
+ try{
+  fixtureStatus.textContent="A abrir workspace";
+  workspace=createNotesWorkspace(client,()=>{workspace=null;launch.disabled=false;fixtureStatus.textContent="Módulos prontos";});
+  await workspace.open();
+  const dialog=document.getElementById("tla-notes-workspace");
+  if(!dialog?.open||!dialog.querySelector(".notes-item"))throw Error("Workspace opened without the synthetic note");
+  fixtureStatus.textContent="Workspace pronto";
+ }catch(error){reportFailure(error);workspace?.destroy();workspace=null;launch.disabled=false;reportFailure(error);}
 });
 window.__notesNativeReady=true;
+fixtureStatus.textContent="Módulos prontos";
+launch.disabled=false;
 </script></body></html>''', encoding="utf-8")
 
 # Only the disposable iOS candidate catalog gets this navigation route. It is below
