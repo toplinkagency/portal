@@ -25,9 +25,11 @@
           "text": "Esvaziamento da lixeira privada com confirmação e preservação de notas protegidas, usando as regras existentes de segurança e retenção."
         }
       ],
-      "prs": [],
+      "prs": [
+        79
+      ],
       "commits": [
-        "e6e5dc44e053277fedebf8155b675b1cf8eee1f0"
+        "8c7d2a7905420981fb2402bff4626a54b7eeb0df"
       ],
       "integrated": null,
       "publication": null,
