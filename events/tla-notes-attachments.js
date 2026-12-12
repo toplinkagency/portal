@@ -13,7 +13,7 @@ export function createAttachmentPanel(client,rpc,canEdit,ensureSaved,onChanged=a
  function disable(){upload.disabled=choose.disabled=active||!current||!canEdit();}
  function feedback(text,error=false){status.textContent=text;status.dataset.state=error?"error":"";}
  function button(text,fn){const b=el("button",{type:"button"},text);b.disabled=active;b.addEventListener("click",()=>void execute(fn));return b;}
- async function invoke(id,action,body={}){const {data,error}=await client.functions.invoke("tla-notes-attachments",{headers:{"x-tla-attachment-id":id,"x-tla-attachment-action":action},body});if(error)throw error;return data;}
+ async function invoke(id,action,body={}){const headers={"x-tla-attachment-id":id,"x-tla-attachment-action":action};if(action==="upload")headers["Content-Type"]="application/octet-stream";const {data,error}=await client.functions.invoke("tla-notes-attachments",{headers,body});if(error)throw error;return data;}
  async function execute(fn){if(active||!current)return;const g=gen;active=true;disable();try{await fn(g);}catch{if(g===gen)feedback("Não foi possível concluir. Verifique a ligação e tente novamente.",true);}finally{active=false;disable();if(g===gen){try{await onChanged(current);}catch{/* Existing save/refresh paths surface unavailable sessions. */}if(g===gen)await refresh();}}}
  async function refresh(){if(!current)return;const g=gen,id=current;try{
   const r=await rpc("attachments",{p_document:id});if(g!==gen)return;catalog=r.items;onCatalog(catalog,true);
@@ -36,14 +36,15 @@ export function createAttachmentPanel(client,rpc,canEdit,ensureSaved,onChanged=a
  }catch{if(g===gen)feedback("Não foi possível carregar os anexos.",true);}}
  async function uploadFile(f){if(!f||!current||!canEdit()||active)return null;const target=current,generation=gen;let uploaded=null;await execute(async(g)=>{
   if(f.size<1||f.size>fileMax){feedback("O ficheiro excede o limite ou está vazio.",true);return;}
+  const bytes=await f.arrayBuffer();if(bytes.byteLength!==f.size)throw Error("file read incomplete");
   if(!(await ensureSaved())||g!==gen)return;
   feedback("A reservar espaço…");
   const a=await rpc("attachment_reserve",{p_id:crypto.randomUUID(),p_document:current,p_filename:f.name,p_bytes:f.size});if(g!==gen)return;
   feedback("A enviar e verificar o ficheiro…");
-  const result=await invoke(a.id,"upload",new Blob([f],{type:"application/octet-stream"}));if(g!==gen)return;
+  const result=await invoke(a.id,"upload",bytes);if(g!==gen)return;
   if(result?.status!=="ready")throw Error("upload");uploaded={id:a.id,mime:a.mime,filename:a.filename};feedback("Anexo guardado.");
  });return current===target&&gen===generation?uploaded:null;}
- upload.addEventListener("change",()=>{const f=upload.files?.[0];upload.value="";void uploadFile(f);});
+ upload.addEventListener("change",()=>{const f=upload.files?.[0];void uploadFile(f).finally(()=>{upload.value="";});});
  label.addEventListener("dragover",e=>{if(Array.from(e.dataTransfer?.types||[]).includes("Files")){e.preventDefault();label.dataset.drag="true";}});
  label.addEventListener("dragleave",()=>delete label.dataset.drag);
  label.addEventListener("drop",e=>{e.preventDefault();delete label.dataset.drag;const files=Array.from(e.dataTransfer?.files||[]);if(files.length!==1){feedback("Adicione um ficheiro de cada vez.",true);return;}void uploadFile(files[0]);});

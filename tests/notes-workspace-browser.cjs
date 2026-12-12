@@ -1,6 +1,7 @@
 "use strict";
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
+const os=require("node:os");
 const path=require("node:path");
 const {randomUUID}=require("node:crypto");
 const {chromium,firefox,webkit}=require("playwright");
@@ -18,12 +19,17 @@ async function main(){
  const credentials={email:randomUUID()+"@example.test",password:randomUUID()};
  const user=await service.auth.admin.createUser({...credentials,email_confirm:true});assert.ifError(user.error);
  assert.ifError((await service.from("admin_users").insert({user_id:user.data.user.id,role:"organizer"})).error);
+ const fixtureDir=fs.mkdtempSync(path.join(os.tmpdir(),"tla-notes-image-"));
+ const fixturePath=path.join(fixtureDir,"qa-pixel.png");
+ const fixtureBytes=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAGUlEQVR4nGO8ty6CgRTARJLqUQ2jGoaUBgD7WQIE+gq2uAAAAABJRU5ErkJggg==","base64");fs.writeFileSync(fixturePath,fixtureBytes);
  const browser=await engine.launch();
  try{
   const page=await browser.newPage({viewport:{width:1440,height:900}});
   page.setDefaultTimeout(20000);page.setDefaultNavigationTimeout(20000);
   let edgeUploads=0,edgeDownloads=0;
   const stage=label=>console.log("QA "+engineName+": "+label);
+  page.on("pageerror",error=>stage("page error: "+error.name+": "+error.message));
+  page.on("console",msg=>{if(msg.text().startsWith("QA image:"))stage(msg.text());});
   // Cross-engine test transport: read the actual Fetch Request in the browser,
   // transfer raw bytes explicitly and call only the real disposable Edge service.
   // This avoids engine-specific Playwright interception of Blob upload bodies.
@@ -36,7 +42,7 @@ async function main(){
    const action=headers.get("x-tla-attachment-action");
    const response=await fetch(request.url,{method:"POST",headers,body,redirect:"error",signal:AbortSignal.timeout(15000)});
    const bytes=Buffer.from(await response.arrayBuffer());
-   if(action==="upload"){edgeUploads++;stage("real Edge upload HTTP "+response.status+" ("+body.length+" bytes)");}
+   if(action==="upload"){edgeUploads++;assert.deepEqual(body,fixtureBytes,"Selected PNG bytes must reach the real Edge without modification");stage("real Edge upload HTTP "+response.status+" ("+body.length+" bytes)");}
    if(action==="download"){edgeDownloads++;stage("real Edge download HTTP "+response.status);}
    return {status:response.status,headers:[...response.headers].filter(([key])=>!["content-encoding","content-length","transfer-encoding"].includes(key)),body:[...bytes]};
   });
@@ -71,11 +77,19 @@ async function main(){
   await page.evaluate(async({api,key,credentials})=>{
    const {createPrivateNotesFetch}=await import(api+"/tla-notes-privacy.js");
    const realFetch=window.fetch.bind(window);
-   window.qaEdgeResponses=[];
+   window.qaEdgeResponses=[];window.qaImageEvents=[];
+   for(const eventName of ["input","change","cancel"])document.addEventListener(eventName,event=>{
+    if(event.target?.getAttribute("aria-label")!=="Inserir imagem privada")return;
+    const file=event.target.files?.[0];const record={event:eventName,size:file?.size||0};window.qaImageEvents.push(record);
+    console.log("QA image: picker "+eventName+" size="+record.size);
+   },true);
    const qaFetch=async(input,init)=>{
     const req=new Request(input,init);
     if(req.url!==api+"/functions/v1/tla-notes-attachments")return realFetch(input,init);
-    const result=await window.qaNotesEdge({url:req.url,method:req.method,headers:[...req.headers],body:[...new Uint8Array(await req.arrayBuffer())]});
+    console.log("QA image: SDK request "+req.headers.get("x-tla-attachment-action"));
+    let bytes;try{bytes=new Uint8Array(await req.arrayBuffer());}catch(error){console.log("QA image: request read failed "+error.name);throw error;}
+    console.log("QA image: request body "+bytes.length+" bytes");
+    const result=await window.qaNotesEdge({url:req.url,method:req.method,headers:[...req.headers],body:[...bytes]});
     window.qaEdgeResponses.push({action:req.headers.get("x-tla-attachment-action"),status:result.status});
     return new Response(new Uint8Array(result.body),{status:result.status,headers:result.headers});
    };
@@ -123,9 +137,15 @@ async function main(){
   const chooser=await choosing;
   stage("image file picker opened");
 
-  await chooser.setFiles({name:"qa-pixel.png",mimeType:"image/png",buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAGUlEQVR4nGO8ty6CgRTARJLqUQ2jGoaUBgD7WQIE+gq2uAAAAABJRU5ErkJggg==","base64")});
-  stage("image file selected");
-  await page.waitForFunction(()=>window.qaEdgeResponses.some(r=>r.action==="upload"),null,{timeout:20000});
+  await chooser.setFiles(fixturePath);
+  stage("image file selected from real disk fixture");
+  try{
+   await page.waitForFunction(()=>window.qaImageEvents.some(r=>r.size>0),null,{timeout:5000});
+   await page.waitForFunction(()=>window.qaEdgeResponses.some(r=>r.action==="upload"),null,{timeout:20000});
+  }catch(error){
+   stage("image diagnostics "+JSON.stringify(await page.evaluate(()=>({events:window.qaImageEvents,saveStatus:document.querySelector(".notes-save-status")?.textContent,attachmentStatus:document.querySelector(".notes-attachments [role=status]")?.textContent,responses:window.qaEdgeResponses}))));
+   throw error;
+  }
   const uploadStatus=await page.evaluate(()=>window.qaEdgeResponses.find(r=>r.action==="upload").status);
   assert.equal(uploadStatus,200,"Real Edge image upload failed");assert.equal(edgeUploads,1,"Must upload through the actual isolated Edge function");
   const figure=dialog.locator(".notes-inline-image").first();await figure.waitFor();await figure.scrollIntoViewIfNeeded();
@@ -209,6 +229,6 @@ async function main(){
   await dialog.waitFor({state:"detached"});
   assert.equal(await page.locator("body").innerText(),"");
   console.log("PASS: real notes workspace "+engineName+" desktop/mobile, autosave, pin, search and DOM cleanup");
- }finally{await browser.close();}
+ }finally{await browser.close();fs.rmSync(fixtureDir,{recursive:true,force:true});}
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

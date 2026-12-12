@@ -25,13 +25,34 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
  const body=rich.element;
  const imageInput=el("input",{type:"file",accept:"image/png,image/jpeg,image/gif,image/webp","aria-label":"Inserir imagem privada",hidden:""});let imageSelection=null;
  const imageTypes=new Set(["image/png","image/jpeg","image/gif","image/webp"]);
- function chooseImage(index){if(!doc||busy||conflict||doc.archived_at||doc.deleted_at)return;imageSelection={id:doc.id,index};imageInput.click();}
- imageInput.addEventListener("change",()=>{const file=imageInput.files?.[0],selection=imageSelection;imageInput.value="";imageSelection=null;if(file&&selection&&doc?.id===selection.id)void insertImageFile(file,selection.index);});
+ function chooseImage(index){
+  if(!doc||busy||conflict||doc.archived_at||doc.deleted_at)return;
+  imageInput.value="";imageSelection={id:doc.id,index};imageInput.click();
+ }
+ function selectedImage(){
+  const file=imageInput.files?.[0],selection=imageSelection;
+  if(!file||!selection||doc?.id!==selection.id)return;
+  imageSelection=null; // input and change can both fire; consume exactly once.
+  void insertImageFile(file,selection.index);
+ }
+ imageInput.addEventListener("input",selectedImage);
+ imageInput.addEventListener("change",selectedImage);
+ imageInput.addEventListener("cancel",()=>{imageSelection=null;});
  async function insertImageFile(file,index){
   if(!doc||busy||conflict||doc.archived_at||doc.deleted_at||!file)return;const target=doc.id;
   if(!imageTypes.has(file.type)&&!(/\.(png|jpe?g|gif|webp)$/i.test(file.name))){show("Formato de imagem não suportado.","error");return;}
+  if(!file.size||file.size>15728640){show("O ficheiro está vazio ou excede o limite de 15 MB.","error");return;}
+  show("A preparar imagem…");
+  let stableFile;
+  try{
+   // Own the selected bytes before asynchronous saves or picker changes.
+   const bytes=await file.arrayBuffer();
+   if(bytes.byteLength!==file.size)throw Error("Image read incomplete");
+   stableFile=new File([bytes],file.name,{type:file.type,lastModified:file.lastModified});
+  }catch{if(alive&&doc?.id===target)show("Não foi possível ler a imagem selecionada. Selecione novamente o ficheiro.","error");return;}
+  if(!alive||doc?.id!==target)return;
   if(!(await save())||doc?.id!==target||!doc.revision){show("Escreva um título ou texto antes de inserir uma imagem.","error");return;}
-  const uploaded=await attachmentPanel.uploadFile(file);
+  const uploaded=await attachmentPanel.uploadFile(stableFile);
   if(!alive||doc?.id!==target)return;
   if(!uploaded){attachmentsDisclosure.open=true;show("Não foi possível inserir a imagem. Consulte os anexos para verificar o envio ou tentar novamente.","error");return;}
   if(conflict||busy||!imageTypes.has(uploaded.mime)){show("Imagem anexada. Resolva a edição pendente antes de a inserir na nota.","error");return;}
