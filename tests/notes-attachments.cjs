@@ -44,6 +44,33 @@ async function main(){
  const reservations=await Promise.all(Array.from({length:8},()=>a.rpc("tla_notes_attachment_reserve",{p_id:randomUUID(),p_document:docId,p_filename:"quota.txt",p_bytes:15728640})));
  assert.equal(reservations.filter(r=>!r.error).length,6);
  assert.ok((await rpc(a,"attachments",{p_document:docId})).used_bytes<=104857600);
- console.log("PASS: real private Storage/Edge authorization, byte validation, quota races, search and recovery");
+ // Inline images: positional JSON references, ownership, schema v2, alias duplication and history.
+ const imageOwner=await profile("organizer"),imageOther=await profile("organizer"),source=randomUUID(),otherDoc=randomUUID(),foreignDoc=randomUUID(),imageId=randomUUID();
+ const empty={type:"doc",content:[]};
+ await rpc(imageOwner,"create",{p_id:source,p_title:"Inline QA",p_content:empty});
+ await rpc(imageOwner,"create",{p_id:otherDoc,p_title:"Other note",p_content:empty});
+ await rpc(imageOther,"create",{p_id:foreignDoc,p_title:"Foreign note",p_content:empty});
+ const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=","base64");
+ await rpc(imageOwner,"attachment_reserve",{p_id:imageId,p_document:source,p_filename:"pixel.png",p_bytes:png.length});
+ const uploaded=await invoke(imageOwner,imageId,"upload",new Blob([png],{type:"application/octet-stream"}));assert.ifError(uploaded.error);assert.equal(uploaded.data.status,"ready");
+ const imageDoc={type:"doc",content:[{type:"paragraph",content:[{type:"text",text:"Before"}]},{type:"image",attrs:{attachmentId:imageId,alt:"QA pixel"}},{type:"paragraph",content:[{type:"text",text:"After"}]}]};
+ const malformed=JSON.parse(JSON.stringify(imageDoc));malformed.content[1].attrs.src="https://invalid.example/image.png";
+ const before=await rpc(imageOwner,"read",{p_id:source});
+ await deny(imageOwner,"save",{p_id:source,p_expected:before.revision,p_title:"Inline QA",p_content:malformed});
+ await deny(imageOwner,"save",{p_id:otherDoc,p_expected:1,p_title:"Other note",p_content:imageDoc});
+ await deny(imageOther,"save",{p_id:foreignDoc,p_expected:1,p_title:"Foreign note",p_content:imageDoc});
+ await deny(imageOwner,"template",{p_action:"create",p_id:randomUUID(),p_name:"Image template",p_content:imageDoc});
+ const saved=await rpc(imageOwner,"save",{p_id:source,p_expected:before.revision,p_title:"Inline QA",p_content:imageDoc});assert.equal(saved.status,"saved");
+ const current=await rpc(imageOwner,"read",{p_id:source});assert.equal(current.content_schema_version,2);assert.deepEqual(current.content,imageDoc);
+ const copyId=randomUUID();const copy=await rpc(imageOwner,"duplicate",{p_id:source,p_new_id:copyId,p_expected:current.revision});assert.equal(copy.status,"saved");assert.deepEqual(copy.document.content,imageDoc);
+ const copiedAttachments=(await rpc(imageOwner,"attachments",{p_document:copyId})).items;assert.equal(copiedAttachments.length,1);assert.equal(copiedAttachments[0].source_attachment_id,imageId);assert.ifError((await invoke(imageOwner,copiedAttachments[0].id,"download")).error);
+ const recoveryId=randomUUID();const recovered=await rpc(imageOwner,"recover_image_copy",{p_source_id:source,p_new_id:recoveryId,p_title:"Recovered QA",p_content:imageDoc});assert.equal(recovered.status,"saved");assert.deepEqual(recovered.document.content,imageDoc);
+ assert.equal((await rpc(imageOther,"recover_image_copy",{p_source_id:source,p_new_id:randomUUID(),p_title:"Foreign",p_content:imageDoc})).status,"images_unavailable");
+ assert.equal((await rpc(imageOwner,"read",{p_id:source})).revision,current.revision,"Recovery never changes original");
+ await rpc(imageOwner,"attachment_state",{p_id:imageId,p_action:"remove"});
+ const removed=await rpc(imageOwner,"read",{p_id:source});assert.equal(removed.content.content[1].type,"paragraph");assert.match(removed.content.content[1].content[0].text,/Imagem removida/);
+ const restored=await rpc(imageOwner,"restore_version",{p_id:source,p_expected:removed.revision,p_revision:current.revision});assert.equal(restored.status,"saved");assert.deepEqual(restored.document.content,imageDoc);
+ assert.ifError((await invoke(imageOwner,imageId,"download")).error);
+ console.log("PASS: real private Storage/Edge authorization, byte validation, quota races, search and recovery; inline image ownership, aliases, history and recovery copy");
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});
