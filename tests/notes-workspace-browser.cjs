@@ -47,6 +47,14 @@ async function main(){
    if(action==="download"){edgeDownloads++;stage("real Edge download HTTP "+response.status);}
    return {status:response.status,headers:[...response.headers].filter(([key])=>!["content-encoding","content-length","transfer-encoding"].includes(key)),body:[...bytes]};
   });
+  // Local disposable fixture: reproduce the exact production browser origin expected by
+  // the existing security Edge. Keep the actual authenticated request and response intact.
+  await page.route(api+"/functions/v1/tla-security",async route=>{
+   assert.equal(new URL(route.request().url()).origin,"http://127.0.0.1:54321");
+   const response=await route.fetch({headers:{...route.request().headers(),origin:"https://toplinkagency.github.io"},maxRedirects:0,timeout:15000});
+   stage("Disposable security Edge HTTP "+response.status());
+   await route.fulfill({response});
+  });
   // Reproduce production's cascade, including the global details styles absent from the previous fixture.
   const adminHtml=asset("admin.html");
   const adminStyles=Array.from(adminHtml.matchAll(/<style[^>]*>([\s\S]*?)<\/style>|<link\b[^>]*href="\.\/([^"?]+\.css)(?:\?[^"]*)?"[^>]*>/gi),m=>m[1]??asset(m[2])).join("\n");
@@ -250,7 +258,7 @@ async function main(){
   try{
    await page.evaluate(password=>{window.qaBulkProofCalls=0;window.TLASecurity={proof:async(operation,target,label,options)=>{if(!options?.requirePassword)return null;window.qaBulkProofCalls++;const r=await notesClient.functions.invoke("tla-security",{body:{action:"verify",operation,target,password}});if(r.error||!r.data?.proof)throw Error("Test confirmation failed");return r.data.proof;}};},credentials.password);
    page.once("dialog",d=>d.accept());await dialog.getByRole("button",{name:"Esvaziar lixeira",exact:true}).click();
-   await dialog.getByText(/Lixeira: 2 eliminada\(s\) definitivamente · 1 protegida\(s\) por anexos/).waitFor({timeout:30000});
+   try{await dialog.getByText(/Lixeira: 2 eliminada\(s\) definitivamente · 1 protegida\(s\) por anexos/).waitFor({timeout:30000});}catch(error){stage("Bulk trash diagnostic: "+JSON.stringify(await page.evaluate(()=>({status:document.querySelector(".notes-list .notes-status")?.textContent,proofCalls:window.qaBulkProofCalls,workspaceOpen:!!document.querySelector("#tla-notes-workspace[open]")}))));throw error;}
    assert.equal(await page.evaluate(()=>window.qaBulkProofCalls),1);
    const remains=await page.evaluate(async ids=>{const r=await notesClient.rpc("tla_notes_search",{p_query:"",p_view:"trash",p_limit:100,p_offset:0});if(r.error)throw Error(r.error.message);return r.data.map(x=>x.id).filter(id=>ids.includes(id));},trashIds);assert.deepEqual(remains,[]);
   }finally{const stamp=oldSettings.backup_verified_at;assert.ok(stamp===null||Number.isFinite(Date.parse(stamp)));psql("update tla_notes.settings set release_ready="+Boolean(oldSettings.release_ready)+",retention_enabled="+Boolean(oldSettings.retention_enabled)+",backup_verified_at="+(stamp===null?"null":"'"+new Date(stamp).toISOString()+"'::timestamptz")+" where singleton");await page.evaluate(()=>{delete window.TLASecurity;});}
