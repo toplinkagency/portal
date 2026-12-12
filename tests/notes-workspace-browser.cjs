@@ -29,6 +29,7 @@ async function main(){
   await page.route(api+"/tla-notes-export.js",r=>r.fulfill({contentType:"application/javascript",body:asset("tla-notes-export.js")}));
   await page.route(api+"/tla-notes-capacity.js",r=>r.fulfill({contentType:"application/javascript",body:asset("tla-notes-capacity.js")}));
   await page.route(api+"/tla-notes-editor.js",r=>r.fulfill({contentType:"application/javascript",body:asset("tla-notes-editor.js")}));
+  await page.route(api+"/tla-notes-drafts.js",r=>r.fulfill({contentType:"application/javascript",body:asset("tla-notes-drafts.js")}));
   await page.route(api+"/tla-notes-workspace.css",r=>r.fulfill({contentType:"text/css",body:asset("tla-notes-workspace.css")}));
   // Exercise the actual Financeiro popup contract once; all engines run the Notes workflow.
   if(engineName==="chromium"){
@@ -57,6 +58,8 @@ async function main(){
   },{api,key:process.env.ANON_KEY,credentials});
   const dialog=page.getByRole("dialog",{name:"Minhas notas"});
   await dialog.getByText("Nenhuma nota encontrada.").waitFor();
+  const recovery=await page.evaluate(async()=>{const {createDraftJournal}=await import("/tla-notes-drafts.js");const {data}=await notesClient.auth.getUser();const owner=data.user.id;const phrase="Synthetic QA recovery phrase only";const slot=crypto.randomUUID(),id=crypto.randomUUID();const payload={id,revision:1,title:"Sensitive QA title",content:{type:"doc",content:[{type:"paragraph",content:[{type:"text",text:"Sensitive QA body"}]}]},notebook_id:null};const j=createDraftJournal(owner);await j.enable(phrase);const wrote=await j.write(slot,payload);j.close();const ciphertext=Object.keys(localStorage).filter(k=>k.startsWith("tla-notes-recovery-v1:")).map(k=>localStorage.getItem(k)).join("");const other=createDraftJournal(crypto.randomUUID());const isolated=other.count()===0;other.close();const fresh=createDraftJournal(owner);let rejected=false;try{await fresh.enable("Incorrect recovery phrase");}catch{rejected=true;}const restored=await fresh.enable(phrase);await fresh.remove(slot);const cleared=fresh.count()===0;fresh.close();return {wrote,isolated,rejected,cleared,private:!ciphertext.includes(payload.title)&&!ciphertext.includes("Sensitive QA body"),restored:JSON.stringify(restored[0]?.payload)===JSON.stringify(payload)};});
+  assert.deepEqual(recovery,{wrote:true,isolated:true,rejected:true,cleared:true,private:true,restored:true});
   assert.equal(await dialog.getByRole("button",{name:"+ Nova nota",exact:true}).count(),1,"Exactly one visible create action");
   await dialog.getByRole("button",{name:"+ Nova nota",exact:true}).click();
   await dialog.getByRole("textbox",{name:"Título da nota"}).fill("QA privada");

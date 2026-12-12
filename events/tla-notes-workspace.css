@@ -199,3 +199,9 @@
  #tla-notes-workspace .notes-list-collapsed:not(.notes-focus) .notes-list{display:none}
  #tla-notes-workspace .notes-list-collapsed.notes-nav-collapsed:not(.notes-focus) .notes-grid{grid-template-columns:minmax(0,1fr)}
 }
+
+/* Optional encrypted recovery, kept out of the writing surface. */
+#tla-notes-workspace .notes-recovery-settings{border-top:1px solid var(--border,#594184);padding-top:6px}
+#tla-notes-workspace .notes-recovery-settings p{line-height:1.55}
+#tla-notes-workspace .notes-recovery-row{border-top:1px solid var(--border,#594184);padding:8px 0;overflow-wrap:anywhere}
+#tla-notes-workspace .notes-recovery-hint{margin:4px 0;color:var(--gold,#f0c767)}

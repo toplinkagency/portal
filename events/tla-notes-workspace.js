@@ -1,9 +1,10 @@
-/* Personal notes workspace, initial functional UI. No private content in browser storage. */
+/* Personal notes workspace. Optional local recovery persists only encrypted records. */
 import {createNotesEditor,noteText} from "./tla-notes-editor.js";
 import {createAttachmentPanel} from "./tla-notes-attachments.js";
 import {createPlanning} from "./tla-notes-planning.js";
 import {exportOne,exportAll} from "./tla-notes-export.js";
 import {capacityText} from "./tla-notes-capacity.js";
+import {createDraftJournal} from "./tla-notes-drafts.js";
 export function createNotesWorkspace(client,onClosed=()=>{}) {
  const el=(tag,attrs={},text)=>{const n=document.createElement(tag);for(const [k,v] of Object.entries(attrs)){if(k==="class")n.className=v;else n.setAttribute(k,String(v));}if(text!==undefined)n.textContent=text;return n;};
  const buttonIcons={"Todas as notas":"notebook","Notas rápidas":"zap","Fixadas":"pin","Favoritos":"star","Lembretes":"bell","Modelos":"layers","Arquivo":"archive","Lixeira":"trash","Nova nota":"plus","Novo caderno":"folder","Nova etiqueta":"tag","Editar caderno":"folder","Editar etiqueta":"tag","Eliminar caderno vazio":"trash","Eliminar etiqueta":"trash","Recuperar":"archive","Exportar nota":"external-link","Histórico":"clock","Duplicar":"layers","Arquivar":"archive","Eliminar definitivamente":"trash","Remover":"trash"};
@@ -25,7 +26,7 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
  const actions=el("div",{class:"notes-note-actions"}),move=select("Mover nota",[["","Notas rápidas"]]),history=el("div",{class:"notes-stack"});
  const empty=el("p",{},"Selecione uma nota ou crie uma nova.");
  const exportStatus=el("p",{class:"notes-status",role:"status"}),myCapacity=el("p",{class:"notes-status",role:"status"});
- let reminderTimer=0;
+ let reminderTimer=0,journal=null,journalOwner=null,draftSlot=null,recoveredSlot=null,recoveryWrite=0;
  let alive=true,opened=false,seq=0,selectionSeq=0,doc=null,dirty=false,saving=null,timer=0,searchTimer=0,view="active",folder=null,tag=null,organization={notebooks:[],tags:[]},pageOffset=0,conflict=false,expanded=new Set(),busy=false;
  const rpc=async(name,args={})=>{const {data,error}=await client.rpc("tla_notes_"+name,args);if(error){if(error.code==="PT401"||error.code==="42501")destroy();throw error;}return data;};
  const attachmentPanel=createAttachmentPanel(client,rpc,()=>!!doc?.revision&&!doc.archived_at&&!doc.deleted_at&&!conflict&&!busy,()=>save(),async id=>{if(!alive||doc?.id!==id)return;const gen=selectionSeq,d=await rpc("read",{p_id:id});if(!alive||gen!==selectionSeq||d.revision===doc.revision)return;if(dirty||saving||conflict){conflict=true;show("Os anexos ou a nota mudaram. Preserve a edição local ou recarregue.","error");renderActions();return;}const p=dialog.dataset.page;renderDoc(d);showPage(p);void loadList(true);void refreshCapacity();});
@@ -34,6 +35,43 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
  const disclosure=(label,cls="")=>{const d=el("details",{class:cls});d.append(el("summary",{},label));return d;};
  const attachmentsDisclosure=disclosure("Anexos privados","notes-disclosure notes-attachments-disclosure");attachmentsDisclosure.hidden=true;attachmentsDisclosure.append(attachmentPanel.element);
  const listHeading=el("h3",{class:"notes-list-heading"},"Todas as notas");
+ const recoveryHint=button("Recuperar rascunhos",()=>{frame.classList.remove("notes-nav-collapsed");navToggle.setAttribute("aria-expanded","true");settings.open=true;recoverySettings.open=true;showPage("nav");recoverySettings.scrollIntoView({block:"nearest"});},"notes-recovery-hint");recoveryHint.hidden=true;
+ const recoverySettings=disclosure("Recuperação de rascunhos","notes-disclosure notes-recovery-settings");
+ const recoveryMessage=el("p",{class:"notes-status",role:"status"}),recoveryItems=el("div",{class:"notes-stack"});
+ const phrase=el("input",{type:"password","aria-label":"Frase de recuperação",placeholder:"Frase de recuperação",minlength:"12",maxlength:"256",autocomplete:"new-password"});
+ const activateRecovery=button("Ativar / desbloquear",run(unlockRecovery));activateRecovery.disabled=true;
+ recoverySettings.append(el("p",{class:"notes-status"},"Opcional: proteja rascunhos neste dispositivo durante 7 dias com uma frase de recuperação própria (mínimo 12 caracteres). A frase não é guardada. Terá de a introduzir novamente após fechar as notas."),phrase,activateRecovery,recoveryMessage,recoveryItems);
+ function recoveryCount(){try{recoveryHint.hidden=!journal?.count();}catch{recoveryHint.hidden=true;}}
+ async function initRecovery(){try{const result=await client.auth?.getUser?.();const owner=result?.data?.user?.id;if(!alive||result?.error||!owner)return;journal=createDraftJournal(owner);journalOwner=owner;activateRecovery.disabled=false;recoveryCount();}catch{if(alive)recoveryMessage.textContent="Recuperação cifrada indisponível neste dispositivo.";}}
+ async function verifyRecoveryOwner(){const result=await client.auth?.getUser?.();return alive&&!result?.error&&result?.data?.user?.id===journalOwner;}
+ async function unlockRecovery(){
+  if(!journal||!(await verifyRecoveryOwner())){phrase.value="";recoveryMessage.textContent="Sessão indisponível.";return;}
+  const value=phrase.value;phrase.value="";activateRecovery.disabled=true;recoveryItems.replaceChildren();
+  try{const recovered=await journal.enable(value);if(!alive)return;
+   recoveryMessage.textContent="Recuperação cifrada ativa nesta sessão.";
+   for(const entry of recovered){
+    if(entry.slot===draftSlot)continue;
+    const row=el("div",{class:"notes-stack notes-recovery-row"});
+    row.append(el("strong",{},entry.payload.title||"Sem título"),el("small",{},new Date(entry.at).toLocaleString("pt-PT")),button("Recuperar como nova nota",run(async()=>{
+      if(!(await verifyRecoveryOwner())||!(await leave())||!alive)return;
+      const p=entry.payload,name=(p.title||"Sem título").slice(0,480)+" (recuperada)";
+      renderDoc({id:crypto.randomUUID(),title:name,content:p.content,revision:0,notebook_id:null});recoveredSlot=entry.slot;row.remove();mark();
+    })),button("Eliminar rascunho",run(async()=>{if(!(await verifyRecoveryOwner())||!confirm("Eliminar definitivamente este rascunho cifrado?"))return;await journal.remove(entry.slot);row.remove();recoveryCount();})));
+    recoveryItems.append(row);
+   }
+   if(dirty)void persistDraft();
+  }catch(error){if(alive)recoveryMessage.textContent=error?.message||"Não foi possível desbloquear a recuperação.";}
+  finally{if(alive)activateRecovery.disabled=false;}
+ }
+ function persistDraft(){
+  if(!journal?.enabled()||!doc||!draftSlot||!dirty)return Promise.resolve(false);
+  const slot=draftSlot,gen=selectionSeq,serial=++recoveryWrite;
+  const payload={id:doc.id,revision:doc.revision||0,title:title.value,content:rich.getContent(),notebook_id:doc.notebook_id||null};
+  if(!payload.title.trim()&&!noteText(payload.content).trim())return Promise.resolve(false);
+  return journal.write(slot,payload).then(ok=>{if(alive&&gen===selectionSeq&&serial===recoveryWrite){recoveryMessage.textContent=ok?"Rascunho cifrado neste dispositivo.":"Não foi possível proteger o rascunho neste dispositivo.";recoveryCount();}return ok;});
+ }
+ function removeDraft(){const slots=[draftSlot,recoveredSlot].filter(Boolean);recoveredSlot=null;recoveryWrite++;if(journal)for(const slot of slots)void journal.remove(slot).then(()=>{if(alive)recoveryCount();});}
+
  const compactSelect=(s,label)=>{const labelNode=el("label",{class:"notes-select-icon",title:label});labelNode.append(el("span",{"aria-hidden":"true"},label==="Ordenação"?"↕":"▦"),s);return labelNode;};
  const showPage=p=>{dialog.dataset.page=p;if(p!=="editor"){frame.classList.remove("notes-focus");focusButton.setAttribute("aria-pressed","false");}};
  const errorMessage=e=>e?.code==="PT401"||e?.code==="42501"?"Sessão sem acesso às notas.":e?.code==="23505"?"Já existe um elemento com esse nome.":"Não foi possível concluir. Tente novamente.";
@@ -42,14 +80,14 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
  const remindersButton=button("Lembretes",run(()=>setView("reminders")));remindersButton.dataset.view="reminders";
  const planning=createPlanning({rpc,run,onDraft:async(name,content)=>{if(!(await leave())||!alive)return;renderDoc({id:crypto.randomUUID(),title:name,content,revision:0,notebook_id:null});mark();},onOpen:openNote,onCount:n=>{const icon=remindersButton.querySelector("svg");remindersButton.replaceChildren(...(icon?[icon]:[]),document.createTextNode(n?"Lembretes ("+n+")":"Lembretes"));}});
  const setControls=()=>{const disabled=busy||!!doc&&(!!doc.archived_at||!!doc.deleted_at);title.disabled=disabled;rich.setDisabled(disabled);move.disabled=disabled;attachmentPanel.setDisabled();};
- function mark(){if(!doc||!alive)return;dirty=true;show("Alterações por guardar");clearTimeout(timer);timer=setTimeout(()=>void save(),800);}
+ function mark(){if(!doc||!alive)return;dirty=true;show("Alterações por guardar");void persistDraft();clearTimeout(timer);timer=setTimeout(()=>void save(),800);}
  async function save(){
   clearTimeout(timer);
   if(!alive||!doc||!dirty)return true;
   if(saving){await saving;if(!alive)return false;if(conflict)return false;if(dirty)return save();return true;}
   if(conflict)return false;
   const target=doc,gen=selectionSeq,snapshotTitle=title.value,snapshotBody=rich.snapshot(),content=rich.getContent();
-  if(!target.revision&&!snapshotTitle.trim()&&!noteText(content).trim()){dirty=false;show("Nota vazia — não guardada");return true;}
+  if(!target.revision&&!snapshotTitle.trim()&&!noteText(content).trim()){dirty=false;removeDraft();show("Nota vazia — não guardada");return true;}
   show("A guardar…");
   saving=(async()=>{try{
    const created=!target.revision;
@@ -58,21 +96,22 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
    if(!created&&result.status!=="saved"){conflict=true;show(result.status==="conflict"?"A nota foi alterada noutro dispositivo. Preserve uma cópia ou recarregue.":"A nota deixou de estar disponível para edição.","error");renderActions();return false;}
    doc={...target,...(created?result:{revision:result.revision,updated_at:result.updated_at}),title:snapshotTitle,content};
    dirty=title.value!==snapshotTitle||rich.snapshot()!==snapshotBody;
+   if(!dirty)removeDraft();else void persistDraft();
    if(created){renderActions();attachmentPanel.setDocument(doc.id);attachmentsDisclosure.hidden=false;}
    show(dirty?"Alterações por guardar":"Guardado",dirty?"":"saved");
    void loadList(true);return !dirty;
   }catch(e){if(alive&&gen===selectionSeq)show(navigator.onLine?errorMessage(e):"Sem ligação. Alterações por guardar.","error");return false;}})();
   const ok=await saving;saving=null;if(alive&&dirty&&!conflict&&(title.value!==snapshotTitle||rich.snapshot()!==snapshotBody))timer=setTimeout(()=>void save(),800);return ok;
  }
- async function leave(){if(attachmentPanel.hasPending()){show("Aguarde a conclusão da operação do anexo.","error");return false;}if(!dirty&&!saving)return true;if(await save())return true;if(dirty&&!conflict&&navigator.onLine&&await save())return true;return window.confirm("Existem alterações não sincronizadas. Pretende descartá-las? Se cancelar, poderá tentar guardar novamente com Ctrl/Cmd + S.");}
- function clearDoc(){attachmentPanel.clear();attachmentsDisclosure.open=false;attachmentsDisclosure.hidden=true;selectionSeq++;clearTimeout(timer);doc=null;dirty=false;conflict=false;title.value="";rich.clear();history.replaceChildren();actions.replaceChildren();form.hidden=true;empty.hidden=false;show("");}
- function renderDoc(d){const preserveAttachments=doc?.id===d.id&&attachmentsDisclosure.open;selectionSeq++;clearTimeout(timer);doc=d;dirty=false;conflict=false;title.value=d.title||"";rich.setContent(d.content);form.hidden=false;empty.hidden=true;history.replaceChildren();attachmentPanel.setDocument(d.revision?d.id:null);attachmentsDisclosure.hidden=!d.revision;attachmentsDisclosure.open=!!preserveAttachments;setControls();renderActions();show(d.revision?"Guardado":"Nova nota",d.revision?"saved":"");showPage("editor");}
+ async function leave(){if(attachmentPanel.hasPending()){show("Aguarde a conclusão da operação do anexo.","error");return false;}if(!dirty&&!saving)return true;if(await save())return true;if(dirty&&!conflict&&navigator.onLine&&await save())return true;if(await persistDraft()){return window.confirm("As alterações não sincronizadas estão protegidas num rascunho cifrado. Pretende sair e recuperá-lo mais tarde?");}if(window.confirm("Existem alterações não sincronizadas. Pretende descartá-las? Se cancelar, poderá tentar guardar novamente com Ctrl/Cmd + S.")){removeDraft();return true;}return false;}
+ function clearDoc(){attachmentPanel.clear();attachmentsDisclosure.open=false;attachmentsDisclosure.hidden=true;selectionSeq++;clearTimeout(timer);doc=null;draftSlot=null;recoveredSlot=null;dirty=false;conflict=false;title.value="";rich.clear();history.replaceChildren();actions.replaceChildren();form.hidden=true;empty.hidden=false;show("");}
+ function renderDoc(d){const preserveAttachments=doc?.id===d.id&&attachmentsDisclosure.open;selectionSeq++;clearTimeout(timer);doc=d;draftSlot=crypto.randomUUID();recoveredSlot=null;dirty=false;conflict=false;title.value=d.title||"";rich.setContent(d.content);form.hidden=false;empty.hidden=true;history.replaceChildren();attachmentPanel.setDocument(d.revision?d.id:null);attachmentsDisclosure.hidden=!d.revision;attachmentsDisclosure.open=!!preserveAttachments;setControls();renderActions();show(d.revision?"Guardado":"Nova nota",d.revision?"saved":"");showPage("editor");}
  async function openNote(id){if(!(await leave())||!alive)return;const gen=++selectionSeq;show("A carregar…");try{const d=await rpc("read",{p_id:id});if(alive&&gen===selectionSeq)renderDoc(d);}catch(e){fail(e);}}
  async function newNote(){if(!(await leave())||!alive)return;const id=crypto.randomUUID();renderDoc({id,title:"",content:{type:"doc",content:[]},revision:0,notebook_id:folder||null});requestAnimationFrame(()=>{if(alive&&doc?.id===id&&!title.disabled)title.focus({preventScroll:true});});}
  async function state(action){if(!(await save())||!doc?.revision)return;const gen=selectionSeq;const result=await rpc("state",{p_id:doc.id,p_expected:doc.revision,p_action:action});if(!alive||gen!==selectionSeq)return;if(result.status!=="saved"){show("A nota mudou noutro dispositivo. Reabra-a.","error");return;}renderDoc(result.document);await loadList(true);}
  async function changeFolder(){if(!(await save())||!doc?.revision)return;const gen=selectionSeq;const result=await rpc("move",{p_id:doc.id,p_expected:doc.revision,p_notebook:move.value||null});if(!alive||gen!==selectionSeq)return;if(result.status!=="saved"){show("A nota mudou. Reabra-a.","error");return;}renderDoc(result.document);await loadList(true);}
  async function duplicate(){if(!(await save())||!doc?.revision)return;const gen=selectionSeq;const result=await rpc("duplicate",{p_id:doc.id,p_expected:doc.revision,p_new_id:crypto.randomUUID()});if(!alive||gen!==selectionSeq)return;if(result.status!=="saved"){show("Não foi possível duplicar esta revisão.","error");return;}renderDoc(result.document);await loadList(true);}
- async function copyDraft(){if(!doc)return;const gen=selectionSeq;const result=await rpc("create",{p_id:crypto.randomUUID(),p_title:title.value||"Cópia recuperada",p_content:rich.getContent()});if(!alive||gen!==selectionSeq)return;renderDoc(result);await loadList(true);}
+ async function copyDraft(){if(!doc)return;const gen=selectionSeq;const result=await rpc("create",{p_id:crypto.randomUUID(),p_title:title.value||"Cópia recuperada",p_content:rich.getContent()});if(!alive||gen!==selectionSeq)return;removeDraft();renderDoc(result);await loadList(true);}
  async function showHistory(){if(!(await save())||!doc?.revision)return;const id=doc.id,gen=selectionSeq;const versions=await rpc("history",{p_id:id});if(!alive||gen!==selectionSeq)return;history.replaceChildren(el("h3",{},"Histórico"));if(!versions.length)history.append(el("p",{},"Sem versões anteriores."));for(const v of versions){history.append(button("Revisão "+v.revision+" · "+new Date(v.created_at).toLocaleString("pt-PT"),run(async()=>{const preview=await rpc("version",{p_id:id,p_revision:v.revision});if(!alive||doc?.id!==id)return;const panel=el("div",{class:"notes-stack"});panel.append(el("p",{},preview.title),el("pre",{style:"white-space:pre-wrap;overflow-wrap:anywhere"},textOf(preview.content)),button("Restaurar esta versão",run(async()=>{if(!(await save())||doc?.id!==id||!window.confirm("Restaurar esta versão? A atual será preservada no histórico."))return;const revisionGen=selectionSeq;const r=await rpc("restore_version",{p_id:id,p_expected:doc.revision,p_revision:v.revision});if(!alive||revisionGen!==selectionSeq)return;if(r.status==="saved"){renderDoc(r.document);await loadList(true);}else show("Conflito de versões.","error");})));history.append(panel);})));}}
  async function assignTag(tagId,attach){
   if(!(await save())||!doc?.revision)return;
@@ -183,12 +222,12 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
  }
  async function preferences(){await rpc("preferences",{p_view:viewMode.value,p_sort:sort.value});if(alive)await loadList(true);}
  async function close(){if(await leave())destroy();}
- function destroy(){if(!alive)return;alive=false;clearInterval(reminderTimer);planning.destroy();seq++;selectionSeq++;clearTimeout(timer);clearTimeout(searchTimer);window.removeEventListener("pagehide",pageHide);window.removeEventListener("beforeunload",beforeUnload);window.removeEventListener("online",online);window.removeEventListener("offline",offline);document.removeEventListener("visibilitychange",visibility);clearDoc();search.value="";items.replaceChildren();folders.replaceChildren();tags.replaceChildren();orgForm.replaceChildren();if(dialog.open)dialog.close();dialog.remove();stylesheet.remove();onClosed();}
+ function destroy(){if(!alive)return;void persistDraft();journal?.close();phrase.value="";recoveryItems.replaceChildren();alive=false;clearInterval(reminderTimer);planning.destroy();seq++;selectionSeq++;clearTimeout(timer);clearTimeout(searchTimer);window.removeEventListener("pagehide",pageHide);window.removeEventListener("beforeunload",beforeUnload);window.removeEventListener("online",online);window.removeEventListener("offline",offline);document.removeEventListener("visibilitychange",visibility);clearDoc();search.value="";items.replaceChildren();folders.replaceChildren();tags.replaceChildren();orgForm.replaceChildren();if(dialog.open)dialog.close();dialog.remove();stylesheet.remove();onClosed();}
  async function refreshCapacity(){try{const data=await rpc("my_capacity");if(alive)myCapacity.textContent=capacityText(data);}catch{if(alive)myCapacity.textContent="Capacidade indisponível.";}}
- function pageHide(e){if(e.persisted)destroy();}
+ function pageHide(e){void persistDraft();if(e.persisted)destroy();}
  function beforeUnload(e){if(dirty||saving||attachmentPanel.hasPending()){e.preventDefault();e.returnValue="";}}
  function online(){if(dirty)void save();else if(opened)void loadList(true);}
- function offline(){if(dirty)show("Sem ligação. Alterações por guardar.","error");}
+ function offline(){if(dirty){void persistDraft();show("Sem ligação. Alterações por guardar.","error");}}
  function visibility(){if(!document.hidden&&opened&&alive){void loadList(true);if(doc?.revision&&!dirty&&!saving&&!conflict&&!busy){const id=doc.id,gen=selectionSeq;void rpc("read",{p_id:id}).then(d=>{if(alive&&gen===selectionSeq&&!dirty&&!saving&&!busy&&d.revision!==doc?.revision){const p=dialog.dataset.page;renderDoc(d);showPage(p);}}).catch(fail);}}}
  title.addEventListener("input",mark);
  body.addEventListener("dragover",event=>{if(!Array.from(event.dataTransfer?.types||[]).includes("Files"))return;event.preventDefault();});
@@ -207,12 +246,12 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
  for(const [toggle,symbol] of [[navToggle,"☰"],[listToggle,"▤"]]){const label=toggle.textContent;toggle.setAttribute("aria-label",label);toggle.title=label;toggle.textContent=symbol;}
  append(header,navToggle,listToggle,el("h2",{id:"tla-notes-heading"},"Minhas notas"),focusButton,button("Fechar",run(close)));
  const tagDisclosure=disclosure("Etiquetas","notes-disclosure");tagDisclosure.append(button("+ Etiqueta",()=>editOrganization("tag")),tags);
- const settings=disclosure("Definições","notes-disclosure notes-settings");settings.append(myCapacity,button("Atualizar capacidade",run(refreshCapacity)),button("Exportar todas as notas (ZIP)",run(async()=>{exportStatus.textContent="";try{await exportAll(client,rpc,()=>alive,t=>{if(alive)exportStatus.textContent=t;});}catch{if(alive)exportStatus.textContent="Não foi possível exportar. Verifique a sessão, capacidade e ligação; nenhuma exportação parcial foi gerada.";}})),exportStatus);
+ const settings=disclosure("Definições","notes-disclosure notes-settings");settings.append(myCapacity,button("Atualizar capacidade",run(refreshCapacity)),button("Exportar todas as notas (ZIP)",run(async()=>{exportStatus.textContent="";try{await exportAll(client,rpc,()=>alive,t=>{if(alive)exportStatus.textContent=t;});}catch{if(alive)exportStatus.textContent="Não foi possível exportar. Verifique a sessão, capacidade e ligação; nenhuma exportação parcial foi gerada.";}})),exportStatus,recoverySettings);
  append(nav,button("+ Nova nota",run(newNote),"notes-primary notes-create-in-library"),el("h3",{},"Biblioteca"),navItems,el("h3",{},"Meus cadernos"),button("+ Caderno ou secção",()=>editOrganization("folder")),folders,tagDisclosure,orgForm,settings);
- append(list,append(el("div",{class:"notes-list-header"}),button("Organização",()=>showPage("nav"),"notes-mobile"),listHeading,button("+ Nova nota",run(newNote),"notes-primary notes-create-in-list")),search,append(el("div",{class:"notes-tools notes-list-controls"}),compactSelect(sort,"Ordenação"),compactSelect(viewMode,"Vista")),listingStatus,items,planning.element);
+ append(list,append(el("div",{class:"notes-list-header"}),button("Organização",()=>showPage("nav"),"notes-mobile"),listHeading,button("+ Nova nota",run(newNote),"notes-primary notes-create-in-list")),search,append(el("div",{class:"notes-tools notes-list-controls"}),compactSelect(sort,"Ordenação"),compactSelect(viewMode,"Vista")),recoveryHint,listingStatus,items,planning.element);
  append(form,actions,title,body,status,attachmentsDisclosure,history);form.hidden=true;
  append(editor,button("Voltar às notas",()=>showPage("list"),"notes-mobile"),empty,form);
  append(grid,nav,list,editor);append(frame,header,grid);dialog.append(frame);document.body.append(dialog);
- async function open(initialView="active"){if(!alive||opened)return;opened=true;view=initialView==="reminders"?"reminders":"active";dialog.showModal();showPage("list");if(view==="reminders"){search.hidden=items.hidden=listingStatus.hidden=sort.closest(".notes-list-controls").hidden=true;listHeading.textContent="Lembretes";}activeNav();try{const prefs=await rpc("preferences");if(!alive)return;sort.value=prefs.sort_mode;viewMode.value=prefs.view_mode;await Promise.all([loadOrganization(),loadList(true),planning.count(),refreshCapacity()]);if(alive)reminderTimer=setInterval(()=>{if(!document.hidden)void planning.count();},60000);}catch(e){if(alive)listingStatus.textContent=errorMessage(e);}}
+ async function open(initialView="active"){if(!alive||opened)return;opened=true;view=initialView==="reminders"?"reminders":"active";dialog.showModal();showPage("list");if(view==="reminders"){search.hidden=items.hidden=listingStatus.hidden=sort.closest(".notes-list-controls").hidden=true;listHeading.textContent="Lembretes";}activeNav();try{const prefs=await rpc("preferences");if(!alive)return;sort.value=prefs.sort_mode;viewMode.value=prefs.view_mode;await Promise.all([loadOrganization(),loadList(true),planning.count(),refreshCapacity(),initRecovery()]);if(alive)reminderTimer=setInterval(()=>{if(!document.hidden)void planning.count();},60000);}catch(e){if(alive)listingStatus.textContent=errorMessage(e);}}
  return Object.freeze({open,destroy,showReminders:run(()=>setView("reminders")),hasUnsaved:()=>dirty||!!saving||attachmentPanel.hasPending()});
 }
