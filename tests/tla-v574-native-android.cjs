@@ -141,18 +141,34 @@ async function verifyNotes(context){
   await page.waitForFunction(()=>window.__notesNativeReady===true);
   await page.getByRole("button",{name:"Abrir notas QA"}).click();
   const dialog=page.getByRole("dialog",{name:"Minhas notas"});
-  await dialog.getByRole("button",{name:/Nota privada QA/}).click();
+  await dialog.locator(".notes-item").filter({hasText:"Nota privada QA"}).click();
   const title=dialog.getByRole("textbox",{name:"Título da nota"});
   await title.waitFor();assert.equal(await title.inputValue(),"Nota privada QA");
   assert.equal(await dialog.evaluate(n=>n.scrollWidth<=n.clientWidth+1),true);
   assert.equal(await page.evaluate(()=>document.activeElement?.matches("input,textarea,[contenteditable=true]")===true),false,"Opening a note must not focus the keyboard");
   await page.bringToFront();await sleep(800);await verifyResponsiveNativeUI("native-notes-editor");
   fs.writeFileSync(path.join(out,"native-notes-editor-device.png"),adb("exec-out","screencap","-p"));
+  const controls=await dialog.evaluate(n=>{const toolbar=n.querySelector(".notes-rich-tools"),r=toolbar.getBoundingClientRect(),parts=[...toolbar.querySelectorAll(":scope > button,:scope > details > summary")];return {left:r.left,right:r.right,parts:parts.map(p=>{const b=p.getBoundingClientRect();return {w:b.width,h:b.height,left:b.left,right:b.right,top:b.top};}),titleBorder:parseFloat(getComputedStyle(n.querySelector(".notes-title")).borderTopWidth),titleBorderStyle:getComputedStyle(n.querySelector(".notes-title")).borderTopStyle,dpr:window.devicePixelRatio,viewport:window.innerWidth};});
+  report.scenarios.push({name:"native-notes-title-toolbar",controls});assert.ok(controls.titleBorder>=1&&controls.titleBorderStyle==="solid","Native title border "+JSON.stringify(controls));assert.ok(controls.parts.every(p=>p.w>=36&&p.w<=48&&p.h>=36&&p.h<=48&&p.left>=controls.left-1&&p.right<=controls.right+1&&Math.abs(p.top-controls.parts[0].top)<=2),"Native toolbar geometry "+JSON.stringify(controls));
+  assert.equal(await dialog.getByRole("button",{name:"Concentração",exact:true}).count(),0);
+  for(const name of ["Inserir conteúdo","Mais formatação","Mais ações da nota"]){
+   await dialog.locator('summary[aria-label="'+name+'"]').click();await dialog.getByRole("button",{name:"Fechar menu",exact:true}).waitFor();
+   const rect=await dialog.evaluate(n=>{const menu=n.querySelector(".notes-format-more[open] .notes-format-menu,.notes-action-menu[open] .notes-action-menu-content"),r=menu.getBoundingClientRect(),v=window.visualViewport;return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:v.width,height:v.height,open:n.querySelectorAll(".notes-format-more[open],.notes-action-menu[open]").length};});
+   assert.ok(rect.open===1&&rect.left>=-1&&rect.right<=rect.width+1&&rect.top>=-1&&rect.bottom<=rect.height+1,"Native menu geometry "+JSON.stringify(rect));
+   await page.bringToFront();await sleep(300);fs.writeFileSync(path.join(out,"native-notes-"+name.replace(/[^a-zA-Z]+/g,"-")+"-device.png"),adb("exec-out","screencap","-p"));
+   await dialog.getByRole("button",{name:"Fechar menu",exact:true}).click();
+  }
   await title.fill("Nota privada QA atualizada");
   await dialog.getByText("Guardado",{exact:true}).waitFor();await dialog.getByRole("button",{name:"Fechar",exact:true}).click();
   await dialog.waitFor({state:"detached"});
   await page.getByRole("button",{name:"Abrir notas QA"}).click();
-  await dialog.getByRole("button",{name:/Nota privada QA atualizada/}).waitFor();
+  await dialog.locator(".notes-item").filter({hasText:"Nota privada QA atualizada"}).waitFor();
+  await dialog.getByRole("button",{name:"Arquivar nota: Nota privada QA atualizada",exact:true}).click();
+  await dialog.getByText("Nota arquivada.",{exact:true}).waitFor();
+  await dialog.getByRole("button",{name:"Organização",exact:true}).click();await dialog.getByRole("button",{name:"Arquivo",exact:true}).click();
+  await dialog.getByRole("button",{name:"Retirar do arquivo: Nota privada QA atualizada",exact:true}).click();await dialog.getByText("Nota retirada do arquivo.",{exact:true}).waitFor();
+  await dialog.getByRole("button",{name:"Organização",exact:true}).click();await dialog.getByRole("button",{name:"Todas as notas",exact:true}).click();
+  await dialog.locator(".notes-item").filter({hasText:"Nota privada QA atualizada"}).waitFor();
   await page.bringToFront();await sleep(500);await verifyResponsiveNativeUI("native-notes-list");
   fs.writeFileSync(path.join(out,"native-notes-list-device.png"),adb("exec-out","screencap","-p"));
   assert.deepEqual(errors,[]);report.scenarios.push({name:"native-notes-workspace",nativeUiResponsive:true,fixture:"Actual workspace modules; synthetic RPC data"});

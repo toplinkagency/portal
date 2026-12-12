@@ -9,6 +9,37 @@
   },
   "releases": [
     {
+      "version": "5.7.10",
+      "title": "Personal Notes UX Simplification & Mobile Layout Recovery",
+      "changes": [
+        {
+          "type": "fix",
+          "text": "Isolamento dos estilos globais do ADMIN; menus exclusivos com limites do ecrã e barra de ferramentas proporcional."
+        },
+        {
+          "type": "design",
+          "text": "Título destacado, área de escrita limpa, navegação compacta, paleta de cores e anexos com contador."
+        },
+        {
+          "type": "removed",
+          "text": "Remoção do modo concentração e da barra amarela lateral de edição."
+        },
+        {
+          "type": "improvement",
+          "text": "Arquivo, lixeira e recuperação diretamente na lista e no editor, mantendo confirmação e controlo de concorrência."
+        }
+      ],
+      "prs": [
+        78
+      ],
+      "commits": [
+        "c8212760999259acba3269add7fa0106d6e24ec0"
+      ],
+      "integrated": null,
+      "publication": null,
+      "organizerSummary": "Minhas notas com navegação simples, título destacado, formatação compacta e ações rápidas de arquivo e lixeira, com correções de layout em ecrãs móveis."
+    },
+    {
       "version": "5.7.9",
       "title": "Personal Notes Premium Editor & UX Redesign",
       "changes": [
