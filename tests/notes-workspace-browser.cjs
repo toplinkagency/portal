@@ -57,7 +57,8 @@ async function main(){
   },{api,key:process.env.ANON_KEY,credentials});
   const dialog=page.getByRole("dialog",{name:"Minhas notas"});
   await dialog.getByText("Nenhuma nota encontrada.").waitFor();
-  await dialog.getByRole("button",{name:"+ Nova nota",exact:true}).first().click();
+  assert.equal(await dialog.getByRole("button",{name:"+ Nova nota",exact:true}).count(),1,"Exactly one visible create action");
+  await dialog.getByRole("button",{name:"+ Nova nota",exact:true}).click();
   await dialog.getByRole("textbox",{name:"Título da nota"}).fill("QA privada");
   await dialog.getByRole("textbox",{name:"Conteúdo da nota"}).fill("Premiação de dezembro");
   await dialog.getByText("Guardado",{exact:true}).waitFor();
@@ -68,8 +69,8 @@ async function main(){
   await dialog.getByRole("button",{name:"Negrito",exact:true}).click();
   await field.locator("strong").waitFor();
   await dialog.getByText("Guardado",{exact:true}).waitFor();
-  await dialog.getByRole("combobox",{name:"Tipo de bloco"}).first().selectOption("taskList");
-  await dialog.getByRole("button",{name:"Adicionar bloco",exact:true}).first().click();
+  await dialog.locator("summary[aria-label=\"Inserir conteúdo\"]").click();
+  await dialog.getByRole("button",{name:"Checklist",exact:true}).click();
   await dialog.getByRole("textbox",{name:"Bloco de texto 2"}).fill("Tarefa QA");
   await dialog.getByRole("checkbox",{name:"Concluir tarefa 1"}).check();
   await dialog.getByText("1 de 1 concluídas · 100%").waitFor();
@@ -81,6 +82,7 @@ async function main(){
   // Assert the exact filename requested by the app as well as the actual download and its content.
   await page.evaluate(()=>{window.qaRequestedDownload=null;document.addEventListener("click",event=>{const a=event.target?.closest?.("a[download]");if(a)window.qaRequestedDownload=a.download;},true);});
   const downloading=page.waitForEvent("download");
+  await dialog.locator("summary[aria-label=\"Mais ações da nota\"]").click();
   await dialog.getByRole("combobox",{name:"Formato de exportação"}).selectOption("md");
   await dialog.getByRole("button",{name:"Exportar nota",exact:true}).click();
   const downloaded=await downloading;
@@ -89,6 +91,7 @@ async function main(){
   assert.ok(engineName==="webkit"?["QA privada.md","QA_privada.md"].includes(actual):actual==="QA privada.md","Unexpected exported filename: "+actual);
   assert.equal(await downloaded.failure(),null);
   const exported=fs.readFileSync(await downloaded.path(),"utf8");assert.match(exported,/\*\*Premiação de dezembro\*\*/);assert.match(exported,/- \[x\] Tarefa QA/);
+  await dialog.locator("summary[aria-label=\"Mais ações da nota\"]").click();
   await dialog.getByRole("button",{name:"Fixar",exact:true}).click();
   await dialog.getByRole("button",{name:"Desafixar",exact:true}).waitFor();
   await dialog.getByRole("searchbox",{name:"Pesquisar notas"}).fill("premiacao");

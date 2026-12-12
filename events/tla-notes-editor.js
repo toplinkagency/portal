@@ -44,12 +44,14 @@ function readInline(root){
 export function createNotesEditor(onChange){
  const el=(tag,attrs={},text)=>{const n=document.createElement(tag);for(const [k,v] of Object.entries(attrs)){if(k==="class")n.className=v;else n.setAttribute(k,String(v));}if(text!==undefined)n.textContent=text;return n;};
  const root=el("div",{class:"notes-rich"}),toolbar=el("div",{class:"notes-rich-tools",role:"group","aria-label":"Formatação da nota"}),blocks=el("div",{class:"notes-blocks"}),counter=el("p",{class:"notes-status","aria-live":"off"}),notice=el("p",{class:"notes-status",role:"status"});
- let model={type:"doc",content:[]},disabled=false,active=null,savedRange=null,undo=[],redo=[],last="",editableCount=0;
+ let model={type:"doc",content:[]},disabled=false,active=null,savedRange=null,undo=[],redo=[],last="",editableCount=0,fields=new Map();
  const snapshot=()=>JSON.stringify(model);
  function remember(){const now=snapshot();if(now===last)return;undo.push(last);if(undo.length>60)undo.shift();last=now;redo=[];updateCounter();onChange();}
  function updateCounter(){const text=noteText(model).trim();counter.textContent=(text?text.split(/\s+/).length:0)+" palavras · "+text.length+" caracteres";undoButton.disabled=disabled||!undo.length;redoButton.disabled=disabled||!redo.length;}
  function button(label,fn,attrs={}){const b=el("button",{type:"button",...attrs},label);b.addEventListener("mousedown",e=>{if(b.closest(".notes-rich-tools"))e.preventDefault();});b.addEventListener("click",()=>{if(!disabled)fn();});return b;}
  function update(){remember();render();}
+ function focusNode(node,end=false){const field=fields.get(node);if(!field)return;field.focus();const range=document.createRange();range.selectNodeContents(field);range.collapse(!end);const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);capture();}
+ function topLevelNode(){return [...fields].find(([,field])=>field===active)?.[0];}
  function capture(){const s=window.getSelection();if(s?.rangeCount&&active?.isConnected){const r=s.getRangeAt(0);if(active.contains(r.commonAncestorContainer))savedRange=r.cloneRange();}}
  function insertPlain(field,text){const sel=window.getSelection();if(!sel?.rangeCount)return;const range=sel.getRangeAt(0);if(!field.contains(range.commonAncestorContainer))return;range.deleteContents();const n=document.createTextNode(text);range.insertNode(n);range.setStartAfter(n);range.collapse(true);sel.removeAllRanges();sel.addRange(range);field.dispatchEvent(new Event("input",{bubbles:true}));}
  function applyMark(mark){
@@ -62,7 +64,22 @@ export function createNotesEditor(onChange){
  function inline(node){
   const field=el("div",{class:"notes-inline notes-inline-"+node.type,role:"textbox","aria-multiline":"true","aria-label":editableCount++===0?"Conteúdo da nota":"Bloco de texto "+editableCount,contenteditable:String(!disabled),tabindex:disabled?"-1":"0",spellcheck:"true"});
   if(node.type==="heading")field.dataset.level=node.attrs.level;
-  renderInline(field,node.content);
+  renderInline(field,node.content);fields.set(node,field);
+  field.addEventListener("keydown",event=>{
+   if(disabled||event.isComposing)return;
+   const index=model.content.indexOf(node);
+   if(index<0)return;
+   const sel=window.getSelection();if(!sel?.rangeCount)return;const range=sel.getRangeAt(0);if(!field.contains(range.commonAncestorContainer))return;
+   if(event.key==="Enter"&&!event.shiftKey&&!event.ctrlKey&&!event.metaKey&&!event.altKey){
+    event.preventDefault();range.deleteContents();const tail=range.cloneRange();tail.setEnd(field,field.childNodes.length);const holder=document.createElement("div");holder.append(tail.extractContents());
+    node.content=readInline(field);const next=para();next.content=readInline(holder);model.content.splice(index+1,0,next);update();focusNode(next);return;
+   }
+   if(event.key==="Backspace"&&range.collapsed&&index>0){
+    const prefix=range.cloneRange();prefix.setStart(field,0);if(prefix.toString()!==""||prefix.cloneContents().querySelector("br"))return;
+    const previous=model.content[index-1];if(!["paragraph","heading"].includes(previous.type))return;
+    event.preventDefault();const oldCount=(previous.content||[]).length;previous.content=[...(previous.content||[]),...(node.content||[])];model.content.splice(index,1);update();const target=fields.get(previous);if(!target)return;target.focus();const cursor=document.createRange();cursor.setStart(target,Math.min(oldCount,target.childNodes.length));cursor.collapse(true);sel.removeAllRanges();sel.addRange(cursor);capture();
+   }
+  });
   field.addEventListener("focus",()=>{active=field;capture();});
   for(const type of ["keyup","mouseup","select","touchend"])field.addEventListener(type,capture);
   field.addEventListener("input",()=>{if(disabled)return;node.content=readInline(field);remember();capture();});
@@ -116,19 +133,27 @@ export function createNotesEditor(onChange){
    else{block.append(el("p",{},"Bloco não suportado. Conteúdo preservado."));}
    if(i>0)controls.append(button("Subir",()=>reorder(parent,i,-1),{"aria-label":"Subir bloco "+(i+1)}));
    if(i<parent.length-1)controls.append(button("Descer",()=>reorder(parent,i,1),{"aria-label":"Descer bloco "+(i+1)}));
-   controls.append(button("Remover bloco",()=>{if(confirm("Remover este bloco?")){parent.splice(i,1);update();}},{"aria-label":"Remover bloco "+(i+1)}));block.append(controls);host.append(block);
+   controls.append(button("Remover bloco",()=>{if(confirm("Remover este bloco?")){parent.splice(i,1);update();}},{"aria-label":"Remover bloco "+(i+1)}));const menu=el("details",{class:"notes-block-disclosure"});menu.append(el("summary",{"aria-label":"Opções do bloco "+(i+1)},"⋯"),controls);block.append(menu);host.append(block);
   }
-  host.append(addControls(parent,depth));
+  if(depth>0)host.append(addControls(parent,depth));
  }
  function applyDisabled(){for(const f of root.querySelectorAll("input,select,button"))f.disabled=disabled;for(const f of root.querySelectorAll("[contenteditable]")){f.contentEditable=String(!disabled);f.tabIndex=disabled?-1:0;}updateCounter();}
- function render(){active=null;savedRange=null;editableCount=0;blocks.replaceChildren();if(!model.content.length)model.content.push(para());renderBlocks(model.content,blocks,0);applyDisabled();}
+ function render(){active=null;savedRange=null;editableCount=0;fields=new Map();blocks.replaceChildren();if(!model.content.length)model.content.push(para());renderBlocks(model.content,blocks,0);applyDisabled();}
  function setContent(content){model=clone(content||{type:"doc",content:[]});undo=[];redo=[];notice.textContent="";render();last=snapshot();}
  function moveHistory(from,to){if(!from.length)return;to.push(snapshot());model=JSON.parse(from.pop());render();last=snapshot();onChange();}
- const undoButton=button("Desfazer",()=>moveHistory(undo,redo)),redoButton=button("Refazer",()=>moveHistory(redo,undo));
+ function iconButton(label,symbol,fn){return button(symbol,fn,{"aria-label":label,title:label,class:"notes-compact-tool"});}
+ const undoButton=iconButton("Desfazer","↶",()=>moveHistory(undo,redo)),redoButton=iconButton("Refazer","↷",()=>moveHistory(redo,undo));
  toolbar.append(undoButton,redoButton);
- for(const [label,type] of [["Negrito","bold"],["Itálico","italic"],["Sublinhado","underline"],["Riscado","strike"],["Código","code"]])toolbar.append(button(label,()=>applyMark({type})));
- const color=choice("Cor do texto",[["#f0c767","Dourado"],["#70efb0","Verde"],["#ff9aaf","Rosa"],["#9ec5ff","Azul"],["#faf8ff","Branco"]]);toolbar.append(color,button("Aplicar cor",()=>applyMark({type:"color",attrs:{color:color.value}})));
- toolbar.append(button("Realçar",()=>applyMark({type:"highlight",attrs:{color:"#f0c767"}})),button("Hiperligação",()=>{const value=prompt("Endereço HTTPS ou HTTP");if(value===null)return;const href=safeLink(value);if(!href){notice.textContent="Endereço inválido.";return;}applyMark({type:"link",attrs:{href}});}),button("Limpar formatação",()=>applyMark(null)));
+ for(const [label,type,symbol] of [["Negrito","bold","B"],["Itálico","italic","I"],["Sublinhado","underline","U"]])toolbar.append(iconButton(label,symbol,()=>applyMark({type})));
+ const insert=el("details",{class:"notes-format-more"}),insertSummary=el("summary",{"aria-label":"Inserir conteúdo",title:"Inserir conteúdo"},"+"),insertMenu=el("div",{class:"notes-format-menu"});
+ const insertBlock=type=>{const current=topLevelNode(),index=model.content.indexOf(current),next=make(type);model.content.splice(index<0?model.content.length:index+1,0,next);insert.open=false;update();focusNode(next);};
+ for(const [type,label] of types)insertMenu.append(button(label,()=>insertBlock(type)));
+ insert.append(insertSummary,insertMenu);toolbar.append(insert);
+ const more=el("details",{class:"notes-format-more"}),moreMenu=el("div",{class:"notes-format-menu"});more.append(el("summary",{"aria-label":"Mais formatação",title:"Mais formatação"},"⋯"),moreMenu);toolbar.append(more);
+ moreMenu.append(button("Riscado",()=>applyMark({type:"strike"})),button("Código",()=>applyMark({type:"code"})));
+ const color=choice("Cor do texto",[["#f0c767","Dourado"],["#70efb0","Verde"],["#ff9aaf","Rosa"],["#9ec5ff","Azul"],["#faf8ff","Branco"]]);moreMenu.append(color,button("Aplicar cor",()=>applyMark({type:"color",attrs:{color:color.value}})));
+ moreMenu.append(button("Realçar",()=>applyMark({type:"highlight",attrs:{color:"#f0c767"}})),button("Hiperligação",()=>{const value=prompt("Endereço HTTPS ou HTTP");if(value===null)return;const href=safeLink(value);if(!href){notice.textContent="Endereço inválido.";return;}applyMark({type:"link",attrs:{href}});}),button("Limpar formatação",()=>applyMark(null)));
+ root.addEventListener("keydown",event=>{if(disabled||event.isComposing||!(event.ctrlKey||event.metaKey))return;const key=event.key.toLowerCase();if(["b","i","u"].includes(key)){event.preventDefault();capture();applyMark({type:{b:"bold",i:"italic",u:"underline"}[key]});}else if(key==="z"){event.preventDefault();moveHistory(event.shiftKey?redo:undo,event.shiftKey?undo:redo);}});
  root.append(toolbar,notice,blocks,counter);
  setContent({type:"doc",content:[]});
  return Object.freeze({element:root,getContent:()=>clone(model),snapshot,setContent,setDisabled:v=>{disabled=!!v;applyDisabled();},clear:()=>setContent({type:"doc",content:[]})});

@@ -18,11 +18,11 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
  const search=el("input",{type:"search",placeholder:"Pesquisar notas…","aria-label":"Pesquisar notas",maxlength:"200",autocomplete:"off"});
  const sort=select("Ordenação",[["updated","Última edição"],["created","Criação"],["title_asc","Título A–Z"],["title_desc","Título Z–A"],["manual","Ordem personalizada"]]);
  const viewMode=select("Vista",[["list","Lista"],["cards","Cartões"]]);
- const listingStatus=el("p",{class:"notes-status",role:"status"}),status=el("p",{class:"notes-status",role:"status","aria-live":"polite"});
- const form=el("div"),title=el("input",{class:"notes-title","aria-label":"Título da nota",placeholder:"Sem título",maxlength:"500",autocomplete:"off"});
+ const listingStatus=el("p",{class:"notes-status",role:"status"}),status=el("p",{class:"notes-status notes-save-status",role:"status","aria-live":"polite"});
+ const form=el("div",{class:"notes-document"}),title=el("input",{class:"notes-title","aria-label":"Título da nota",placeholder:"Sem título",maxlength:"500",autocomplete:"off"});
  const rich=createNotesEditor(()=>mark());
  const body=rich.element;
- const actions=el("div",{class:"notes-tools"}),move=select("Mover nota",[["","Notas rápidas"]]),history=el("div",{class:"notes-stack"});
+ const actions=el("div",{class:"notes-note-actions"}),move=select("Mover nota",[["","Notas rápidas"]]),history=el("div",{class:"notes-stack"});
  const empty=el("p",{},"Selecione uma nota ou crie uma nova.");
  const exportStatus=el("p",{class:"notes-status",role:"status"}),myCapacity=el("p",{class:"notes-status",role:"status"});
  let reminderTimer=0;
@@ -31,7 +31,11 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
  const attachmentPanel=createAttachmentPanel(client,rpc,()=>!!doc?.revision&&!doc.archived_at&&!doc.deleted_at&&!conflict&&!busy,()=>save(),async id=>{if(!alive||doc?.id!==id)return;const gen=selectionSeq,d=await rpc("read",{p_id:id});if(!alive||gen!==selectionSeq||d.revision===doc.revision)return;if(dirty||saving||conflict){conflict=true;show("Os anexos ou a nota mudaram. Preserve a edição local ou recarregue.","error");renderActions();return;}const p=dialog.dataset.page;renderDoc(d);showPage(p);void loadList(true);void refreshCapacity();});
  const show=(message,state="")=>{if(alive){status.textContent=message;status.dataset.state=state;}};
  const textOf=noteText;
- const showPage=p=>{dialog.dataset.page=p;if(p!=="editor")frame.classList.remove("notes-focus");};
+ const disclosure=(label,cls="")=>{const d=el("details",{class:cls});d.append(el("summary",{},label));return d;};
+ const attachmentsDisclosure=disclosure("Anexos privados","notes-disclosure notes-attachments-disclosure");attachmentsDisclosure.hidden=true;attachmentsDisclosure.append(attachmentPanel.element);
+ const listHeading=el("h3",{class:"notes-list-heading"},"Todas as notas");
+ const compactSelect=(s,label)=>{const labelNode=el("label",{class:"notes-select-icon",title:label});labelNode.append(el("span",{"aria-hidden":"true"},label==="Ordenação"?"↕":"▦"),s);return labelNode;};
+ const showPage=p=>{dialog.dataset.page=p;if(p!=="editor"){frame.classList.remove("notes-focus");focusButton.setAttribute("aria-pressed","false");}};
  const errorMessage=e=>e?.code==="PT401"||e?.code==="42501"?"Sessão sem acesso às notas.":e?.code==="23505"?"Já existe um elemento com esse nome.":"Não foi possível concluir. Tente novamente.";
  const fail=e=>{if(alive)show(errorMessage(e),"error");};
  const run=fn=>async()=>{if(!alive||busy)return;busy=true;setControls();try{await fn();}catch(e){fail(e);}finally{busy=false;if(alive)setControls();}};
@@ -54,15 +58,15 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
    if(!created&&result.status!=="saved"){conflict=true;show(result.status==="conflict"?"A nota foi alterada noutro dispositivo. Preserve uma cópia ou recarregue.":"A nota deixou de estar disponível para edição.","error");renderActions();return false;}
    doc={...target,...(created?result:{revision:result.revision,updated_at:result.updated_at}),title:snapshotTitle,content};
    dirty=title.value!==snapshotTitle||rich.snapshot()!==snapshotBody;
-   if(created){renderActions();attachmentPanel.setDocument(doc.id);}
+   if(created){renderActions();attachmentPanel.setDocument(doc.id);attachmentsDisclosure.hidden=false;}
    show(dirty?"Alterações por guardar":"Guardado",dirty?"":"saved");
    void loadList(true);return !dirty;
   }catch(e){if(alive&&gen===selectionSeq)show(navigator.onLine?errorMessage(e):"Sem ligação. Alterações por guardar.","error");return false;}})();
   const ok=await saving;saving=null;if(alive&&dirty&&!conflict&&(title.value!==snapshotTitle||rich.snapshot()!==snapshotBody))timer=setTimeout(()=>void save(),800);return ok;
  }
- async function leave(){if(attachmentPanel.hasPending()){show("Aguarde a conclusão da operação do anexo.","error");return false;}if(!dirty&&!saving)return true;if(await save())return true;return window.confirm("Existem alterações não sincronizadas. Pretende descartá-las?");}
- function clearDoc(){attachmentPanel.clear();selectionSeq++;clearTimeout(timer);doc=null;dirty=false;conflict=false;title.value="";rich.clear();history.replaceChildren();actions.replaceChildren();form.hidden=true;empty.hidden=false;show("");}
- function renderDoc(d){selectionSeq++;clearTimeout(timer);doc=d;dirty=false;conflict=false;title.value=d.title||"";rich.setContent(d.content);form.hidden=false;empty.hidden=true;history.replaceChildren();attachmentPanel.setDocument(d.revision?d.id:null);setControls();renderActions();show(d.revision?"Guardado":"Nova nota",d.revision?"saved":"");showPage("editor");}
+ async function leave(){if(attachmentPanel.hasPending()){show("Aguarde a conclusão da operação do anexo.","error");return false;}if(!dirty&&!saving)return true;if(await save())return true;return window.confirm("Existem alterações não sincronizadas. Pretende descartá-las? Se cancelar, poderá tentar guardar novamente com Ctrl/Cmd + S.");}
+ function clearDoc(){attachmentPanel.clear();attachmentsDisclosure.open=false;attachmentsDisclosure.hidden=true;selectionSeq++;clearTimeout(timer);doc=null;dirty=false;conflict=false;title.value="";rich.clear();history.replaceChildren();actions.replaceChildren();form.hidden=true;empty.hidden=false;show("");}
+ function renderDoc(d){selectionSeq++;clearTimeout(timer);doc=d;dirty=false;conflict=false;title.value=d.title||"";rich.setContent(d.content);form.hidden=false;empty.hidden=true;history.replaceChildren();attachmentPanel.setDocument(d.revision?d.id:null);attachmentsDisclosure.hidden=!d.revision;attachmentsDisclosure.open=false;setControls();renderActions();show(d.revision?"Guardado":"Nova nota",d.revision?"saved":"");showPage("editor");}
  async function openNote(id){if(!(await leave())||!alive)return;const gen=++selectionSeq;show("A carregar…");try{const d=await rpc("read",{p_id:id});if(alive&&gen===selectionSeq)renderDoc(d);}catch(e){fail(e);}}
  async function newNote(){if(!(await leave())||!alive)return;renderDoc({id:crypto.randomUUID(),title:"",content:{type:"doc",content:[]},revision:0,notebook_id:folder||null});}
  async function state(action){if(!(await save())||!doc?.revision)return;const gen=selectionSeq;const result=await rpc("state",{p_id:doc.id,p_expected:doc.revision,p_action:action});if(!alive||gen!==selectionSeq)return;if(result.status!=="saved"){show("A nota mudou noutro dispositivo. Reabra-a.","error");return;}renderDoc(result.document);await loadList(true);}
@@ -118,11 +122,19 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
   actions.replaceChildren();
   if(!doc)return;
   if(conflict){actions.append(button("Preservar como cópia",run(copyDraft)),button("Recarregar nota",run(async()=>{if(window.confirm("Descartar alterações locais?")){dirty=false;conflict=false;await openNote(doc.id);}})));return;}
-  if(!doc.revision){actions.append(button("Guardar",run(save),"notes-primary"));return;}
+  if(!doc.revision)return;
+  if(!doc.deleted_at&&!doc.archived_at){
+   const pin=button(doc.pinned?"Desafixar":"Fixar",run(()=>state(doc.pinned?"unpin":"pin")),"notes-quick-action");
+   const fav=button(doc.favorite?"Remover favorito":"Favorito",run(()=>state(doc.favorite?"unfavorite":"favorite")),"notes-quick-action");
+   for(const [b,symbol,active] of [[pin,"⌖",doc.pinned],[fav,"☆",doc.favorite]]){const label=b.textContent;b.setAttribute("aria-label",label);b.title=label;b.setAttribute("aria-pressed",String(!!active));if(!b.querySelector("svg"))b.textContent=symbol;else for(const node of [...b.childNodes])if(node.nodeType===3)node.remove();}
+   actions.append(pin,fav);
+  }
+  const actionMenu=disclosure("Mais ações da nota","notes-action-menu");actionMenu.querySelector("summary").textContent="⋯";actionMenu.querySelector("summary").setAttribute("aria-label","Mais ações da nota");actionMenu.querySelector("summary").title="Mais ações da nota";
+  const menu=el("div",{class:"notes-action-menu-content"});actionMenu.append(menu);actions.append(actionMenu);
   const format=select("Formato de exportação",[["txt","TXT"],["md","Markdown"],["html","HTML"],["pdf","Imprimir / Guardar PDF"]]);
-  actions.append(format,button("Exportar nota",run(async()=>{if(!(await save())||!doc?.revision)return;exportOne(doc,format.value);show(format.value==="pdf"?"Escolha Guardar como PDF na janela de impressão.":"Exportação solicitada.","saved");})));
+  menu.append(format,button("Exportar nota",run(async()=>{if(!(await save())||!doc?.revision)return;exportOne(doc,format.value);show(format.value==="pdf"?"Escolha Guardar como PDF na janela de impressão.":"Exportação solicitada.","saved");})));
   if(doc.deleted_at){
-   actions.append(button("Recuperar",run(()=>state("restore"))),button("Eliminar definitivamente",run(async()=>{
+   menu.append(button("Recuperar",run(()=>state("restore"))),button("Eliminar definitivamente",run(async()=>{
     const id=doc.id,revision=doc.revision,gen=selectionSeq;
     const preview=await rpc("purge_preview",{p_id:id});if(!alive||gen!==selectionSeq)return;
     const messages={attachments_protected:"Esta nota tem anexos. A eliminação física ainda está protegida.",retention_paused:"A eliminação definitiva está temporariamente desativada por segurança.",export_active:"Existe uma exportação em curso. Tente novamente depois.",not_trashed:"A nota já não está na lixeira.",conflict:"A nota foi alterada noutro dispositivo. Reabra-a."};
@@ -138,14 +150,14 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
     clearDoc();showPage("list");await loadList(true);if(alive)listingStatus.textContent="Nota eliminada definitivamente.";
    })));return;
   }
-  if(doc.archived_at){actions.append(button("Retirar do arquivo",run(()=>state("unarchive"))),button("Mover para lixeira",run(()=>state("trash"))));return;}
-  actions.append(button("Guardar",run(save),"notes-primary"),button(doc.pinned?"Desafixar":"Fixar",run(()=>state(doc.pinned?"unpin":"pin"))),button(doc.favorite?"Remover favorito":"Favorito",run(()=>state(doc.favorite?"unfavorite":"favorite"))),button("Duplicar",run(duplicate)),button("Histórico",run(showHistory)),button("Arquivar",run(()=>state("archive"))),button("Lixeira",run(async()=>{if(window.confirm("Mover esta nota para a lixeira?"))await state("trash");})));
+  if(doc.archived_at){menu.append(button("Retirar do arquivo",run(()=>state("unarchive"))),button("Mover para lixeira",run(()=>state("trash"))));return;}
+  menu.append(button("Duplicar",run(duplicate)),button("Histórico",run(async()=>{actionMenu.open=false;await showHistory();history.scrollIntoView({block:"nearest"});})),button("Gerir anexos",()=>{actionMenu.open=false;attachmentsDisclosure.open=true;attachmentsDisclosure.scrollIntoView({block:"nearest"});}),button("Arquivar",run(()=>state("archive"))),button("Lixeira",run(async()=>{if(window.confirm("Mover esta nota para a lixeira?"))await state("trash");})));
   move.replaceChildren(el("option",{value:""},"Notas rápidas"));for(const n of organization.notebooks.filter(n=>!n.deleted_at&&!n.archived_at))move.append(el("option",{value:n.id},n.name));move.value=doc.notebook_id||"";
-  actions.append(move,button("Mover",run(changeFolder)),button("Guardar como modelo",run(async()=>{if(!(await save())||!doc?.revision)return;if(await planning.saveTemplate(doc))show("Modelo guardado.","saved");})),button("Adicionar lembrete",run(async()=>{if(!(await save())||!doc?.revision)return;await setView("reminders");if(alive)planning.reminderForm(doc);})));
-  if(organization.tags.length){const tagChoice=select("Etiqueta",organization.tags.map(t=>[t.id,t.name]));actions.append(tagChoice,button("Adicionar etiqueta",run(()=>assignTag(tagChoice.value,true))),button("Remover etiqueta",run(()=>assignTag(tagChoice.value,false))));}
+  menu.append(move,button("Mover",run(changeFolder)),button("Guardar como modelo",run(async()=>{if(!(await save())||!doc?.revision)return;if(await planning.saveTemplate(doc))show("Modelo guardado.","saved");})),button("Adicionar lembrete",run(async()=>{if(!(await save())||!doc?.revision)return;await setView("reminders");if(alive)planning.reminderForm(doc);})));
+  if(organization.tags.length){const tagChoice=select("Etiqueta",organization.tags.map(t=>[t.id,t.name]));menu.append(tagChoice,button("Adicionar etiqueta",run(()=>assignTag(tagChoice.value,true))),button("Remover etiqueta",run(()=>assignTag(tagChoice.value,false))));}
  }
  function activeNav(){for(const b of nav.querySelectorAll("button[data-view]"))b.setAttribute("aria-current",String(!folder&&!tag&&b.dataset.view===view));}
- async function setView(v,n=null,t=null){view=v;folder=n;tag=t;activeNav();renderNav();showPage("list");const special=["templates","reminders"].includes(v);search.hidden=items.hidden=listingStatus.hidden=sort.parentElement.hidden=special;if(!special)planning.hide();await loadList(true);}
+ async function setView(v,n=null,t=null){view=v;folder=n;tag=t;activeNav();renderNav();showPage("list");const special=["templates","reminders"].includes(v);search.hidden=items.hidden=listingStatus.hidden=sort.closest(".notes-list-controls").hidden=special;listHeading.textContent=folder?(organization.notebooks.find(x=>x.id===folder)?.name||"Caderno"):tag?(organization.tags.find(x=>x.id===tag)?.name||"Etiqueta"):({active:"Todas as notas",quick:"Notas rápidas",pinned:"Fixadas",favorites:"Favoritos",templates:"Modelos",archive:"Arquivo",trash:"Lixeira",reminders:"Lembretes"}[v]||"Notas");if(!special)planning.hide();await loadList(true);}
  async function loadOrganization(){const data=await rpc("organization");if(!alive)return;organization=data;renderNav();if(doc)renderActions();}
  function renderNav(){
   folders.replaceChildren();tags.replaceChildren();
@@ -164,7 +176,7 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
    if(!alive||gen!==seq)return;
    if(reset||pageOffset===0)items.replaceChildren();else items.querySelector(".notes-more")?.remove();
    items.classList.toggle("cards",viewMode.value==="cards");
-   for(const d of rows){const b=button("",run(()=>openNote(d.id)),"notes-item");b.append(el("strong",{},(d.pinned?"Fixada · ":"")+(d.title||"Sem título")),el("small",{class:"notes-preview"},d.preview||""),el("small",{},new Date(d.updated_at).toLocaleString("pt-PT")));b.setAttribute("aria-current",String(d.id===doc?.id));items.append(b);}
+   for(const d of rows){const b=button("",run(()=>openNote(d.id)),"notes-item");b.dataset.pinned=String(!!d.pinned);b.append(el("strong",{},(d.pinned?"Fixada · ":"")+(d.title||"Sem título")),el("small",{class:"notes-preview"},d.preview||""),el("small",{},new Date(d.updated_at).toLocaleString("pt-PT")));b.setAttribute("aria-current",String(d.id===doc?.id));items.append(b);}
    if(rows.length===50)items.append(button("Mais notas",run(async()=>{pageOffset+=50;await loadList(false);}),"notes-more"));
    listingStatus.textContent=rows.length?"Notas encontradas":pageOffset?"Sem mais resultados.":"Nenhuma nota encontrada.";
   }catch(e){if(alive&&gen===seq)listingStatus.textContent=errorMessage(e);}
@@ -181,16 +193,22 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
  title.addEventListener("input",mark);
  search.addEventListener("input",()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>void loadList(true),250);});
  sort.addEventListener("change",run(preferences));viewMode.addEventListener("change",run(preferences));
- dialog.addEventListener("cancel",e=>{e.preventDefault();void run(close)();});
+ dialog.addEventListener("cancel",e=>{e.preventDefault();const openMenu=actions.querySelector("details[open]");if(openMenu){openMenu.open=false;return;}if(frame.classList.contains("notes-focus")){frame.classList.remove("notes-focus");focusButton.setAttribute("aria-pressed","false");return;}void run(close)();});
+ dialog.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="s"&&doc){e.preventDefault();void save();}});
  window.addEventListener("pagehide",pageHide);window.addEventListener("beforeunload",beforeUnload);window.addEventListener("online",online);window.addEventListener("offline",offline);document.addEventListener("visibilitychange",visibility);
- for(const [v,label] of [["active","Todas as notas"],["quick","Notas rápidas"],["pinned","Fixadas"],["favorites","Favoritos"],["templates","Modelos"],["archive","Arquivo"],["trash","Lixeira"]]){const b=button(label,run(()=>setView(v)));b.dataset.view=v;navItems.append(b);}
- navItems.append(remindersButton);
- append(header,el("h2",{id:"tla-notes-heading"},"Minhas notas"),button("Concentração",()=>{showPage("editor");frame.classList.toggle("notes-focus");}),button("Fechar",run(close)));
- append(nav,button("+ Nova nota",run(newNote),"notes-primary"),el("h3",{},"Biblioteca"),navItems,el("h3",{},"Meus cadernos"),button("+ Caderno ou secção",()=>editOrganization("folder")),folders,el("h3",{},"Etiquetas"),button("+ Etiqueta",()=>editOrganization("tag")),tags,orgForm,el("h3",{},"Dados pessoais"),myCapacity,button("Atualizar capacidade",run(refreshCapacity)),button("Exportar todas as notas (ZIP)",run(async()=>{exportStatus.textContent="";try{await exportAll(client,rpc,()=>alive,t=>{if(alive)exportStatus.textContent=t;});}catch{if(alive)exportStatus.textContent="Não foi possível exportar. Verifique a sessão, capacidade e ligação; nenhuma exportação parcial foi gerada.";}})),exportStatus);
- append(list,append(el("div",{class:"notes-tools"}),button("Organização",()=>showPage("nav"),"notes-mobile"),button("+ Nova nota",run(newNote),"notes-primary")),search,append(el("div",{class:"notes-tools"}),sort,viewMode),listingStatus,items,planning.element);
- append(form,title,body,actions,status,attachmentPanel.element,history);form.hidden=true;
+ const moreNav=disclosure("Mais opções","notes-disclosure notes-secondary-nav"),moreItems=el("div",{class:"notes-stack"});moreNav.append(moreItems);
+ for(const [v,label] of [["active","Todas as notas"],["quick","Notas rápidas"],["pinned","Fixadas"],["favorites","Favoritos"],["templates","Modelos"],["archive","Arquivo"],["trash","Lixeira"]]){const b=button(label,run(()=>setView(v)));b.dataset.view=v;(["templates","archive","trash"].includes(v)?moreItems:navItems).append(b);}
+ navItems.append(remindersButton,moreNav);
+ const navToggle=button("Biblioteca",()=>{frame.classList.toggle("notes-nav-collapsed");navToggle.setAttribute("aria-expanded",String(!frame.classList.contains("notes-nav-collapsed")));},"notes-desktop-toggle");navToggle.setAttribute("aria-expanded","true");
+ const focusButton=button("Concentração",()=>{if(!doc)return;showPage("editor");focusButton.setAttribute("aria-pressed",String(frame.classList.toggle("notes-focus")));});focusButton.setAttribute("aria-pressed","false");
+ append(header,navToggle,el("h2",{id:"tla-notes-heading"},"Minhas notas"),focusButton,button("Fechar",run(close)));
+ const tagDisclosure=disclosure("Etiquetas","notes-disclosure");tagDisclosure.append(button("+ Etiqueta",()=>editOrganization("tag")),tags);
+ const settings=disclosure("Definições","notes-disclosure notes-settings");settings.append(myCapacity,button("Atualizar capacidade",run(refreshCapacity)),button("Exportar todas as notas (ZIP)",run(async()=>{exportStatus.textContent="";try{await exportAll(client,rpc,()=>alive,t=>{if(alive)exportStatus.textContent=t;});}catch{if(alive)exportStatus.textContent="Não foi possível exportar. Verifique a sessão, capacidade e ligação; nenhuma exportação parcial foi gerada.";}})),exportStatus);
+ append(nav,button("+ Nova nota",run(newNote),"notes-primary notes-create-in-library"),el("h3",{},"Biblioteca"),navItems,el("h3",{},"Meus cadernos"),button("+ Caderno ou secção",()=>editOrganization("folder")),folders,tagDisclosure,orgForm,settings);
+ append(list,append(el("div",{class:"notes-list-header"}),button("Organização",()=>showPage("nav"),"notes-mobile"),listHeading,button("+ Nova nota",run(newNote),"notes-primary notes-create-in-list")),search,append(el("div",{class:"notes-tools notes-list-controls"}),compactSelect(sort,"Ordenação"),compactSelect(viewMode,"Vista")),listingStatus,items,planning.element);
+ append(form,actions,title,body,status,attachmentsDisclosure,history);form.hidden=true;
  append(editor,button("Voltar às notas",()=>showPage("list"),"notes-mobile"),empty,form);
  append(grid,nav,list,editor);append(frame,header,grid);dialog.append(frame);document.body.append(dialog);
- async function open(initialView="active"){if(!alive||opened)return;opened=true;view=initialView==="reminders"?"reminders":"active";dialog.showModal();showPage("list");if(view==="reminders"){search.hidden=items.hidden=listingStatus.hidden=sort.parentElement.hidden=true;}activeNav();try{const prefs=await rpc("preferences");if(!alive)return;sort.value=prefs.sort_mode;viewMode.value=prefs.view_mode;await Promise.all([loadOrganization(),loadList(true),planning.count(),refreshCapacity()]);if(alive)reminderTimer=setInterval(()=>{if(!document.hidden)void planning.count();},60000);}catch(e){if(alive)listingStatus.textContent=errorMessage(e);}}
+ async function open(initialView="active"){if(!alive||opened)return;opened=true;view=initialView==="reminders"?"reminders":"active";dialog.showModal();showPage("list");if(view==="reminders"){search.hidden=items.hidden=listingStatus.hidden=sort.closest(".notes-list-controls").hidden=true;listHeading.textContent="Lembretes";}activeNav();try{const prefs=await rpc("preferences");if(!alive)return;sort.value=prefs.sort_mode;viewMode.value=prefs.view_mode;await Promise.all([loadOrganization(),loadList(true),planning.count(),refreshCapacity()]);if(alive)reminderTimer=setInterval(()=>{if(!document.hidden)void planning.count();},60000);}catch(e){if(alive)listingStatus.textContent=errorMessage(e);}}
  return Object.freeze({open,destroy,showReminders:run(()=>setView("reminders")),hasUnsaved:()=>dirty||!!saving||attachmentPanel.hasPending()});
 }
