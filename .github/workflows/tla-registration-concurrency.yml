@@ -35,6 +35,8 @@ on:
       - "events/tla-notes-attachments.js"
       - "tests/notes-workspace-browser.cjs"
       - "events/tla-notes-workspace.*"
+      - "events/tla-notes-editor.js"
+      - "events/tla-notes-drafts.js"
       - "events/admin.html"
       - "tests/fixtures/session-auth.sql"
       - "tests/fixtures/registration-contract.sql"
@@ -110,10 +112,13 @@ jobs:
           result=0
           for script in security-productivity-auth notes-auth notes-workspace-browser notes-attachments notes-reminders notes-export notes-capacity notes-retention notes-attachment-lifecycle notes-backup-integration notes-browser-matrix; do
             echo "::group::QA ${script}"
-            if node "tests/${script}.cjs"; then
+            limit=150
+            if [ "$script" = notes-browser-matrix ]; then limit=390; fi
+            if timeout --kill-after=10s "${limit}s" node "tests/${script}.cjs"; then
               echo "QA PASS: ${script}"
             else
-              echo "::error::QA failed: ${script}"
+              code=$?
+              echo "::error::QA failed: ${script} (exit ${code}; 124 indicates timeout)"
               result=1
             fi
             echo "::endgroup::"

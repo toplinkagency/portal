@@ -21,14 +21,28 @@ async function main(){
  const browser=await engine.launch();
  try{
   const page=await browser.newPage({viewport:{width:1440,height:900}});
+  page.setDefaultTimeout(20000);page.setDefaultNavigationTimeout(20000);
+  let edgeUploads=0,edgeDownloads=0;
+  const stage=label=>console.log("QA "+engineName+": "+label);
   // The actual browser fixture is served from the disposable loopback stack.
   // Simulate only the official portal Origin at the Edge boundary; bytes, Auth,
   // Storage, ownership, revision and response all use the real local service.
   // No production endpoint, CORS or authorization policy is changed.
   await page.route(api+"/functions/v1/tla-notes-attachments",async route=>{
-   assert.equal(new URL(route.request().url()).origin,api);
-   const headers=await route.request().allHeaders();
-   await route.continue({headers:{...headers,origin:"https://toplinkagency.github.io"}});
+   const request=route.request();
+   try{
+    assert.equal(new URL(request.url()).origin,api);
+    const headers=await request.allHeaders();
+    const action=headers["x-tla-attachment-action"];
+    // APIRequestContext, rather than browser network interception, applies
+    // the official Origin explicitly. Return the actual local Edge response.
+    const response=await route.fetch({headers:{...headers,origin:"https://toplinkagency.github.io"},timeout:15000,maxRedirects:0});
+    if(action==="upload")edgeUploads++;if(action==="download")edgeDownloads++;
+    stage("real Edge "+(action||request.method())+" HTTP "+response.status());
+    await route.fulfill({response});
+    await response.dispose();
+   }catch(error){stage("Edge forwarding failed: "+(error?.name||"Error"));await route.abort("failed").catch(()=>{});}
+
   });
   await page.route(api+"/notes-qa.html",r=>r.fulfill({contentType:"text/html",body:'<!doctype html><html lang="pt-PT"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+asset("tla-theme.css")+'</style><body></body></html>'}));
   await page.route(api+"/tla-notes-privacy.js",r=>r.fulfill({contentType:"application/javascript",body:asset("tla-notes-privacy.js")}));
@@ -66,9 +80,11 @@ async function main(){
    window.workspace=createNotesWorkspace(notesClient);await workspace.open();
   },{api,key:process.env.ANON_KEY,credentials});
   const dialog=page.getByRole("dialog",{name:"Minhas notas"});
+  stage("workspace opened");
   await dialog.getByText("Nenhuma nota encontrada.").waitFor();
   const recovery=await page.evaluate(async()=>{const {createDraftJournal}=await import("/tla-notes-drafts.js");const {data}=await notesClient.auth.getUser();const owner=data.user.id;const phrase="Synthetic QA recovery phrase only";const slot=crypto.randomUUID(),id=crypto.randomUUID();const payload={id,revision:1,title:"Sensitive QA title",content:{type:"doc",content:[{type:"paragraph",content:[{type:"text",text:"Sensitive QA body"}]}]},notebook_id:null};const j=createDraftJournal(owner);await j.enable(phrase);const wrote=await j.write(slot,payload);j.close();const ciphertext=Object.keys(localStorage).filter(k=>k.startsWith("tla-notes-recovery-v1:")).map(k=>localStorage.getItem(k)).join("");const other=createDraftJournal(crypto.randomUUID());const isolated=other.count()===0;other.close();const fresh=createDraftJournal(owner);let rejected=false;try{await fresh.enable("Incorrect recovery phrase");}catch{rejected=true;}const restored=await fresh.enable(phrase);await fresh.remove(slot);const cleared=fresh.count()===0;fresh.close();return {wrote,isolated,rejected,cleared,private:!ciphertext.includes(payload.title)&&!ciphertext.includes("Sensitive QA body"),restored:JSON.stringify(restored[0]?.payload)===JSON.stringify(payload)};});
   assert.deepEqual(recovery,{wrote:true,isolated:true,rejected:true,cleared:true,private:true,restored:true});
+  stage("encrypted journal validated");
   assert.equal(await dialog.getByRole("button",{name:"+ Nova nota",exact:true}).count(),1,"Exactly one visible create action");
   await dialog.getByRole("button",{name:"+ Nova nota",exact:true}).click();
   await dialog.getByRole("textbox",{name:"Título da nota"}).fill("QA privada");
@@ -96,15 +112,19 @@ async function main(){
   assert.equal(stored.content[0].content[0].marks[0].type,"bold");
   assert.equal(stored.content[1].content[0].attrs.checked,true);
   await dialog.locator('summary[aria-label="Inserir conteúdo"]').click();
-  const choosing=page.waitForEvent("filechooser");
+  stage("opening image file picker");
+  const choosing=page.waitForEvent("filechooser",{timeout:20000});choosing.catch(()=>{});
   await dialog.getByRole("button",{name:"Imagem",exact:true}).click();
   const chooser=await choosing;
-  const uploadResponse=page.waitForResponse(response=>response.url()===api+"/functions/v1/tla-notes-attachments"&&response.request().headers()["x-tla-attachment-action"]==="upload");
+  stage("image file picker opened");
+  const uploadResponse=page.waitForResponse(response=>response.url()===api+"/functions/v1/tla-notes-attachments"&&response.request().headers()["x-tla-attachment-action"]==="upload",{timeout:20000});uploadResponse.catch(()=>{});
   await chooser.setFiles({name:"qa-pixel.png",mimeType:"image/png",buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAGUlEQVR4nGO8ty6CgRTARJLqUQ2jGoaUBgD7WQIE+gq2uAAAAABJRU5ErkJggg==","base64")});
-  const uploadResult=await uploadResponse;assert.equal(uploadResult.status(),200,"Real Edge image upload failed: "+await uploadResult.text());
+  stage("image file selected");
+  const uploadResult=await uploadResponse;assert.equal(uploadResult.status(),200,"Real Edge image upload failed");assert.equal(edgeUploads,1,"Must upload through the actual isolated Edge function");
   const figure=dialog.locator(".notes-inline-image").first();await figure.waitFor();await figure.scrollIntoViewIfNeeded();
   await figure.locator("img").waitFor({state:"visible"});await page.waitForFunction(()=>{const img=document.querySelector(".notes-inline-image img");return img?.complete&&img.naturalWidth>0;});
-  assert.match(await figure.locator("img").getAttribute("src"),/^blob:/);
+  assert.match(await figure.locator("img").getAttribute("src"),/^blob:/);assert.ok(edgeDownloads>=1,"Must download private image through the actual isolated Edge function");
+  stage("private image decoded");
   await dialog.getByText("Guardado",{exact:true}).waitFor();
   const imageStored=await page.evaluate(async()=>{const r=await notesClient.rpc("tla_notes_search",{p_query:"Premiação"});const d=await notesClient.rpc("tla_notes_read",{p_id:r.data[0].id});return d.data;});
   assert.equal(imageStored.content_schema_version,2);assert.ok(imageStored.content.content.some(n=>n.type==="image"));assert.ok(!JSON.stringify(imageStored.content).includes("blob:"));
@@ -131,6 +151,7 @@ async function main(){
   assert.match(htmlExported,/alt="qa-pixel\.png"/);
   assert.match(htmlExported,/img-src data:/);
   assert.ok(!htmlExported.includes("blob:")&&!htmlExported.includes(api));
+  stage("standalone HTML export verified");
   await dialog.locator("summary[aria-label=\"Mais ações da nota\"]").click();
   await dialog.getByRole("button",{name:"Fixar",exact:true}).click();
   await dialog.getByRole("button",{name:"Desafixar",exact:true}).waitFor();
