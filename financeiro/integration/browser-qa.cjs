@@ -34,6 +34,24 @@ const server=http.createServer((req,res)=>{
  res.setHeader('Content-Type',name.endsWith('.mjs')?'text/javascript':name.endsWith('.css')?'text/css':name.endsWith('.png')?'image/png':name.endsWith('.svg')?'image/svg+xml':'text/html');
  res.end(fs.readFileSync(f));
 });
+async function updateCheck(page,url){
+ const old='finance-'+'a'.repeat(24),next='finance-'+'b'.repeat(24);
+ let release=old,served=old,probes=0;
+ const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+ await page.route('**/version.json?*',route=>route.fulfill({contentType:'application/json',body:JSON.stringify({appVersion:release===old?'1.1.3':'1.1.4',moduleBuildId:release})}));
+ await page.route('**/index.html*',route=>{const u=new URL(route.request().url());if(u.searchParams.has('tla_finance_html_probe'))probes++;const body=html.replace('content="source-1.1.3"','content="'+served+'"');return route.fulfill({contentType:'text/html',body});});
+ await page.goto(url);await page.locator('#private').waitFor({state:'visible'});
+ const check=page.getByRole('button',{name:'Verificar atualizações do Financeiro'});await check.waitFor();await check.click();await page.getByText('O Financeiro está atualizado.',{exact:true}).waitFor();
+ release=next;await check.click();await page.locator('#finance-update').waitFor();await noOverflow(page,'finance update banner');
+ const apply=page.getByRole('button',{name:'Atualizar agora',exact:true});await apply.click();await page.getByText('A publicação ainda está em andamento. Tente novamente.',{exact:true}).waitFor();assert.equal(probes,1);
+ await page.locator('nav').getByRole('button',{name:'Beneficiários',exact:true}).click();await page.getByRole('button',{name:'Editar',exact:true}).click();await page.locator('#editor').waitFor({state:'visible'});const input=page.locator('#editor input').first();await input.fill('Alteração não guardada');
+ // A programmatic click verifies the handler's own guard even if the native modal blocks background pointer events.
+ await apply.evaluate(n=>n.click());assert.equal(probes,1);assert.equal(await input.inputValue(),'Alteração não guardada');assert.ok(await page.locator('#editor').isVisible());
+ await page.locator('#editor').getByRole('button',{name:'Cancelar',exact:true}).click();
+ await page.getByRole('button',{name:'Mais tarde',exact:true}).click();assert.equal(await page.locator('#finance-update').isVisible(),false);await check.click();await page.locator('#finance-update').waitFor();
+ served=next;const navigation=page.waitForURL(u=>u.searchParams.get('tla_finance_build')===next);await apply.click();await navigation;await page.locator('#private').waitFor({state:'visible'});assert.equal(await page.locator('#finance-update').isVisible(),false);assert.equal(probes,2);
+ await page.unroute('**/version.json?*');await page.unroute('**/index.html*');
+}
 async function noOverflow(page,label){const d=await page.evaluate(()=>({w:document.documentElement.clientWidth,s:document.documentElement.scrollWidth}));assert.ok(d.s<=d.w+1,label+' overflow: '+JSON.stringify(d))}
 const makeCalendarFixture=()=>{
  const e=fixture.expenses[0],forecast=(id,date,extra={})=>({...e,id,dueDate:date,activityDate:date,payableDate:date,workState:'pending',planned:'30',plannedUsd:'30',due:null,dueUsd:null,balance:'0',balanceUsd:'0',payments:[],...extra});
@@ -84,7 +102,7 @@ async function check(browserType,width,full){
  }
  await page.evaluate(()=>window.testSignout());await page.locator('#private').waitFor({state:'hidden'});assert.equal(await page.locator('#view').innerText(),'');assert.equal(await page.locator('#fields').innerText(),'');
  assert.deepEqual(errors,[]);
- await page.unroute('**/bootstrap.mjs');await page.route('**/bootstrap.mjs',route=>route.fulfill({contentType:'text/javascript',body:boot(fixture,true)}));await page.goto(url);await page.getByText('Acesso exclusivo ao Super Admin.').waitFor();assert.equal(await page.locator('#private').isVisible(),false);await calendarCheck(page,width,browserType.name(),url);assert.deepEqual(errors,[]);await page.close();
+ await page.unroute('**/bootstrap.mjs');await page.route('**/bootstrap.mjs',route=>route.fulfill({contentType:'text/javascript',body:boot(fixture,true)}));await page.goto(url);await page.getByText('Acesso exclusivo ao Super Admin.').waitFor();assert.equal(await page.locator('#private').isVisible(),false);await calendarCheck(page,width,browserType.name(),url);if(width===390)await updateCheck(page,url);assert.deepEqual(errors,[]);await page.close();
  console.log(browserType.name(),width,'passed');
  }finally{await browser.close()}
 }

@@ -70,3 +70,14 @@ body{background:radial-gradient(ellipse at top left,#241634 0,transparent 55%),v
  .finance-calendar-amount-full{display:none}.finance-calendar-amount-compact{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 }
 @media(max-width:370px){.finance-calendar-period{font-size:14px}.finance-calendar-amount{font-size:10px}.finance-calendar-navigation{flex:1 1 100%;order:2}.finance-today-button{order:1;margin-left:auto}}
+
+/* Financeiro V1.1.3 — module-local version notice, independent of Events. */
+.finance-update[hidden],.finance-update-check[hidden],.finance-update-status[hidden]{display:none!important}
+.finance-update{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;margin:0 0 12px;border:1px solid #9777c0;border-radius:12px;background:#231833;color:#f8f4ff;box-shadow:0 8px 24px #0003}
+.finance-update strong{color:#f0d48b;font-size:15px}
+.finance-update p{font-size:13px;margin:4px 0 0;line-height:1.4;overflow-wrap:anywhere}
+.finance-update-actions{display:flex;gap:6px;flex-wrap:wrap;flex:none}
+.finance-update-actions button{min-height:40px;padding:8px 12px;font-size:13px}
+.finance-update-check{display:inline-flex;align-items:center;min-height:36px;margin-top:4px;padding:4px 8px;font-size:12px;background:transparent;color:inherit;border:1px solid #74628f;border-radius:7px;cursor:pointer}
+.finance-update-status{display:block;font-size:12px;margin-top:4px;color:#c7bddb;overflow-wrap:anywhere}
+@media(max-width:600px){.finance-update{align-items:stretch;flex-direction:column;padding:10px 12px}.finance-update-actions{display:grid;grid-template-columns:1fr 1fr}.finance-update-actions button{width:100%;min-width:0}.finance-update-check{font-size:11px}}

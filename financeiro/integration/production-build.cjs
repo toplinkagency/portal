@@ -1,8 +1,8 @@
 // Official Pages output. Explicit opt-in; no fixture, SQL, private document or test is copied.
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const root=path.resolve(__dirname,'..','..');
-const files=['index.html','finance.css','bootstrap.mjs','api.mjs','app.mjs','beneficiary-ui.mjs','critical-confirmation.mjs','expense-domain.mjs','expense-ui.mjs','planning-ui.mjs','events-ui.mjs','overview-ui.mjs','payment-list.mjs','payments-ui.mjs','report-domain.mjs','report-export.mjs','reports-ui.mjs','xlsx.mjs'];
-const version='1.1.2',project='https://zuhozwndujsnnxkrcopk.supabase.co';
+const files=['index.html','finance.css','bootstrap.mjs','api.mjs','app.mjs','update.mjs','beneficiary-ui.mjs','critical-confirmation.mjs','expense-domain.mjs','expense-ui.mjs','planning-ui.mjs','events-ui.mjs','overview-ui.mjs','payment-list.mjs','payments-ui.mjs','report-domain.mjs','report-export.mjs','reports-ui.mjs','xlsx.mjs'];
+const version='1.1.3',project='https://zuhozwndujsnnxkrcopk.supabase.co';
 function adminConfig(admin){
  const url=admin.match(/const SUPABASE_URL\s*=\s*"([^"]+)";/)?.[1],key=admin.match(/const SUPABASE_KEY\s*=\s*"([^"]+)";/)?.[1];
  if(url!==project||!key)throw Error('Finance release requires the same production project as Admin');
@@ -38,10 +38,15 @@ function addFinanceProduction(target,{sha,buildId}){
  const rewrite=text=>text.replace(/\.\/([a-zA-Z0-9._-]+\.(?:mjs|css))/g,(m,f)=>source.has(f)?'./'+emit(f):m);
  function emit(f){if(emitted.has(f))return emitted.get(f);if(active.has(f))throw Error('Finance dependency cycle');active.add(f);const content=rewrite(source.get(f));const ext=path.extname(f),name=f.slice(0,-ext.length)+'.'+crypto.createHash('sha256').update(content).digest('hex').slice(0,14)+ext;fs.writeFileSync(path.join(dest,name),content);emitted.set(f,name);active.delete(f);return name}
  for(const f of source.keys())if(f!=='index.html')emit(f);
- const html=financeBrand(rewrite(source.get('index.html')),admin).replace('<aside class="notice">1.0.0-rc.2 · Ambiente de desenvolvimento isolado. Não utilize dados reais.</aside>','<aside class="notice" hidden></aside>');
+ let html=financeBrand(rewrite(source.get('index.html')),admin).replace('<aside class="notice">1.0.0-rc.2 · Ambiente de desenvolvimento isolado. Não utilize dados reais.</aside>','<aside class="notice" hidden></aside>');
  if(!html.includes(version+' · Gestão financeira privada')||!html.includes('noindex,nofollow'))throw Error('Unexpected Finance release HTML');
+ // A separate content identity prevents an Events-only deployment from advertising a Finance update.
+ const moduleBuildId='finance-'+crypto.createHash('sha256').update(html).update(JSON.stringify([...emitted].sort())).digest('hex').slice(0,24);
+ const identity='<meta name="tla-finance-build-id" content="source-'+version+'">';
+ if(!html.includes(identity))throw Error('Missing Finance build identity');
+ html=html.replace(identity,'<meta name="tla-finance-build-id" content="'+moduleBuildId+'">');
  fs.writeFileSync(path.join(dest,'index.html'),html);
- fs.writeFileSync(path.join(dest,'version.json'),JSON.stringify({appVersion:version,gitSha:sha,buildId,assets:Object.fromEntries(emitted)},null,2)+'\n');
+ fs.writeFileSync(path.join(dest,'version.json'),JSON.stringify({appVersion:version,gitSha:sha,buildId,moduleBuildId,assets:Object.fromEntries(emitted)},null,2)+'\n');
  fs.writeFileSync(adminPath,admin);
 }
 module.exports={addFinanceProduction,adminConfig,files,version,integrateFinanceNav,financeBrand};

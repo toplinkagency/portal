@@ -1,4 +1,10 @@
 # Financeiro — histórico de desenvolvimento
+## 1.1.3 — Automatic Update Detection & Version Synchronization · candidata
+- Aviso de atualização independente do ADMIN, verificação periódica, ao regressar à página ou recuperar ligação, e botão de atualização manual.
+- Identidade de conteúdo estável entre publicações apenas do Events, verificação do HTML publicado antes de navegar, cache-busting sem limpar sessão ou storage.
+- Bloqueio de atualização enquanto existir diálogo, edição ou operação financeira em andamento; nenhuma atualização automática ou perda intencional de dados.
+- Reutilização dos testes existentes de build, smoke e browser com regressão específica da atualização. Sem mudanças de schema, autorização ou dados financeiros.
+
 ## 1.1.2 — Security & Productivity Optimization · 12/12/2026
 - 29 operações aprovadas passam a usar a sessão autorizada, sem repetir a palavra-passe: 16 no Financeiro e 13 no ADMIN/Notas. Eliminação definitiva de contas continua a exigir prova de identidade. Login e alteração da própria senha inalterados.
 - Autorizações, RLS, auditoria, validação do alvo, idempotência e confirmações simples preservadas. Provas legadas não nulas continuam vinculadas à operação/sessão; nenhuma prova falsa é emitida. Auditoria distingue autorização por sessão da verificação de palavra-passe.
