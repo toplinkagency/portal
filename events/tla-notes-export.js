@@ -80,7 +80,7 @@ export function exportOne(d,format){
  const type={txt:"text/plain",md:"text/markdown",html:"text/html"}[format];download(new Blob([serializeNote(d,format)],{type:type+";charset=utf-8"}),safeName(d.title)+"."+format);
 }
 export async function exportAll(client,rpc,active,report){
- if(!window.TLASecurity?.proof)throw Error("Confirmação indisponível");
+ if(!window.TLASecurity?.proof)throw Error("Sessão indisponível");
  const {data,error}=await client.auth.getUser();if(error||!data?.user?.id)throw Error("Sessão inválida");
  const proof=await window.TLASecurity.proof("notes_export",data.user.id,"Confirmar exportação de todas as suas notas privadas");
  if(!active())return;

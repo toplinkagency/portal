@@ -36,7 +36,7 @@ export function createNotesCapacity(client,section,owner,onChanged){
      const r=await rpc("capacity_update",{p_expected:s.revision,p_file_mib:f,p_owner_mib:q,p_enabled:wanted,p_proof:proof});
      if(!active)return;if(r.status!=="saved"){feedback.textContent="As definições mudaram. Atualize e tente novamente.";return;}
      feedback.textContent="Definições guardadas.";await onChanged();
-    }catch{if(active)feedback.textContent="Não foi possível guardar. Confirme a sessão e a palavra-passe.";}finally{busy=false;save.disabled=false;}
+    }catch{if(active)feedback.textContent="Não foi possível guardar. Verifique a sessão e tente novamente.";}finally{busy=false;save.disabled=false;}
    });
    body.replaceChildren(totals,alerts,retention,form,reload,element("p","Recolhido: "+new Date(data.collected_at).toLocaleString("pt-PT")));
   }catch{if(active&&gen===seq){summary.textContent="Indisponível";body.replaceChildren(element("p","Não foi possível consultar a capacidade.",{role:"status"}));}}

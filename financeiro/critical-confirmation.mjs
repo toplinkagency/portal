@@ -1,5 +1,7 @@
 // One-time password entry. Never persist password or proof; no logging.
 const criticalActions={expense:['reverse'],event:['movement','reverse','budget','sponsor_edit','allocation_edit','payout'],plan:['cancel'],profile:['save','delete'],catalog:['delete','settings']};
+const sessionAuthorized=new Set(["beneficiary:save","profile:save","profile:delete","catalog:delete","catalog:settings","expense:reverse","plan:cancel","event:budget","event:movement","event:reverse","event:sponsor_edit","event:allocation_edit","event:payout"]);
+export function requiresPassword(context){return !!context&&!sessionAuthorized.has(context.operation)}
 export function confirmationContext(kind,action,item,values,request){
  if(kind==='beneficiary')return values.profiles?.length?{operation:'beneficiary:save',target:request,values:{id:item?.id??null,expected:item?.version==null?null:String(item.version),values}}:null;
  const scope=kind==='settings'?'catalog':Object.hasOwn(criticalActions,kind)?kind:'catalog';

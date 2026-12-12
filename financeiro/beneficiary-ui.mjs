@@ -10,7 +10,7 @@ export function beneficiaryEditor({api,el,button,fields,getState,denied}){
   const categories=el('fieldset',undefined,'finance-checklist');categories.append(el('legend','Categorias associadas'));fields.append(categories);
   const methods=el('fieldset',undefined,'finance-checklist');methods.append(el('legend','Métodos de pagamento associados'));fields.append(methods);
   const preferred=el('label','Método de pagamento habitual'),select=el('select');preferred.append(select);fields.append(preferred);
-  const area=el('section',undefined,'finance-profile-area');area.append(el('h3','Dados de recebimento (opcional)'),el('p','Os dados são privados. Os campos aparecem conforme cada método escolhido. Alterações dos dados de recebimento requerem confirmação de segurança.','muted'));fields.append(area);
+  const area=el('section',undefined,'finance-profile-area');area.append(el('h3','Dados de recebimento (opcional)'),el('p','Os dados são privados. Os campos aparecem conforme cada método escolhido. Somente o Super Admin pode consultar ou alterar estes dados. As alterações são registradas.','muted'));fields.append(area);
   function checks(container,rows,selected,onchange){for(const x of rows.filter(x=>x.active||selected.has(x.id))){const l=el('label',undefined,'finance-check-option'),n=el('input');n.type='checkbox';n.checked=selected.has(x.id);l.append(n,el('span',x.name+(x.active?'':' (inativo)')));container.append(l);n.onchange=()=>{if(n.checked)selected.add(x.id);else selected.delete(x.id);onchange()}}}
   checks(categories,state.categories,categoryIds,()=>{});checks(methods,state.methods,methodIds,refresh);
   select.onchange=()=>{habitual=select.value;refresh()};

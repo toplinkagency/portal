@@ -1,4 +1,9 @@
 # Financeiro — histórico de desenvolvimento
+## 1.1.2 — Security & Productivity Optimization · candidata
+- 29 operações aprovadas passam a usar a sessão autorizada, sem repetir a palavra-passe: 16 no Financeiro e 13 no ADMIN/Notas. Eliminação definitiva de contas continua a exigir prova de identidade. Login e alteração da própria senha inalterados.
+- Autorizações, RLS, auditoria, validação do alvo, idempotência e confirmações simples preservadas. Provas legadas não nulas continuam vinculadas à operação/sessão; nenhuma prova falsa é emitida. Auditoria distingue autorização por sessão da verificação de palavra-passe.
+- Migração limitada a dois gates existentes; nenhuma alteração aos dados financeiros, contas, notas ou sessões. Publicação bloqueada até QA e migração verificada.
+
 ## 1.1.1 — Calendar Visual Upgrade & Workflow Cleanup · candidata
 - Calendário financeiro com cores e rótulos por estado, vencidos separados devidos, dias mistos, legenda, resumo por período, navegação localizada e cartões de detalhe. Semana atravessa meses/anos sem omitir o segundo mês; lista agrupada por data. Sem mudanças de schema, autorização ou cálculos financeiros.
 - Ajuste visual móvel após inspeção de capturas: nomes de modos numa linha, montantes compactos sem quebrar dígitos (valor exato nos detalhes e rótulos acessíveis).
