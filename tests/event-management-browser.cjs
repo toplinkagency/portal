@@ -24,6 +24,7 @@ async function open(page,origin,superAdmin,management=true,notesEnabled=false){
      rpc:async(name,args)=>{
        let data=[];
        if(name==="tla_notes_status")data=notesEnabled===true;
+       if(name==="tla_notes_capacity")data={settings:{enabled:notesEnabled,release_ready:true,attachment_max_bytes:15728640,owner_max_bytes:104857600,trash_days:30,history_days:90,revision:2,retention_enabled:false,backup_verified_at:null},documents:0,notebooks:0,versions:0,attachments:0,owners_with_notes:0,database_bytes:393216,charged_bytes:0,removed_bytes:0,reserved_bytes:0,owners_at_80:0,owners_at_90:0,owners_at_100:0,retention:{expired_versions:0,expired_trashed_notes:0,expired_removed_attachments:0,stale_uploads:0,unreferenced_objects:0,missing_ready_objects:0,pending_physical_cleanup:0},collected_at:new Date().toISOString()};
        if(name==="tla_notes_unread_count")data=notesEnabled?2:0;
        if(name==="tla_notes_reminders")data={items:[],unread:2};
        if(name==="tla_notes_preferences")data={view_mode:"list",sort_mode:"updated",timezone:null};

@@ -20,7 +20,16 @@ final class NativeCatalogQA: XCTestCase {
 
     private func verifyNotes() throws {
         var passed = false
-        defer { if !passed { capture("diagnostic-tla-577-native-notes") } }
+        defer {
+            if !passed {
+                capture("diagnostic-tla-577-native-notes")
+                let hierarchy = XCTAttachment(string: safari.debugDescription)
+                hierarchy.name = "diagnostic-tla-577-native-notes-hierarchy"
+                hierarchy.lifetime = .keepAlways
+                add(hierarchy)
+                print(safari.debugDescription)
+            }
+        }
         // The catalog can collapse Safari's address toolbar. Follow a local fixture-only
         // hyperlink after the untouched catalog evidence has been captured.
         let link = safari.links.matching(NSPredicate(format: "label ==[c] %@", "Abrir workspace de notas QA")).firstMatch
@@ -32,15 +41,17 @@ final class NativeCatalogQA: XCTestCase {
         guard link.exists && link.isHittable else { XCTFail("Local Notes navigation link unavailable in native Safari"); return }
         link.tap()
         let launch = safari.buttons.matching(NSPredicate(format: "label ==[c] %@", "Abrir notas QA")).firstMatch
-        let ready = safari.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] %@", "Notas QA prontas")).firstMatch
-        guard ready.waitForExistence(timeout: 45) else { XCTFail("Notes native modules did not initialize"); return }
-        guard launch.waitForExistence(timeout: 15) else { XCTFail("Notes native fixture failed to load"); return }
-        let actionable = NSPredicate(format: "exists == true AND hittable == true AND enabled == true")
-        let available = XCTNSPredicateExpectation(predicate: actionable, object: launch)
-        guard XCTWaiter.wait(for: [available], timeout: 15) == .completed else { XCTFail("Notes launch button not actionable"); return }
+        guard launch.waitForExistence(timeout: 45) else { XCTFail("Notes native fixture failed to load"); return }
+        let ready = safari.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] %@", "Módulos prontos")).firstMatch
+        guard ready.waitForExistence(timeout: 30) else { XCTFail("Notes modules did not initialize"); return }
+        let usable = NSPredicate { _, _ in launch.exists && launch.isEnabled && launch.isHittable }
+        let expectation = XCTNSPredicateExpectation(predicate: usable, object: nil)
+        guard XCTWaiter.wait(for: [expectation], timeout: 15) == .completed else { XCTFail("Notes launch button is not ready"); return }
         launch.tap()
+        let heading = safari.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] %@", "Minhas notas")).firstMatch
+        guard heading.waitForExistence(timeout: 20) else { XCTFail("Native Notes workspace did not open"); return }
         let note = safari.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Nota privada QA")).firstMatch
-        guard note.waitForExistence(timeout: 30) else { XCTFail("Native notes list unavailable"); return }
+        guard note.waitForExistence(timeout: 30) else { XCTFail("Native notes list unavailable after workspace opened"); return }
         note.tap()
         let title = safari.textFields.matching(NSPredicate(format: "label CONTAINS[c] %@ OR value == %@", "Título da nota", "Nota privada QA")).firstMatch
         guard title.waitForExistence(timeout: 30) else { XCTFail("Native notes editor unavailable"); return }

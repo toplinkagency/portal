@@ -63,7 +63,7 @@
     if (!user) return;
     const returningFromManagement = panel.dataset.v5View === "management";
     panel.dataset.v5View = view;
-    for (const b of byId("v5-nav").querySelectorAll("button"))
+    for (const b of byId("v5-nav").querySelectorAll("button[data-view]"))
       b.setAttribute("aria-pressed",String(b.dataset.view === view));
     if (view === "overview") void refresh(returningFromManagement);
     else if (!management) management = Promise.resolve(loadManagement()).catch(() => {
@@ -273,7 +273,7 @@
     byId("v5-scope").textContent = superAdmin ? "Todos os eventos · Super Admin" : "Eventos sob a sua gestão";
     setView("overview");
   }
-  for (const b of byId("v5-nav").querySelectorAll("button")) b.addEventListener("click",() => setView(b.dataset.view));
+  for (const b of byId("v5-nav").querySelectorAll("button[data-view]")) b.addEventListener("click",() => setView(b.dataset.view));
   period.addEventListener("change",() => {
     range.hidden = period.value !== "custom";
     if (range.hidden) selectFilter({period:period.value,from:"",to:""});

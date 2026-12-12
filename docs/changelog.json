@@ -9,6 +9,41 @@
   },
   "releases": [
     {
+      "version": "5.7.8",
+      "title": "Personal Notes — Admin UI Hotfix",
+      "changes": [
+        {
+          "type": "fix",
+          "text": "Acesso direto a Minhas notas na navegação principal para Admin e Super Admin, sem alterar a privacidade individual."
+        },
+        {
+          "type": "design",
+          "text": "Capacidade e Gestão de Notas e Lembretes pessoais integrados no Design System administrativo, com ícones SVG, estados alinhados, cartões compactos e checkbox proporcional."
+        },
+        {
+          "type": "improvement",
+          "text": "Ícones consistentes nas ações principais das notas e atualização das definições de capacidade após gravação."
+        },
+        {
+          "type": "fix",
+          "text": "Isolamento do teste de capacidade GitHub relativamente aos novos painéis de notas."
+        },
+        {
+          "type": "design",
+          "text": "Cronograma de automatizações organizado por operação, data e hora BRT, categoria/patrocinador e estado, com ordenação cronológica, leitura móvel e indicação das operações adicionais."
+        }
+      ],
+      "prs": [
+        75
+      ],
+      "commits": [
+        "22d029a3705d8a2a91a3f946bb0b8807d5b70a8d"
+      ],
+      "integrated": null,
+      "publication": null,
+      "organizerSummary": "Acesso direto a Minhas notas para Admin e Super Admin, mantendo a privacidade individual. Automatizações apresentadas em lista cronológica, com data, hora BRT, categoria e estado."
+    },
+    {
       "version": "5.7.7",
       "title": "Personal Notes & Workspace",
       "changes": [
@@ -38,11 +73,15 @@
       ],
       "commits": [
         "41bb27f34051fe1ed6d70d6e9a93092ace137b75",
-        "487fa0900f399b607d0f2b6967f49767c06a4006"
+        "487fa0900f399b607d0f2b6967f49767c06a4006",
+        "c152b33314aa8810f3b347644e8e24c6ccf94aae"
       ],
       "organizerSummary": "Minhas notas permite organizar notas privadas, tarefas, cadernos, anexos e lembretes, com pesquisa e recuperação. O acesso Financeiro abre num novo separador quando autorizado.",
-      "integrated": null,
-      "publication": null
+      "integrated": "2026-12-12T00:06:58Z",
+      "publication": {
+        "run": 48903299669,
+        "date": "2026-12-12T00:07:34Z"
+      }
     },
     {
       "version": "5.7.6",

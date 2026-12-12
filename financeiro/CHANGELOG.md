@@ -3,6 +3,7 @@
 - 29 operações aprovadas passam a usar a sessão autorizada, sem repetir a palavra-passe: 16 no Financeiro e 13 no ADMIN/Notas. Eliminação definitiva de contas continua a exigir prova de identidade. Login e alteração da própria senha inalterados.
 - Autorizações, RLS, auditoria, validação do alvo, idempotência e confirmações simples preservadas. Provas legadas não nulas continuam vinculadas à operação/sessão; nenhuma prova falsa é emitida. Auditoria distingue autorização por sessão da verificação de palavra-passe.
 - QA corretivo: comparar ACLs sem depender da ordem interna dos grants; preservar ACLs existentes, validar permissões explicitamente; teste de eliminação de evento sem palavra-passe e de conta com palavra-passe; fixture nativa espera inicialização dos módulos antes do toque.
+- Preflight #2: acesso anon indevido ocorreu somente no clone; produção conferida com zero RPCs financeiros acessíveis a anon. Verificação read-only do gate real e reconstrução das ACLs reais no clone antes do fingerprint. Integração da main preserva as melhorias ADMIN/Notas e o teste iOS mais completo.
 - Migração limitada a dois gates existentes; nenhuma alteração aos dados financeiros, contas, notas ou sessões. Publicação bloqueada até QA e migração verificada.
 
 ## 1.1.1 — Calendar Visual Upgrade & Workflow Cleanup · candidata

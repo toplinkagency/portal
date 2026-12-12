@@ -9,6 +9,7 @@ on:
       - 'supabase/operations/v112-admin-session-authorization.sql'
       - 'financeiro/integration/v112-production-rehearsal.sh'
       - 'financeiro/integration/v112-schema-fingerprint.sql'
+      - 'financeiro/integration/v112-export-rehearsal-acls.sql'
 
 permissions:
   contents: read

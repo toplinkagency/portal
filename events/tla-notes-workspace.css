@@ -83,3 +83,8 @@
 
 /* Planning panels */
 #tla-notes-workspace .notes-planning{display:grid;gap:8px;margin-top:12px}#tla-notes-workspace .notes-planning h3,#tla-notes-workspace .notes-planning h4{margin:8px 0;font-size:15px}#tla-notes-workspace .notes-planning-row{border:1px solid var(--border,#594184);border-radius:8px;padding:8px;display:grid;gap:6px;overflow-wrap:anywhere}#tla-notes-workspace .notes-planning-row small{color:var(--muted,#c0b8d5)}
+
+#tla-notes-workspace button.notes-icon-button{display:inline-flex;align-items:center;gap:8px}
+#tla-notes-workspace .notes-nav button.notes-icon-button{display:flex}
+#tla-notes-workspace .notes-icon-button svg{flex:0 0 17px;width:17px;height:17px;color:var(--tla-ds-gold,#e5c27b)}
+#tla-notes-workspace .notes-primary.notes-icon-button svg{color:inherit}

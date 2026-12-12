@@ -6,7 +6,8 @@ import {exportOne,exportAll} from "./tla-notes-export.js";
 import {capacityText} from "./tla-notes-capacity.js";
 export function createNotesWorkspace(client,onClosed=()=>{}) {
  const el=(tag,attrs={},text)=>{const n=document.createElement(tag);for(const [k,v] of Object.entries(attrs)){if(k==="class")n.className=v;else n.setAttribute(k,String(v));}if(text!==undefined)n.textContent=text;return n;};
- const button=(label,action,cls="")=>{const b=el("button",{type:"button",class:cls},label);b.addEventListener("click",action);return b;};
+ const buttonIcons={"Todas as notas":"notebook","Notas rápidas":"zap","Fixadas":"pin","Favoritos":"star","Lembretes":"bell","Modelos":"layers","Arquivo":"archive","Lixeira":"trash","Nova nota":"plus","Novo caderno":"folder","Nova etiqueta":"tag","Editar caderno":"folder","Editar etiqueta":"tag","Eliminar caderno vazio":"trash","Eliminar etiqueta":"trash","Recuperar":"archive","Exportar nota":"external-link","Histórico":"clock","Duplicar":"layers","Arquivar":"archive","Eliminar definitivamente":"trash","Remover":"trash"};
+ const button=(label,action,cls="")=>{const b=el("button",{type:"button",class:cls},label);const kind=buttonIcons[label];const icon=kind&&window.TLA_V415_ADMIN_DESIGN?.icon?.(kind);if(icon){b.prepend(icon);b.classList.add("notes-icon-button");}b.addEventListener("click",action);return b;};
  const select=(label,values)=>{const n=el("select",{"aria-label":label});for(const [value,title] of values)n.append(el("option",{value},title));return n;};
  const append=(parent,...children)=>(parent.append(...children),parent);
  const stylesheet=el("link",{rel:"stylesheet",href:"./tla-notes-workspace.css"});document.head.append(stylesheet);
@@ -35,7 +36,7 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
  const fail=e=>{if(alive)show(errorMessage(e),"error");};
  const run=fn=>async()=>{if(!alive||busy)return;busy=true;setControls();try{await fn();}catch(e){fail(e);}finally{busy=false;if(alive)setControls();}};
  const remindersButton=button("Lembretes",run(()=>setView("reminders")));remindersButton.dataset.view="reminders";
- const planning=createPlanning({rpc,run,onDraft:async(name,content)=>{if(!(await leave())||!alive)return;renderDoc({id:crypto.randomUUID(),title:name,content,revision:0,notebook_id:null});mark();},onOpen:openNote,onCount:n=>{remindersButton.textContent=n?"Lembretes ("+n+")":"Lembretes";}});
+ const planning=createPlanning({rpc,run,onDraft:async(name,content)=>{if(!(await leave())||!alive)return;renderDoc({id:crypto.randomUUID(),title:name,content,revision:0,notebook_id:null});mark();},onOpen:openNote,onCount:n=>{const icon=remindersButton.querySelector("svg");remindersButton.replaceChildren(...(icon?[icon]:[]),document.createTextNode(n?"Lembretes ("+n+")":"Lembretes"));}});
  const setControls=()=>{const disabled=busy||!!doc&&(!!doc.archived_at||!!doc.deleted_at);title.disabled=disabled;rich.setDisabled(disabled);move.disabled=disabled;attachmentPanel.setDisabled();};
  function mark(){if(!doc||!alive)return;dirty=true;show("Alterações por guardar");clearTimeout(timer);timer=setTimeout(()=>void save(),800);}
  async function save(){
