@@ -188,6 +188,7 @@ async function main(){
   stage("standalone HTML export verified");
   // Export menu stays open after export; pin remains accessible under organization.
   await dialog.getByRole("button",{name:"Fixar",exact:true}).click();
+  await dialog.locator(".notes-item[data-pinned=true]").waitFor();
   await dialog.locator("summary[aria-label=\"Mais ações da nota\"]").click();
   await dialog.getByRole("button",{name:"Desafixar",exact:true}).waitFor();
   await dialog.getByRole("button",{name:"Fechar menu",exact:true}).click();
@@ -224,6 +225,7 @@ async function main(){
   }
   await page.setViewportSize({width:390,height:844});
   await dialog.getByRole("button",{name:"Voltar às notas"}).click();
+  await dialog.getByRole("searchbox",{name:"Pesquisar notas"}).fill("");
   await dialog.getByRole("button",{name:"Arquivar nota: QA privada",exact:true}).click();
   await dialog.getByText("Nota arquivada.",{exact:true}).waitFor();
   await dialog.getByRole("button",{name:"Organização",exact:true}).click();await dialog.getByRole("button",{name:"Arquivo",exact:true}).click();

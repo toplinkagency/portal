@@ -29,9 +29,11 @@
           "text": "Arquivo, lixeira e recuperação diretamente na lista e no editor, mantendo confirmação e controlo de concorrência."
         }
       ],
-      "prs": [],
+      "prs": [
+        78
+      ],
       "commits": [
-        "b31972fcddeb2928a2ed5102363650fdf6167ba9"
+        "c8212760999259acba3269add7fa0106d6e24ec0"
       ],
       "integrated": null,
       "publication": null,
