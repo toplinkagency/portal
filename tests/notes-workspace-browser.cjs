@@ -121,6 +121,16 @@ async function main(){
   assert.ok(engineName==="webkit"?["QA privada.md","QA_privada.md"].includes(actual):actual==="QA privada.md","Unexpected exported filename: "+actual);
   assert.equal(await downloaded.failure(),null);
   const exported=fs.readFileSync(await downloaded.path(),"utf8");assert.match(exported,/\*\*Premiação de dezembro\*\*/);assert.match(exported,/- \[x\] Tarefa QA/);
+  // Export the real authenticated image bytes in a standalone inert HTML document.
+  await dialog.getByRole("combobox",{name:"Formato de exportação"}).selectOption("html");
+  const htmlDownloading=page.waitForEvent("download");
+  await dialog.getByRole("button",{name:"Exportar nota",exact:true}).click();
+  const htmlDownloaded=await htmlDownloading;assert.equal(await htmlDownloaded.failure(),null);
+  const htmlExported=fs.readFileSync(await htmlDownloaded.path(),"utf8");
+  assert.match(htmlExported,/src="data:image\/png;base64,iVBORw0KGgo/);
+  assert.match(htmlExported,/alt="qa-pixel\.png"/);
+  assert.match(htmlExported,/img-src data:/);
+  assert.ok(!htmlExported.includes("blob:")&&!htmlExported.includes(api));
   await dialog.locator("summary[aria-label=\"Mais ações da nota\"]").click();
   await dialog.getByRole("button",{name:"Fixar",exact:true}).click();
   await dialog.getByRole("button",{name:"Desafixar",exact:true}).waitFor();

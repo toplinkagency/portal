@@ -3,13 +3,15 @@ const enc=new TextEncoder();
 const escape=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const safeUrl=s=>{try{const u=new URL(s);return /^https?:$/.test(u.protocol)&&!u.username&&!u.password?u.href:null;}catch{return null;}};
 const mdEscape=s=>String(s??"").replace(/[\\`*_{}\[\]<>#|!~]/g,"\\$&");
-function html(n){
- const body=()=> (n.content||[]).map(html).join("");
+const inlineImageMime=new Set(["image/png","image/jpeg","image/gif","image/webp"]);
+const inlineImageData=/^data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
+function html(n,images=null){
+ const body=()=> (n.content||[]).map(child=>html(child,images)).join("");
  switch(n.type){
  case "doc":return body();
  case "text":{let t=escape(n.text);for(const m of n.marks||[]){const tag={bold:"strong",italic:"em",underline:"u",strike:"s",code:"code"}[m.type];if(tag)t="<"+tag+">"+t+"</"+tag+">";else if(m.type==="link"){const href=safeUrl(m.attrs?.href);if(href)t='<a href="'+escape(href)+'" rel="noopener noreferrer">'+t+'</a>';}else if(["color","highlight"].includes(m.type)&&/^#[0-9a-f]{6}$/i.test(m.attrs?.color||""))t='<span style="'+(m.type==="color"?"color":"background-color")+':'+m.attrs.color+'">'+t+'</span>';}return t;}
  case "hardBreak":return "<br>";
- case "image":return "<p>[Imagem: "+escape(n.attrs?.alt||"imagem")+"]</p>";
+ case "image":{const alt=escape(n.attrs?.alt||"Imagem privada"),src=images?.get(n.attrs?.attachmentId);return typeof src==="string"&&inlineImageData.test(src)?'<figure><img src="'+src+'" alt="'+alt+'"><figcaption>'+alt+'</figcaption></figure>':"<p>[Imagem: "+alt+"]</p>";}
  case "heading":{const l=[1,2,3].includes(n.attrs?.level)?n.attrs.level:2;return "<h"+l+">"+body()+"</h"+l+">";}
  case "section":return "<section><h2>"+escape(n.attrs?.title)+"</h2>"+body()+"</section>";
  case "taskList":return '<ul class="tasks">'+body()+"</ul>";
@@ -45,12 +47,12 @@ function plain(n){
  const s=(n.content||[]).map(plain).join(inline?"":n.type==="tableRow"?"\t":"\n");
  return n.type==="section"?String(n.attrs?.title||"")+"\n"+s:n.type==="taskItem"?(n.attrs?.checked?"[x] ":"[ ] ")+s:s;
 }
-const css="body{font:16px/1.6 system-ui,sans-serif;max-width:900px;margin:2rem auto;padding:0 1rem;color:#18181b;background:#fff;overflow-wrap:anywhere}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:.4rem}section{margin:1rem 0}pre,code{white-space:pre-wrap}p{white-space:pre-wrap}.tasks{list-style:none;padding-left:1rem}@media print{body{margin:0;padding:0}a{color:inherit}h1,h2,h3{break-after:avoid}tr{break-inside:avoid}}";
+const css="body{font:16px/1.6 system-ui,sans-serif;max-width:900px;margin:2rem auto;padding:0 1rem;color:#18181b;background:#fff;overflow-wrap:anywhere}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:.4rem}section{margin:1rem 0}pre,code{white-space:pre-wrap}p{white-space:pre-wrap}figure{margin:1rem 0;break-inside:avoid}figure img{display:block;max-width:100%;max-height:650px;object-fit:contain}figcaption{font-size:.875em;color:#52525b}.tasks{list-style:none;padding-left:1rem}@media print{body{margin:0;padding:0}a{color:inherit}h1,h2,h3{break-after:avoid}tr{break-inside:avoid}}";
 export function serializeNote(d,format,images=null){
  const title=d.title||"Sem título";
  if(format==="txt")return title+"\n\n"+plain(d.content)+"\n";
  if(format==="md")return "# "+mdEscape(title)+"\n\n"+markdown(d.content,0,images)+"\n";
- if(format==="html")return '<!doctype html><html lang="pt-PT"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'"><title>'+escape(title)+'</title><style>'+css+'</style></head><body><h1>'+escape(title)+'</h1>'+html(d.content)+'</body></html>';
+ if(format==="html")return '<!doctype html><html lang="pt-PT"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'"><title>'+escape(title)+'</title><style>'+css+'</style></head><body><h1>'+escape(title)+'</h1>'+html(d.content,images)+'</body></html>';
  throw Error("Unsupported format");
 }
 export function safeName(s){const n=String(s||"Sem título").normalize("NFC").replace(/[<>:"/\\|?*\x00-\x1f\x7f]/g,"_").replace(/^[. ]+|[. ]+$/g,"").slice(0,80);return !n||/^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i.test(n)?"nota_"+n:n;}
@@ -73,14 +75,49 @@ export function createZip(entries){
  return new Blob([...chunks,...central,e],{type:"application/zip"});
 }
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);}
-export function exportOne(d,format){
- if(format==="pdf"){
-  // A standalone, inert local document and explicit browser Print / Save as PDF.
-  const blob=new Blob([serializeNote(d,"html")],{type:"text/html;charset=utf-8"}),url=URL.createObjectURL(blob);
-  const frame=document.createElement("iframe");frame.hidden=false;frame.style.cssText="position:fixed;width:1px;height:1px;left:-10000px;top:0;border:0";frame.title="Pré-visualização para impressão";
-  const clean=()=>{frame.remove();URL.revokeObjectURL(url);};frame.addEventListener("load",()=>{try{frame.contentWindow.focus();frame.contentWindow.print();}finally{setTimeout(clean,60000);}},{once:true});frame.src=url;document.body.append(frame);return;
+// Standalone HTML/PDF embeds authenticated image bytes only; no external URLs or browser storage.
+const individualImageLimit=32*1024*1024;
+function exportError(code){return Object.assign(new Error(code),{code});}
+function references(n,out=new Set()){
+ if(n?.type==="image"){const id=n.attrs?.attachmentId;if(typeof id==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id))out.add(id);else throw exportError("NOTES_EXPORT_IMAGE");}
+ for(const child of n?.content||[])references(child,out);return out;
+}
+export async function collectExportImages(document,readImage,active=()=>true){
+ const images=new Map();let total=0;
+ for(const id of references(document.content)){
+  if(!active())throw exportError("NOTES_EXPORT_CANCELLED");
+  if(typeof readImage!=="function")throw exportError("NOTES_EXPORT_IMAGE");
+  let blob;try{blob=await readImage(id);}catch{throw exportError("NOTES_EXPORT_IMAGE");}
+  if(!active())throw exportError("NOTES_EXPORT_CANCELLED");
+  if(!(blob instanceof Blob)||!inlineImageMime.has(blob.type)||!blob.size||blob.size>15728640)throw exportError("NOTES_EXPORT_IMAGE");
+  total+=blob.size;if(total>individualImageLimit)throw exportError("NOTES_EXPORT_LIMIT");
+  const bytes=new Uint8Array(await blob.arrayBuffer());let binary="";
+  for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+  if(!active())throw exportError("NOTES_EXPORT_CANCELLED");
+  images.set(id,"data:"+blob.type+";base64,"+btoa(binary));
  }
- const type={txt:"text/plain",md:"text/markdown",html:"text/html"}[format];download(new Blob([serializeNote(d,format)],{type:type+";charset=utf-8"}),safeName(d.title)+"."+format);
+ return images;
+}
+export async function exportOne(d,format,{readImage,active=()=>true}={}){
+ const images=["html","pdf"].includes(format)?await collectExportImages(d,readImage,active):null;
+ if(!active())throw exportError("NOTES_EXPORT_CANCELLED");
+ if(format==="pdf"){
+  // Local inert document; printing remains a browser-controlled user operation.
+  const blob=new Blob([serializeNote(d,"html",images)],{type:"text/html;charset=utf-8"}),url=URL.createObjectURL(blob);
+  const frame=document.createElement("iframe");frame.hidden=false;frame.style.cssText="position:fixed;width:1px;height:1px;left:-10000px;top:0;border:0";frame.title="Pré-visualização para impressão";
+  return new Promise((resolve,reject)=>{
+   let timeout;const clean=()=>{clearTimeout(timeout);frame.remove();URL.revokeObjectURL(url);};
+   timeout=setTimeout(()=>{clean();reject(exportError("NOTES_EXPORT_IMAGE"));},30000);
+   frame.addEventListener("load",()=>{
+    if(!active()){clean();reject(exportError("NOTES_EXPORT_CANCELLED"));return;}
+    const embedded=[...frame.contentDocument.querySelectorAll("img")];
+    if(embedded.some(img=>!img.complete||!img.naturalWidth)){clean();reject(exportError("NOTES_EXPORT_IMAGE"));return;}
+    try{frame.contentWindow.focus();frame.contentWindow.print();clearTimeout(timeout);timeout=setTimeout(clean,60000);resolve();}catch{clean();reject(exportError("NOTES_EXPORT_IMAGE"));}
+   },{once:true});
+   frame.src=url;document.body.append(frame);
+  });
+ }
+ const type={txt:"text/plain",md:"text/markdown",html:"text/html"}[format];if(!type)throw Error("Unsupported format");download(new Blob([serializeNote(d,format,images)],{type:type+";charset=utf-8"}),safeName(d.title)+"."+format);
 }
 export async function exportAll(client,rpc,active,report){
  if(!window.TLASecurity?.proof)throw Error("Sessão indisponível");
