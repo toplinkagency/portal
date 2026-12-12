@@ -158,7 +158,7 @@ async function verifyNotes(context){
    await page.bringToFront();await sleep(300);fs.writeFileSync(path.join(out,"native-notes-"+name.replace(/[^a-zA-Z]+/g,"-")+"-device.png"),adb("exec-out","screencap","-p"));
    await dialog.getByRole("button",{name:"Fechar menu",exact:true}).click();
   }
-  await title.fill("Nota privada QA atualizada");
+  const body=dialog.getByRole("textbox",{name:"Conteúdo da nota"});await body.focus();await body.evaluate(n=>{const r=document.createRange();r.selectNodeContents(n);r.collapse(false);const s=getSelection();s.removeAllRanges();s.addRange(r);});await body.press("Enter");const next=dialog.getByRole("textbox",{name:"Bloco de texto 2"});await next.waitFor();assert.equal(await dialog.locator(".notes-block[data-type=paragraph] .notes-block-disclosure").count(),0);assert.equal(await next.evaluate(n=>getComputedStyle(n,"::before").content),"none");await next.fill("Parágrafo QA");await dialog.getByText("Guardado",{exact:true}).waitFor();await title.fill("Nota privada QA atualizada");
   await dialog.getByText("Guardado",{exact:true}).waitFor();await dialog.getByRole("button",{name:"Fechar",exact:true}).click();
   await dialog.waitFor({state:"detached"});
   await page.getByRole("button",{name:"Abrir notas QA"}).click();

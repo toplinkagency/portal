@@ -26,14 +26,14 @@ const markTypes=new Set(["bold","italic","underline","strike","code","color","hi
 function safeLink(value){try{const u=new URL(value);return ["https:","http:"].includes(u.protocol)&&!u.username&&!u.password&&value.length<=2048&&!/[\s<>]/.test(value)?u.href:null;}catch{return null;}}
 function validMark(m){if(!m||!markTypes.has(m.type))return null;if(["color","highlight"].includes(m.type))return /^#[0-9a-f]{6}$/i.test(m.attrs?.color||"")?{type:m.type,attrs:{color:m.attrs.color}}:null;if(m.type==="link"){const href=safeLink(m.attrs?.href);return href?{type:"link",attrs:{href}}:null;}return {type:m.type};}
 function wrapMark(m){const tags={bold:"strong",italic:"em",underline:"u",strike:"s",code:"code",link:"span"};const e=document.createElement(tags[m.type]||"span");e.dataset.mark=m.type;if(m.type==="color"){e.dataset.color=m.attrs.color;e.style.color=m.attrs.color;}if(m.type==="highlight"){e.dataset.color=m.attrs.color;e.style.backgroundColor=m.attrs.color;e.style.color="#141126";}if(m.type==="link"){e.dataset.href=m.attrs.href;e.className="notes-inline-link";e.title=m.attrs.href;}return e;}
-function renderInline(root,content){for(const node of content||[]){if(node.type==="hardBreak"){root.append(document.createElement("br"));continue;}if(node.type!=="text")continue;let n=document.createTextNode(node.text||"");for(const mark of (node.marks||[]).map(validMark).filter(Boolean)){const w=wrapMark(mark);w.append(n);n=w;}root.append(n);}}
+function renderInline(root,content){for(const node of content||[]){if(node.type==="hardBreak"){root.append(document.createElement("br"));continue;}if(node.type!=="text")continue;let n=document.createTextNode(node.text||"");for(const mark of (node.marks||[]).map(validMark).filter(Boolean)){const w=wrapMark(mark);w.append(n);n=w;}root.append(n);}if(content?.at(-1)?.type==="hardBreak"){const caret=document.createElement("br");caret.dataset.notesCaret="";root.append(caret);}}
 function readInline(root){
  const out=[];const add=(text,marks)=>{if(!text)return;const last=out.at(-1);if(last?.type==="text"&&JSON.stringify(last.marks||[])===JSON.stringify(marks))last.text+=text;else out.push({type:"text",text,...(marks.length?{marks}: {})});};
  const br=()=>{out.push({type:"hardBreak"});};
  function walk(n,marks){
   if(n.nodeType===Node.TEXT_NODE){add(n.nodeValue,marks);return;}
   if(n.nodeType!==Node.ELEMENT_NODE)return;
-  if(n.tagName==="BR"){br();return;}
+  if(n.tagName==="BR"){if(!n.hasAttribute("data-notes-caret"))br();return;}
   const inferred={B:"bold",STRONG:"bold",I:"italic",EM:"italic",U:"underline",S:"strike",STRIKE:"strike",CODE:"code"}[n.tagName];
   const type=n.dataset.mark||inferred;
   const m=validMark({type,attrs:{color:n.dataset.color,href:n.dataset.href}});
@@ -43,7 +43,7 @@ function readInline(root){
   for(const child of n.childNodes)walk(child,next);
  }
  for(const child of root.childNodes)walk(child,[]);
- if(out.length===1&&out[0].type==="hardBreak")return [];
+ if(out.length===1&&out[0].type==="hardBreak"&&root.childNodes.length===1&&root.firstChild?.nodeName==="BR")return [];
  return out;
 }
 export function createNotesEditor(onChange,onAttachment=()=>{},onImage=()=>{},onImageFile=()=>{}){
@@ -114,10 +114,10 @@ export function createNotesEditor(onChange,onAttachment=()=>{},onImage=()=>{},on
  function positionNear(element,rect,above=false){element.hidden=false;const width=element.offsetWidth,height=element.offsetHeight;const bounds=root.getBoundingClientRect();const toolbarBottom=toolbar.getBoundingClientRect().bottom;const left=Math.max(bounds.left+4,Math.min(rect.left,Math.min(window.innerWidth,bounds.right)-width-4));let top=above?rect.top-height-8:rect.bottom+8;if(top<Math.max(4,toolbarBottom))top=rect.bottom+8;if(top+height>window.innerHeight-4)top=Math.max(toolbarBottom+2,rect.top-height-8);element.style.left=left+"px";element.style.top=top+"px";}
  const snapshot=()=>JSON.stringify(model);
  function remember(){const now=snapshot();if(now===last)return;undo.push(last);if(undo.length>60)undo.shift();last=now;redo=[];updateCounter();onChange();}
- function updateCounter(){const text=noteText(model).trim();const count=text?text.split(/\s+/).length:0;counter.textContent=count+(count===1?" palavra":" palavras")+" · "+text.length+(text.length===1?" carácter":" caracteres");undoButton.disabled=disabled||!undo.length;redoButton.disabled=disabled||!redo.length;}
+ function updateCounter(){const text=noteText(model).trim();blocks.classList.toggle("notes-empty-document",model.content.length===1&&model.content[0]?.type==="paragraph"&&!model.content[0].content?.length);const count=text?text.split(/\s+/).length:0;counter.textContent=count+(count===1?" palavra":" palavras")+" · "+text.length+(text.length===1?" carácter":" caracteres");undoButton.disabled=disabled||!undo.length;redoButton.disabled=disabled||!redo.length;}
  function button(label,fn,attrs={}){const b=el("button",{type:"button",...attrs},label);b.addEventListener("mousedown",e=>{if(b.closest(".notes-rich-tools,.notes-floating-toolbar,.notes-slash-menu"))e.preventDefault();});b.addEventListener("click",()=>{if(!disabled)fn();});return b;}
  function update(){remember();render();}
- function focusNode(node,end=false){function first(n){return fields.get(n)||(n.content||[]).map(first).find(Boolean);}const field=first(node);if(!field)return;field.focus();const range=document.createRange();range.selectNodeContents(field);range.collapse(!end);const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);capture();}
+ function focusNode(node,end=false){function first(n){return fields.get(n)||(n.content||[]).map(first).find(Boolean);}const field=first(node);if(!field)return;field.focus({preventScroll:true});field.scrollIntoView({block:"nearest",inline:"nearest"});const range=document.createRange();range.selectNodeContents(field);range.collapse(!end);const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);capture();}
  function topLevelNode(){return [...fields].find(([,field])=>field===active)?.[0];}
  function capture(){const s=window.getSelection();floating.hidden=true;if(s?.rangeCount&&active?.isConnected){const r=s.getRangeAt(0);if(active.contains(r.commonAncestorContainer)){savedRange=r.cloneRange();if(!disabled&&!r.collapsed&&!slashState&&r.toString()&&window.matchMedia("(min-width:901px)").matches)positionNear(floating,r.getBoundingClientRect(),true);}}}
  function updateSlash(node,field){const text=field.textContent||"";if(node.type!=="paragraph"||!model.content.includes(node)||!/^\/[\p{L}\p{N}-]*$/u.test(text)){closeSlash();return;}
@@ -136,25 +136,35 @@ export function createNotesEditor(onChange,onAttachment=()=>{},onImage=()=>{},on
   r.insertNode(result);r.selectNodeContents(result);const sel=window.getSelection();sel.removeAllRanges();sel.addRange(r);field.focus({preventScroll:true});savedRange=r.cloneRange();field.dispatchEvent(new Event("input",{bubbles:true}));notice.textContent="";
  }
  function inline(node){
-  const field=el("div",{class:"notes-inline notes-inline-"+node.type,role:"textbox","aria-multiline":"true","aria-label":editableCount++===0?"Conteúdo da nota":"Bloco de texto "+editableCount,contenteditable:String(!disabled),tabindex:disabled?"-1":"0",spellcheck:"true"});
+  const field=el("div",{class:"notes-inline notes-inline-"+node.type,role:"textbox","aria-multiline":"true","aria-label":editableCount++===0?"Conteúdo da nota":"Bloco de texto "+editableCount,contenteditable:String(!disabled),tabindex:disabled?"-1":"0",spellcheck:"true",enterkeyhint:"enter"});
   if(node.type==="heading")field.dataset.level=node.attrs.level;
   renderInline(field,node.content);fields.set(node,field);
-  field.addEventListener("keydown",event=>{
+  function handleEditingKey(event){
    if(disabled||event.isComposing)return;
    if(slashKey(event,field))return;
    const index=model.content.indexOf(node);
    const sel=window.getSelection();if(!sel?.rangeCount)return;const range=sel.getRangeAt(0);if(!field.contains(range.commonAncestorContainer))return;
    if(index<0){if(event.key!=="Enter"||event.shiftKey||event.ctrlKey||event.metaKey||event.altKey)return;const container=model.content.find(n=>["taskList","bulletList","orderedList"].includes(n.type)&&n.content.some(item=>item.content[0]===node));if(!container)return;const itemIndex=container.content.findIndex(item=>item.content[0]===node);const item=container.content[itemIndex];if(item.content.length!==1)return;event.preventDefault();range.deleteContents();const tail=range.cloneRange();tail.setEnd(field,field.childNodes.length);const holder=document.createElement("div");holder.append(tail.extractContents());node.content=readInline(field);const next=para();next.content=readInline(holder);const nextItem=container.type==="taskList"?{type:"taskItem",attrs:{id:crypto.randomUUID(),checked:false},content:[next]}:{type:"listItem",content:[next]};container.content.splice(itemIndex+1,0,nextItem);update();focusNode(next);return;}
+   if(event.key==="Enter"&&event.shiftKey&&!event.ctrlKey&&!event.metaKey&&!event.altKey){event.preventDefault();range.deleteContents();const br=document.createElement("br");range.insertNode(br);range.setStartAfter(br);range.collapse(true);if(!br.nextSibling){const caret=document.createElement("br");caret.dataset.notesCaret="";br.after(caret);}sel.removeAllRanges();sel.addRange(range);field.dispatchEvent(new Event("input",{bubbles:true}));return;}
    if(event.key==="Enter"&&!event.shiftKey&&!event.ctrlKey&&!event.metaKey&&!event.altKey){
     event.preventDefault();range.deleteContents();const tail=range.cloneRange();tail.setEnd(field,field.childNodes.length);const holder=document.createElement("div");holder.append(tail.extractContents());
-    node.content=readInline(field);const next=para();next.content=readInline(holder);model.content.splice(index+1,0,next);update();focusNode(next);return;
+    node.content=readInline(field);const next=para();next.content=readInline(holder);model.content.splice(index+1,0,next);
+    // Keep the focused editable and IME intact for ordinary top-level writing. Only the new paragraph is mounted.
+    const host=field.closest(".notes-block");if(host?.parentElement===blocks&&node.type==="paragraph"){for(const caret of field.querySelectorAll("[data-notes-caret]"))caret.remove();if(node.content?.at(-1)?.type==="hardBreak"){const caret=document.createElement("br");caret.dataset.notesCaret="";field.append(caret);}const block=el("div",{class:"notes-block","data-type":"paragraph"});block.append(inline(next));host.after(block);relabelFields();remember();focusNode(next);return;}
+    update();focusNode(next);return;
    }
    if(event.key==="Backspace"&&range.collapsed&&index>0){
     const prefix=range.cloneRange();prefix.setStart(field,0);if(prefix.toString()!==""||prefix.cloneContents().querySelector("br"))return;
     const previous=model.content[index-1];if(!["paragraph","heading"].includes(previous.type))return;
-    event.preventDefault();const oldCount=(previous.content||[]).length;previous.content=[...(previous.content||[]),...(node.content||[])];model.content.splice(index,1);update();const target=fields.get(previous);if(!target)return;target.focus();const cursor=document.createRange();cursor.setStart(target,Math.min(oldCount,target.childNodes.length));cursor.collapse(true);sel.removeAllRanges();sel.addRange(cursor);capture();
+    event.preventDefault();const target=fields.get(previous);if(!target)return;const oldCount=target.childNodes.length;previous.content=[...(previous.content||[]),...(node.content||[])];model.content.splice(index,1);
+    if(node.type==="paragraph"&&previous.type==="paragraph"){for(const placeholder of target.querySelectorAll("[data-notes-caret]"))placeholder.remove();const boundary=target.childNodes.length;renderInline(target,node.content);field.closest(".notes-block")?.remove();fields.delete(node);relabelFields();remember();target.focus({preventScroll:true});const cursor=document.createRange();cursor.setStart(target,Math.min(boundary,target.childNodes.length));cursor.collapse(true);sel.removeAllRanges();sel.addRange(cursor);capture();return;}
+    update();const restored=fields.get(previous);if(!restored)return;restored.focus({preventScroll:true});const cursor=document.createRange();cursor.setStart(restored,Math.min(oldCount,restored.childNodes.length));cursor.collapse(true);sel.removeAllRanges();sel.addRange(cursor);capture();
    }
-  });
+  }
+  field.addEventListener("keydown",handleEditingKey);
+  // Android IMEs may emit beforeinput without a matching keydown. A prevented keydown
+  // suppresses its default beforeinput; this handler covers the native IME-only path.
+  field.addEventListener("beforeinput",event=>{if(!event.cancelable||event.isComposing||disabled)return;const key=({insertParagraph:"Enter",deleteContentBackward:"Backspace"})[event.inputType];if(!key)return;handleEditingKey({key,isComposing:false,shiftKey:false,ctrlKey:false,metaKey:false,altKey:false,preventDefault:()=>event.preventDefault(),stopPropagation:()=>event.stopPropagation()});});
   field.addEventListener("focus",()=>{active=field;capture();});
   for(const type of ["keyup","mouseup","select","touchend"])field.addEventListener(type,capture);
   field.addEventListener("input",()=>{if(disabled)return;node.content=readInline(field);remember();updateSlash(node,field);capture();});
@@ -194,6 +204,7 @@ export function createNotesEditor(onChange,onAttachment=()=>{},onImage=()=>{},on
   if(columns>1)bar.append(button("Remover última coluna",()=>{if(confirm("Remover a última coluna?")){for(const r of node.content)r.content.pop();update();}}));
   box.append(bar);return box;
  }
+ function relabelFields(){const ordered=[...blocks.querySelectorAll(".notes-inline")];editableCount=ordered.length;ordered.forEach((f,i)=>f.setAttribute("aria-label",i===0?"Conteúdo da nota":"Bloco de texto "+(i+1)));}
  function renderBlocks(parent,host,depth){
   for(const [i,node] of parent.entries()){
    const block=el("div",{class:"notes-block","data-type":node.type}),controls=el("div",{class:"notes-block-tools"});
@@ -207,6 +218,7 @@ export function createNotesEditor(onChange,onAttachment=()=>{},onImage=()=>{},on
    else if(node.type==="image")block.append(renderImage(node));
    else if(node.type==="blockquote"){const quote=el("blockquote");for(const p of node.content)quote.append(inline(p));block.append(quote);}
    else{block.append(el("p",{},"Bloco não suportado. Conteúdo preservado."));}
+   if(node.type==="paragraph"){host.append(block);continue;}
    if(i>0)controls.append(button("Subir",()=>reorder(parent,i,-1),{"aria-label":"Subir bloco "+(i+1)}));
    if(i<parent.length-1)controls.append(button("Descer",()=>reorder(parent,i,1),{"aria-label":"Descer bloco "+(i+1)}));
    controls.append(button("Remover bloco",()=>{if(confirm("Remover este bloco?")){parent.splice(i,1);update();}},{"aria-label":"Remover bloco "+(i+1)}));const menu=el("details",{class:"notes-block-disclosure"});menu.append(el("summary",{"aria-label":"Opções do bloco "+(i+1)},"⋯"),controls);block.append(menu);host.append(block);
@@ -214,7 +226,7 @@ export function createNotesEditor(onChange,onAttachment=()=>{},onImage=()=>{},on
   if(depth>0)host.append(addControls(parent,depth));
  }
  function applyDisabled(){if(disabled){closeSlash();floating.hidden=true;}for(const f of root.querySelectorAll("input,select,button"))if(!f.hasAttribute("data-readonly-action"))f.disabled=disabled;for(const f of root.querySelectorAll("[contenteditable]")){f.contentEditable=String(!disabled);f.tabIndex=disabled?-1:0;}updateCounter();}
- function render(){closeSlash();floating.hidden=true;active=null;savedRange=null;editableCount=0;fields=new Map();blocks.replaceChildren();if(!model.content.length)model.content.push(para());renderBlocks(model.content,blocks,0);applyDisabled();scheduleImages();}
+ function render(){closeSlash();floating.hidden=true;active=null;savedRange=null;editableCount=0;fields=new Map();blocks.replaceChildren();if(!model.content.length)model.content.push(para());renderBlocks(model.content,blocks,0);relabelFields();applyDisabled();scheduleImages();}
  function setContent(content){model=clone(content||{type:"doc",content:[]});undo=[];redo=[];notice.textContent="";render();last=snapshot();}
  function moveHistory(from,to){if(!from.length)return;to.push(snapshot());model=JSON.parse(from.pop());render();last=snapshot();onChange();}
  function iconButton(label,symbol,fn){return button(symbol,fn,{"aria-label":label,title:label,class:"notes-compact-tool"});}

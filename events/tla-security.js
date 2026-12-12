@@ -61,8 +61,8 @@
   }
   const sessionAuthorizedOperations=new Set(["delete_event","reset_password","status_active","status_suspended","status_blocked","revoke_one","revoke_others","revoke_all","notes_export","notes_capacity","notes_purge"]);
   function sessionAuthorized(operation){return sessionAuthorizedOperations.has(operation)||/^(grant|revoke)_event_access:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(operation)}
-  async function proof(operation,target,label){
-    if(sessionAuthorized(operation)){if(!db||!userId)throw Error("Sessão indisponível.");return null;}
+  async function proof(operation,target,label,{requirePassword=false}={}){
+    if(!requirePassword&&sessionAuthorized(operation)){if(!db||!userId)throw Error("Sessão indisponível.");return null;}
     const dialog=byId("security-dialog"),form=dialog.querySelector("form"),input=form.elements.password,submit=form.querySelector("[type=submit]");
     if(dialog.open)throw Error("Existe uma confirmação em curso.");
     dialog.querySelector("p").textContent=label;const message=dialog.querySelector("[role=status]");message.textContent="";input.value="";input.type="password";submit.disabled=true;

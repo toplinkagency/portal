@@ -9,6 +9,33 @@
   },
   "releases": [
     {
+      "version": "5.7.11",
+      "title": "Personal Notes Final UX & Editor Refinement",
+      "changes": [
+        {
+          "type": "fix",
+          "text": "Parágrafos naturais, tratamento de Enter por IME, placeholders apenas em nota vazia e remoção dos menus de parágrafos normais."
+        },
+        {
+          "type": "design",
+          "text": "Alinhamento de ícones, pesquisa e ordenação compactas, melhor aproveitamento do espaço com teclado virtual."
+        },
+        {
+          "type": "feature",
+          "text": "Esvaziamento da lixeira privada com confirmação e preservação de notas protegidas, usando as regras existentes de segurança e retenção."
+        }
+      ],
+      "prs": [
+        79
+      ],
+      "commits": [
+        "8c7d2a7905420981fb2402bff4626a54b7eeb0df"
+      ],
+      "integrated": null,
+      "publication": null,
+      "organizerSummary": "Minhas notas recebe parágrafos naturais, interface mais uniforme e opção de esvaziar a lixeira privada com proteção de anexos."
+    },
+    {
       "version": "5.7.10",
       "title": "Personal Notes UX Simplification & Mobile Layout Recovery",
       "changes": [
