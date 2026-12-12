@@ -246,7 +246,9 @@
 #tla-notes-workspace .notes-items.cards .notes-item-actions{justify-content:flex-end}
 #tla-notes-workspace .notes-list>.notes-status:empty,#tla-notes-workspace .notes-rich>.notes-status:empty{display:none}
 #tla-notes-workspace .notes-title-label{display:block;font-size:12px;font-weight:600;color:var(--muted,#c0b8d5);margin:0 0 5px}
-#tla-notes-workspace input.notes-title{font-size:clamp(20px,2.1vw,28px);font-weight:700;line-height:1.3;min-height:48px;padding:10px 12px;background:var(--panel-2,#20183d);border:1px solid var(--border,#594184);border-radius:9px;outline-offset:2px}
+/* The legacy ADMIN theme declares form border/background with !important.
+   Override only the note title; 2 CSS px also survives fractional native device-pixel rounding. */
+#tla-notes-workspace input.notes-title{font-size:clamp(20px,2.1vw,28px);font-weight:700;line-height:1.3;min-height:48px;padding:10px 12px;appearance:none;-webkit-appearance:none;background:var(--panel-2,#20183d)!important;border:2px solid var(--border,#594184)!important;border-radius:9px!important;outline-offset:2px}
 #tla-notes-workspace .notes-save-status{border:0;margin:5px 0 8px;padding:0;min-height:16px;font-size:12px}
 #tla-notes-workspace .notes-document{min-height:0}
 #tla-notes-workspace .notes-rich{min-height:0;gap:4px;margin:0}

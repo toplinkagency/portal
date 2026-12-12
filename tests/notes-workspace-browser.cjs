@@ -209,8 +209,8 @@ async function main(){
   for(const [width,height] of [[320,640],[360,800],[393,852],[430,932],[768,1024],[640,360]]){
    await page.setViewportSize({width,height});
    await dialog.locator(".notes-rich-tools").scrollIntoViewIfNeeded();
-   const geometry=await dialog.evaluate(n=>{const toolbar=n.querySelector(".notes-rich-tools"),parts=[...toolbar.querySelectorAll(":scope > button,:scope > details > summary")],r=toolbar.getBoundingClientRect();return {controls:parts.map(p=>{const b=p.getBoundingClientRect();return {w:b.width,h:b.height,left:b.left,right:b.right,top:b.top};}),left:r.left,right:r.right,titleBorder:parseFloat(getComputedStyle(n.querySelector(".notes-title")).borderTopWidth),concentration:!![...n.querySelectorAll("button")].find(b=>b.textContent==="Concentração")};});
-   assert.equal(geometry.concentration,false);assert.ok(geometry.titleBorder>=1);
+   const geometry=await dialog.evaluate(n=>{const toolbar=n.querySelector(".notes-rich-tools"),parts=[...toolbar.querySelectorAll(":scope > button,:scope > details > summary")],r=toolbar.getBoundingClientRect();return {controls:parts.map(p=>{const b=p.getBoundingClientRect();return {w:b.width,h:b.height,left:b.left,right:b.right,top:b.top};}),left:r.left,right:r.right,titleBorder:parseFloat(getComputedStyle(n.querySelector(".notes-title")).borderTopWidth),titleBorderStyle:getComputedStyle(n.querySelector(".notes-title")).borderTopStyle,concentration:!![...n.querySelectorAll("button")].find(b=>b.textContent==="Concentração")};});
+   assert.equal(geometry.concentration,false);assert.ok(geometry.titleBorder>=1&&geometry.titleBorderStyle==="solid","Title border "+JSON.stringify(geometry));
    assert.ok(geometry.controls.every(p=>p.w>=36&&p.w<=48&&p.h>=36&&p.h<=48&&p.left>=geometry.left-1&&p.right<=geometry.right+1&&Math.abs(p.top-geometry.controls[0].top)<=2),"Compact single-row toolbar at "+width+": "+JSON.stringify(geometry));
    const insert=dialog.locator('summary[aria-label="Inserir conteúdo"]'),more=dialog.locator('summary[aria-label="Mais formatação"]');
    await insert.click();await dialog.locator(".notes-format-more[open] .notes-format-menu").waitFor();
