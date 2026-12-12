@@ -150,7 +150,7 @@ export function createNotesEditor(onChange,onAttachment=()=>{},onImage=()=>{},on
     event.preventDefault();range.deleteContents();const tail=range.cloneRange();tail.setEnd(field,field.childNodes.length);const holder=document.createElement("div");holder.append(tail.extractContents());
     node.content=readInline(field);const next=para();next.content=readInline(holder);model.content.splice(index+1,0,next);
     // Keep the focused editable and IME intact for ordinary top-level writing. Only the new paragraph is mounted.
-    const host=field.closest(".notes-block");if(host?.parentElement===blocks&&node.type==="paragraph"){const block=el("div",{class:"notes-block","data-type":"paragraph"});block.append(inline(next));host.after(block);relabelFields();remember();focusNode(next);return;}
+    const host=field.closest(".notes-block");if(host?.parentElement===blocks&&node.type==="paragraph"){for(const caret of field.querySelectorAll("[data-notes-caret]"))caret.remove();if(node.content?.at(-1)?.type==="hardBreak"){const caret=document.createElement("br");caret.dataset.notesCaret="";field.append(caret);}const block=el("div",{class:"notes-block","data-type":"paragraph"});block.append(inline(next));host.after(block);relabelFields();remember();focusNode(next);return;}
     update();focusNode(next);return;
    }
    if(event.key==="Backspace"&&range.collapsed&&index>0){

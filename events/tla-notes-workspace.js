@@ -159,9 +159,9 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
  function stateButtons(d,scope){const out=[];const suffix=scope==="list"?": "+(d.title||"Sem título"):" atual";const add=(label,kind,action)=>out.push(quickAction(label+suffix,kind,run(()=>quickState(action,d.id,d.revision))));if(d.deleted_at||scope==="list"&&view==="trash"){add("Recuperar nota","restore","restore");}else if(d.archived_at||scope==="list"&&view==="archive"){add("Retirar do arquivo","restore","unarchive");add("Eliminar nota","trash","trash");}else{add("Arquivar nota","archive","archive");add("Eliminar nota","trash","trash");}return out;}
  async function emptyTrash(){
   if(view!=="trash"||!(await leave())||!alive)return;
-  clearTimeout(searchTimer);const snapshot=new Map();let total=0;
+  clearTimeout(searchTimer);const snapshot=new Map();
   listingStatus.textContent="A verificar a lixeira…";
-  for(let offset=0;offset<=100000;offset+=100){const rows=await rpc("search",{p_query:"",p_view:"trash",p_notebook:null,p_tags:null,p_sort:"updated",p_limit:100,p_offset:offset});if(!alive)return;for(const row of rows)snapshot.set(row.id,row.revision);total+=rows.length;if(rows.length<100)break;if(offset===100000){listingStatus.textContent="Lixeira demasiado extensa para esta operação. Nenhuma nota foi eliminada.";return;}}
+  for(let offset=0;offset<=100000;offset+=100){const rows=await rpc("search",{p_query:"",p_view:"trash",p_notebook:null,p_tags:null,p_sort:"updated",p_limit:100,p_offset:offset});if(!alive)return;for(const row of rows)snapshot.set(row.id,row.revision);if(rows.length<100)break;if(offset===100000){listingStatus.textContent="Lixeira demasiado extensa para esta operação. Nenhuma nota foi eliminada.";return;}}
   if(!snapshot.size){await loadList(true);listingStatus.textContent="A lixeira está vazia.";return;}
   const eligible=[];let protectedCount=0,paused=0,changed=0,failed=0;
   const classify=status=>{if(status==="attachments_protected")protectedCount++;else if(status==="retention_paused"||status==="export_active")paused++;else if(["conflict","not_trashed","cleanup_active"].includes(status))changed++;else failed++;};

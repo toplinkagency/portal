@@ -4,6 +4,7 @@ const fs=require("node:fs");
 const os=require("node:os");
 const path=require("node:path");
 const {randomUUID}=require("node:crypto");
+const {execFileSync}=require("node:child_process");
 const {chromium,firefox,webkit}=require("playwright");
 const engineName=process.env.TLA_NOTES_BROWSER||"chromium",engine={chromium,firefox,webkit}[engineName];assert.ok(engine,"Unknown Notes test browser");
 const {buildSync}=require("esbuild");
@@ -241,8 +242,18 @@ async function main(){
   await dialog.locator(".notes-item").filter({hasText:"QA privada"}).click();
   page.once("dialog",d=>d.accept());await dialog.getByRole("button",{name:"Eliminar nota atual",exact:true}).click();await dialog.getByText("Nota movida para a lixeira.",{exact:true}).waitFor();
   await dialog.getByRole("button",{name:"Organização",exact:true}).click();await dialog.getByRole("button",{name:"Lixeira",exact:true}).click();
-  await dialog.getByRole("button",{name:"Esvaziar lixeira",exact:true}).click();
-  await dialog.getByText(/Lixeira: 0 eliminada\(s\) definitivamente · 1 protegida\(s\) por anexos/).waitFor();
+  // Use the real owner-scoped RPCs in the disposable DB. Enable retention only for this fixture.
+  const psql=sql=>execFileSync("psql",["postgresql://postgres:postgres@127.0.0.1:54322/postgres","-v","ON_ERROR_STOP=1","-Atc",sql],{encoding:"utf8"}).trim();
+  const oldSettings=JSON.parse(psql("select json_build_object('release_ready',release_ready,'retention_enabled',retention_enabled,'backup_verified_at',backup_verified_at) from tla_notes.settings where singleton"));
+  const trashIds=await page.evaluate(async()=>{const ids=[];for(const label of ["QA lixeira A","QA lixeira B"]){const id=crypto.randomUUID();const created=await notesClient.rpc("tla_notes_create",{p_id:id,p_title:label,p_content:{type:"doc",content:[]}});if(created.error)throw Error(created.error.message);const trashed=await notesClient.rpc("tla_notes_state",{p_id:id,p_expected:created.data.revision,p_action:"trash"});if(trashed.error)throw Error(trashed.error.message);ids.push(id);}return ids;});
+  psql("update tla_notes.settings set release_ready=true,retention_enabled=true,backup_verified_at=now() where singleton");
+  try{
+   await page.evaluate(password=>{window.qaBulkProofCalls=0;window.TLASecurity={proof:async(operation,target,label,options)=>{if(!options?.requirePassword)return null;window.qaBulkProofCalls++;const r=await notesClient.functions.invoke("tla-security",{body:{action:"verify",operation,target,password}});if(r.error||!r.data?.proof)throw Error("Test confirmation failed");return r.data.proof;}};},credentials.password);
+   page.once("dialog",d=>d.accept());await dialog.getByRole("button",{name:"Esvaziar lixeira",exact:true}).click();
+   await dialog.getByText(/Lixeira: 2 eliminada\(s\) definitivamente · 1 protegida\(s\) por anexos/).waitFor({timeout:30000});
+   assert.equal(await page.evaluate(()=>window.qaBulkProofCalls),1);
+   const remains=await page.evaluate(async ids=>{const r=await notesClient.rpc("tla_notes_search",{p_query:"",p_view:"trash",p_limit:100,p_offset:0});if(r.error)throw Error(r.error.message);return r.data.map(x=>x.id).filter(id=>ids.includes(id));},trashIds);assert.deepEqual(remains,[]);
+  }finally{const stamp=oldSettings.backup_verified_at;assert.ok(stamp===null||Number.isFinite(Date.parse(stamp)));psql("update tla_notes.settings set release_ready="+Boolean(oldSettings.release_ready)+",retention_enabled="+Boolean(oldSettings.retention_enabled)+",backup_verified_at="+(stamp===null?"null":"'"+new Date(stamp).toISOString()+"'::timestamptz")+" where singleton");await page.evaluate(()=>{delete window.TLASecurity;});}
   await dialog.getByRole("button",{name:"Recuperar nota: QA privada",exact:true}).click();await dialog.getByText("Nota recuperada.",{exact:true}).waitFor();
   await dialog.getByRole("button",{name:"Organização",exact:true}).click();await dialog.getByRole("button",{name:"Todas as notas",exact:true}).click();
   await page.setViewportSize({width:320,height:780});assert.equal(await dialog.evaluate(n=>n.scrollWidth<=n.clientWidth),true);
