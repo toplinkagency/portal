@@ -189,3 +189,13 @@
 #tla-notes-workspace .notes-upload-target[data-drag="true"]{border-color:var(--gold,#f0c767);background:var(--panel-2,#20183d)}
 #tla-notes-workspace .notes-retry{min-height:30px;font-size:12px}
 @media(max-width:900px){#tla-notes-workspace .notes-floating-toolbar{display:none!important}}
+
+/* Independent desktop panes, pinned grouping and writing focus. */
+#tla-notes-workspace .notes-list-group{font-size:11px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;margin:8px 0 2px;padding:4px 8px;color:var(--muted,#c0b8d5);grid-column:1/-1}
+#tla-notes-workspace .notes-desktop-toggle{min-width:36px;padding:5px 8px;text-align:center;border:0;background:transparent}
+#tla-notes-workspace .notes-focus .notes-desktop-toggle,#tla-notes-workspace .notes-focus .notes-quick-action,#tla-notes-workspace .notes-focus .notes-action-menu,#tla-notes-workspace .notes-focus .notes-attachments-disclosure:not([open]){display:none}
+@media(min-width:901px){
+ #tla-notes-workspace .notes-list-collapsed:not(.notes-focus) .notes-grid{grid-template-columns:clamp(190px,16vw,230px) minmax(0,1fr)}
+ #tla-notes-workspace .notes-list-collapsed:not(.notes-focus) .notes-list{display:none}
+ #tla-notes-workspace .notes-list-collapsed.notes-nav-collapsed:not(.notes-focus) .notes-grid{grid-template-columns:minmax(0,1fr)}
+}
