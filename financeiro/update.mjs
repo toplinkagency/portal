@@ -35,8 +35,8 @@ export function installFinanceUpdates({isBusy=()=>false}={}){
  }
  async function check(manual=false){
   if(stopped||(!manual&&document.hidden))return;
-  if(checking)return checking;
   if(manual){deferred='';feedback('Verificando atualizações…');checkButton.disabled=true;}
+  if(checking){await checking;if(manual&&!stopped){render();feedback(pending?'Nova versão disponível.':'Verificação concluída.');checkButton.disabled=false;}return;}
   checking=(async()=>{try{const next=await readManifest();lastCheck=Date.now();if(stopped)return;if(next.moduleBuildId===current){pending=null;deferred='';render();if(manual)feedback('O Financeiro está atualizado.',true);return;}pending=next;render();if(manual)feedback('Nova versão disponível.',true);}catch{if(manual&&!stopped)feedback('Não foi possível verificar atualizações. Tente novamente.',true);}finally{checking=null;checkButton.disabled=false;}})();return checking;
  }
  async function verifyHtml(next){

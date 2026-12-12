@@ -41,7 +41,7 @@ async function updateCheck(page,url){
  await page.route('**/version.json?*',route=>route.fulfill({contentType:'application/json',body:JSON.stringify({appVersion:release===old?'1.1.3':'1.1.4',moduleBuildId:release})}));
  await page.route('**/index.html*',route=>{const u=new URL(route.request().url());if(u.searchParams.has('tla_finance_html_probe'))probes++;const body=html.replace('content="source-1.1.3"','content="'+served+'"');return route.fulfill({contentType:'text/html',body});});
  await page.goto(url);await page.locator('#private').waitFor({state:'visible'});
- const check=page.getByRole('button',{name:'Verificar atualizações do Financeiro'});await check.waitFor();await check.click();await page.getByText('O Financeiro está atualizado.',{exact:true}).waitFor();
+ const check=page.getByRole('button',{name:'Verificar atualizações do Financeiro'});await check.waitFor();await check.click();await page.locator('#finance-update-status').waitFor();await check.click();await page.getByText('O Financeiro está atualizado.',{exact:true}).waitFor();
  release=next;await check.click();await page.locator('#finance-update').waitFor();await noOverflow(page,'finance update banner');
  const apply=page.getByRole('button',{name:'Atualizar agora',exact:true});await apply.click();await page.getByText('A publicação ainda está em andamento. Tente novamente.',{exact:true}).waitFor();assert.equal(probes,1);
  await page.locator('nav').getByRole('button',{name:'Beneficiários',exact:true}).click();await page.getByRole('button',{name:'Editar',exact:true}).click();await page.locator('#editor').waitFor({state:'visible'});const input=page.locator('#editor input').first();await input.fill('Alteração não guardada');
