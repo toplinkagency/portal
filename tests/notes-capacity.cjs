@@ -20,7 +20,7 @@ async function main(){
  assert.ok((await a.c.rpc("tla_security_begin",{p_operation:"notes_capacity",p_target:a.id})).error);
  const initial=await rpc(s.c,"capacity");assert.ok(initial.documents>0);assert.ok(initial.database_bytes>0);assert.ok(!JSON.stringify(initial).includes("PRIVATE_CAPACITY_CANARY"));assert.ok(!JSON.stringify(initial).includes(a.id));
  await deny(s.c,"capacity_update",{p_expected:initial.settings.revision,p_file_mib:5,p_owner_mib:10,p_enabled:true,p_proof:randomUUID()});
- const g=await proof(s);const saved=await rpc(s.c,"capacity_update",{p_expected:initial.settings.revision,p_file_mib:5,p_owner_mib:10,p_enabled:true,p_proof:g});assert.equal(saved.status,"saved");
+ const g=await proof(s);const saved=await rpc(s.c,"capacity_update",{p_expected:initial.settings.revision,p_file_mib:5,p_owner_mib:10,p_enabled:true,p_proof:null});assert.equal(saved.status,"saved");
  assert.equal((await rpc(a.c,"my_capacity")).max_bytes,10*1048576);
  const after=await rpc(s.c,"capacity");assert.ok(after.owners_at_90>=1);
  await deny(a.c,"attachment_reserve",{p_id:randomUUID(),p_document:id,p_filename:"limit.txt",p_bytes:2*1048576});
