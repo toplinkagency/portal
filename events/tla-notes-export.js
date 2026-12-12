@@ -9,6 +9,7 @@ function html(n){
  case "doc":return body();
  case "text":{let t=escape(n.text);for(const m of n.marks||[]){const tag={bold:"strong",italic:"em",underline:"u",strike:"s",code:"code"}[m.type];if(tag)t="<"+tag+">"+t+"</"+tag+">";else if(m.type==="link"){const href=safeUrl(m.attrs?.href);if(href)t='<a href="'+escape(href)+'" rel="noopener noreferrer">'+t+'</a>';}else if(["color","highlight"].includes(m.type)&&/^#[0-9a-f]{6}$/i.test(m.attrs?.color||""))t='<span style="'+(m.type==="color"?"color":"background-color")+':'+m.attrs.color+'">'+t+'</span>';}return t;}
  case "hardBreak":return "<br>";
+ case "image":return "<p>[Imagem: "+escape(n.attrs?.alt||"imagem")+"]</p>";
  case "heading":{const l=[1,2,3].includes(n.attrs?.level)?n.attrs.level:2;return "<h"+l+">"+body()+"</h"+l+">";}
  case "section":return "<section><h2>"+escape(n.attrs?.title)+"</h2>"+body()+"</section>";
  case "taskList":return '<ul class="tasks">'+body()+"</ul>";
@@ -16,21 +17,22 @@ function html(n){
  default:{const tag={paragraph:"p",bulletList:"ul",orderedList:"ol",listItem:"li",blockquote:"blockquote",table:"table",tableRow:"tr",tableCell:"td",tableHeader:"th"}[n.type];if(!tag)throw Error("Unknown note block");return "<"+tag+">"+body()+"</"+tag+">";}
  }
 }
-function markdown(n,depth=0){
- const body=sep=>(n.content||[]).map(c=>markdown(c,depth)).join(sep);
+function markdown(n,depth=0,images=null){
+ const body=sep=>(n.content||[]).map(c=>markdown(c,depth,images)).join(sep);
  switch(n.type){
  case "doc":return body("\n\n");
  case "text":{let t=mdEscape(n.text);for(const m of n.marks||[]){if(m.type==="bold")t="**"+t+"**";if(m.type==="italic")t="*"+t+"*";if(m.type==="strike")t="~~"+t+"~~";if(m.type==="code")t="`"+String(n.text).replace(/`/g,"\\`")+"`";if(m.type==="link"){const u=safeUrl(m.attrs?.href);if(u)t="["+t+"]("+u.replace(/[()]/g,c=>encodeURIComponent(c))+")";}}return t;}
  case "hardBreak":return "  \n";
+ case "image":{const href=images?.get(n.attrs?.attachmentId);return href?"!["+mdEscape(n.attrs?.alt||"Imagem")+"]("+href+")":mdEscape("[Imagem: "+(n.attrs?.alt||"imagem")+"]");}
  case "heading":return "#".repeat([1,2,3].includes(n.attrs?.level)?n.attrs.level:2)+" "+body("");
  case "paragraph":return body("");
  case "section":return "## "+mdEscape(n.attrs?.title)+"\n\n"+body("\n\n");
- case "bulletList":case "orderedList":return (n.content||[]).map((c,i)=>"  ".repeat(depth)+(n.type==="orderedList"?(i+1)+". ":"- ")+markdown(c,depth+1)).join("\n");
+ case "bulletList":case "orderedList":return (n.content||[]).map((c,i)=>"  ".repeat(depth)+(n.type==="orderedList"?(i+1)+". ":"- ")+markdown(c,depth+1,images)).join("\n");
  case "taskList":return body("\n");
  case "taskItem":return "- ["+(n.attrs?.checked?"x":" ")+"] "+body(" ");
- case "listItem":return (n.content||[]).map((c,i)=>(i?"\n":"")+markdown(c,depth)).join("");
+ case "listItem":return (n.content||[]).map((c,i)=>(i?"\n":"")+markdown(c,depth,images)).join("");
  case "blockquote":return body("\n").split("\n").map(x=>"> "+x).join("\n");
- case "table":{const rows=(n.content||[]).map(r=>(r.content||[]).map(c=>markdown(c).replace(/\n/g," ")));if(!rows.length)return "";const line=r=>"| "+r.join(" | ")+" |";return [line(rows[0]),line(rows[0].map(()=> "---")),...rows.slice(1).map(line)].join("\n");}
+ case "table":{const rows=(n.content||[]).map(r=>(r.content||[]).map(c=>markdown(c,0,images).replace(/\n/g," ")));if(!rows.length)return "";const line=r=>"| "+r.join(" | ")+" |";return [line(rows[0]),line(rows[0].map(()=> "---")),...rows.slice(1).map(line)].join("\n");}
  case "tableCell":case "tableHeader":return body(" ");
  default:throw Error("Unknown note block");
  }
@@ -38,15 +40,16 @@ function markdown(n,depth=0){
 function plain(n){
  if(n.type==="text")return String(n.text||"");
  if(n.type==="hardBreak")return "\n";
+ if(n.type==="image")return "[Imagem: "+(n.attrs?.alt||"imagem")+"]";
  const inline=["paragraph","heading"].includes(n.type);
  const s=(n.content||[]).map(plain).join(inline?"":n.type==="tableRow"?"\t":"\n");
  return n.type==="section"?String(n.attrs?.title||"")+"\n"+s:n.type==="taskItem"?(n.attrs?.checked?"[x] ":"[ ] ")+s:s;
 }
 const css="body{font:16px/1.6 system-ui,sans-serif;max-width:900px;margin:2rem auto;padding:0 1rem;color:#18181b;background:#fff;overflow-wrap:anywhere}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:.4rem}section{margin:1rem 0}pre,code{white-space:pre-wrap}p{white-space:pre-wrap}.tasks{list-style:none;padding-left:1rem}@media print{body{margin:0;padding:0}a{color:inherit}h1,h2,h3{break-after:avoid}tr{break-inside:avoid}}";
-export function serializeNote(d,format){
+export function serializeNote(d,format,images=null){
  const title=d.title||"Sem título";
  if(format==="txt")return title+"\n\n"+plain(d.content)+"\n";
- if(format==="md")return "# "+mdEscape(title)+"\n\n"+markdown(d.content)+"\n";
+ if(format==="md")return "# "+mdEscape(title)+"\n\n"+markdown(d.content,0,images)+"\n";
  if(format==="html")return '<!doctype html><html lang="pt-PT"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'"><title>'+escape(title)+'</title><style>'+css+'</style></head><body><h1>'+escape(title)+'</h1>'+html(d.content)+'</body></html>';
  throw Error("Unsupported format");
 }
@@ -91,7 +94,7 @@ export async function exportAll(client,rpc,active,report){
   const entries=[],folderById=new Map(manifest.notebooks.map(n=>[n.id,n]));
   const folderPath=id=>{const parts=[],seen=new Set();while(id){if(seen.has(id)||parts.length>=3)throw Error("Invalid notebook hierarchy");seen.add(id);const n=folderById.get(id);if(!n)throw Error("Missing notebook");parts.unshift(safeName(n.name)+"--"+n.id);id=n.parent_id;}return parts.length?"cadernos/"+parts.join("/"):"notas-rapidas";};
   const documentPaths=new Map();
-  for(const d of manifest.documents){const base=(d.deleted_at?"lixeira/":d.archived_at?"arquivo/":"")+folderPath(d.notebook_id)+"/"+safeName(d.title)+"--"+d.id;documentPaths.set(d.id,base);entries.push({name:base+"/nota.md",data:serializeNote(d,"md")});}
+  for(const d of manifest.documents){const base=(d.deleted_at?"lixeira/":d.archived_at?"arquivo/":"")+folderPath(d.notebook_id)+"/"+safeName(d.title)+"--"+d.id;documentPaths.set(d.id,base);}
   const attachments=manifest.attachments.filter(a=>a.status==="ready");
   let done=0;
   for(const a of attachments){
@@ -102,6 +105,10 @@ export async function exportAll(client,rpc,active,report){
    if(hash!==a.sha256)throw Error("Attachment integrity");
    const base=documentPaths.get(a.document_id);if(!base)throw Error("Missing document");
    const path=base+(a.removed_at?"/anexos-removidos/":"/anexos/")+a.id+"--"+safeName(a.filename);entries.push({name:path,data:bytes});a.export_path=path;done++;
+  }
+  for(const d of manifest.documents){
+   const base=documentPaths.get(d.id),images=new Map();for(const a of attachments){if(a.document_id!==d.id||a.removed_at||!a.mime?.startsWith("image/")||!a.export_path)continue;const relative=a.export_path.slice(base.length+1);if(!relative.startsWith("anexos/"))continue;images.set(a.source_attachment_id||a.id,relative.split("/").map(part=>encodeURIComponent(part).replace(/[()]/g,ch=>"%"+ch.charCodeAt(0).toString(16))).join("/"));}
+   entries.push({name:base+"/nota.md",data:serializeNote(d,"md",images)});
   }
   manifest.export_summary={ready_attachments:attachments.length,not_exported_attachments:manifest.attachments.filter(a=>a.status!=="ready").map(a=>({id:a.id,status:a.status})),note_paths:Object.fromEntries(documentPaths)};
   entries.unshift({name:"manifest.json",data:JSON.stringify(manifest)},{name:"LEIA-ME.txt",data:"Exportação privada TLA. O manifesto contém a estrutura, dados JSON, versões, modelos e lembretes. Os anexos disponíveis foram verificados por SHA-256. Reservas incompletas constam apenas como metadados. O ZIP não é cifrado. Guarde em local seguro.\n"});

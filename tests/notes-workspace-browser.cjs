@@ -86,6 +86,17 @@ async function main(){
   const stored=await page.evaluate(async()=>{const {data,error}=await notesClient.rpc("tla_notes_search",{p_query:"Premiação"});if(error)throw Error(error.message);const r=await notesClient.rpc("tla_notes_read",{p_id:data[0].id});if(r.error)throw Error(r.error.message);return r.data.content;});
   assert.equal(stored.content[0].content[0].marks[0].type,"bold");
   assert.equal(stored.content[1].content[0].attrs.checked,true);
+  await dialog.locator('summary[aria-label="Inserir conteúdo"]').click();
+  const choosing=page.waitForEvent("filechooser");
+  await dialog.getByRole("button",{name:"Imagem",exact:true}).click();
+  const chooser=await choosing;
+  await chooser.setFiles({name:"qa-pixel.png",mimeType:"image/png",buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=","base64")});
+  const figure=dialog.locator(".notes-inline-image").first();await figure.waitFor();await figure.scrollIntoViewIfNeeded();
+  await figure.locator("img").waitFor({state:"visible"});await page.waitForFunction(()=>{const img=document.querySelector(".notes-inline-image img");return img?.complete&&img.naturalWidth>0;});
+  assert.match(await figure.locator("img").getAttribute("src"),/^blob:/);
+  await dialog.getByText("Guardado",{exact:true}).waitFor();
+  const imageStored=await page.evaluate(async()=>{const r=await notesClient.rpc("tla_notes_search",{p_query:"Premiação"});const d=await notesClient.rpc("tla_notes_read",{p_id:r.data[0].id});return d.data;});
+  assert.equal(imageStored.content_schema_version,2);assert.ok(imageStored.content.content.some(n=>n.type==="image"));assert.ok(!JSON.stringify(imageStored.content).includes("blob:"));
   // WebKit can normalize spaces in a browser-provided download filename.
   // Assert the exact filename requested by the app as well as the actual download and its content.
   await page.evaluate(()=>{window.qaRequestedDownload=null;document.addEventListener("click",event=>{const a=event.target?.closest?.("a[download]");if(a)window.qaRequestedDownload=a.download;},true);});
