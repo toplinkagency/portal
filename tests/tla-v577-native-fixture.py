@@ -3,14 +3,18 @@ No credentials, live database, third-party network, or production notes.
 """
 from pathlib import Path
 import sys
+import re
 
 target = Path(sys.argv[1]).resolve()
 if not (target / "tla-notes-workspace.js").is_file():
     raise SystemExit("Native Notes candidate source missing")
+admin_html = (target / "admin.html").read_text(encoding="utf-8")
+admin_styles = "\n".join(match.group(1) if match.group(1) is not None else (target / match.group(2)).read_text(encoding="utf-8") for match in re.finditer(r'<style[^>]*>([\s\S]*?)</style>|<link\b[^>]*href="\./([^"?]+\.css)(?:\?[^"]*)?"[^>]*>', admin_html, re.I))
+assert "margin: 20px 0" in admin_styles, "Production ADMIN styles required"
 (target / "notes-native-qa.html").write_text(r'''<!doctype html>
 <html lang="pt-PT"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Native Notes QA</title><link rel="stylesheet" href="./tla-theme.css"><link rel="stylesheet" href="./tla-notes-workspace.css">
-</head><body><main><h1>Validação de notas</h1><button id="notes-open" type="button" disabled>Abrir notas QA</button><p id="notes-fixture-status" role="status">A carregar módulos das notas</p></main>
+<title>Native Notes QA</title><style>''' + admin_styles + r'''</style>
+</head><body class="admin-page"><main><h1>Validação de notas</h1><button id="notes-open" type="button" disabled>Abrir notas QA</button><p id="notes-fixture-status" role="status">A carregar módulos das notas</p></main>
 <script type="module">
 import {createNotesWorkspace} from "./tla-notes-workspace.js";
 const id="a1234567-0000-4000-8000-000000000057";
@@ -21,7 +25,8 @@ const client={rpc:async(name,args={})=>{
  switch(name){
  case "tla_notes_preferences":data={view_mode:"list",sort_mode:"updated",timezone:null};break;
  case "tla_notes_organization":data={notebooks:[],tags:[]};break;
- case "tla_notes_search":data=[{...note,preview:"Conteúdo de teste nativo",tags:[]}];break;
+ case "tla_notes_search":data=(args.p_view==="archive"?note.archived_at&&!note.deleted_at:args.p_view==="trash"?note.deleted_at:!note.archived_at&&!note.deleted_at)?[{...note,preview:"Conteúdo de teste nativo",tags:[]}]:[];break;
+ case "tla_notes_state":if(args.p_expected!==note.revision){data={status:"conflict",revision:note.revision};break;}note={...note,revision:note.revision+1,archived_at:args.p_action==="archive"?new Date().toISOString():args.p_action==="unarchive"?null:note.archived_at,deleted_at:args.p_action==="trash"?new Date().toISOString():args.p_action==="restore"?null:note.deleted_at};data={status:"saved",document:note};break;
  case "tla_notes_read":if(args.p_id!==id)throw Error("Unknown fixture note");data=note;break;
  case "tla_notes_save":if(args.p_expected!==note.revision){data={status:"conflict",revision:note.revision};break;}note={...note,title:args.p_title,content:args.p_content,revision:note.revision+1};data={status:"saved",revision:note.revision,updated_at:note.updated_at};break;
  case "tla_notes_reminders":data={items:[],unread:0};break;

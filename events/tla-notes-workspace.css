@@ -32,9 +32,6 @@
 #tla-notes-workspace .notes-status[data-state="error"]{color:var(--red,#ff9aaf)}
 #tla-notes-workspace .notes-status[data-state="saved"]{color:var(--green,#70efb0)}
 #tla-notes-workspace .notes-mobile{display:none}
-#tla-notes-workspace .notes-focus .notes-grid{grid-template-columns:minmax(0,1fr)}
-#tla-notes-workspace .notes-focus .notes-nav,#tla-notes-workspace .notes-focus .notes-list{display:none}
-#tla-notes-workspace .notes-focus .notes-editor{width:min(900px,100%);margin:0 auto}
 @media(max-width:900px){#tla-notes-workspace{width:100%;height:100dvh;border-radius:0;inset:0;margin:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 #tla-notes-workspace .notes-grid{display:block;overflow:hidden}
 #tla-notes-workspace .notes-pane{display:none;height:100%;border:0}
@@ -89,7 +86,7 @@
 #tla-notes-workspace .notes-icon-button svg{flex:0 0 17px;width:17px;height:17px;color:var(--tla-ds-gold,#e5c27b)}
 #tla-notes-workspace .notes-primary.notes-icon-button svg{color:inherit}
 
-/* V5.7.9 draft: scoped premium workspace, progressive disclosure. */
+/* Workspace layout and progressive disclosure. */
 #tla-notes-workspace{width:min(1800px,calc(100% - 24px));height:calc(100dvh - 24px);border-color:color-mix(in srgb,var(--border,#594184) 60%,transparent)}
 #tla-notes-workspace .notes-grid{grid-template-columns:clamp(190px,16vw,230px) clamp(240px,21vw,310px) minmax(0,1fr)}
 #tla-notes-workspace .notes-pane{padding:16px;scrollbar-width:thin}
@@ -149,18 +146,16 @@
 #tla-notes-workspace .notes-attachments-disclosure{border-top:1px solid var(--border,#594184)}
 #tla-notes-workspace .notes-attachments-disclosure .notes-attachments{border:0;margin-top:0}
 #tla-notes-workspace :is(button,summary,input,select):focus-visible{outline:2px solid var(--gold,#f0c767);outline-offset:2px}
-#tla-notes-workspace .notes-nav-collapsed:not(.notes-focus) .notes-grid{grid-template-columns:clamp(240px,21vw,310px) minmax(0,1fr)}
-#tla-notes-workspace .notes-nav-collapsed:not(.notes-focus) .notes-nav{display:none}
-#tla-notes-workspace .notes-nav-collapsed:not(.notes-focus) .notes-create-in-list{display:block}
-#tla-notes-workspace .notes-focus .notes-grid{grid-template-columns:minmax(0,1fr)}
-#tla-notes-workspace .notes-focus .notes-editor{width:min(1000px,100%);margin:0 auto}
+#tla-notes-workspace .notes-nav-collapsed .notes-grid{grid-template-columns:clamp(240px,21vw,310px) minmax(0,1fr)}
+#tla-notes-workspace .notes-nav-collapsed .notes-nav{display:none}
+#tla-notes-workspace .notes-nav-collapsed .notes-create-in-list{display:block}
 @media(max-width:900px){
  #tla-notes-workspace{width:100%;height:100dvh}
  #tla-notes-workspace .notes-grid{display:block}
  #tla-notes-workspace .notes-pane{padding:12px}
  #tla-notes-workspace .notes-desktop-toggle,#tla-notes-workspace .notes-create-in-library{display:none}
  #tla-notes-workspace .notes-create-in-list{display:block}
- #tla-notes-workspace[data-page="nav"] .notes-nav-collapsed:not(.notes-focus) .notes-nav{display:block}
+ #tla-notes-workspace[data-page="nav"] .notes-nav-collapsed .notes-nav{display:block}
  #tla-notes-workspace[data-page="nav"] .notes-nav{display:block}
  #tla-notes-workspace .notes-header{padding:8px;gap:6px}
  #tla-notes-workspace .notes-header h2{font-size:16px}
@@ -193,11 +188,10 @@
 /* Independent desktop panes, pinned grouping and writing focus. */
 #tla-notes-workspace .notes-list-group{font-size:11px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;margin:8px 0 2px;padding:4px 8px;color:var(--muted,#c0b8d5);grid-column:1/-1}
 #tla-notes-workspace .notes-desktop-toggle{min-width:36px;padding:5px 8px;text-align:center;border:0;background:transparent}
-#tla-notes-workspace .notes-focus .notes-desktop-toggle,#tla-notes-workspace .notes-focus .notes-quick-action,#tla-notes-workspace .notes-focus .notes-action-menu,#tla-notes-workspace .notes-focus .notes-attachments-disclosure:not([open]){display:none}
 @media(min-width:901px){
- #tla-notes-workspace .notes-list-collapsed:not(.notes-focus) .notes-grid{grid-template-columns:clamp(190px,16vw,230px) minmax(0,1fr)}
- #tla-notes-workspace .notes-list-collapsed:not(.notes-focus) .notes-list{display:none}
- #tla-notes-workspace .notes-list-collapsed.notes-nav-collapsed:not(.notes-focus) .notes-grid{grid-template-columns:minmax(0,1fr)}
+ #tla-notes-workspace .notes-list-collapsed .notes-grid{grid-template-columns:clamp(190px,16vw,230px) minmax(0,1fr)}
+ #tla-notes-workspace .notes-list-collapsed .notes-list{display:none}
+ #tla-notes-workspace .notes-list-collapsed.notes-nav-collapsed .notes-grid{grid-template-columns:minmax(0,1fr)}
 }
 
 /* Optional encrypted recovery, kept out of the writing surface. */
@@ -296,3 +290,13 @@
  #tla-notes-workspace .notes-attachments-disclosure{margin-bottom:8px}
 }
 @media(max-width:360px){#tla-notes-workspace .notes-pane{padding-inline:8px}#tla-notes-workspace .notes-list-header{flex-wrap:wrap}#tla-notes-workspace .notes-list-heading{order:-1;flex-basis:100%}#tla-notes-workspace .notes-create-in-list{margin-inline-start:auto}}
+
+/* Accessible dismiss control remains visible even in a short landscape or keyboard viewport. */
+#tla-notes-workspace .notes-menu-head{display:flex;align-items:center;justify-content:space-between;gap:6px;position:sticky;top:-8px;z-index:2;background:var(--panel-2,#20183d);padding:0 2px 3px;border-bottom:1px solid var(--border,#594184);margin-bottom:3px}
+#tla-notes-workspace .notes-menu-head strong{font-size:14px;line-height:1.35;overflow-wrap:anywhere}
+#tla-notes-workspace .notes-menu-head button.notes-quick-action{width:40px;height:40px;min-height:40px;max-width:40px;display:grid;place-items:center;justify-content:center;padding:0}
+#tla-notes-workspace .notes-menu-label{font-size:11px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted,#c0b8d5);padding:8px 10px 2px}
+#tla-notes-workspace .notes-blocks>.notes-block:only-child[data-type="paragraph"]>.notes-block-disclosure{display:none}
+#tla-notes-workspace .notes-blocks>.notes-block:only-child[data-type="paragraph"]>.notes-inline{padding-inline-end:2px}
+#tla-notes-workspace .notes-nav-back{display:none}
+@media(max-width:900px){#tla-notes-workspace{position:fixed}#tla-notes-workspace .notes-nav-back{display:flex;align-items:center;gap:8px;margin-bottom:6px}#tla-notes-workspace .notes-menu-head{top:-10px}}

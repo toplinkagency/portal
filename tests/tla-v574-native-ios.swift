@@ -58,7 +58,17 @@ final class NativeCatalogQA: XCTestCase {
         XCTAssertEqual(title.value as? String, "Nota privada QA")
         XCTAssertFalse(safari.keyboards.firstMatch.exists, "Opening a note must not open the keyboard")
         XCTAssertTrue(safari.state == .runningForeground)
-        capture("tla-577-native-ios-notes-editor")
+        capture("tla-5710-native-ios-notes-editor")
+        XCTAssertFalse(safari.buttons.matching(NSPredicate(format: "label ==[c] %@", "Concentração")).firstMatch.exists)
+        for label in ["Inserir conteúdo", "Mais formatação", "Mais ações da nota"] {
+            let trigger = safari.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] %@", label)).firstMatch
+            guard trigger.waitForExistence(timeout: 10), trigger.isHittable else { XCTFail("Notes menu trigger unavailable: " + label); return }
+            trigger.tap()
+            let dismiss = safari.buttons.matching(NSPredicate(format: "label ==[c] %@", "Fechar menu")).firstMatch
+            guard dismiss.waitForExistence(timeout: 10), dismiss.isHittable else { XCTFail("Notes menu clipped or not dismissible: " + label); return }
+            capture("tla-5710-native-ios-menu-" + label)
+            dismiss.tap()
+        }
         let close = safari.buttons.matching(NSPredicate(format: "label ==[c] %@", "Fechar")).firstMatch
         guard close.waitForExistence(timeout: 10) else { XCTFail("Native notes close button unavailable"); return }
         close.tap()

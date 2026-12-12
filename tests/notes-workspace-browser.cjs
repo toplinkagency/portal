@@ -186,9 +186,11 @@ async function main(){
   assert.match(htmlExported,/img-src data:/);
   assert.ok(!htmlExported.includes("blob:")&&!htmlExported.includes(api));
   stage("standalone HTML export verified");
-  await dialog.locator("summary[aria-label=\"Mais ações da nota\"]").click();
+  // Export menu stays open after export; pin remains accessible under organization.
   await dialog.getByRole("button",{name:"Fixar",exact:true}).click();
+  await dialog.locator("summary[aria-label=\"Mais ações da nota\"]").click();
   await dialog.getByRole("button",{name:"Desafixar",exact:true}).waitFor();
+  await dialog.getByRole("button",{name:"Fechar menu",exact:true}).click();
   await dialog.getByRole("searchbox",{name:"Pesquisar notas"}).fill("premiacao");
   await dialog.getByRole("button",{name:/Fixada · QA privada/}).waitFor();
   assert.equal(await dialog.evaluate(n=>n.scrollWidth<=n.clientWidth),true);
@@ -211,11 +213,14 @@ async function main(){
    assert.ok(geometry.controls.every(p=>p.w>=36&&p.w<=48&&p.h>=36&&p.h<=48&&p.left>=geometry.left-1&&p.right<=geometry.right+1&&Math.abs(p.top-geometry.controls[0].top)<=2),"Compact single-row toolbar at "+width+": "+JSON.stringify(geometry));
    const insert=dialog.locator('summary[aria-label="Inserir conteúdo"]'),more=dialog.locator('summary[aria-label="Mais formatação"]');
    await insert.click();await dialog.locator(".notes-format-more[open] .notes-format-menu").waitFor();
-   await more.click({force:true});await page.waitForFunction(()=>document.querySelectorAll(".notes-format-more[open],.notes-action-menu[open],.notes-block-disclosure[open]").length===1&&document.querySelector('summary[aria-label="Mais formatação"]').parentElement.open);
+   // Verify actual user-accessible dismissal, even when a short sheet covers the toolbar.
+   await dialog.getByRole("button",{name:"Fechar menu",exact:true}).click();
+   await more.click();await page.waitForFunction(()=>document.querySelectorAll(".notes-format-more[open],.notes-action-menu[open],.notes-block-disclosure[open]").length===1&&document.querySelector('summary[aria-label="Mais formatação"]').parentElement.open);
    await dialog.getByRole("group",{name:"Cor do texto"}).waitFor();
    await page.waitForFunction(()=>{const n=document.querySelector(".notes-format-more[open] .notes-format-menu"),r=n.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&r.top>=-1&&r.bottom<=innerHeight+1&&r.width>0;});
    if(width===320||width===393)await page.screenshot({path:path.join(root,"test-results/v5710-notes-"+engineName+"-"+width+"-menu.png")});
-   await more.click({force:true});
+   await dialog.getByRole("button",{name:"Fechar menu",exact:true}).click();
+   if(width===393){await insert.click();await more.evaluate(n=>n.click());await page.waitForFunction(()=>document.querySelectorAll(".notes-format-more[open]").length===1&&document.querySelector('summary[aria-label="Mais formatação"]').parentElement.open);await dialog.getByRole("button",{name:"Fechar menu",exact:true}).click();}
   }
   await page.setViewportSize({width:390,height:844});
   await dialog.getByRole("button",{name:"Voltar às notas"}).click();
@@ -224,7 +229,7 @@ async function main(){
   await dialog.getByRole("button",{name:"Organização",exact:true}).click();await dialog.getByRole("button",{name:"Arquivo",exact:true}).click();
   await dialog.getByRole("button",{name:"Retirar do arquivo: QA privada",exact:true}).click();await dialog.getByText("Nota retirada do arquivo.",{exact:true}).waitFor();
   await dialog.getByRole("button",{name:"Organização",exact:true}).click();await dialog.getByRole("button",{name:"Todas as notas",exact:true}).click();
-  await dialog.getByRole("button",{name:/Fixada · QA privada/}).click();
+  await dialog.locator(".notes-item").filter({hasText:"QA privada"}).click();
   page.once("dialog",d=>d.accept());await dialog.getByRole("button",{name:"Eliminar nota atual",exact:true}).click();await dialog.getByText("Nota movida para a lixeira.",{exact:true}).waitFor();
   await dialog.getByRole("button",{name:"Organização",exact:true}).click();await dialog.getByRole("button",{name:"Lixeira",exact:true}).click();
   await dialog.getByRole("button",{name:"Recuperar nota: QA privada",exact:true}).click();await dialog.getByText("Nota recuperada.",{exact:true}).waitFor();
@@ -232,7 +237,7 @@ async function main(){
   await page.setViewportSize({width:320,height:780});assert.equal(await dialog.evaluate(n=>n.scrollWidth<=n.clientWidth),true);
   await dialog.getByRole("button",{name:"Fechar",exact:true}).click();await dialog.waitFor({state:"detached"});
   await page.evaluate(async()=>{const {createNotesWorkspace}=await import("/tla-notes-workspace.js");window.workspace=createNotesWorkspace(window.notesClient);await workspace.open();});
-  await dialog.getByRole("button",{name:/Fixada · QA privada/}).waitFor();
+  await dialog.locator(".notes-item").filter({hasText:"QA privada"}).waitFor();
   // Real workspace recovery: failed remote create, encrypted local draft, remount, unlock and save as independent copy.
   await page.setViewportSize({width:1440,height:900});
   await dialog.locator(".notes-settings>summary").click();
