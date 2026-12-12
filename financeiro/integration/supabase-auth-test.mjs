@@ -56,6 +56,7 @@ const profileRead=await call('/rest/v1/rpc/tla_finance_profile_read',a.token,{p_
 assert.ok((await call('/rest/v1/rpc/tla_finance_profile_read',o.token,{p_beneficiary:b.id,p_method:m.id})).status>=400);
 sql(readFileSync('financeiro/integration/v110-draft.sql','utf8'));sql("notify pgrst,'reload schema';");await sleep(1000);
 if(['--preview','--acceptance'].includes(process.argv[3])){
+ sql(readFileSync('financeiro/integration/v112-session-authorization.sql','utf8'));
  if(process.argv[3]==='--preview'&&process.env.GITHUB_ACTIONS==='true')throw Error('Interactive mode forbidden in CI');
  const {buildLocal}=await import('./homologation-build.cjs');
  const today=scoped.data.today;
@@ -105,6 +106,13 @@ for(let i=0;i<5;i++){const attempt=await call('/rest/v1/rpc/tla_finance_confirma
 assert.equal((await edge(a.token,{...edgeBody,password})).status,429,'Rate limit');
 sql("delete from tla_finance.confirmation_attempts where actor='"+a.id+"';");
 console.log('Actual local Edge runtime: origin, password, organizer, payload binding, replay, expiry, rate limit and private issuance verified.');
+sql(readFileSync('financeiro/integration/v112-session-authorization.sql','utf8'));
+const noProof={...nextBody,p_values:{identifierType:'Email',identifier:'session-only@example.invalid',holder:'Demo'}};
+for(const token of [anon,o.token,blocked.token])assert.ok((await call('/rest/v1/rpc/tla_finance_workbench_mutation',token,noProof)).status>=400,'No-proof unauthorized write');
+assert.equal((await call('/rest/v1/rpc/tla_finance_workbench_mutation',a.token,noProof)).status,200,'Authorized receiving detail edit without password');
+const updatedProfile=await call('/rest/v1/rpc/tla_finance_profile_read',a.token,{p_beneficiary:b.id,p_method:m.id});assert.equal(updatedProfile.data.profile.identifier,'session-only@example.invalid');
+assert.ok((await call('/rest/v1/rpc/tla_finance_workbench_mutation',a.token,{...noProof,p_expected:'2'})).status>=400,'Stale version accepted');
+console.log('Session-only receiving profile write and stale/unauthorized denial verified.');
 // No browser or reminder RPC runs during this test. Use the actual pg_cron worker.
 const today=ready.data.today;
 const day=new Date(today+'T00:00:00Z');day.setUTCDate(day.getUTCDate()-10);
@@ -125,5 +133,6 @@ const touch=await call('/rest/v1/rpc/tla_session_touch',a.token,{p_activity:true
 assert.match(a.session,/^[a-f0-9-]{36}$/);
 sql("update tla_security.devices set revoked_at=now(),reason='fixture' where id='"+a.session+"';");
 assert.equal((await edge(a.token,{...edgeBody,password})).status,403,'Revoked session cannot obtain proof');
+assert.ok((await call('/rest/v1/rpc/tla_finance_workbench_mutation',a.token,{...noProof,p_expected:'3'})).status>=400,'Revoked session could mutate receiving data');
 const revoked=await read(a.token);assert.equal(revoked.status,401);assert.equal(revoked.data.code,'PT401');
 console.log('Real local Supabase Auth + REST: Super Admin, organizer, blocked, anonymous, profile privacy, activity and revoked JWT verified.');

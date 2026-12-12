@@ -42,7 +42,7 @@ function setup(){
  window.tlaV4Supabase={
   functions:{invoke:async(name,{body})=>{
    record(name,{operation:body.operation,target:body.target});
-   return body.password==="fixture-password" && body.operation==="delete_event"
+   return body.password==="fixture-password" && body.operation==="delete_account"
     ? {data:{proof:"verified-test-operation"}}
     : {error:{context:{json:async()=>({error:"Confirmação recusada."})}}};
   }},
@@ -120,15 +120,9 @@ function setup(){
      window.__failStorage=true;
      window.__deletion=window.TLA_V420_LIFECYCLE.erase({...e,archived:true});
     },event);
-    const modal=page.getByRole("dialog",{name:"Confirmar identidade"});
-    await modal.getByLabel("Palavra-passe atual").fill("incorrect");
-    await modal.getByRole("button",{name:"Confirmar e continuar"}).click();
-    await modal.getByText("Confirmação recusada.").waitFor();
-    assert.equal(await page.locator('.event-card[data-event-id]').count(),1);
-    assert.equal(await page.evaluate(()=>window.__calls.some(x=>x.name==="tla_v420_delete_event")),false);
-    await modal.getByLabel("Palavra-passe atual").fill("fixture-password");
-    await modal.getByRole("button",{name:"Confirmar e continuar"}).click();
     await page.evaluate(()=>window.__deletion);
+    assert.equal(await page.locator("#security-dialog").isVisible(),false,"No password for approved event deletion");
+    assert.equal(await page.evaluate(()=>window.__calls.some(x=>x.name==="tla-security")),false,"No identity proof requested for event deletion");
     assert.equal(await page.locator('.event-card[data-event-id]').count(),0);
     assert.match(await page.locator("#v420-lifecycle-message").textContent(),/Evento eliminado definitivamente e removido do painel/);
     assert.match(await page.locator("#v420-lifecycle-message").textContent(),/pendente/);
@@ -136,7 +130,7 @@ function setup(){
     assert.equal(confirms.prompts,1,"only one SIM prompt");
     assert.equal(confirms.confirm,0,"no second confirmation");
     assert.deepEqual(await page.evaluate(()=>window.__calls.findLast(x=>x.name==="tla_v420_delete_event").args),
-      {p_event_id:event.event_id,p_confirm_slug:"SIM",p_proof:"verified-test-operation"});
+      {p_event_id:event.event_id,p_confirm_slug:"SIM",p_proof:null});
     // Retry an archived event's orphan files without repeating the DB deletion.
     await page.evaluate(async()=>{
       window.__failStorage=false;
@@ -150,6 +144,15 @@ function setup(){
     assert.ok(calls.includes("storage.remove"));
     assert.ok(calls.includes("tla_v420_finish_cleanup"));
     assert.ok(calls.indexOf("tla_v420_delete_event")<calls.lastIndexOf("storage.remove"));
+    // Permanent account deletion still prompts for identity and rejects the wrong password.
+    await page.evaluate(()=>{window.__accountProof=window.TLASecurity.proof("delete_account","22222222-2222-4222-8222-222222222222","Eliminar conta")});
+    const modal=page.getByRole("dialog",{name:"Confirmar identidade"});
+    await modal.getByLabel("Palavra-passe atual").fill("incorrect");
+    await modal.getByRole("button",{name:"Confirmar e continuar"}).click();
+    await modal.getByText("Confirmação recusada.").waitFor();
+    await modal.getByLabel("Palavra-passe atual").fill("fixture-password");
+    await modal.getByRole("button",{name:"Confirmar e continuar"}).click();
+    assert.equal(await page.evaluate(()=>window.__accountProof),"verified-test-operation");
     // Invalid text never invokes the irreversible RPC.
     await page.evaluate(()=>window.__typed="NAO");
     const callsBefore=await page.evaluate(()=>window.__calls.length);

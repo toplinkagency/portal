@@ -128,7 +128,7 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
     const messages={attachments_protected:"Esta nota tem anexos. A eliminação física ainda está protegida.",retention_paused:"A eliminação definitiva está temporariamente desativada por segurança.",export_active:"Existe uma exportação em curso. Tente novamente depois.",not_trashed:"A nota já não está na lixeira.",conflict:"A nota foi alterada noutro dispositivo. Reabra-a."};
     if(preview.revision!==revision){show(messages.conflict,"error");return;}
     if(preview.status!=="eligible"){show(messages[preview.status]||"Operação indisponível.","error");return;}
-    if(!window.TLASecurity?.proof){show("Confirmação de palavra-passe indisponível.","error");return;}
+    if(!window.TLASecurity?.proof){show("Sessão indisponível.","error");return;}
     if(!confirm("Eliminar esta nota definitivamente, incluindo o histórico e os lembretes? Esta operação não pode ser desfeita no portal."))return;
     const proof=await window.TLASecurity.proof("notes_purge",id,"Confirmar eliminação definitiva da sua nota privada");
     if(!alive||gen!==selectionSeq)return;
@@ -186,7 +186,7 @@ export function createNotesWorkspace(client,onClosed=()=>{}) {
  for(const [v,label] of [["active","Todas as notas"],["quick","Notas rápidas"],["pinned","Fixadas"],["favorites","Favoritos"],["templates","Modelos"],["archive","Arquivo"],["trash","Lixeira"]]){const b=button(label,run(()=>setView(v)));b.dataset.view=v;navItems.append(b);}
  navItems.append(remindersButton);
  append(header,el("h2",{id:"tla-notes-heading"},"Minhas notas"),button("Concentração",()=>{showPage("editor");frame.classList.toggle("notes-focus");}),button("Fechar",run(close)));
- append(nav,button("+ Nova nota",run(newNote),"notes-primary"),el("h3",{},"Biblioteca"),navItems,el("h3",{},"Meus cadernos"),button("+ Caderno ou secção",()=>editOrganization("folder")),folders,el("h3",{},"Etiquetas"),button("+ Etiqueta",()=>editOrganization("tag")),tags,orgForm,el("h3",{},"Dados pessoais"),myCapacity,button("Atualizar capacidade",run(refreshCapacity)),button("Exportar todas as notas (ZIP)",run(async()=>{exportStatus.textContent="";try{await exportAll(client,rpc,()=>alive,t=>{if(alive)exportStatus.textContent=t;});}catch{if(alive)exportStatus.textContent="Não foi possível exportar. Confirme a palavra-passe, capacidade e ligação; nenhuma exportação parcial foi gerada.";}})),exportStatus);
+ append(nav,button("+ Nova nota",run(newNote),"notes-primary"),el("h3",{},"Biblioteca"),navItems,el("h3",{},"Meus cadernos"),button("+ Caderno ou secção",()=>editOrganization("folder")),folders,el("h3",{},"Etiquetas"),button("+ Etiqueta",()=>editOrganization("tag")),tags,orgForm,el("h3",{},"Dados pessoais"),myCapacity,button("Atualizar capacidade",run(refreshCapacity)),button("Exportar todas as notas (ZIP)",run(async()=>{exportStatus.textContent="";try{await exportAll(client,rpc,()=>alive,t=>{if(alive)exportStatus.textContent=t;});}catch{if(alive)exportStatus.textContent="Não foi possível exportar. Verifique a sessão, capacidade e ligação; nenhuma exportação parcial foi gerada.";}})),exportStatus);
  append(list,append(el("div",{class:"notes-tools"}),button("Organização",()=>showPage("nav"),"notes-mobile"),button("+ Nova nota",run(newNote),"notes-primary")),search,append(el("div",{class:"notes-tools"}),sort,viewMode),listingStatus,items,planning.element);
  append(form,title,body,actions,status,attachmentPanel.element,history);form.hidden=true;
  append(editor,button("Voltar às notas",()=>showPage("list"),"notes-mobile"),empty,form);

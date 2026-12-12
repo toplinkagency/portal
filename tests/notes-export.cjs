@@ -21,8 +21,8 @@ async function main(){
  const wrong=await b.c.rpc("tla_security_begin",{p_operation:"notes_export",p_target:a.id});assert.ok(wrong.error);
  const grant=await proof(a);await deny(b.c,"export",{p_proof:grant});await deny(s.c,"export",{p_proof:grant});
  const second=client();assert.ifError((await second.auth.signInWithPassword(a.credentials)).error);await deny(second,"export",{p_proof:grant});
- const out=await rpc(a.c,"export",{p_proof:grant});assert.equal(out.manifest.documents.length,1);assert.equal(out.manifest.documents[0].id,docId);assert.equal(out.manifest.attachments[0].id,attachment);assert.ok(out.manifest.attachments[0].removed_at);
- assert.ok(!JSON.stringify(out).includes("OTHER OWNER"));await deny(a.c,"export",{p_proof:grant});
+ const out=await rpc(a.c,"export",{p_proof:null});assert.equal(out.manifest.documents.length,1);assert.equal(out.manifest.documents[0].id,docId);assert.equal(out.manifest.attachments[0].id,attachment);assert.ok(out.manifest.attachments[0].removed_at);
+ assert.ok(!JSON.stringify(out).includes("OTHER OWNER"));await deny(a.c,"export",{p_proof:randomUUID()});
  for(const c of [b.c,s.c,second,client()]){await deny(c,"export_attachment",{p_ticket:out.ticket,p_id:attachment});assert.ok((await invoke(c,"export-download",{},out.ticket)).error);}
  assert.ok((await invoke(a.c,"download")).error);const result=await invoke(a.c,"export-download",{},out.ticket);assert.ifError(result.error);assert.deepEqual(Buffer.from(await result.data.arrayBuffer()),bytes);
  await rpc(a.c,"export_close",{p_ticket:out.ticket});await deny(a.c,"export_attachment",{p_ticket:out.ticket,p_id:attachment});

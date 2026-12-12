@@ -1,0 +1,181 @@
+name: TLA V1.1.2 — production security preflight (read-only)
+
+on:
+  push:
+    branches: ['dev/financeiro-v112-security-productivity']
+    paths:
+      - '.github/workflows/tla-v112-preflight.yml'
+      - 'financeiro/integration/v112-session-authorization.sql'
+      - 'supabase/operations/v112-admin-session-authorization.sql'
+      - 'financeiro/integration/v112-production-rehearsal.sh'
+      - 'financeiro/integration/v112-schema-fingerprint.sql'
+      - 'financeiro/integration/v112-export-rehearsal-acls.sql'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tla-disaster-backup
+  cancel-in-progress: false
+
+jobs:
+  encrypted-backup:
+    name: Generate and verify encrypted disaster backup
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      TLA_BACKUP_DB_URL: ${{ secrets.TLA_BACKUP_DB_URL }}
+      TLA_BACKUP_SUPABASE_URL: ${{ secrets.TLA_BACKUP_SUPABASE_URL }}
+      TLA_BACKUP_SERVICE_ROLE_KEY: ${{ secrets.TLA_BACKUP_SERVICE_ROLE_KEY }}
+      TLA_BACKUP_PASSPHRASE: ${{ secrets.TLA_BACKUP_PASSPHRASE }}
+      TLA_BACKUP_PROJECT_REF: zuhozwndujsnnxkrcopk
+
+    steps:
+      - name: Checkout application and Supabase migrations
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Set up Node 24
+        uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+
+      - name: Initialize isolated runner paths
+        shell: bash
+        run: |
+          echo "TLA_BACKUP_STAGE_DIR=$RUNNER_TEMP/tla-backup-source" >> "$GITHUB_ENV"
+          echo "TLA_BACKUP_OUTPUT_DIR=$RUNNER_TEMP/tla-backup-encrypted" >> "$GITHUB_ENV"
+
+      - name: Verify secret configuration without disclosing values
+        id: preflight
+        shell: bash
+        run: |
+          set -euo pipefail
+          missing=()
+          for name in TLA_BACKUP_DB_URL TLA_BACKUP_SUPABASE_URL TLA_BACKUP_SERVICE_ROLE_KEY TLA_BACKUP_PASSPHRASE; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error title=Backup não configurado::Falta o Repository Secret ${name} em Settings > Secrets and variables > Actions"
+              missing+=("${name}")
+            fi
+          done
+          if (( ${#missing[@]} > 0 )); then
+            echo "## ❌ Backup NÃO criado — configuração incompleta" >> "$GITHUB_STEP_SUMMARY"
+            echo "Segredos em falta (apenas nomes, nunca valores):" >> "$GITHUB_STEP_SUMMARY"
+            for name in "${missing[@]}"; do echo "- \`${name}\`" >> "$GITHUB_STEP_SUMMARY"; done
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "[Configurar Repository Secrets](https://github.com/toplinkagency/portal/settings/secrets/actions)" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          if [[ ${#TLA_BACKUP_PASSPHRASE} -lt 20 ]]; then
+            echo "::error title=Encriptação inválida::A palavra-passe de backup tem de ter pelo menos 20 caracteres"
+            exit 1
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+          echo "## Configuração mínima presente" >> "$GITHUB_STEP_SUMMARY"
+          echo "A exportação será iniciada. Só existe backup válido após arquivo e verificação." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Set up Supabase CLI
+        if: steps.preflight.outputs.ready == 'true'
+        uses: supabase/setup-cli@v1
+        with:
+          version: '2.81.1'
+
+      - name: Export database and exact repository source
+        if: steps.preflight.outputs.ready == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$TLA_BACKUP_STAGE_DIR/database" "$TLA_BACKUP_STAGE_DIR/repository" "$TLA_BACKUP_OUTPUT_DIR"
+          supabase db dump --db-url "$TLA_BACKUP_DB_URL" -f "$TLA_BACKUP_STAGE_DIR/database/roles.sql" --role-only
+          supabase db dump --db-url "$TLA_BACKUP_DB_URL" -f "$TLA_BACKUP_STAGE_DIR/database/schema.sql"
+          supabase db dump --db-url "$TLA_BACKUP_DB_URL" -f "$TLA_BACKUP_STAGE_DIR/database/data.sql" --use-copy --data-only -x "storage.buckets_vectors" -x "storage.vector_indexes"
+          # Financeiro is optional until its release; fail closed if its live schema is present but omitted.
+          finance_present="$(psql -XAt -v ON_ERROR_STOP=1 "$TLA_BACKUP_DB_URL" -c "select to_regnamespace('tla_finance') is not null")"
+          if [[ "$finance_present" == "t" ]]; then
+            node tools/disaster-recovery/check-finance-coverage.cjs "$TLA_BACKUP_STAGE_DIR/database/schema.sql" "$TLA_BACKUP_STAGE_DIR/database/data.sql"
+          elif [[ "$finance_present" != "f" ]]; then
+            echo "::error::Could not determine Financeiro backup scope"
+            exit 1
+          fi
+          notes_present="$(psql -XAt -v ON_ERROR_STOP=1 "$TLA_BACKUP_DB_URL" -c "select to_regnamespace('tla_notes') is not null")"
+          if [[ "$notes_present" == "t" ]]; then
+            echo "TLA_BACKUP_REQUIRE_NOTES=true" >> "$GITHUB_ENV"
+          elif [[ "$notes_present" != "f" ]]; then
+            echo "::error::Could not determine private notes backup scope"
+            exit 1
+          fi
+          git archive --format=tar --output="$TLA_BACKUP_STAGE_DIR/repository/source.tar" HEAD
+          git bundle create "$TLA_BACKUP_STAGE_DIR/repository/full-history.bundle" --all
+          test -s "$TLA_BACKUP_STAGE_DIR/database/schema.sql"
+          test -s "$TLA_BACKUP_STAGE_DIR/database/data.sql"
+          test -s "$TLA_BACKUP_STAGE_DIR/repository/source.tar"
+          test -s "$TLA_BACKUP_STAGE_DIR/repository/full-history.bundle"
+
+      - name: Export all Storage buckets, encrypt and verify
+        if: steps.preflight.outputs.ready == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tools/disaster-recovery/run.cjs create
+          echo "## Encrypted disaster backup verified" >> "$GITHUB_STEP_SUMMARY"
+          echo "Database, repository snapshot and Supabase Storage were included." >> "$GITHUB_STEP_SUMMARY"
+          echo "This verifies file integrity; it does not prove that a complete restore will succeed." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload encrypted offline backup
+        if: steps.preflight.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: tla-disaster-backup-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/tla-backup-encrypted/*.tla.enc
+            ${{ runner.temp }}/tla-backup-encrypted/*.sha256
+            ${{ runner.temp }}/tla-backup-encrypted/backup-report.json
+          retention-days: 90
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Confirm produced artifact before completion
+        if: steps.preflight.outputs.ready == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Checks an actual encrypted artifact was produced and uploaded.
+          test -s "$TLA_BACKUP_OUTPUT_DIR/backup-report.json"
+          shopt -s nullglob
+          archives=("$TLA_BACKUP_OUTPUT_DIR"/*.tla.enc)
+          hashes=("$TLA_BACKUP_OUTPUT_DIR"/*.sha256)
+          if (( ${#archives[@]} != 1 || ${#hashes[@]} != 1 )); then
+            echo "::error title=Backup incompleto::Arquivo encriptado ou hash não gerados."
+            exit 1
+          fi
+          test -s "${archives[0]}"
+          test -s "${hashes[0]}"
+          echo "## ✅ Backup criado, validado e enviado" >> "$GITHUB_STEP_SUMMARY"
+          echo "Descarregue o artefacto em **Artifacts** nesta execução. Guarde também a palavra-passe offline." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove plaintext staging data
+        if: always()
+        shell: bash
+        run: |
+          rm -rf "$TLA_BACKUP_STAGE_DIR" "$TLA_BACKUP_OUTPUT_DIR"
+
+  schema-rehearsal:
+    name: Rehearse exact two-function migration in a local schema clone
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: supabase/setup-cli@v1
+        with:
+          version: '2.81.1'
+      - name: Schema-only rehearsal; no live writes
+        env:
+          TLA_BACKUP_DB_URL: ${{ secrets.TLA_BACKUP_DB_URL }}
+        run: bash financeiro/integration/v112-production-rehearsal.sh

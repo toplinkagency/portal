@@ -1,4 +1,4 @@
-import {confirmationContext,attachProof,createPasswordDialog} from './critical-confirmation.mjs';
+import {confirmationContext,attachProof,createPasswordDialog,requiresPassword} from './critical-confirmation.mjs';
 import {reportsUi} from './reports-ui.mjs';
 import {paymentsUi} from './payments-ui.mjs';
 import {eventsUi} from './events-ui.mjs';
@@ -71,7 +71,7 @@ export function mount(db){
    busy=true;const ticket=++generation;const submit=form.querySelector('[type=submit]');submit.disabled=true;
    try{
      const context=confirmationContext(kind,action,item,values,request);
-     if(context){let password=await passwordDialog.ask(context.operation);if(password===null||ticket!==generation){if(editing)editing.lastPayload=null;return false}let proof;try{proof=await api.confirm(context,password)}finally{password=''}if(ticket!==generation)return false;values=attachProof(kind,values,proof)}
+     if(requiresPassword(context)){let password=await passwordDialog.ask(context.operation);if(password===null||ticket!==generation){if(editing)editing.lastPayload=null;return false}let proof;try{proof=await api.confirm(context,password)}finally{password=''}if(ticket!==generation)return false;values=attachProof(kind,values,proof)}
      const next=kind==='beneficiary'?await api.beneficiarySave(request,item,values):kind==='profile'?await api.profile(action,item.id,values.method,values.version,values.values):kind==='event'?await api.event(action,request,item,values):kind==='plan'?await api.plan(action,request,values):kind==='expense'?await api.expense(action,request,item,values):kind==='settings'?await api.settings(item.version,values):await api.change(kind,action,item,values);
      if(ticket!==generation)return false;
      show(next);message('Alteração salva.');return true;

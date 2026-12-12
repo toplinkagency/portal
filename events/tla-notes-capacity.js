@@ -34,13 +34,13 @@ export function createNotesCapacity(client,section,owner,onChanged){
     e.preventDefault();if(!active||busy)return;const f=Number(file.value),q=Number(quota.value),wanted=enabled.checked;
     if(!Number.isInteger(f)||!Number.isInteger(q)||f<1||f>15||q<f||q>100){feedback.textContent="Verifique os limites.";return;}
     if(!wanted&&s.enabled&&!confirm("Desativar Minhas notas para todos? Os dados serão preservados."))return;
-    if(!window.TLASecurity?.proof){feedback.textContent="Confirmação indisponível.";return;}
+    if(!window.TLASecurity?.proof){feedback.textContent="Sessão indisponível.";return;}
     busy=true;save.disabled=true;notice="";
     try{const proof=await window.TLASecurity.proof("notes_capacity",owner,"Confirmar alteração da capacidade e disponibilidade das notas");if(!active||gen!==seq||!section.open)return;
      const r=await rpc("capacity_update",{p_expected:s.revision,p_file_mib:f,p_owner_mib:q,p_enabled:wanted,p_proof:proof});
      if(!active)return;if(r.status!=="saved"){feedback.textContent="As definições mudaram. Atualize e tente novamente.";return;}
      paint(wanted?"Ativo":"Desativado",wanted?"normal":"neutral");notice="Definições guardadas.";feedback.textContent=notice;await onChanged();
-    }catch{if(active)feedback.textContent="Não foi possível guardar. Confirme a sessão e a palavra-passe.";}finally{busy=false;save.disabled=false;if(active&&notice&&section.open)await refresh();}
+    }catch{if(active)feedback.textContent="Não foi possível guardar. Verifique a sessão e tente novamente.";}finally{busy=false;save.disabled=false;if(active&&notice&&section.open)await refresh();}
    });
    body.replaceChildren(totals,alerts,retention,form,element("p","Recolhido: "+new Date(data.collected_at).toLocaleString("pt-PT"),{class:"notes-capacity-collected"}));
   }catch{if(active&&gen===seq){paint("Indisponível","warning");body.replaceChildren(element("p","Não foi possível consultar a capacidade.",{role:"status"}));}}

@@ -32,7 +32,7 @@ async function main(){
   const g=await proof(a,manual.id);
   await deny(a.c,"purge",{p_id:other.id,p_expected:other.revision,p_proof:g});
   assert.equal((await rpc(a.c,"purge",{p_id:manual.id,p_expected:manual.revision+1,p_proof:g})).status,"conflict");
-  assert.equal((await rpc(a.c,"purge",{p_id:manual.id,p_expected:manual.revision,p_proof:g})).status,"purged");
+  assert.equal((await rpc(a.c,"purge",{p_id:manual.id,p_expected:manual.revision,p_proof:null})).status,"purged");
   await deny(a.c,"read",{p_id:manual.id});await deny(a.c,"purge",{p_id:manual.id,p_expected:manual.revision,p_proof:g});
   const result=JSON.parse(psql("select tla_notes.process_retention(10);"));assert.equal(result.status,"processed");assert.equal(result.versions,1);assert.equal(result.documents,1);
   await deny(a.c,"read",{p_id:old.id});

@@ -39,9 +39,9 @@ async function test(){
   await tab(page,'A pagar');await page.getByRole('heading',{name:'Auth Demo · Apresentação fictícia'}).waitFor();
   await tab(page,'Beneficiários');await page.getByRole('button',{name:'Dados de recebimento'}).click();
   await page.locator('input[name=identifier]').waitFor();assert.equal(await page.locator('input[name=identifier]').inputValue(),'demo@example.invalid');
-  await page.locator('#editor').getByRole('button',{name:'Cancelar',exact:true}).click();
+  await page.locator('input[name=identifier]').fill('updated@example.invalid');await page.locator('#editor').getByRole('button',{name:'Salvar',exact:true}).click();assert.equal(await page.locator('#confirmation').isVisible(),false);await page.locator('#editor').waitFor({state:'hidden'});
   await tab(page,'Lista WhatsApp');await page.getByRole('button',{name:'Gerar lista'}).click();
-  await page.getByLabel('Prévia WhatsApp').waitFor();assert.match(await page.getByLabel('Prévia WhatsApp').inputValue(),/demo@example.invalid/);
+  await page.getByLabel('Prévia WhatsApp').waitFor();assert.match(await page.getByLabel('Prévia WhatsApp').inputValue(),/updated@example.invalid/);
   const payCard=()=>page.locator('.expense-card').filter({has:page.getByRole('heading',{name:'Auth Demo · Apresentação fictícia'})});
   await tab(page,'A pagar');await payCard().getByRole('button',{name:'Registrar pagamento'}).click();
   await page.locator('input[name=amount]').fill('30');await page.locator('input[name=allocated]').fill('30');
