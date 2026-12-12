@@ -71,8 +71,8 @@ jobs:
           test ! -e .site/financeiro
           node --test tests/tla-v494-build.test.cjs
   browser-qa:
-    runs-on: ubuntu-latest
-    timeout-minutes: 12
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -81,9 +81,19 @@ jobs:
         with:
           node-version: '24'
       - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.65.2
-      - run: npx playwright install --with-deps chromium firefox webkit
+      - name: Install pinned browsers and system dependencies
+        run: timeout 420s npx playwright install --with-deps chromium firefox webkit
       - name: Finance browser QA with synthetic API
+        env:
+          TLA_CALENDAR_EVIDENCE: ${{ runner.temp }}/finance-calendar-evidence
         run: node financeiro/integration/browser-qa.cjs
+      - name: Upload synthetic calendar screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: finance-calendar-visual-qa
+          path: ${{ runner.temp }}/finance-calendar-evidence/*.png
+          if-no-files-found: error
+          retention-days: 14
   supabase-auth-qa:
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -100,7 +110,7 @@ jobs:
       - name: Local Supabase Auth, PostgREST, Edge and scheduler (isolated)
         run: bash financeiro/integration/supabase-auth-test.sh
   homologation-e2e:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
