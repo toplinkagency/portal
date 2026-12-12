@@ -127,6 +127,9 @@ async function main(){
   await dialog.getByRole("checkbox",{name:"Concluir tarefa 1"}).check();
   await dialog.getByText("1 de 1 concluídas · 100%").waitFor();
   await dialog.getByText("Guardado",{exact:true}).waitFor();
+  // File picker cancel bubbles in Firefox. It must not close the parent dialog.
+  await dialog.locator('input[aria-label="Inserir imagem privada"]').evaluate(input=>input.dispatchEvent(new Event("cancel",{bubbles:true,cancelable:true})));
+  assert.equal(await dialog.isVisible(),true,"File input cancellation must never close notes");
   const stored=await page.evaluate(async()=>{const {data,error}=await notesClient.rpc("tla_notes_search",{p_query:"Premiação"});if(error)throw Error(error.message);const r=await notesClient.rpc("tla_notes_read",{p_id:data[0].id});if(r.error)throw Error(r.error.message);return r.data.content;});
   assert.equal(stored.content[0].content[0].marks[0].type,"bold");
   assert.equal(stored.content[1].content[0].attrs.checked,true);
@@ -209,8 +212,11 @@ async function main(){
   await dialog.getByRole("button",{name:"Recuperação ativa"}).waitFor();
   await page.route(api+"/rest/v1/rpc/tla_notes_create_in_folder",route=>route.abort());
   await dialog.getByRole("button",{name:"+ Nova nota",exact:true}).click();
-  await dialog.getByRole("textbox",{name:"Título da nota"}).fill("QA rascunho pendente");
-  await dialog.getByRole("textbox",{name:"Conteúdo da nota"}).fill("Texto privado ainda não sincronizado");
+  const draftTitle=dialog.getByRole("textbox",{name:"Título da nota"}),draftBody=dialog.getByRole("textbox",{name:"Conteúdo da nota"});
+  await draftTitle.fill("QA rascunho pendente");
+  await draftBody.fill("Texto privado ainda não sincronizado");
+  assert.equal(await draftTitle.inputValue(),"QA rascunho pendente","Delayed focus must not redirect body input into title");
+  assert.equal(await draftBody.innerText(),"Texto privado ainda não sincronizado");
   await page.waitForFunction(()=>Object.keys(localStorage).some(k=>k.startsWith("tla-notes-recovery-v1:")));
   await dialog.getByText("Rascunho cifrado neste dispositivo.",{exact:true}).waitFor();
   await page.evaluate(()=>window.workspace.destroy());await dialog.waitFor({state:"detached"});
