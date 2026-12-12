@@ -50,7 +50,7 @@ async function main(){
  await rpc(imageOwner,"create",{p_id:source,p_title:"Inline QA",p_content:empty});
  await rpc(imageOwner,"create",{p_id:otherDoc,p_title:"Other note",p_content:empty});
  await rpc(imageOther,"create",{p_id:foreignDoc,p_title:"Foreign note",p_content:empty});
- const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=","base64");
+ const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAGUlEQVR4nGO8ty6CgRTARJLqUQ2jGoaUBgD7WQIE+gq2uAAAAABJRU5ErkJggg==","base64");
  await rpc(imageOwner,"attachment_reserve",{p_id:imageId,p_document:source,p_filename:"pixel.png",p_bytes:png.length});
  const uploaded=await invoke(imageOwner,imageId,"upload",new Blob([png],{type:"application/octet-stream"}));assert.ifError(uploaded.error);assert.equal(uploaded.data.status,"ready");
  const imageDoc={type:"doc",content:[{type:"paragraph",content:[{type:"text",text:"Before"}]},{type:"image",attrs:{attachmentId:imageId,alt:"QA pixel"}},{type:"paragraph",content:[{type:"text",text:"After"}]}]};

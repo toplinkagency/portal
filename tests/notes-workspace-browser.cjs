@@ -90,7 +90,7 @@ async function main(){
   const choosing=page.waitForEvent("filechooser");
   await dialog.getByRole("button",{name:"Imagem",exact:true}).click();
   const chooser=await choosing;
-  await chooser.setFiles({name:"qa-pixel.png",mimeType:"image/png",buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=","base64")});
+  await chooser.setFiles({name:"qa-pixel.png",mimeType:"image/png",buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAGUlEQVR4nGO8ty6CgRTARJLqUQ2jGoaUBgD7WQIE+gq2uAAAAABJRU5ErkJggg==","base64")});
   const figure=dialog.locator(".notes-inline-image").first();await figure.waitFor();await figure.scrollIntoViewIfNeeded();
   await figure.locator("img").waitFor({state:"visible"});await page.waitForFunction(()=>{const img=document.querySelector(".notes-inline-image img");return img?.complete&&img.naturalWidth>0;});
   assert.match(await figure.locator("img").getAttribute("src"),/^blob:/);

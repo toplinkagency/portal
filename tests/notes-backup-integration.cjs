@@ -63,6 +63,7 @@ async function main(){
    const downloaded=await service.storage.from(bucket).download(obj.key);assert.ifError(downloaded.error);assert.equal(sha(Buffer.from(await downloaded.data.arrayBuffer())),obj.sha256);
   }
   const anon=createClient(api,process.env.ANON_KEY,{auth:{persistSession:false,autoRefreshToken:false}});assert.ok((await anon.storage.from(bucket).download(objects[0].key)).error);
+  assert.equal(sql(restoreDb,"select count(*) from tla_notes.documents d cross join lateral unnest(tla_notes.image_ids(d.content)) r(id) where not exists(select 1 from tla_notes.attachments a where a.owner_id=d.owner_id and a.document_id=d.id and coalesce(a.source_attachment_id,a.id)=r.id and a.status='ready' and a.removed_at is null)"),"0","Restored image references remain owner/document scoped");
   console.log("PASS: actual disposable notes SQL + attachment bytes, encrypted archive, independent restored database and private Storage roundtrip");
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 }

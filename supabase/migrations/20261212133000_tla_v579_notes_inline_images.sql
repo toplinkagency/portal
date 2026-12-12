@@ -35,50 +35,7 @@ begin
  if t is null or not(t=any(allowed)) then raise exception using errcode='22023',message='TLA_NOTES_INVALID_CONTENT'; end if;
  if t='image' then
   if (p_node-'type'-'attrs')<>'{}'::jsonb or jsonb_typeof(a) is distinct from 'object'
-   or (a-'attachmentId'-'alt')<>'{}'::jsonb or coalesce(a->>'attachmentId','') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
-  if (p_node-'type'-'text'-'marks')<>'{}'::jsonb or jsonb_typeof(p_node->'text') is distinct from 'string' or length(p_node->>'text')=0
-   or jsonb_typeof(coalesce(p_node->'marks','[]'::jsonb)) is distinct from 'array' then raise exception using errcode='22023',message='TLA_NOTES_INVALID_CONTENT'; end if;
-  if jsonb_array_length(coalesce(p_node->'marks','[]'::jsonb))>9 then raise exception using errcode='22023',message='TLA_NOTES_INVALID_CONTENT'; end if;
-  for m in select value from jsonb_array_elements(coalesce(p_node->'marks','[]'::jsonb)) loop
-   mt:=m->>'type';
-   if jsonb_typeof(m) is distinct from 'object' or mt is null then raise exception using errcode='22023',message='TLA_NOTES_INVALID_CONTENT'; end if;
-   if mt in ('bold','italic','underline','strike','code') then
-    if (m-'type')<>'{}'::jsonb then raise exception using errcode='22023',message='TLA_NOTES_INVALID_CONTENT'; end if;
-   elsif mt in ('color','highlight') then
-    if (m-'type'-'attrs')<>'{}'::jsonb or jsonb_typeof(m->'attrs') is distinct from 'object' or ((m->'attrs')-'color'::text)<>'{}'::jsonb
-    or coalesce(m->'attrs'->>'color','') !~ '^#[0-9A-Fa-f]{6}$' then raise exception using errcode='22023',message='TLA_NOTES_INVALID_CONTENT'; end if;
-   elsif mt='link' then
-    v_url:=m->'attrs'->>'href';
-    if (m-'type'-'attrs')<>'{}'::jsonb or jsonb_typeof(m->'attrs') is distinct from 'object' or ((m->'attrs')-'href'::text)<>'{}'::jsonb
-    or v_url is null or length(v_url)>2048 or v_url !~* '^https?://[^[:space:]<>]+$' then raise exception using errcode='22023',message='TLA_NOTES_INVALID_CONTENT'; end if;
-   else raise exception using errcode='22023',message='TLA_NOTES_INVALID_CONTENT'; end if;
-  end loop;
-  if exists(select 1 from jsonb_array_elements(coalesce(p_node->'marks','[]'::jsonb)) x group by x->>'type' having count(*)>1) then raise exception using errcode='22023',message='TLA_NOTES_INVALID_CONTENT'; end if;
-  return;
- end if;
- if t='hardBreak' then
-  if p_node<>'{"type":"hardBreak"}'::jsonb then raise exception using errcode='22023',message='TLA_NOTES_INVALID_CONTENT'; end if;return;
- end if;
- if (p_node-'type'-'attrs'-'content')<>'{}'::jsonb then raise exception using errcode='22023',message='TLA_NOTES_INVALID_CONTENT'; end if;
- if t='heading' then
-  if coalesce(a,'{}'::jsonb) not in ('{"level":1}'::jsonb,'{"level":2}'::jsonb,'{"level":3}'::jsonb) then raise exception using errcode='22023',message='TLA_NOTES_INVALID_CONTENT'; end if;
- elsif t='section' then
-  if jsonb_typeof(a) is distinct from 'object' or (a-'title')<>'{}'::jsonb or jsonb_typeof(a->'title') is distinct from 'string' or length(a->>'title')>200 then raise exception using errcode='22023',message='TLA_NOTES_INVALID_CONTENT'; end if;
-  p_sections:=p_sections+1;if p_sections>5 then raise exception using errcode='22023',message='TLA_NOTES_INVALID_CONTENT'; end if;
- elsif t='taskItem' then
-  if jsonb_typeof(a) is distinct from 'object' or (a-'id'-'checked')<>'{}'::jsonb or coalesce(a->>'id','') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' or jsonb_typeof(a->'checked') is distinct from 'boolean' then raise exception using errcode='22023',message='TLA_NOTES_INVALID_CONTENT'; end if;
- elsif p_node ? 'attrs' then raise exception using errcode='22023',message='TLA_NOTES_INVALID_CONTENT';
- end if;
- if jsonb_typeof(coalesce(c,'[]'::jsonb)) is distinct from 'array' then raise exception using errcode='22023',message='TLA_NOTES_INVALID_CONTENT'; end if;
- if t='doc' and c is null then raise exception using errcode='22023',message='TLA_NOTES_INVALID_CONTENT'; end if;
- if t in ('table','tableRow','tableCell','tableHeader','bulletList','orderedList','listItem','taskList','taskItem','blockquote') and jsonb_array_length(coalesce(c,'[]'::jsonb))=0 then raise exception using errcode='22023',message='TLA_NOTES_INVALID_CONTENT'; end if;
- if jsonb_array_length(coalesce(c,'[]'::jsonb))>2000 or (t='table' and jsonb_array_length(c)>100) or (t='tableRow' and jsonb_array_length(c)>20) then raise exception using errcode='22023',message='TLA_NOTES_INVALID_CONTENT'; end if;
- if t='table' then
-  if exists(select 1 from jsonb_array_elements(c) r where jsonb_typeof(r->'content') is distinct from 'array') then raise exception using errcode='22023',message='TLA_NOTES_INVALID_CONTENT'; end if;
-  if exists(select 1 from jsonb_array_elements(c) r where jsonb_array_length(r->'content')<>jsonb_array_length(c->0->'content')) then raise exception using errcode='22023',message='TLA_NOTES_INVALID_CONTENT'; end if;
- end if;
- for n in select value from jsonb_array_elements(coalesce(c,'[]'::jsonb)) loop perform tla_notes.validate_node(n,t,p_depth+1,p_sections);end loop;
-end $$;
+   or (a-'attachmentId'-'alt')<>'{}'::jsonb or coalesce(a->>'attachmentId','') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
    or jsonb_typeof(a->'alt') is distinct from 'string' or length(a->>'alt')>180 then
    raise exception using errcode='22023',message='TLA_NOTES_INVALID_IMAGE';end if;
   return;
