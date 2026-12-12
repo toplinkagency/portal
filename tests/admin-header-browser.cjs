@@ -74,6 +74,7 @@ async function checkGeometry(page,context){
      assert.equal(await notes.count(),1);
      assert.equal(await notes.textContent(),"Minhas notas");
      assert.equal(await notes.isVisible(),false,"Notes must be hidden until the backend flag is enabled");
+     assert.equal(await page.locator("#tla-notes-nav").isVisible(),false);
      assert.deepEqual(await page.locator("#admin-tools-popover .header-action").allTextContents(),["Minhas notas","Verificar atualizações","Instalar","Portal público"]);
      assert.deepEqual(await page.locator("#admin-tools-popover .header-action:not(#tla-notes-open)").allTextContents(),["Verificar atualizações","Instalar","Portal público"]);
      assert.equal(await page.locator("#admin-tools-popover a").getAttribute("href"),"./");
@@ -111,7 +112,10 @@ async function checkGeometry(page,context){
        await entry.waitFor({state:"visible"});
        assert.equal(await entry.getAttribute("aria-haspopup"),"dialog");
        await checkGeometry(enabled,name+" notes enabled");
-       await entry.click();
+       await enabled.locator("#admin-portal-menu>summary").click();
+       const direct=enabled.locator("#tla-notes-nav");await direct.waitFor({state:"visible"});assert.equal(await direct.locator("svg").count(),1);
+       const priorView=await enabled.locator("#admin-panel").getAttribute("data-v5-view");await direct.click();
+       assert.equal(await enabled.locator("#admin-panel").getAttribute("data-v5-view"),priorView,"Notes action must not change dashboard navigation");
        const workspace=enabled.getByRole("dialog",{name:"Minhas notas"});
        await workspace.waitFor({state:"visible"});
        await workspace.getByText("Nenhuma nota encontrada.").waitFor();
@@ -123,6 +127,21 @@ async function checkGeometry(page,context){
        await reminders.locator("summary").click();await reminders.getByRole("button",{name:"Consultar meus lembretes"}).click();await workspace.waitFor({state:"visible"});
        await workspace.getByRole("heading",{name:"Lembretes pessoais",exact:true}).waitFor();
        await workspace.getByRole("button",{name:"Fechar",exact:true}).click();await workspace.waitFor({state:"detached"});
+       if(superAdmin){
+         const cap=enabled.locator("#tla-notes-capacity-panel");await cap.waitFor({state:"visible"});
+         assert.equal(await cap.evaluate(n=>n.parentElement.dataset.area),"infrastructure");
+         assert.equal(await cap.locator(":scope > summary svg").count(),2);
+         assert.equal(await cap.locator("#tla-notes-capacity-state").getAttribute("data-level"),"normal");
+         assert.equal(await cap.evaluate(n=>n.open),false);
+         await cap.locator(":scope > summary").click();
+         const checkbox=cap.getByRole("checkbox",{name:"Ativar Minhas notas"});await checkbox.waitFor();
+         assert.equal(await checkbox.isChecked(),true);
+         for(const width of [320,390,1440]){
+           await enabled.setViewportSize({width,height:900});
+           const bounds=await checkbox.boundingBox();assert.ok(bounds&&bounds.width<=30&&bounds.height<=30,"Checkbox must stay compact");
+           assert.ok(await cap.evaluate(n=>n.scrollWidth<=n.clientWidth+1),"Notes capacity must not overflow");
+         }
+       }else assert.equal(await enabled.locator("#tla-notes-capacity-panel").isVisible(),false);
        assert.deepEqual(enabledErrors,[],name+" notes entry JS errors");
      }finally{await enabled.close();}
      console.log(name+": 11 widths, landscape, 3 zoom levels, roles, menus, focus, drafts, updates, shortcut and gated notes entry passed.");
