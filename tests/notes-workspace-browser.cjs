@@ -1,6 +1,7 @@
 "use strict";
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
+const os=require("node:os");
 const path=require("node:path");
 const {randomUUID}=require("node:crypto");
 const {chromium,firefox,webkit}=require("playwright");
@@ -18,9 +19,33 @@ async function main(){
  const credentials={email:randomUUID()+"@example.test",password:randomUUID()};
  const user=await service.auth.admin.createUser({...credentials,email_confirm:true});assert.ifError(user.error);
  assert.ifError((await service.from("admin_users").insert({user_id:user.data.user.id,role:"organizer"})).error);
+ const fixtureDir=fs.mkdtempSync(path.join(os.tmpdir(),"tla-notes-image-"));
+ const fixturePath=path.join(fixtureDir,"qa-pixel.png");
+ const fixtureBytes=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAGUlEQVR4nGO8ty6CgRTARJLqUQ2jGoaUBgD7WQIE+gq2uAAAAABJRU5ErkJggg==","base64");fs.writeFileSync(fixturePath,fixtureBytes);
  const browser=await engine.launch();
  try{
   const page=await browser.newPage({viewport:{width:1440,height:900}});
+  page.setDefaultTimeout(20000);page.setDefaultNavigationTimeout(20000);
+  let edgeUploads=0,edgeDownloads=0;
+  const stage=label=>console.log("QA "+engineName+": "+label);
+  page.on("pageerror",error=>stage("page error: "+error.name+": "+error.message));
+  page.on("console",msg=>{if(msg.text().startsWith("QA image:"))stage(msg.text());});
+  // Cross-engine test transport: read the actual Fetch Request in the browser,
+  // transfer raw bytes explicitly and call only the real disposable Edge service.
+  // This avoids engine-specific Playwright interception of Blob upload bodies.
+  await page.exposeBinding("qaNotesEdge",async({page:source},request)=>{
+   assert.equal(source,page);assert.equal(request.url,api+"/functions/v1/tla-notes-attachments");
+   assert.equal(request.method,"POST");
+   const headers=new Headers(request.headers);
+   headers.delete("content-length");headers.delete("host");headers.set("origin","https://toplinkagency.github.io");
+   const body=Buffer.from(request.body);
+   const action=headers.get("x-tla-attachment-action");
+   const response=await fetch(request.url,{method:"POST",headers,body,redirect:"error",signal:AbortSignal.timeout(15000)});
+   const bytes=Buffer.from(await response.arrayBuffer());
+   if(action==="upload"){edgeUploads++;assert.deepEqual(body,fixtureBytes,"Selected PNG bytes must reach the real Edge without modification");stage("real Edge upload HTTP "+response.status+" ("+body.length+" bytes)");}
+   if(action==="download"){edgeDownloads++;stage("real Edge download HTTP "+response.status);}
+   return {status:response.status,headers:[...response.headers].filter(([key])=>!["content-encoding","content-length","transfer-encoding"].includes(key)),body:[...bytes]};
+  });
   await page.route(api+"/notes-qa.html",r=>r.fulfill({contentType:"text/html",body:'<!doctype html><html lang="pt-PT"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+asset("tla-theme.css")+'</style><body></body></html>'}));
   await page.route(api+"/tla-notes-privacy.js",r=>r.fulfill({contentType:"application/javascript",body:asset("tla-notes-privacy.js")}));
   await page.route(api+"/tla-notes-workspace.js",r=>r.fulfill({contentType:"application/javascript",body:asset("tla-notes-workspace.js")}));
@@ -29,6 +54,7 @@ async function main(){
   await page.route(api+"/tla-notes-export.js",r=>r.fulfill({contentType:"application/javascript",body:asset("tla-notes-export.js")}));
   await page.route(api+"/tla-notes-capacity.js",r=>r.fulfill({contentType:"application/javascript",body:asset("tla-notes-capacity.js")}));
   await page.route(api+"/tla-notes-editor.js",r=>r.fulfill({contentType:"application/javascript",body:asset("tla-notes-editor.js")}));
+  await page.route(api+"/tla-notes-drafts.js",r=>r.fulfill({contentType:"application/javascript",body:asset("tla-notes-drafts.js")}));
   await page.route(api+"/tla-notes-workspace.css",r=>r.fulfill({contentType:"text/css",body:asset("tla-notes-workspace.css")}));
   // Exercise the actual Financeiro popup contract once; all engines run the Notes workflow.
   if(engineName==="chromium"){
@@ -50,14 +76,36 @@ async function main(){
   await page.addScriptTag({content:sdk});
   await page.evaluate(async({api,key,credentials})=>{
    const {createPrivateNotesFetch}=await import(api+"/tla-notes-privacy.js");
-   window.notesClient=SupabaseQA.createClient(api,key,{auth:{persistSession:false,autoRefreshToken:false},global:{fetch:createPrivateNotesFetch(api)}});
+   const realFetch=window.fetch.bind(window);
+   window.qaEdgeResponses=[];window.qaImageEvents=[];
+   for(const eventName of ["input","change","cancel"])document.addEventListener(eventName,event=>{
+    if(event.target?.getAttribute("aria-label")!=="Inserir imagem privada")return;
+    const file=event.target.files?.[0];const record={event:eventName,size:file?.size||0};window.qaImageEvents.push(record);
+    console.log("QA image: picker "+eventName+" size="+record.size);
+   },true);
+   const qaFetch=async(input,init)=>{
+    const req=new Request(input,init);
+    if(req.url!==api+"/functions/v1/tla-notes-attachments")return realFetch(input,init);
+    console.log("QA image: SDK request "+req.headers.get("x-tla-attachment-action"));
+    let bytes;try{bytes=new Uint8Array(await req.arrayBuffer());}catch(error){console.log("QA image: request read failed "+error.name);throw error;}
+    console.log("QA image: request body "+bytes.length+" bytes");
+    const result=await window.qaNotesEdge({url:req.url,method:req.method,headers:[...req.headers],body:[...bytes]});
+    window.qaEdgeResponses.push({action:req.headers.get("x-tla-attachment-action"),status:result.status});
+    return new Response(new Uint8Array(result.body),{status:result.status,headers:result.headers});
+   };
+   window.notesClient=SupabaseQA.createClient(api,key,{auth:{persistSession:false,autoRefreshToken:false},global:{fetch:createPrivateNotesFetch(api,qaFetch)}});
    const {error}=await notesClient.auth.signInWithPassword(credentials);if(error)throw Error(error.message);
    const {createNotesWorkspace}=await import(api+"/tla-notes-workspace.js");
    window.workspace=createNotesWorkspace(notesClient);await workspace.open();
   },{api,key:process.env.ANON_KEY,credentials});
   const dialog=page.getByRole("dialog",{name:"Minhas notas"});
+  stage("workspace opened");
   await dialog.getByText("Nenhuma nota encontrada.").waitFor();
-  await dialog.getByRole("button",{name:"+ Nova nota",exact:true}).first().click();
+  const recovery=await page.evaluate(async()=>{const {createDraftJournal}=await import("/tla-notes-drafts.js");const {data}=await notesClient.auth.getUser();const owner=data.user.id;const phrase="Synthetic QA recovery phrase only";const slot=crypto.randomUUID(),id=crypto.randomUUID();const payload={id,revision:1,title:"Sensitive QA title",content:{type:"doc",content:[{type:"paragraph",content:[{type:"text",text:"Sensitive QA body"}]}]},notebook_id:null};const j=createDraftJournal(owner);await j.enable(phrase);const wrote=await j.write(slot,payload);j.close();const ciphertext=Object.keys(localStorage).filter(k=>k.startsWith("tla-notes-recovery-v1:")).map(k=>localStorage.getItem(k)).join("");const other=createDraftJournal(crypto.randomUUID());const isolated=other.count()===0;other.close();const fresh=createDraftJournal(owner);let rejected=false;try{await fresh.enable("Incorrect recovery phrase");}catch{rejected=true;}const restored=await fresh.enable(phrase);await fresh.remove(slot);const cleared=fresh.count()===0;fresh.close();return {wrote,isolated,rejected,cleared,private:!ciphertext.includes(payload.title)&&!ciphertext.includes("Sensitive QA body"),restored:JSON.stringify(restored[0]?.payload)===JSON.stringify(payload)};});
+  assert.deepEqual(recovery,{wrote:true,isolated:true,rejected:true,cleared:true,private:true,restored:true});
+  stage("encrypted journal validated");
+  assert.equal(await dialog.getByRole("button",{name:"+ Nova nota",exact:true}).count(),1,"Exactly one visible create action");
+  await dialog.getByRole("button",{name:"+ Nova nota",exact:true}).click();
   await dialog.getByRole("textbox",{name:"Título da nota"}).fill("QA privada");
   await dialog.getByRole("textbox",{name:"Conteúdo da nota"}).fill("Premiação de dezembro");
   await dialog.getByText("Guardado",{exact:true}).waitFor();
@@ -68,19 +116,53 @@ async function main(){
   await dialog.getByRole("button",{name:"Negrito",exact:true}).click();
   await field.locator("strong").waitFor();
   await dialog.getByText("Guardado",{exact:true}).waitFor();
-  await dialog.getByRole("combobox",{name:"Tipo de bloco"}).first().selectOption("taskList");
-  await dialog.getByRole("button",{name:"Adicionar bloco",exact:true}).first().click();
+  await dialog.locator('summary[aria-label="Inserir conteúdo"]').waitFor();
+  await field.evaluate(n=>{n.focus();const r=document.createRange();r.selectNodeContents(n);r.collapse(false);const s=getSelection();s.removeAllRanges();s.addRange(r);});
+  await page.keyboard.press("Enter");
+  const next=dialog.getByRole("textbox",{name:"Bloco de texto 2"});
+  await next.fill("/checklist");
+  await dialog.getByRole("group",{name:"Comandos rápidos"}).getByRole("button",{name:"Checklist",exact:true}).waitFor();
+  await next.press("Enter");
   await dialog.getByRole("textbox",{name:"Bloco de texto 2"}).fill("Tarefa QA");
   await dialog.getByRole("checkbox",{name:"Concluir tarefa 1"}).check();
   await dialog.getByText("1 de 1 concluídas · 100%").waitFor();
   await dialog.getByText("Guardado",{exact:true}).waitFor();
+  // File picker cancel bubbles in Firefox. It must not close the parent dialog.
+  await dialog.locator('input[aria-label="Inserir imagem privada"]').evaluate(input=>input.dispatchEvent(new Event("cancel",{bubbles:true,cancelable:true})));
+  assert.equal(await dialog.isVisible(),true,"File input cancellation must never close notes");
   const stored=await page.evaluate(async()=>{const {data,error}=await notesClient.rpc("tla_notes_search",{p_query:"Premiação"});if(error)throw Error(error.message);const r=await notesClient.rpc("tla_notes_read",{p_id:data[0].id});if(r.error)throw Error(r.error.message);return r.data.content;});
   assert.equal(stored.content[0].content[0].marks[0].type,"bold");
   assert.equal(stored.content[1].content[0].attrs.checked,true);
+  await dialog.locator('summary[aria-label="Inserir conteúdo"]').click();
+  stage("opening image file picker");
+  const choosing=page.waitForEvent("filechooser",{timeout:20000});choosing.catch(()=>{});
+  await dialog.getByRole("button",{name:"Imagem",exact:true}).click();
+  const chooser=await choosing;
+  stage("image file picker opened");
+
+  await chooser.setFiles(fixturePath);
+  stage("image file selected from real disk fixture");
+  try{
+   await page.waitForFunction(()=>window.qaImageEvents.some(r=>r.size>0),null,{timeout:5000});
+   await page.waitForFunction(()=>window.qaEdgeResponses.some(r=>r.action==="upload"),null,{timeout:20000});
+  }catch(error){
+   stage("image diagnostics "+JSON.stringify(await page.evaluate(()=>({events:window.qaImageEvents,saveStatus:document.querySelector(".notes-save-status")?.textContent,attachmentStatus:document.querySelector(".notes-attachments [role=status]")?.textContent,responses:window.qaEdgeResponses}))));
+   throw error;
+  }
+  const uploadStatus=await page.evaluate(()=>window.qaEdgeResponses.find(r=>r.action==="upload").status);
+  assert.equal(uploadStatus,200,"Real Edge image upload failed");assert.equal(edgeUploads,1,"Must upload through the actual isolated Edge function");
+  const figure=dialog.locator(".notes-inline-image").first();await figure.waitFor();await figure.scrollIntoViewIfNeeded();
+  await figure.locator("img").waitFor({state:"visible"});await page.waitForFunction(()=>{const img=document.querySelector(".notes-inline-image img");return img?.complete&&img.naturalWidth>0;});
+  assert.match(await figure.locator("img").getAttribute("src"),/^blob:/);assert.ok(edgeDownloads>=1,"Must download private image through the actual isolated Edge function");
+  stage("private image decoded");
+  await dialog.getByText("Guardado",{exact:true}).waitFor();
+  const imageStored=await page.evaluate(async()=>{const r=await notesClient.rpc("tla_notes_search",{p_query:"Premiação"});const d=await notesClient.rpc("tla_notes_read",{p_id:r.data[0].id});return d.data;});
+  assert.equal(imageStored.content_schema_version,2);assert.ok(imageStored.content.content.some(n=>n.type==="image"));assert.ok(!JSON.stringify(imageStored.content).includes("blob:"));
   // WebKit can normalize spaces in a browser-provided download filename.
   // Assert the exact filename requested by the app as well as the actual download and its content.
   await page.evaluate(()=>{window.qaRequestedDownload=null;document.addEventListener("click",event=>{const a=event.target?.closest?.("a[download]");if(a)window.qaRequestedDownload=a.download;},true);});
   const downloading=page.waitForEvent("download");
+  await dialog.locator("summary[aria-label=\"Mais ações da nota\"]").click();
   await dialog.getByRole("combobox",{name:"Formato de exportação"}).selectOption("md");
   await dialog.getByRole("button",{name:"Exportar nota",exact:true}).click();
   const downloaded=await downloading;
@@ -89,6 +171,18 @@ async function main(){
   assert.ok(engineName==="webkit"?["QA privada.md","QA_privada.md"].includes(actual):actual==="QA privada.md","Unexpected exported filename: "+actual);
   assert.equal(await downloaded.failure(),null);
   const exported=fs.readFileSync(await downloaded.path(),"utf8");assert.match(exported,/\*\*Premiação de dezembro\*\*/);assert.match(exported,/- \[x\] Tarefa QA/);
+  // Export the real authenticated image bytes in a standalone inert HTML document.
+  await dialog.getByRole("combobox",{name:"Formato de exportação"}).selectOption("html");
+  const htmlDownloading=page.waitForEvent("download");
+  await dialog.getByRole("button",{name:"Exportar nota",exact:true}).click();
+  const htmlDownloaded=await htmlDownloading;assert.equal(await htmlDownloaded.failure(),null);
+  const htmlExported=fs.readFileSync(await htmlDownloaded.path(),"utf8");
+  assert.match(htmlExported,/src="data:image\/png;base64,iVBORw0KGgo/);
+  assert.match(htmlExported,/alt="qa-pixel\.png"/);
+  assert.match(htmlExported,/img-src data:/);
+  assert.ok(!htmlExported.includes("blob:")&&!htmlExported.includes(api));
+  stage("standalone HTML export verified");
+  await dialog.locator("summary[aria-label=\"Mais ações da nota\"]").click();
   await dialog.getByRole("button",{name:"Fixar",exact:true}).click();
   await dialog.getByRole("button",{name:"Desafixar",exact:true}).waitFor();
   await dialog.getByRole("searchbox",{name:"Pesquisar notas"}).fill("premiacao");
@@ -109,10 +203,38 @@ async function main(){
   await dialog.getByRole("button",{name:"Fechar",exact:true}).click();await dialog.waitFor({state:"detached"});
   await page.evaluate(async()=>{const {createNotesWorkspace}=await import("/tla-notes-workspace.js");window.workspace=createNotesWorkspace(window.notesClient);await workspace.open();});
   await dialog.getByRole("button",{name:/Fixada · QA privada/}).waitFor();
+  // Real workspace recovery: failed remote create, encrypted local draft, remount, unlock and save as independent copy.
+  await page.setViewportSize({width:1440,height:900});
+  await dialog.locator(".notes-settings>summary").click();
+  await dialog.locator(".notes-recovery-settings>summary").click();
+  await dialog.getByLabel("Frase de recuperação",{exact:true}).fill("Synthetic workspace recovery phrase");
+  await dialog.getByRole("button",{name:"Ativar / desbloquear"}).click();
+  await dialog.getByRole("button",{name:"Recuperação ativa"}).waitFor();
+  await page.route(api+"/rest/v1/rpc/tla_notes_create_in_folder",route=>route.abort());
+  await dialog.getByRole("button",{name:"+ Nova nota",exact:true}).click();
+  const draftTitle=dialog.getByRole("textbox",{name:"Título da nota"}),draftBody=dialog.getByRole("textbox",{name:"Conteúdo da nota"});
+  await draftTitle.fill("QA rascunho pendente");
+  await draftBody.fill("Texto privado ainda não sincronizado");
+  assert.equal(await draftTitle.inputValue(),"QA rascunho pendente","Delayed focus must not redirect body input into title");
+  assert.equal(await draftBody.innerText(),"Texto privado ainda não sincronizado");
+  await page.waitForFunction(()=>Object.keys(localStorage).some(k=>k.startsWith("tla-notes-recovery-v1:")));
+  await dialog.getByText("Rascunho cifrado neste dispositivo.",{exact:true}).waitFor();
+  await page.evaluate(()=>window.workspace.destroy());await dialog.waitFor({state:"detached"});
+  await page.unroute(api+"/rest/v1/rpc/tla_notes_create_in_folder");
+  await page.evaluate(async()=>{const {createNotesWorkspace}=await import("/tla-notes-workspace.js");window.workspace=createNotesWorkspace(window.notesClient);await workspace.open();});
+  await dialog.getByRole("button",{name:"Recuperar rascunhos"}).click();
+  await dialog.getByLabel("Frase de recuperação",{exact:true}).fill("Synthetic workspace recovery phrase");
+  await dialog.getByRole("button",{name:"Ativar / desbloquear"}).click();
+  await dialog.getByRole("button",{name:"Recuperar como nova nota"}).click();
+  await dialog.getByRole("textbox",{name:"Título da nota"}).waitFor();
+  assert.equal(await dialog.getByRole("textbox",{name:"Título da nota"}).inputValue(),"QA rascunho pendente (recuperada)");
+  assert.equal(await dialog.getByRole("textbox",{name:"Conteúdo da nota"}).innerText(),"Texto privado ainda não sincronizado");
+  await dialog.getByText("Guardado",{exact:true}).waitFor();
+  await page.waitForFunction(()=>!Object.keys(localStorage).some(k=>k.startsWith("tla-notes-recovery-v1:")));
   await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent("pagehide",{persisted:true})));
   await dialog.waitFor({state:"detached"});
   assert.equal(await page.locator("body").innerText(),"");
   console.log("PASS: real notes workspace "+engineName+" desktop/mobile, autosave, pin, search and DOM cleanup");
- }finally{await browser.close();}
+ }finally{await browser.close();fs.rmSync(fixtureDir,{recursive:true,force:true});}
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

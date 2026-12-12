@@ -12,24 +12,41 @@ const id="a1234567-0000-4000-8000-000000000001";
 const banner=id+"/a1234567-0000-4000-8000-000000000002.png";
 const pose=fs.readFileSync(path.resolve(__dirname,"../events/tla-neo-hero.png"));
 const report={platform:"Android emulator",browser:"Installed Google Chrome",physicalDevice:false,fixture:"Isolated catalog and official single-pose PNG, no production requests",scenarios:[]};
+function saveStartupEvidence(label){
+ const outputs=[["window.txt",()=>adb("shell","dumpsys","window")],["activity.txt",()=>adb("shell","dumpsys","activity","activities")],["device.png",()=>adb("exec-out","screencap","-p")],["logcat.txt",()=>adb("logcat","-d","-t","300")]];
+ for(const [suffix,read] of outputs)try{fs.writeFileSync(path.join(out,label+"-"+suffix),read());}catch{}
+}
 async function chromeFirstRun(){
- adb("shell","am","start","-a","android.intent.action.VIEW","-d","http://127.0.0.1:8765/","com.android.chrome");
- for(let i=0;i<20;i++){
+ const launch=()=>{
+  adb("shell","input","keyevent","KEYCODE_WAKEUP");adb("shell","wm","dismiss-keyguard");
+  const result=adb("shell","am","start","-W","-a","android.intent.action.VIEW","-d","http://127.0.0.1:8765/","com.android.chrome").toString();
+  console.log("Chrome launch: "+result.trim().replace(/\s+/g," "));
+ };
+ for(let round=0;round<3;round++){
+  if(round)adb("shell","am","force-stop","com.android.chrome");
+  try{launch();}catch(error){console.log("Chrome launch attempt failed: "+error.message);}
+  for(let i=0;i<20;i++){
    await sleep(1000);
    try{
-     adb("shell","uiautomator","dump","/data/local/tmp/tla-574-ui.xml");
-     const xml=adb("shell","cat","/data/local/tmp/tla-574-ui.xml").toString();
-     const nodes=xml.match(/<node\b[^>]*>/g)||[];
-     const button=nodes.find(node=>/text="(?:Use without an account|Accept &amp; continue|Continue without an account|No thanks|Got it|Skip|Continue)"/i.test(node));
-     if(button){
-       const b=button.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
-       if(b)adb("shell","input","tap",String(Math.round((+b[1]+ +b[3])/2)),String(Math.round((+b[2]+ +b[4])/2)));
-       continue;
-     }
-     if(/More options|Customize and control|Address bar|Search or type web address/i.test(xml))return;
+    adb("shell","rm","-f","/data/local/tmp/tla-574-ui.xml");
+    adb("shell","uiautomator","dump","/data/local/tmp/tla-574-ui.xml");
+    const xml=adb("shell","cat","/data/local/tmp/tla-574-ui.xml").toString();
+    fs.writeFileSync(path.join(out,"startup-last-ui.xml"),xml);
+    const nodes=xml.match(/<node\b[^>]*>/g)||[];
+    const chrome=nodes.filter(node=>/package="com.android.chrome"/.test(node));
+    const button=chrome.find(node=>/text="(?:Use without an account|Accept &amp; continue|Continue without an account|No thanks|Got it|Skip|Continue|Not now|Turn off|Don.t turn on)"/i.test(node));
+    if(button){
+     const b=button.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
+     if(b)adb("shell","input","tap",String(Math.round((+b[1]+ +b[3])/2)),String(Math.round((+b[2]+ +b[4])/2)));
+     continue;
+    }
+    const toolbar=chrome.some(node=>/resource-id="com.android.chrome:id\/(?:url_bar|location_bar|menu_button|toolbar|tab_switcher_button|search_box)"/i.test(node)||/More options|Customize and control|Address bar|Search or type web address/i.test(node));
+    if(toolbar){await verifyResponsiveNativeUI("native-chrome-startup");return;}
    }catch{}
+  }
+  saveStartupEvidence("startup-attempt-"+(round+1));
  }
- throw Error("Native Chrome onboarding or browser toolbar unavailable");
+ throw Error("Native Chrome onboarding or browser toolbar unavailable after three bounded launches");
 }
 async function verifyResponsiveNativeUI(label){
  // CDP can keep returning DOM data even when Android shows an ANR dialog.

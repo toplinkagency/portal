@@ -24,7 +24,17 @@ async function main(){
  const bucket=a.storage.from("tla-notes-private");
  assert.ok((await bucket.upload(row.object_path,bytes,{contentType:"application/octet-stream"})).error,"Direct Storage write denied");
  assert.ok((await invoke(b,id,"upload",new Blob([bytes]))).error,"Other admin denied");
- const valid=await invoke(a,id,"upload",new Blob([bytes],{type:"application/octet-stream"}));assert.ifError(valid.error);assert.equal(valid.data.status,"ready");
+ // Exercise the real deployed Origin contract independently of the browser fixture.
+ const {data:sessionData,error:sessionError}=await a.auth.getSession();assert.ifError(sessionError);
+ const uploadHeaders={apikey:process.env.ANON_KEY,authorization:"Bearer "+sessionData.session.access_token,"content-type":"application/octet-stream","x-tla-attachment-id":id,"x-tla-attachment-action":"upload"};
+ for(const origin of [api,"https://untrusted.example"]){
+  const rejected=await fetch(api+"/functions/v1/tla-notes-attachments",{method:"POST",headers:{...uploadHeaders,origin},body:bytes});
+  assert.equal(rejected.status,403,"Untrusted browser origin must be rejected");
+  assert.equal((await rejected.json()).error,"Origem inválida.");
+ }
+ assert.equal((await rpc(a,"attachments",{p_document:docId})).items[0].status,"pending");
+ const accepted=await fetch(api+"/functions/v1/tla-notes-attachments",{method:"POST",headers:{...uploadHeaders,origin:"https://toplinkagency.github.io"},body:bytes});
+ assert.equal(accepted.status,200);assert.equal((await accepted.json()).status,"ready");
  assert.equal((await rpc(a,"attachments",{p_document:docId})).items[0].status,"ready");
  for(const c of [b,superAdmin,client()]){await deny(c,"attachment_access",{p_id:id});assert.ok((await invoke(c,id,"download")).error);}
  assert.ok((await bucket.download(row.object_path)).error,"Direct Storage read denied");
@@ -44,6 +54,33 @@ async function main(){
  const reservations=await Promise.all(Array.from({length:8},()=>a.rpc("tla_notes_attachment_reserve",{p_id:randomUUID(),p_document:docId,p_filename:"quota.txt",p_bytes:15728640})));
  assert.equal(reservations.filter(r=>!r.error).length,6);
  assert.ok((await rpc(a,"attachments",{p_document:docId})).used_bytes<=104857600);
- console.log("PASS: real private Storage/Edge authorization, byte validation, quota races, search and recovery");
+ // Inline images: positional JSON references, ownership, schema v2, alias duplication and history.
+ const imageOwner=await profile("organizer"),imageOther=await profile("organizer"),source=randomUUID(),otherDoc=randomUUID(),foreignDoc=randomUUID(),imageId=randomUUID();
+ const empty={type:"doc",content:[]};
+ await rpc(imageOwner,"create",{p_id:source,p_title:"Inline QA",p_content:empty});
+ await rpc(imageOwner,"create",{p_id:otherDoc,p_title:"Other note",p_content:empty});
+ await rpc(imageOther,"create",{p_id:foreignDoc,p_title:"Foreign note",p_content:empty});
+ const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAGUlEQVR4nGO8ty6CgRTARJLqUQ2jGoaUBgD7WQIE+gq2uAAAAABJRU5ErkJggg==","base64");
+ await rpc(imageOwner,"attachment_reserve",{p_id:imageId,p_document:source,p_filename:"pixel.png",p_bytes:png.length});
+ const uploaded=await invoke(imageOwner,imageId,"upload",new Blob([png],{type:"application/octet-stream"}));assert.ifError(uploaded.error);assert.equal(uploaded.data.status,"ready");
+ const imageDoc={type:"doc",content:[{type:"paragraph",content:[{type:"text",text:"Before"}]},{type:"image",attrs:{attachmentId:imageId,alt:"QA pixel"}},{type:"paragraph",content:[{type:"text",text:"After"}]}]};
+ const malformed=JSON.parse(JSON.stringify(imageDoc));malformed.content[1].attrs.src="https://invalid.example/image.png";
+ const before=await rpc(imageOwner,"read",{p_id:source});
+ await deny(imageOwner,"save",{p_id:source,p_expected:before.revision,p_title:"Inline QA",p_content:malformed});
+ const crossDocument=await imageOwner.rpc("tla_notes_save",{p_id:otherDoc,p_expected:1,p_title:"Other note",p_content:imageDoc});assert.equal(crossDocument.error?.code,"22023");assert.match(crossDocument.error.message,/TLA_NOTES_IMAGE_UNAVAILABLE/);assert.equal((await rpc(imageOwner,"read",{p_id:otherDoc})).revision,1);
+ const crossOwner=await imageOther.rpc("tla_notes_save",{p_id:foreignDoc,p_expected:1,p_title:"Foreign note",p_content:imageDoc});assert.equal(crossOwner.error?.code,"22023");assert.match(crossOwner.error.message,/TLA_NOTES_IMAGE_UNAVAILABLE/);assert.equal((await rpc(imageOther,"read",{p_id:foreignDoc})).revision,1);
+ await deny(imageOwner,"template",{p_action:"create",p_id:randomUUID(),p_name:"Image template",p_content:imageDoc});
+ const saved=await rpc(imageOwner,"save",{p_id:source,p_expected:before.revision,p_title:"Inline QA",p_content:imageDoc});assert.equal(saved.status,"saved");
+ const current=await rpc(imageOwner,"read",{p_id:source});assert.equal(current.content_schema_version,2);assert.deepEqual(current.content,imageDoc);
+ const copyId=randomUUID();const copy=await rpc(imageOwner,"duplicate",{p_id:source,p_new_id:copyId,p_expected:current.revision});assert.equal(copy.status,"saved");assert.deepEqual(copy.document.content,imageDoc);
+ const copiedAttachments=(await rpc(imageOwner,"attachments",{p_document:copyId})).items;assert.equal(copiedAttachments.length,1);assert.equal(copiedAttachments[0].source_attachment_id,imageId);assert.ifError((await invoke(imageOwner,copiedAttachments[0].id,"download")).error);
+ const recoveryId=randomUUID();const recovered=await rpc(imageOwner,"recover_image_copy",{p_source_id:source,p_new_id:recoveryId,p_title:"Recovered QA",p_content:imageDoc});assert.equal(recovered.status,"saved");assert.deepEqual(recovered.document.content,imageDoc);
+ assert.equal((await rpc(imageOther,"recover_image_copy",{p_source_id:source,p_new_id:randomUUID(),p_title:"Foreign",p_content:imageDoc})).status,"images_unavailable");
+ assert.equal((await rpc(imageOwner,"read",{p_id:source})).revision,current.revision,"Recovery never changes original");
+ await rpc(imageOwner,"attachment_state",{p_id:imageId,p_action:"remove"});
+ const removed=await rpc(imageOwner,"read",{p_id:source});assert.equal(removed.content.content[1].type,"paragraph");assert.match(removed.content.content[1].content[0].text,/Imagem removida/);
+ const restored=await rpc(imageOwner,"restore_version",{p_id:source,p_expected:removed.revision,p_revision:current.revision});assert.equal(restored.status,"saved");assert.deepEqual(restored.document.content,imageDoc);
+ assert.ifError((await invoke(imageOwner,imageId,"download")).error);
+ console.log("PASS: real private Storage/Edge authorization, byte validation, quota races, search and recovery; inline image ownership, aliases, history and recovery copy");
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

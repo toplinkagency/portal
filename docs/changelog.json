@@ -9,6 +9,41 @@
   },
   "releases": [
     {
+      "version": "5.7.9",
+      "title": "Personal Notes Premium Editor & UX Redesign",
+      "changes": [
+        {
+          "type": "design",
+          "text": "Redesign premium de Minhas notas, biblioteca recolhível, lista compacta, ações contextuais e área de escrita expansível."
+        },
+        {
+          "type": "improvement",
+          "text": "Formatação contextual, comandos rápidos, modo concentração, atalhos e edição de texto com autosave."
+        },
+        {
+          "type": "feature",
+          "text": "Imagens privadas integradas na nota, com inserção por seleção de ficheiro e exportação HTML ou impressão para PDF."
+        },
+        {
+          "type": "security",
+          "text": "Recuperação local opcional de rascunhos cifrados e validação de referências de imagens por proprietário e nota."
+        },
+        {
+          "type": "fix",
+          "text": "Correção de foco e seleção de ficheiros, com testes Chromium, Firefox e WebKit."
+        }
+      ],
+      "prs": [
+        77
+      ],
+      "commits": [
+        "1b53a71710d8ba15d3a6b158ed15992e4972f138"
+      ],
+      "integrated": null,
+      "publication": null,
+      "organizerSummary": "Minhas notas recebe uma interface premium mais compacta, modo concentração, formatação contextual, imagens privadas e recuperação cifrada opcional de rascunhos."
+    },
+    {
       "version": "5.7.8",
       "title": "Personal Notes — Admin UI Hotfix",
       "changes": [
