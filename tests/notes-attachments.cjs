@@ -57,8 +57,8 @@ async function main(){
  const malformed=JSON.parse(JSON.stringify(imageDoc));malformed.content[1].attrs.src="https://invalid.example/image.png";
  const before=await rpc(imageOwner,"read",{p_id:source});
  await deny(imageOwner,"save",{p_id:source,p_expected:before.revision,p_title:"Inline QA",p_content:malformed});
- await deny(imageOwner,"save",{p_id:otherDoc,p_expected:1,p_title:"Other note",p_content:imageDoc});
- await deny(imageOther,"save",{p_id:foreignDoc,p_expected:1,p_title:"Foreign note",p_content:imageDoc});
+ const crossDocument=await imageOwner.rpc("tla_notes_save",{p_id:otherDoc,p_expected:1,p_title:"Other note",p_content:imageDoc});assert.equal(crossDocument.error?.code,"22023");assert.match(crossDocument.error.message,/TLA_NOTES_IMAGE_UNAVAILABLE/);assert.equal((await rpc(imageOwner,"read",{p_id:otherDoc})).revision,1);
+ const crossOwner=await imageOther.rpc("tla_notes_save",{p_id:foreignDoc,p_expected:1,p_title:"Foreign note",p_content:imageDoc});assert.equal(crossOwner.error?.code,"22023");assert.match(crossOwner.error.message,/TLA_NOTES_IMAGE_UNAVAILABLE/);assert.equal((await rpc(imageOther,"read",{p_id:foreignDoc})).revision,1);
  await deny(imageOwner,"template",{p_action:"create",p_id:randomUUID(),p_name:"Image template",p_content:imageDoc});
  const saved=await rpc(imageOwner,"save",{p_id:source,p_expected:before.revision,p_title:"Inline QA",p_content:imageDoc});assert.equal(saved.status,"saved");
  const current=await rpc(imageOwner,"read",{p_id:source});assert.equal(current.content_schema_version,2);assert.deepEqual(current.content,imageDoc);

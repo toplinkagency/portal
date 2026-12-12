@@ -5,7 +5,8 @@ do $$
 begin
  if (select md5(prosrc) from pg_proc where oid='tla_notes.validate_node(jsonb,text,integer,integer)'::regprocedure) is distinct from 'c60df4bdd614806601f59a6244123fd9'
  or (select md5(prosrc) from pg_proc where oid='tla_notes.plain_text(jsonb)'::regprocedure) is distinct from '2bf39e1cea1b2c15f8e7937c5c8570a9'
- or (select md5(prosrc) from pg_proc where oid='public.tla_notes_attachment_state(uuid,text)'::regprocedure) is distinct from '14e66a0688ea7576a5d6eaf8946d9780' then
+ or (select md5(prosrc) from pg_proc where oid='public.tla_notes_attachment_state(uuid,text)'::regprocedure) is distinct from '14e66a0688ea7576a5d6eaf8946d9780'
+ or (select md5(prosrc) from pg_proc where oid='public.tla_notes_duplicate(uuid,uuid,bigint,bigint)'::regprocedure) is distinct from 'ac7a3ae1b5213932936399d52803cef8' then
   raise exception 'TLA_NOTES_SCHEMA_DRIFT: review exact deployed function bodies';
  end if;
 end $$;
@@ -118,21 +119,21 @@ end $$;
 create trigger notes_image_schema before insert or update of content on tla_notes.documents
 for each row execute function tla_notes.mark_image_schema();
 
--- Deferred because duplicate/recovery insert the document before its attachment aliases.
--- All reads are scoped to this exact document and owner. No new table grants.
+-- Immediate SECURITY INVOKER validation runs inside the existing authorized write RPC.
+-- PostgreSQL versions before 18 can execute deferred events under the commit-time role.
+-- Duplicate/recovery stage the document, create its aliases, then set the final content
+-- in the same transaction. No direct schema or table privileges are granted.
 create function tla_notes.assert_document_images() returns trigger
 language plpgsql security invoker set search_path='' as $$
-declare d tla_notes.documents%rowtype; refs uuid[];
+declare refs uuid[];
 begin
  if tg_op='UPDATE' and new.content is not distinct from old.content and new.owner_id=old.owner_id then return null;end if;
- select * into d from tla_notes.documents where id=new.id and owner_id=new.owner_id;
- if not found then return null;end if;
- refs:=tla_notes.image_ids(d.content);
+ refs:=tla_notes.image_ids(new.content);
  if cardinality(refs)=0 then return null;end if;
  if exists(select 1 from unnest(refs) r(id) where not exists(
   select 1 from tla_notes.attachments a join tla_notes.attachments root
    on root.owner_id=a.owner_id and root.id=coalesce(a.source_attachment_id,a.id)
-  where a.owner_id=d.owner_id and a.document_id=d.id and coalesce(a.source_attachment_id,a.id)=r.id
+  where a.owner_id=new.owner_id and a.document_id=new.id and coalesce(a.source_attachment_id,a.id)=r.id
    and a.status='ready' and a.removed_at is null and a.purge_token is null
    and a.mime in ('image/png','image/jpeg','image/gif','image/webp')
    and root.source_attachment_id is null and root.status='ready' and root.purge_token is null
@@ -140,8 +141,8 @@ begin
  )) then raise exception using errcode='22023',message='TLA_NOTES_IMAGE_UNAVAILABLE';end if;
  return null;
 end $$;
-create constraint trigger notes_image_refs_guard after insert or update on tla_notes.documents
-deferrable initially deferred for each row execute function tla_notes.assert_document_images();
+create trigger notes_image_refs_guard after insert or update of content,owner_id on tla_notes.documents
+for each row execute function tla_notes.assert_document_images();
 
 -- A template has no private attachment association. Preserve text placeholders in UI;
 -- reject any forged media references at the database boundary.
@@ -170,6 +171,51 @@ begin
    and coalesce(v_row.source_attachment_id,v_row.id)=any(tla_notes.image_ids(content));
  end if;
  return to_jsonb(v_row)-'operation_token'-'purge_token';
+end $$;
+
+create or replace function public.tla_notes_duplicate(p_id uuid,p_new_id uuid,p_expected bigint,p_version bigint default null) returns jsonb
+language plpgsql security definer set search_path='' as $$
+declare v_owner uuid:=tla_notes.actor(); d tla_notes.documents%rowtype; v tla_notes.versions%rowtype; n tla_notes.documents%rowtype; v_ids uuid[]; v_bytes bigint; v_count bigint; v_used bigint; v_total bigint; v_quota bigint;
+begin
+ if p_new_id is null or p_new_id=p_id or p_expected is null or p_expected<1 then raise invalid_parameter_value; end if;
+ perform tla_notes.lock_organization(v_owner);
+ perform pg_advisory_xact_lock(hashtextextended(v_owner::text,57725));
+ select * into d from tla_notes.documents where owner_id=v_owner and id=p_id for update;
+ if not found then raise exception using errcode='P0002',message='TLA_NOTES_NOT_FOUND'; end if;
+ if d.revision<>p_expected then return jsonb_build_object('status','conflict','revision',d.revision); end if;
+ if d.deleted_at is not null then return jsonb_build_object('status','inactive','revision',d.revision); end if;
+ select coalesce(array_agg(id order by id),array[]::uuid[]) into v_ids from tla_notes.attachments where owner_id=v_owner and document_id=p_id and status='ready' and removed_at is null and purge_token is null;
+ if exists(select 1 from tla_notes.attachments where owner_id=v_owner and document_id=p_id and (status in ('uploading','deleting') or purge_token is not null)) then raise exception using errcode='22023',message='TLA_NOTES_ATTACHMENT_BUSY';end if;
+ if p_version is not null then
+  select * into v from tla_notes.versions where owner_id=v_owner and document_id=p_id and revision=p_version;
+  if not found then raise exception using errcode='P0002',message='TLA_NOTES_NOT_FOUND'; end if;
+  d.title:=v.title; d.content:=v.content; d.content_schema_version:=v.content_schema_version;v_ids:=v.attachment_ids;
+ end if;
+ perform tla_notes.validate_content(d.content);
+ perform tla_notes.assert_active_folder(v_owner,d.notebook_id);
+ select * into n from tla_notes.documents where owner_id=v_owner and id=p_new_id;
+ if found then return jsonb_build_object('status','saved','document',to_jsonb(n)-'owner_id'-'plain_text');end if;
+ select coalesce(sum(a.bytes),0),count(*) into v_bytes,v_count from tla_notes.attachments a join tla_notes.attachments root on root.owner_id=a.owner_id and root.id=coalesce(a.source_attachment_id,a.id) where a.owner_id=v_owner and a.document_id=p_id and a.id=any(v_ids) and a.status='ready' and a.purge_token is null and root.status='ready' and root.purge_token is null and root.source_attachment_id is null;
+ if v_count<>cardinality(v_ids) then raise exception using errcode='22023',message='TLA_NOTES_ATTACHMENT_UNAVAILABLE';end if;
+ select owner_max_bytes into v_quota from tla_notes.settings where singleton and enabled for share;
+ if not found then raise insufficient_privilege;end if;
+ select coalesce(sum(bytes),0),count(*) into v_used,v_total from tla_notes.attachments where owner_id=v_owner;
+ if v_used+v_bytes>v_quota or v_total+v_count>1000 then raise exception using errcode='22023',message='TLA_NOTES_QUOTA';end if;
+ insert into tla_notes.documents(id,owner_id,notebook_id,title,content,content_schema_version)
+ values(p_new_id,v_owner,d.notebook_id,left(d.title,490)||' (cópia)',case when cardinality(tla_notes.image_ids(d.content))>0 then '{"type":"doc","content":[]}'::jsonb else d.content end,d.content_schema_version)
+ on conflict(id) do nothing returning * into n;
+ if not found then
+  select * into n from tla_notes.documents where owner_id=v_owner and id=p_new_id;
+  if not found then raise exception using errcode='P0002',message='TLA_NOTES_NOT_FOUND'; end if;
+  return jsonb_build_object('status','saved','document',to_jsonb(n)-'owner_id'-'plain_text');
+ end if;
+ insert into tla_notes.document_tags(owner_id,document_id,tag_id) select v_owner,p_new_id,tag_id from tla_notes.document_tags where owner_id=v_owner and document_id=p_id;
+ insert into tla_notes.attachments(id,owner_id,document_id,filename,mime,bytes,status,sha256,source_attachment_id)
+ select gen_random_uuid(),v_owner,p_new_id,filename,mime,bytes,'ready',sha256,coalesce(source_attachment_id,id) from tla_notes.attachments where owner_id=v_owner and document_id=p_id and id=any(v_ids);
+ if n.content is distinct from d.content then
+  update tla_notes.documents set content=d.content where id=p_new_id and owner_id=v_owner returning * into n;
+ end if;
+ return jsonb_build_object('status','saved','document',to_jsonb(n)-'owner_id'-'plain_text');
 end $$;
 
 -- Create a separate recovery copy atomically with only the referenced image aliases.
@@ -207,14 +253,21 @@ begin
  select coalesce(sum(bytes),0),count(*) into v_used,v_total from tla_notes.attachments where owner_id=v_owner;
  if v_used+v_bytes>v_quota or v_total+v_count>1000 then raise exception using errcode='22023',message='TLA_NOTES_QUOTA';end if;
  insert into tla_notes.documents(id,owner_id,title,content,content_schema_version)
- values(p_new_id,v_owner,p_title,p_content,2) returning * into n;
+ values(p_new_id,v_owner,p_title,'{"type":"doc","content":[]}'::jsonb,2) returning * into n;
  insert into tla_notes.attachments(id,owner_id,document_id,filename,mime,bytes,status,sha256,source_attachment_id)
  select gen_random_uuid(),v_owner,p_new_id,filename,mime,bytes,'ready',sha256,coalesce(source_attachment_id,id)
  from tla_notes.attachments where owner_id=v_owner and document_id=d.id and id=any(chosen);
+ update tla_notes.documents set content=p_content where id=p_new_id and owner_id=v_owner returning * into n;
  return jsonb_build_object('status','saved','document',to_jsonb(n)-'owner_id'-'plain_text');
 end $$;
 revoke all on function tla_notes.image_ids(jsonb),tla_notes.replace_removed_image(jsonb,uuid),tla_notes.mark_image_schema(),tla_notes.assert_document_images() from public,anon,authenticated;
 revoke all on function public.tla_notes_recover_image_copy(uuid,uuid,text,jsonb) from public,anon,authenticated;
 grant execute on function public.tla_notes_recover_image_copy(uuid,uuid,text,jsonb) to authenticated;
+do $$
+begin
+ if has_schema_privilege('authenticated','tla_notes','USAGE') or has_schema_privilege('anon','tla_notes','USAGE') then
+  raise exception 'TLA_NOTES_PRIVATE_SCHEMA_EXPOSED';
+ end if;
+end $$;
 notify pgrst,'reload schema';
 commit;
