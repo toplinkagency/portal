@@ -1,3 +1,4 @@
+import {installFinanceUpdates} from './update.mjs';
 import {confirmationContext,attachProof,createPasswordDialog,requiresPassword} from './critical-confirmation.mjs';
 import {reportsUi} from './reports-ui.mjs';
 import {paymentsUi} from './payments-ui.mjs';
@@ -22,6 +23,7 @@ export function mount(db){
  const beneficiaryForm=beneficiaryEditor({api,el:(...a)=>el(...a),button,fields,getState:()=>state,denied:e=>{if(isDenied(e)){clear(e.message,true);return true}return false}});
  const labels={methods:'Métodos de pagamento',categories:'Categorias',beneficiaries:'Beneficiários',settings:'Taxas, prazos e lembretes'};
  let state=null,view='overview',editing=null,busy=false,generation=0,activeUser=null,lastActivity=0,refreshing=false,pendingRefresh=false;
+ installFinanceUpdates({isBusy:()=>busy||!!editing||!!document.querySelector('dialog[open]')});
  const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;if(text!==undefined&&['h2','h3'].includes(tag)){const key=({'A pagar':'wallet','Lançamentos':'receipt','Agenda financeira':'calendar','Beneficiários':'users','Métodos de pagamento':'wallet','Categorias':'settings','Taxas, prazos e lembretes':'settings','Dashboard e relatórios':'chart','Dashboard financeiro':'dashboard','Calendário financeiro':'calendar','Matriz financeira por beneficiário':'chart','Compromissos em aberto · todos os meses':'wallet','Prêmios · compromissos TLA atribuídos':'trophy','Lembretes financeiros':'bell','Obrigações em aberto':'receipt','Trabalho por avaliar / valor por definir':'clock','Prêmios e patrocínios pendentes':'trophy'})[text];if(key)n.prepend(financeIcon(key))}if(tag==='small'&&text!==undefined){const key=({'Previsto':'calendar','Devido':'clock','Pago · custo real':'check','Saldo a pagar':'wallet'})[text];if(key)n.prepend(financeIcon(key))}if(tag==='p'&&cls?.includes('finance-empty'))n.prepend(financeIcon('inbox'));return n};
  function button(text,fn,cls){const b=el('button',undefined,cls);b.append(financeIcon(actionIcon(text)),el('span',text));b.type='button';b.addEventListener('click',fn);return b}
  function message(text){status.textContent=text}
