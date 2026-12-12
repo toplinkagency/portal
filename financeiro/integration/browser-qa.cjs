@@ -35,6 +35,34 @@ const server=http.createServer((req,res)=>{
  res.end(fs.readFileSync(f));
 });
 async function noOverflow(page,label){const d=await page.evaluate(()=>({w:document.documentElement.clientWidth,s:document.documentElement.scrollWidth}));assert.ok(d.s<=d.w+1,label+' overflow: '+JSON.stringify(d))}
+const makeCalendarFixture=()=>{
+ const e=fixture.expenses[0],forecast=(id,date,extra={})=>({...e,id,dueDate:date,activityDate:date,payableDate:date,workState:'pending',planned:'30',plannedUsd:'30',due:null,dueUsd:null,balance:'0',balanceUsd:'0',payments:[],...extra});
+ return {...fixture,categories:[...fixture.categories,{id:'c2',name:'Design',active:true,version:'1'}],beneficiaries:[...fixture.beneficiaries,{id:'b2',name:'Outro Demo',active:true,categoryId:'c2',methodId:'coins',version:'1'}],expenses:[
+ {...e,id:'paid',dueDate:'2026-12-05',balance:'0',balanceUsd:'0',paymentState:'paid',payments:[{id:'p1',methodId:'m',methodName:'PIX',currency:'USD',rate:'1',amount:'50',allocated:'50',usd:'50',paidDate:'2026-12-05',reversal:null}]},
+ {...e,id:'overdue',dueDate:'2026-12-10'}, {...e,id:'due',dueDate:'2026-12-11'},
+ forecast('forecast','2026-12-23',{beneficiaryId:'b2',beneficiaryName:'Outro Demo',categoryId:'c2',categoryName:'Design',methodId:'coins',methodName:'Moedas Poppo',currency:'COINS',planned:'250000',plannedUsd:'25.25',rate:'9900'}),
+ forecast('mixed','2026-12-11'),forecast('unknown','2026-12-15',{planned:null,plannedUsd:null}),forecast('cross','2027-01-01'),forecast('last','2026-12-31')
+ ],financialEvents:[{id:'ev',name:'Evento Demo',presentationIds:['forecast'],allocations:[{id:'prize',winner:'Vencedor Demo',payBeneficiaryId:'b2',payMethodId:'m',payDueDate:'2026-12-18',tlaTargetUsd:'20'}],movements:[]}]}};
+async function calendarCheck(page,width,browserName,url){
+ await page.unroute('**/bootstrap.mjs');await page.route('**/bootstrap.mjs',route=>route.fulfill({contentType:'text/javascript',body:boot(makeCalendarFixture())}));await page.goto(url);
+ await page.locator('#private').waitFor({state:'visible'});await page.locator('nav').getByRole('button',{name:'Calendário',exact:true}).click();
+ const grid=page.locator('.finance-calendar-display');await grid.waitFor();
+ const cell=d=>page.locator('[data-date="'+d+'"]');for(const [d,kind] of [['05','paid'],['10','overdue'],['11','mixed'],['23','forecast'],['01','empty'],['15','forecast'],['18','due']])assert.equal(await cell('2026-12-'+d).getAttribute('data-kind'),kind);
+ const backgrounds=await page.locator('.finance-calendar-day:not(.empty)').evaluateAll(nodes=>[...new Set(nodes.map(n=>getComputedStyle(n).backgroundColor))]);assert.ok(backgrounds.length>=5,'All five populated calendar states must have distinct backgrounds');
+ assert.equal(await cell('2026-12-11').getAttribute('aria-current'),'date');assert.equal(await cell('2026-12-11').getAttribute('aria-pressed'),'true');
+ await cell('2026-12-05').click();assert.equal(await cell('2026-12-05').getAttribute('aria-pressed'),'true');assert.equal(await page.locator('.finance-calendar-detail.paid').count(),1);
+ await cell('2026-12-23').click();assert.match(await page.locator('.finance-calendar-detail').innerText(),/250,000 Coins/);
+ await cell('2026-12-15').click();assert.match(await page.locator('.finance-calendar-detail').innerText(),/A definir/);
+ await cell('2026-12-18').click();await page.getByRole('button',{name:'Ver evento',exact:true}).waitFor();assert.match(await page.locator('.finance-calendar-detail').innerText(),/Evento Demo/);
+ const filters=page.locator('.finance-calendar-filters');await filters.locator('summary').click();
+ for(const [label,value] of [['Beneficiário','b2'],['Categoria','c2'],['Método','coins'],['Evento','ev'],['Estado','forecast']]){
+  await filters.getByLabel(label,{exact:true}).selectOption(value);assert.equal(await cell('2026-12-23').getAttribute('data-kind'),'forecast');assert.equal(await cell('2026-12-05').getAttribute('data-kind'),'empty');await filters.getByLabel(label,{exact:true}).selectOption('');
+ }
+ await filters.locator('summary').click();await cell('2026-12-11').click();await noOverflow(page,'calendar monthly '+width);
+ if(process.env.TLA_CALENDAR_EVIDENCE&&(width===390||width===1440)){fs.mkdirSync(process.env.TLA_CALENDAR_EVIDENCE,{recursive:true});await page.locator('.finance-overview').screenshot({path:path.join(process.env.TLA_CALENDAR_EVIDENCE,browserName+'-'+width+'-monthly.png')})}
+ await cell('2026-12-31').click();await page.getByRole('button',{name:'Semanal',exact:true}).click();await cell('2027-01-01').waitFor();assert.equal(await cell('2027-01-01').getAttribute('data-kind'),'forecast');assert.equal(await cell('2026-12-31').getAttribute('data-kind'),'forecast');await noOverflow(page,'calendar cross-month week '+width);
+ await page.getByRole('button',{name:'Próxima semana',exact:true}).click();await cell('2027-01-04').waitFor();await page.getByRole('button',{name:'Hoje',exact:true}).click();await cell('2026-12-11').waitFor();await page.getByRole('button',{name:'Lista',exact:true}).click();await page.locator('.finance-calendar-date-heading').first().waitFor();assert.ok(await page.locator('.finance-calendar-date-heading').count()>1);await noOverflow(page,'calendar list '+width);
+}
 async function check(browserType,width,full){
  const browser=await browserType.launch({headless:true});try{
  const page=await browser.newPage({viewport:{width,height:850},acceptDownloads:true});const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
@@ -55,7 +83,7 @@ async function check(browserType,width,full){
  }
  await page.evaluate(()=>window.testSignout());await page.locator('#private').waitFor({state:'hidden'});assert.equal(await page.locator('#view').innerText(),'');assert.equal(await page.locator('#fields').innerText(),'');
  assert.deepEqual(errors,[]);
- await page.unroute('**/bootstrap.mjs');await page.route('**/bootstrap.mjs',route=>route.fulfill({contentType:'text/javascript',body:boot(fixture,true)}));await page.goto(url);await page.getByText('Acesso exclusivo ao Super Admin.').waitFor();assert.equal(await page.locator('#private').isVisible(),false);await page.close();
+ await page.unroute('**/bootstrap.mjs');await page.route('**/bootstrap.mjs',route=>route.fulfill({contentType:'text/javascript',body:boot(fixture,true)}));await page.goto(url);await page.getByText('Acesso exclusivo ao Super Admin.').waitFor();assert.equal(await page.locator('#private').isVisible(),false);await calendarCheck(page,width,browserType.name(),url);assert.deepEqual(errors,[]);await page.close();
  console.log(browserType.name(),width,'passed');
  }finally{await browser.close()}
 }

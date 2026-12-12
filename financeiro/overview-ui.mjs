@@ -35,21 +35,34 @@ export function annualOpenRows(rows,year){
 }
 function denominationTotals(rows){const values=new Map();for(const r of rows){if(!r.currency||r.originalAmount==null)continue;values.set(r.currency,(values.get(r.currency)||0n)+fixed(r.originalAmount))}return [...values.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([currency,value])=>original(decimal(value),currency)).join(' · ')||'—'}
 const status={paid:'Pago',due:'Devido',forecast:'Previsto'};
+const calendarLabels={paid:'Pago',due:'Devido',overdue:'Em atraso',forecast:'Previsto',mixed:'Misto',empty:'Sem lançamentos'};
+const calendarKinds=['paid','due','overdue','forecast'];
+export function calendarKind(row,today){return row.kind==='due'&&row.date<today?'overdue':row.kind}
+export function calendarSummary(items,today){
+ const kinds=[...new Set(items.map(r=>calendarKind(r,today)))];
+ return {kind:kinds.length===0?'empty':kinds.length===1?kinds[0]:'mixed',kinds,count:items.length,total:sum(items),unknown:items.filter(r=>r.value===null).length};
+}
+export function calendarWeekStart(day){return addDays(day,-((new Date(day+'T00:00:00Z').getUTCDay()+6)%7))}
+export function calendarWeekMonths(day){const first=calendarWeekStart(day);return [...new Set([first.slice(0,7),addDays(first,6).slice(0,7)])]}
+const monthName=m=>new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(m+'-01T00:00:00Z'));
+const shiftMonth=(m,n)=>{const d=new Date(m+'-01T00:00:00Z');d.setUTCMonth(d.getUTCMonth()+n);return d.toISOString().slice(0,7)};
+const amountLabel=items=>{const unknown=items.filter(r=>r.value===null).length,known=items.length-unknown;return unknown?(known?display(sum(items))+' + ?':'A definir'):display(sum(items))};
+
 export function overviewUi({api,el,button,getState,denied,openExpense,openPlanning,openEvent,expenseCard}){
- let month='',filter={},cache=null,ticket=0,mode='month',selected='',failed=false;
- function reset(){month='';filter={};cache=null;ticket++;mode='month';selected='';failed=false}
+ let month='',filter={},cache=null,ticket=0,mode='month',selected='',failed=false,filtersOpen=false;
+ function reset(){month='';filter={};cache=null;ticket++;mode='month';selected='';failed=false;filtersOpen=false}
  function render(root,view,rerender){
-  const s=getState();if(!month)month=s.today.slice(0,7);const head=el('div',undefined,'panel-head');head.append(el('h2',view==='calendar'?'Calendário financeiro':'Dashboard financeiro'),button('Novo lançamento',()=>openPlanning({month}),'primary'));root.append(head);
-  const controls=el('div',undefined,'expense-filters');root.append(controls);
+  const s=getState();if(!month)month=s.today.slice(0,7);const isCalendar=view==='calendar';if(isCalendar&&(!selected||!selected.startsWith(month)))selected=s.today.startsWith(month)?s.today:dateKey(month,1);const head=el('div',undefined,'panel-head');head.append(el('h2',view==='calendar'?'Calendário financeiro':'Dashboard financeiro'),button('Novo lançamento',()=>openPlanning({month}),'primary'));root.append(head);
+  const controls=el('div',undefined,'expense-filters');if(isCalendar){const wrapper=el('details',undefined,'panel finance-calendar-filters');wrapper.open=filtersOpen;wrapper.append(el('summary','Filtros'+(Object.values(filter).filter(Boolean).length?' · '+Object.values(filter).filter(Boolean).length+' ativos':'')),controls);wrapper.addEventListener('toggle',()=>{filtersOpen=wrapper.open});root.append(wrapper)}else root.append(controls);
   const add=(label,value,opts,onChange,type='text')=>{const l=el('label',label),n=el(opts?'select':'input');if(opts){for(const [v,t] of opts){const o=el('option',t);o.value=v;n.append(o)}}else n.type=type;n.value=value||'';n.addEventListener('change',()=>onChange(n.value));l.append(n);controls.append(l)};
-  add('Mês',month,null,v=>{if(v){month=v;selected='';cache=null;failed=false;rerender()}},'month');
+  if(!isCalendar)add('Mês',month,null,v=>{if(v){month=v;selected='';cache=null;failed=false;rerender()}},'month');
   for(const [key,label,items] of [['beneficiary','Beneficiário',s.beneficiaries],['category','Categoria',s.categories],['method','Método',s.methods],['event','Evento',s.financialEvents||[]]])add(label,filter[key],[['','Todos'],...items.map(x=>[x.id,x.name])],v=>{filter[key]=v;rerender()});
   add('Estado',filter.kind,[['','Todos'],['paid','Pago'],['due','Devido'],['forecast','Previsto']],v=>{filter.kind=v;rerender()});
   const body=el('div',undefined,'finance-overview');root.append(body);
-  const key=month+'|'+(s.revision||'')+'|'+s.today;
-  if(!cache||cache.key!==key){body.append(el('p',failed?'Não foi possível carregar o período.':'Carregando visão financeira…','muted'));if(failed){body.append(button('Tentar novamente',()=>{failed=false;rerender()}));return}const id=++ticket;void api.report(month).then(data=>{if(id!==ticket||!body.isConnected||getState()!==s)return;cache={key,data};rerender()}).catch(e=>{if(id!==ticket||!body.isConnected||denied(e))return;failed=true;rerender()});return}
-  const all=overviewRows(s,cache.data,month,filter),rows=all.filter(r=>!filter.kind||r.kind===filter.kind),prizes=prizeRows(s,month,filter).filter(r=>!filter.kind||r.kind===filter.kind);
-  body.append(el('p','Remunerações · vencimentos previstos e devidos; caixa pela data do pagamento efetivo. Prêmios com responsabilidade TLA atribuída são exibidos separadamente, sem duplicar apresentações.','muted'));
+  const months=isCalendar&&mode==='week'?calendarWeekMonths(selected):[month];const key=months.join(',')+'|'+(s.revision||'')+'|'+s.today;
+  if(!cache||cache.key!==key){body.append(el('p',failed?'Não foi possível carregar o período.':'Carregando visão financeira…','muted'));if(failed){body.append(button('Tentar novamente',()=>{failed=false;rerender()}));return}const id=++ticket;void Promise.all(months.map(m=>api.report(m))).then(data=>{if(id!==ticket||!body.isConnected||getState()!==s)return;cache={key,data};rerender()}).catch(e=>{if(id!==ticket||!body.isConnected||denied(e))return;failed=true;rerender()});return}
+  const all=months.flatMap((m,i)=>overviewRows(s,cache.data[i],m,filter)),rows=all.filter(r=>!filter.kind||r.kind===filter.kind),prizes=months.flatMap(m=>prizeRows(s,m,filter)).filter(r=>!filter.kind||r.kind===filter.kind);
+  if(!isCalendar)body.append(el('p','Remunerações · vencimentos previstos e devidos; caixa pela data do pagamento efetivo. Prêmios com responsabilidade TLA atribuída são exibidos separadamente, sem duplicar apresentações.','muted'));
   if(view==='overview'){
    const kpis=el('div',undefined,'expense-stats metrics');for(const [kind,label] of [['forecast','Compromissos previstos'],['due','Saldo devido'],['paid','Pago no período']]){const n=el('section',undefined,'panel');n.dataset.metric=kind==='forecast'?'planned':kind;n.append(el('small',label),el('strong',display(sum(rows.filter(r=>r.kind===kind)))));kpis.append(n)}const unknown=el('section',undefined,'panel');unknown.append(el('small','Valores por definir'),el('strong',String(rows.filter(r=>r.value===null).length)));kpis.append(unknown);body.append(kpis);
    const originals=el('details',undefined,'panel');originals.append(el('summary','Valores nas moedas originais'));for(const [kind,label] of [['forecast','Previsto'],['due','Devido'],['paid','Pago']])originals.append(el('p',label+': '+denominationTotals(rows.filter(r=>r.kind===kind)),'muted'));originals.append(el('p','Moedas diferentes não são somadas entre si. O equivalente USD usa a taxa guardada em cada lançamento.','muted'));body.append(originals);
@@ -73,14 +86,53 @@ export function overviewUi({api,el,button,getState,denied,openExpense,openPlanni
    const append=(name,items)=>{const tr=el('tr');tr.append(el('th',name));for(const w of weeks){const itemsHere=items.filter(r=>bucket(r,w));const td=el('td');if(itemsHere.length){const b=button(display(sum(itemsHere))+(itemsHere.some(r=>r.value===null)?' + ?':''),()=>{drawDetails(details,itemsHere)});const kinds=new Set(itemsHere.map(r=>r.kind));b.classList.add('finance-cell',kinds.size===1?[...kinds][0]:'mixed');b.title=Array.from(kinds).map(k=>status[k]).join(' / ');td.append(b)}else td.textContent='—';tr.append(td)}tr.append(el('td',display(sum(items))+(items.some(r=>r.value===null)?' + ?':'')));table.append(tr)};
    for(const g of [...grouped.values()].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')))append(g.name,g.rows);append('Total',rows);body.append(matrix,details);return
   }
-  const cal=el('section',undefined,'panel');const actions=el('div',undefined,'actions');actions.append(button('Mensal',()=>{mode='month';rerender()}),button('Semanal',()=>{mode='week';selected=selected||dateKey(month,1);rerender()}),button('Lista',()=>{mode='list';rerender()}));cal.append(actions);body.append(cal);
-  const grid=el('div',undefined,'finance-calendar-grid');const details=el('section',undefined,'panel');if(mode!=='list'){
-   for(const w of ['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'])grid.append(el('small',w));const first=mode==='week'?addDays(selected||dateKey(month,1),-((new Date((selected||dateKey(month,1))+'T00:00:00Z').getUTCDay()+6)%7)):dateKey(month,1);
-   if(mode==='month')for(let i=0;i<(new Date(first+'T00:00:00Z').getUTCDay()+6)%7;i++)grid.append(el('span'));
-   for(let i=0;i<(mode==='week'?7:daysIn(month));i++){const day=addDays(first,i),items=[...rows,...prizes].filter(r=>r.date===day);const b=button(String(+day.slice(8)),()=>{selected=day;if(!day.startsWith(month)){month=day.slice(0,7);cache=null}rerender()});b.setAttribute('aria-label',dateLabel(day));b.setAttribute('aria-pressed',String(selected===day));if(items.length)b.append(el('small',display(sum(items))+(items.some(r=>r.value===null)?' + ?':'')));if(!day.startsWith(month))b.classList.add('finance-other-month');grid.append(b)}cal.append(grid);
-   if(mode==='week'){actions.append(button('Semana anterior',()=>{const d=addDays(selected||dateKey(month,1),-7);month=d.slice(0,7);selected=d;rerender()}),button('Próxima semana',()=>{const d=addDays(selected||dateKey(month,1),7);month=d.slice(0,7);selected=d;rerender()}));cal.append(el('p','Os valores exibidos correspondem ao mês de referência. Selecione um dia de outro mês para consultar esse período.','muted'))}
+  const first=mode==='week'?calendarWeekStart(selected):dateKey(month,1),last=addDays(first,mode==='week'?6:daysIn(month)-1);
+  const calendarRows=[...rows,...prizes].filter(r=>r.date>=first&&r.date<=last).sort((a,b)=>a.date.localeCompare(b.date)||a.name.localeCompare(b.name,'pt-BR'));
+  const byDay=new Map();for(const r of calendarRows){if(!byDay.has(r.date))byDay.set(r.date,[]);byDay.get(r.date).push(r)}
+  const metrics=el('section',undefined,'finance-calendar-kpis');metrics.setAttribute('aria-label','Resumo financeiro do período');
+  for(const [kind,label] of [['paid','Pago'],['due','Devido'],['forecast','Previsto']]){
+   const items=calendarRows.filter(r=>r.kind===kind),card=el('div',undefined,'finance-calendar-kpi '+kind);card.append(el('span',label),el('strong',amountLabel(items)),el('small',items.length+' registro(s)'));metrics.append(card);
   }
-  const calendarRows=[...rows,...prizes].sort((a,b)=>a.date.localeCompare(b.date));const visible=mode==='list'?calendarRows:calendarRows.filter(r=>r.date===(selected||dateKey(month,1)));drawDetails(details,visible);body.append(details);
+  const daysCard=el('div',undefined,'finance-calendar-kpi neutral');daysCard.append(el('span','Dias com movimento'),el('strong',String(byDay.size)),el('small',calendarRows.length+' registro(s)'));metrics.append(daysCard);body.append(metrics);
+  const cal=el('section',undefined,'panel finance-calendar-panel');body.append(cal);
+  const toolbar=el('div',undefined,'finance-calendar-toolbar'),modes=el('div',undefined,'finance-calendar-modes');modes.setAttribute('role','group');modes.setAttribute('aria-label','Visualização do calendário');
+  for(const [key,label] of [['month','Mensal'],['week','Semanal'],['list','Lista']]){const b=button(label,()=>{mode=key;failed=false;rerender()},'finance-mode');b.setAttribute('aria-pressed',String(mode===key));modes.append(b)}
+  const navigation=el('div',undefined,'finance-calendar-navigation');const changePeriod=n=>{if(mode==='week'){selected=addDays(selected,n*7);month=selected.slice(0,7)}else{month=shiftMonth(month,n);selected=dateKey(month,1)}failed=false;rerender()};
+  const previous=el('button','‹','finance-period-arrow'),next=el('button','›','finance-period-arrow');for(const [b,n,label] of [[previous,-1,mode==='week'?'Semana anterior':'Mês anterior'],[next,1,mode==='week'?'Próxima semana':'Próximo mês']]){b.type='button';b.setAttribute('aria-label',label);b.addEventListener('click',()=>changePeriod(n))}
+  const period=el('h3',mode==='week'?dateLabel(first)+' – '+dateLabel(last):monthName(month),'finance-calendar-period');navigation.append(previous,period,next);
+  const todayButton=button('Hoje',()=>{selected=s.today;month=s.today.slice(0,7);failed=false;rerender()},'finance-today-button');
+  toolbar.append(modes,navigation,todayButton);cal.append(toolbar);
+  const jump=el('div',undefined,'finance-calendar-jump');const ml=el('label','Mês'),ms=el('select');for(let i=1;i<=12;i++){const m=String(i).padStart(2,'0'),o=el('option',new Intl.DateTimeFormat('pt-BR',{month:'long',timeZone:'UTC'}).format(new Date('2026-'+m+'-01T00:00:00Z')));o.value=m;ms.append(o)}ms.value=month.slice(5);ml.append(ms);
+  const yl=el('label','Ano'),ys=el('select'),year=+month.slice(0,4),currentYear=+s.today.slice(0,4);for(let y=Math.min(year,currentYear-5);y<=Math.max(year,currentYear+10);y++){const o=el('option',String(y));o.value=String(y);ys.append(o)}ys.value=String(year);yl.append(ys);for(const n of [ms,ys])n.addEventListener('change',()=>{month=ys.value+'-'+ms.value;selected=dateKey(month,1);failed=false;rerender()});jump.append(ml,yl);cal.append(jump);
+  const legend=el('div',undefined,'finance-calendar-legend');legend.setAttribute('aria-label','Legenda de estados');for(const kind of [...calendarKinds,'mixed'])legend.append(el('span',calendarLabels[kind],'finance-calendar-legend-item '+kind));cal.append(legend);
+  if(mode!=='list'){
+   const grid=el('div',undefined,'finance-calendar-grid finance-calendar-display'+(mode==='week'?' is-week':''));grid.setAttribute('aria-label','Dias do período');
+   for(const w of ['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'])grid.append(el('span',w,'finance-calendar-weekday'));
+   const offset=mode==='week'?0:(new Date(first+'T00:00:00Z').getUTCDay()+6)%7;
+   const cellCount=mode==='week'?7:Math.ceil((offset+daysIn(month))/7)*7;
+   for(let i=0;i<cellCount;i++){
+    const day=addDays(first,i-offset);
+    if(mode==='month'&&!day.startsWith(month)){const blank=el('div',undefined,'finance-calendar-blank');blank.setAttribute('aria-hidden','true');grid.append(blank);continue}
+    const items=byDay.get(day)||[],summary=calendarSummary(items,s.today),b=el('button',undefined,'finance-calendar-day '+summary.kind);b.type='button';b.dataset.date=day;b.dataset.kind=summary.kind;b.setAttribute('aria-pressed',String(selected===day));if(day===s.today)b.setAttribute('aria-current','date');
+    b.setAttribute('aria-label',dateLabel(day)+' · '+calendarLabels[summary.kind]+(items.length?' · '+items.length+' registro(s) · '+amountLabel(items):''));
+    const top=el('span',undefined,'finance-calendar-day-top');top.append(el('span',String(+day.slice(8)),'finance-calendar-number'));if(items.length)top.append(el('span',String(items.length),'finance-calendar-count'));b.append(top);
+    if(items.length){const indicators=el('span',undefined,'finance-calendar-indicators');for(const kind of summary.kinds){const dot=el('span',undefined,'finance-calendar-dot '+kind);dot.setAttribute('aria-hidden','true');indicators.append(dot)}indicators.append(el('span',calendarLabels[summary.kind],'finance-calendar-state-text'));b.append(indicators,el('span',amountLabel(items),'finance-calendar-amount'))}
+    if(day===s.today)b.classList.add('is-today');
+    b.addEventListener('click',()=>{selected=day;if(!day.startsWith(month))month=day.slice(0,7);failed=false;rerender();root.querySelector('[data-date="'+day+'"]')?.focus({preventScroll:true})});grid.append(b);
+   }cal.append(grid);
+  }else cal.append(el('p',calendarRows.length?'Lançamentos agrupados por data, do primeiro ao último dia.':'Nenhum lançamento neste período.','finance-calendar-list-note'));
+  const details=el('section',undefined,'panel finance-calendar-details');body.append(details);
+  const visible=mode==='list'?calendarRows:byDay.get(selected)||[];
+  const detailHead=el('div',undefined,'finance-calendar-detail-head');detailHead.append(el('h3',mode==='list'?'Lançamentos do período selecionado':'Lançamentos · '+dateLabel(selected)),el('span',visible.length+' registro(s)','muted'));details.append(detailHead);
+  if(!visible.length){details.append(el('p','Nenhum lançamento nesta seleção.','finance-empty'));return}
+  const groups=new Map();for(const r of visible){if(!groups.has(r.date))groups.set(r.date,[]);groups.get(r.date).push(r)}
+  for(const [day,items] of groups){const group=el('section',undefined,'finance-calendar-detail-group');if(mode==='list')group.append(el('h4',dateLabel(day)+' · '+items.length+' registro(s)','finance-calendar-date-heading'));
+   for(const r of items){const kind=calendarKind(r,s.today),line=el('article',undefined,'finance-calendar-detail '+kind);line.dataset.kind=kind;const top=el('div',undefined,'finance-calendar-detail-top'),identity=el('div',undefined,'finance-calendar-identity');
+    identity.append(el('strong',r.name),el('span',r.expense?r.expense.purpose:'Prêmio · '+r.eventName,'finance-calendar-purpose'),el('small',[dateLabel(r.date),r.expense?.categoryName,r.expense?.methodName].filter(Boolean).join(' · ')));
+    const values=el('div',undefined,'finance-calendar-values');values.append(el('span',calendarLabels[kind],'finance-calendar-status '+kind),el('strong',r.value===null?'A definir':display(r.value)+' USD'));if(r.originalAmount!=null&&r.currency)values.append(el('small',original(r.originalAmount,r.currency)));top.append(identity,values);line.append(top);
+    if(r.expense){const disclosure=el('details',undefined,'finance-calendar-disclosure');disclosure.append(el('summary','Ver lançamento'),expenseCard(r.expense));line.append(disclosure)}else line.append(button('Ver evento',()=>openEvent(r.eventId),'finance-calendar-event-action'));group.append(line);
+   }details.append(group)}
+  cal.append(el('p','Valores em USD. Pago: data efetiva; devido e previsto: vencimento. Prêmios TLA atribuídos estão incluídos sem duplicar apresentações.','finance-calendar-note'));
   function drawDetails(target,items){target.replaceChildren(el('h3','Lançamentos do período selecionado'));for(const r of items){const line=el('div',undefined,'item');const text=el('div');text.append(el('strong',r.expense?r.name+' · '+r.expense.purpose:r.eventName+' · '+r.name+' · Prêmio'),el('small',dateLabel(r.date)+' · '+status[r.kind]+' · '+(r.value===null?'Por definir':display(r.value))+(r.originalAmount!=null&&r.currency!=='USD'?' · '+original(r.originalAmount,r.currency):'')));line.append(text);if(r.expense){const detail=el('details');detail.append(el('summary','Ver lançamento'),expenseCard(r.expense));line.append(detail)}else line.append(button('Ver evento',()=>openEvent(r.eventId)));target.append(line)}if(!items.length)target.append(el('p','Nenhum compromisso nesta seleção.','muted'))}
  }
  return {render,reset};
