@@ -124,6 +124,13 @@ async function main(){
   await field.evaluate(n=>{n.focus();const r=document.createRange();r.selectNodeContents(n);r.collapse(false);const s=getSelection();s.removeAllRanges();s.addRange(r);});
   await page.keyboard.press("Enter");
   const next=dialog.getByRole("textbox",{name:"Bloco de texto 2"});
+  await next.waitFor();
+  assert.equal(await dialog.locator(".notes-block[data-type=paragraph] .notes-block-disclosure").count(),0);
+  assert.equal(await dialog.locator(".notes-empty-document").count(),0);
+  assert.equal(await next.evaluate(n=>getComputedStyle(n,"::before").content),"none");
+  await next.fill("Segundo parágrafo");await next.evaluate(n=>{n.focus();const r=document.createRange();r.selectNodeContents(n);r.collapse(false);const s=getSelection();s.removeAllRanges();s.addRange(r);n.dispatchEvent(new InputEvent("beforeinput",{inputType:"insertParagraph",bubbles:true,cancelable:true}));});
+  const third=dialog.getByRole("textbox",{name:"Bloco de texto 3"});await third.waitFor();await third.press("Backspace");await third.waitFor({state:"detached"});
+  await next.fill("");
   await next.fill("/checklist");
   await dialog.getByRole("group",{name:"Comandos rápidos"}).getByRole("button",{name:"Checklist",exact:true}).waitFor();
   await next.press("Enter");
@@ -234,6 +241,8 @@ async function main(){
   await dialog.locator(".notes-item").filter({hasText:"QA privada"}).click();
   page.once("dialog",d=>d.accept());await dialog.getByRole("button",{name:"Eliminar nota atual",exact:true}).click();await dialog.getByText("Nota movida para a lixeira.",{exact:true}).waitFor();
   await dialog.getByRole("button",{name:"Organização",exact:true}).click();await dialog.getByRole("button",{name:"Lixeira",exact:true}).click();
+  await dialog.getByRole("button",{name:"Esvaziar lixeira",exact:true}).click();
+  await dialog.getByText(/Lixeira: 0 eliminada\(s\) definitivamente · 1 protegida\(s\) por anexos/).waitFor();
   await dialog.getByRole("button",{name:"Recuperar nota: QA privada",exact:true}).click();await dialog.getByText("Nota recuperada.",{exact:true}).waitFor();
   await dialog.getByRole("button",{name:"Organização",exact:true}).click();await dialog.getByRole("button",{name:"Todas as notas",exact:true}).click();
   await page.setViewportSize({width:320,height:780});assert.equal(await dialog.evaluate(n=>n.scrollWidth<=n.clientWidth),true);

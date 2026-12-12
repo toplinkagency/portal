@@ -302,3 +302,48 @@
 #tla-notes-workspace .notes-blocks>.notes-block:only-child[data-type="paragraph"]>.notes-inline{padding-inline-end:2px}
 #tla-notes-workspace .notes-nav-back{display:none}
 @media(max-width:900px){#tla-notes-workspace{position:fixed}#tla-notes-workspace .notes-nav-back{display:flex;align-items:center;gap:8px;margin-bottom:6px}#tla-notes-workspace .notes-menu-head{top:-10px}}
+
+/* V5.7.11 — one visual writing sheet; ADMIN control styles cannot leak into icon buttons. */
+#tla-notes-workspace{--notes-control:40px}
+#tla-notes-workspace button.notes-quick-action,#tla-notes-workspace button.notes-compact-tool{display:inline-grid!important;place-items:center!important;align-content:center!important;justify-content:center!important;box-sizing:border-box!important;width:var(--notes-control)!important;min-width:var(--notes-control)!important;max-width:var(--notes-control)!important;height:var(--notes-control)!important;min-height:var(--notes-control)!important;padding:0!important;margin:0!important;border:1px solid transparent!important;box-shadow:none!important;border-radius:8px!important;background:transparent!important;color:var(--text,#faf8ff)!important;line-height:1!important;white-space:nowrap!important}
+#tla-notes-workspace button.notes-quick-action svg{display:block;width:19px;height:19px;margin:0!important;flex:none}
+#tla-notes-workspace button.notes-quick-archive{color:var(--gold,#f0c767)!important}
+#tla-notes-workspace button.notes-quick-trash{color:#f3a5af!important}
+#tla-notes-workspace button.notes-quick-action:hover,#tla-notes-workspace button.notes-compact-tool:hover{background:var(--panel-2,#20183d)!important}
+#tla-notes-workspace .notes-header{height:48px;min-height:48px;padding:4px 12px}
+#tla-notes-workspace .notes-header h2{line-height:1.2}
+#tla-notes-workspace .notes-editor-bar{min-height:40px;margin-bottom:6px;align-items:center}
+#tla-notes-workspace .notes-list-header{align-items:center;gap:8px;margin-bottom:8px}
+#tla-notes-workspace .notes-list-header button{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-height:40px!important;height:40px!important;padding:0 10px!important;line-height:1.2!important;margin:0!important;white-space:nowrap!important}
+#tla-notes-workspace .notes-list-header .notes-list-heading{font-size:14px;line-height:1.2}
+#tla-notes-workspace .notes-search-row{display:flex;align-items:center;gap:6px;margin-bottom:5px}
+#tla-notes-workspace .notes-search-row input[type=search]{flex:1;min-width:0;width:auto;height:40px!important;min-height:40px!important;padding:7px 10px!important}
+#tla-notes-workspace .notes-search-row .notes-list-controls{flex:none;gap:3px;margin:0;align-items:center}
+#tla-notes-workspace .notes-select-icon{width:36px;height:40px}
+#tla-notes-workspace .notes-item-row{padding:3px 4px;gap:4px;align-items:center}
+#tla-notes-workspace .notes-item-row button.notes-item{padding:8px!important;line-height:1.3}
+#tla-notes-workspace .notes-item-actions{align-items:center;gap:2px}
+#tla-notes-workspace .notes-items.cards .notes-item-row{align-items:stretch}
+#tla-notes-workspace .notes-rich-tools{min-height:44px;padding:2px 0;align-items:center}
+#tla-notes-workspace .notes-blocks{padding:8px 2px;gap:0}
+#tla-notes-workspace .notes-block[data-type=paragraph]{display:block;min-height:0;gap:0;padding:0}
+#tla-notes-workspace .notes-block[data-type=paragraph]>.notes-inline{min-height:1.6em;padding:0 2px!important;margin:0!important;line-height:1.6;border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;outline:none!important;overflow-wrap:anywhere;white-space:pre-wrap}
+#tla-notes-workspace .notes-inline:empty::before,#tla-notes-workspace .notes-inline:empty:not(:focus)::before,#tla-notes-workspace .notes-inline:empty:focus::before{content:none}
+#tla-notes-workspace .notes-empty-document>.notes-block[data-type=paragraph]>.notes-inline:empty::before{content:"Escreva aqui…";color:var(--muted,#c0b8d5);pointer-events:none}
+#tla-notes-workspace .notes-blocks>.notes-block:only-child[data-type=paragraph]>.notes-inline{min-height:150px}
+#tla-notes-workspace .notes-empty-trash{color:#f3a5af!important;border:1px solid #9a4956!important;background:transparent!important;text-align:center!important;min-height:40px!important;border-radius:8px!important;margin:5px 0!important}
+#tla-notes-workspace::backdrop{background:#151327}
+@media(min-width:901px){#tla-notes-workspace button.notes-mobile-back{display:none!important}#tla-notes-workspace .notes-list-header button.notes-organize{display:none!important}#tla-notes-workspace .notes-list-header button.notes-create-in-list{display:none!important}#tla-notes-workspace .notes-nav-collapsed .notes-list-header button.notes-create-in-list{display:inline-flex!important}}
+@media(max-width:900px){
+ #tla-notes-workspace{position:fixed;inset:var(--notes-vtop,0px) 0 auto 0;margin:0!important;box-sizing:border-box;width:100%;height:var(--notes-vh,100dvh);max-height:var(--notes-vh,100dvh)}
+ #tla-notes-workspace .notes-pane{padding:8px 10px}
+ #tla-notes-workspace .notes-list-header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px}
+ #tla-notes-workspace .notes-list-heading{order:0;flex-basis:auto;overflow-wrap:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #tla-notes-workspace .notes-list-header button.notes-mobile{font-size:12px!important}
+ #tla-notes-workspace[data-keyboard=true] .notes-header{height:44px;min-height:44px}
+ #tla-notes-workspace[data-keyboard=true] .notes-editor-bar{margin-bottom:3px}
+ #tla-notes-workspace[data-keyboard=true] .notes-rich-tools{position:static}
+ #tla-notes-workspace[data-keyboard=true] .notes-blocks{min-height:100px}
+ #tla-notes-workspace[data-keyboard=true] .notes-blocks>.notes-block:only-child[data-type=paragraph]>.notes-inline{min-height:80px}
+}
+@media(max-width:360px){#tla-notes-workspace .notes-list-header{grid-template-columns:1fr auto}#tla-notes-workspace .notes-list-heading{grid-column:1/-1;grid-row:1}#tla-notes-workspace .notes-list-header button.notes-organize{justify-self:start}#tla-notes-workspace .notes-search-row{gap:4px}}

@@ -1,0 +1,7 @@
+# V5.7.11 — Notes final UX
+
+Frontend only; no schema or ACL changes. Standard paragraph nodes remain in persisted JSON, but the normal writing experience hides block chrome and uses incremental Enter/Backspace plus Android beforeinput support. Existing rich nodes, slash commands, formatting, images, export and recovery preserved. Layout overrides isolate Notes controls from legacy ADMIN styling and use visual viewport during keyboard display.
+
+Empty trash scans the owner's unfiltered trash, previews revision and eligibility, obtains a real password proof for the first eligible note and uses existing session-authorized per-note RPCs thereafter, with one destructive confirmation and per-note optimistic concurrency. This is intentionally not an atomic bulk database operation; partial results, retention pause, attachments, concurrent modifications and failed calls are reported. Protected notes are retained, never silently deleted. No cross-owner or privileged cleanup bypass. Existing V1.1.2 backend policy continues to allow individual purge by session; the extra password prompt is UI-level for the batch, not a new server-side requirement. No migration needed.
+
+QA: reuse existing authenticated and native browser workflows. Physical Android/iOS keyboard/PWA verification remains separate. Rollback by reverting the frontend release; already confirmed deletions are irreversible under the normal policy.
