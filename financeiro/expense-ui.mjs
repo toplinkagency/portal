@@ -1,6 +1,6 @@
 import {setFinanceDate,enhanceFinanceDate} from './date-ui.mjs';
 import {priorityRank} from './report-domain.mjs';
-import {amountInput,rateInput,usd,sumUsd,original,previewUsd,priority,pendingExpenses,positive,addDays,dateLabel,bindCoinsInput,financeCurrencies,convertUsdToBrl,fetchPtaxQuote,enhanceFinanceSelect,syncFinanceSelect,addBeneficiarySearch} from './expense-domain.mjs';
+import {amountInput,rateInput,usd,sumUsd,original,previewUsd,priority,pendingExpenses,positive,addDays,dateLabel,bindCoinsInput,financeCurrencies,convertUsdToBrl,fetchPtaxQuote,enhanceFinanceSelect,syncFinanceSelect,addBeneficiarySearch,payableBalance,payableUsd} from './expense-domain.mjs';
 
 const workLabels={fulfilled:'Cumpriu',partial:'Cumpriu parcialmente',no_payment:'Sem pagamento'};
 export function expenseUi({api,el,button,field,fields,openDialog,choices,getState,notify,form,denied,openPlanning,removeExpense}){
@@ -49,7 +49,7 @@ export function expenseUi({api,el,button,field,fields,openDialog,choices,getStat
  }
  function open(action,item=null,payment=null){
    const state=getState();
-   const title={create:'Novo lançamento',edit:'Corrigir lançamento',evaluate:'Avaliar trabalho',pay:'Registrar pagamento',reverse:'Reverter pagamento'}[action];
+   const title={create:'Novo lançamento',edit:'Corrigir lançamento',evaluate:'Avaliar trabalho',pay:'Registrar pagamento',schedule:'Agendar pagamento',reverse:'Reverter pagamento'}[action];
    openDialog(action,item,title,payment);
    if(action==='create'||action==='edit'){
      const ben=make('beneficiaryId','Beneficiário',item?.beneficiaryId??'',choices('beneficiaries',item?.beneficiaryId));
@@ -73,14 +73,16 @@ export function expenseUi({api,el,button,field,fields,openDialog,choices,getStat
      const update=()=>{due.parentElement.hidden=select.value!=='partial';due.required=select.value==='partial';reason.required=false};
      select.addEventListener('change',update);update();
      fields.prepend(el('p','Previsto: '+original(item.planned,item.currency)+' · '+usd(item.plannedUsd),'muted'));
+   }else if(action==='schedule'){
+     fields.append(el('p','Saldo a programar: '+original(payableBalance(item),item.currency),'muted'));const day=optional('scheduledPaymentDate','Data programada',item.scheduledPaymentDate||state.today,null,'date');day.min=state.today;fields.append(el('p','Programa o saldo restante, sem registrar pagamento efetivo. Deixe a data vazia para remover o agendamento.','muted'));
    }else if(action==='pay'){
-     fields.append(el('p','Saldo: '+original(item.balance,item.currency)+' · '+usd(item.balanceUsd),'muted'));
+     const balance=payableBalance(item);fields.append(el('p','Saldo: '+original(balance,item.currency)+' · '+usd(payableUsd(item)),'muted'));if(item.workState==='pending')fields.append(el('p','Pagamento antecipado: a atividade continuará por avaliar.','muted'));
      const method=make('methodId','Método efetivamente utilizado',getState().methods.find(x=>x.id===item.methodId&&x.active)?item.methodId:'',choices('methods'));
      const currency=item.currency;
-     const money=moneyFields(item,method,currency,item.rate,currency==='COINS'?item.balance.split('.')[0]:item.balance,'amount','Valor efetivamente debitado');
-     const allocated=make('allocated','Parcela que liquida a obrigação · '+item.currency,currency==='COINS'?item.balance.split('.')[0]:item.balance);bindCoinsInput(allocated,()=>item.currency==='COINS');
-     const paid=make('paidDate','Data efetiva do pagamento',state.today,null,'date');paid.min=item.payableDate;paid.max=state.today;settlementQuote(item,method,money,allocated,paid);for(const control of [method,money.cur])enhanceFinanceSelect(control);
-     fields.append(el('p','O valor debitado e a parcela da obrigação são guardados separadamente. Confirme ambos; esta ação não envia dinheiro nem Coins.','muted'));
+     const money=moneyFields(item,method,currency,item.rate,currency==='COINS'?balance.split('.')[0]:balance,'amount','Valor efetivamente debitado');
+     const allocated=make('allocated','Parcela que liquida a obrigação · '+item.currency,currency==='COINS'?balance.split('.')[0]:balance);bindCoinsInput(allocated,()=>item.currency==='COINS');
+     const paid=make('paidDate','Data efetiva do pagamento',state.today,null,'date');paid.max=state.today;settlementQuote(item,method,money,allocated,paid);for(const control of [method,money.cur])enhanceFinanceSelect(control);
+     fields.append(el('p','O valor debitado e a parcela da obrigação são guardados separadamente. Datas anteriores à atividade são permitidas. Para datas futuras, use Agendar pagamento. Esta ação não envia dinheiro nem Coins.','muted'));
    }else{
      fields.append(el('p','Reverter '+original(payment.amount,payment.currency)+' registrado em '+dateLabel(payment.paidDate)+'. O pagamento original permanece no histórico.','muted'));
      make('reason','Motivo da reversão','').maxLength=1000;
@@ -92,6 +94,7 @@ export function expenseUi({api,el,button,field,fields,openDialog,choices,getStat
      return values;
    }
    if(action==='evaluate')return {workState:values.workState,due:values.workState==='partial'?amountInput(values.due,item.currency):null,reason:values.reason};
+   if(action==='schedule')return {scheduledPaymentDate:values.scheduledPaymentDate||null};
    if(action==='pay'){
      const v={...values,amount:amountInput(values.amount,values.currency),rate:rateInput(values.rate,values.currency),allocated:amountInput(values.allocated,item.currency)};
      if(!positive(v.amount)||!positive(v.allocated))throw Error('Informe montantes positivos.');if(!financeCurrencies(getState().methods.find(m=>m.id===v.methodId),true).some(([x])=>x===v.currency))throw Error('Moeda incompatível com o pagamento.');
@@ -105,14 +108,14 @@ export function expenseUi({api,el,button,field,fields,openDialog,choices,getStat
    info.append(el('h3',e.beneficiaryName+' · '+e.purpose),el('small',[e.categoryName,e.methodName,e.eventReference,dateLabel(e.activityDate)].filter(Boolean).join(' · ')));
    const state=priority(e,today);const klass=state==='Pago'?'paid':state==='Em atraso'||state==='Sem pagamento'||state==='Cancelado'?'danger':'attention';
    info.append(el('span',state,'expense-state '+klass));
-   value.append(el('strong',usd(e.balanceUsd??e.plannedUsd)),el('small',original(e.balance??e.planned,e.currency)));head.append(info,value);p.append(head);
+   value.append(el('strong',usd(payableUsd(e))),el('small',original(payableBalance(e),e.currency)));head.append(info,value);p.append(head);
    const stats=el('div',undefined,'expense-stats');for(const [k,v] of [['Previsto',usd(e.plannedUsd)],['Devido',usd(e.dueUsd)],['Pago · custo real',usd(e.paidUsd)],['Vencimento',dateLabel(e.dueDate)]]){const n=el('div');n.append(el('small',k),el('strong',v));stats.append(n)}p.append(stats);
-   if(e.reason)p.append(el('p','Motivo: '+e.reason,'muted'));
+   if(e.reason)p.append(el('p','Motivo: '+e.reason,'muted'));if(e.scheduledPaymentDate&&positive(payableBalance(e)))p.append(el('p','Pagamento programado: '+dateLabel(e.scheduledPaymentDate),'muted'));
    const actions=el('div',undefined,'actions');
-   if(e.workState==='pending')actions.append(button('Corrigir',()=>open('edit',e)));
+   if(e.workState==='pending'&&!e.payments.length)actions.append(button('Corrigir',()=>open('edit',e)));
    if(!e.reason?.startsWith('Cancelado ·')&&!e.payments.length&&(e.workState==='pending'||e.activityDate<=today))actions.append(button('Excluir lançamento',()=>removeExpense(e),'finance-danger-action'));
    if(e.activityDate<=today&&!e.reason?.startsWith('Cancelado ·'))actions.append(button(e.workState==='pending'?'Avaliar':'Reavaliar',()=>open('evaluate',e)));
-   if(positive(e.balance)&&e.payableDate<=today)actions.append(button('Registrar pagamento',()=>open('pay',e),'primary'));
+   if(positive(payableBalance(e))){actions.append(button('Registrar pagamento',()=>open('pay',e),'primary'),button(e.scheduledPaymentDate?'Alterar agendamento':'Agendar pagamento',()=>open('schedule',e)))}
    p.append(actions);
    if(e.payments.length){const history=el('details');history.append(el('summary','Histórico · '+e.payments.length+' pagamento(s)'));
      for(const x of e.payments){const r=el('div',undefined,'item');const description=el('div');description.append(el('strong',original(x.amount,x.currency)+' · '+usd(x.usd)),el('small',x.methodName+' · '+dateLabel(x.paidDate)+' · Liquidação: '+original(x.allocated,e.currency)));if(x.currency!=='USD')description.append(el('small','Taxa registrada: 1 USD = '+x.rate+' '+x.currency+(x.fxSource?' · '+x.fxSource+' · '+dateLabel(x.fxQuoteDate):'')));

@@ -1,14 +1,14 @@
 
 import {fixed,display,decimal} from './report-domain.mjs';
-import {dateLabel,addDays,original} from './expense-domain.mjs';
+import {dateLabel,addDays,original,payableBalance,payableUsd} from './expense-domain.mjs';
 const dateKey=(month,day)=>month+'-'+String(day).padStart(2,'0');
 const daysIn=m=>new Date(Date.UTC(+m.slice(0,4),+m.slice(5,7),0)).getUTCDate();
 export function overviewRows(workbench,history,month,filters={},basis='payment'){
  const byId=new Map((history.expenses||[]).map(e=>[e.id,e]));const eventIds=new Map(),eventNames=new Map();for(const ev of workbench.financialEvents||[])for(const id of ev.presentationIds||[]){eventIds.set(id,ev.id);eventNames.set(id,ev.name)}for(const e of workbench.expenses||[])byId.set(e.id,e);
  const rows=[];for(const e of byId.values()){
   if(filters.beneficiary&&e.beneficiaryId!==filters.beneficiary||filters.category&&e.categoryId!==filters.category||filters.event&&eventIds.get(e.id)!==filters.event)continue;
-  const planned=e.workState==='pending',open=fixed(e.balanceUsd)>0n,obligationDate=basis==='activity'?e.activityDate:e.dueDate;
-  if((planned||open)&&obligationDate?.startsWith(month)&&(!filters.method||e.methodId===filters.method))rows.push({id:e.id,expense:e,name:e.beneficiaryName,eventName:eventNames.get(e.id),date:obligationDate,activityDate:e.activityDate,dueDate:e.dueDate,kind:planned?'forecast':'due',currency:e.currency,originalAmount:planned?e.planned:e.balance,value:planned?(e.planned==null?null:fixed(e.plannedUsd)):fixed(e.balanceUsd)});
+  const planned=e.workState==='pending',remaining=payableUsd(e),open=fixed(remaining)>0n,obligationDate=basis==='activity'?e.activityDate:e.scheduledPaymentDate||e.dueDate;
+  if(((planned&&remaining==null)||open)&&obligationDate?.startsWith(month)&&(!filters.method||e.methodId===filters.method))rows.push({id:e.id,expense:e,name:e.beneficiaryName,eventName:eventNames.get(e.id),date:obligationDate,activityDate:e.activityDate,dueDate:e.dueDate,kind:planned?'forecast':'due',currency:e.currency,originalAmount:payableBalance(e),value:remaining==null?null:fixed(remaining)});
   for(const p of e.payments||[]){const paidDate=basis==='activity'?e.activityDate:p.paidDate;if(!p.reversal&&paidDate?.startsWith(month)&&(!filters.method||p.methodId===filters.method))rows.push({id:p.id,expense:e,name:e.beneficiaryName,eventName:eventNames.get(e.id),date:paidDate,activityDate:e.activityDate,dueDate:e.dueDate,paymentDate:p.paidDate,kind:'paid',currency:p.currency,originalAmount:p.amount,value:fixed(p.usd)})}
  }
  return rows.sort((a,b)=>a.date.localeCompare(b.date)||a.name.localeCompare(b.name,'pt-BR'));
