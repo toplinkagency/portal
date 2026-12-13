@@ -1,4 +1,9 @@
 # Financeiro — histórico de desenvolvimento
+## 1.1.5 — Multiple Entries & Calendar Identity · candidata
+- Planejamento: vários lançamentos no mesmo dia, ações para adicionar ou duplicar, método e valor independentes, alerta não bloqueante de semelhança, limite transacional de 31 preservado. Mudanças de moeda não reutilizam montantes incompatíveis.
+- Calendário: beneficiário e evento/referência dentro das células, resumo +N e truncamento responsivo; acesso para novo lançamento no dia selecionado em Atividades.
+- Testes de contratos, payloads, idempotência e saldos independentes. Nenhuma migração de schema ou alteração de autorização.
+
 ## 1.1.4 — Calendar Accuracy & UI/UX Fixes · candidata
 - Beneficiários: categorias, métodos e dados de recebimento recolhidos; resumo de seleção e carregamento privado sob demanda, sem alterar associações ou perfis guardados.
 - Calendário: Atividades por padrão (data da atividade) e Pagamentos (vencimento/data efetiva), preferência independente e detalhes das datas. Vencimentos, atraso, conversões, saldos e relatórios preservados.

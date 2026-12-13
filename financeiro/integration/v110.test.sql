@@ -6,7 +6,7 @@ do $$ begin
 end $$;
 set local role authenticated;
 do $$
-declare s jsonb;b uuid;c uuid;c2 uuid;m uuid;m2 uuid;req uuid:=gen_random_uuid();d date:=(now() at time zone 'America/Sao_Paulo')::date;e uuid;v jsonb;
+declare s jsonb;b uuid;c uuid;c2 uuid;m uuid;m2 uuid;req uuid:=gen_random_uuid();d date:=(now() at time zone 'America/Sao_Paulo')::date;e uuid;v jsonb;batch jsonb;row1 jsonb;row2 jsonb;batch_req uuid:=gen_random_uuid();coins_id uuid;pix_id uuid;
 begin
  perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);perform set_config('request.jwt.claim.sid','10000000-0000-0000-0000-000000000001',true);
  s:=public.tla_finance_view('workbench',null);
@@ -22,6 +22,19 @@ begin
  if (select count(*) from jsonb_array_elements(s->'beneficiaries') x where x->>'name'='V110 Test')<>1 then raise exception 'Duplicate request';end if;
  begin perform public.tla_finance_beneficiary_save(gen_random_uuid(),b,0,v);raise exception 'Stale beneficiary write';exception when serialization_failure then null;end;
  begin perform public.tla_finance_beneficiary_save(gen_random_uuid(),b,1,v||jsonb_build_object('profiles',jsonb_build_array(jsonb_build_object('action','save','methodId',m,'values',jsonb_build_object('identifierType','Email','identifier','private@example.invalid','holder','Fixture')))));raise exception 'Profile proof missing';exception when raise_exception then if sqlerrm<>'FINANCE_CONFIRMATION_REQUIRED' then raise;end if;end;
+ -- One atomic batch: same date, same beneficiary, same event, distinct methods.
+ row1:=jsonb_build_object('categoryId',c,'methodId',m2,'currency','COINS','planned','500000','purpose','V115 Same Day','eventReference','Auction','activityDate',d-10);
+ row2:=row1||jsonb_build_object('methodId',m,'currency','USD','planned','100','rate','1');
+ batch:=jsonb_build_object('beneficiaryId',b,'month',to_char(d-10,'YYYY-MM'),'rows',jsonb_build_array(row1,row2));
+ s:=public.tla_finance_workbench_mutation('plan','create',batch_req,null,null,null,null,batch);
+ s:=public.tla_finance_workbench_mutation('plan','create',batch_req,null,null,null,null,batch);
+ if (select count(*) from jsonb_array_elements(s->'expenses') x where x->>'purpose'='V115 Same Day')<>2 then raise exception 'Same-day batch count or idempotency';end if;
+ select (x->>'id')::uuid into coins_id from jsonb_array_elements(s->'expenses') x where x->>'purpose'='V115 Same Day' and x->>'methodId'=m2::text and (x->>'planned')::numeric=500000;
+ select (x->>'id')::uuid into pix_id from jsonb_array_elements(s->'expenses') x where x->>'purpose'='V115 Same Day' and x->>'methodId'=m::text and (x->>'planned')::numeric=100;
+ if coins_id is null or pix_id is null or coins_id=pix_id then raise exception 'Independent entries required';end if;
+ s:=public.tla_finance_workbench_mutation('expense','evaluate',gen_random_uuid(),pix_id,1,null,null,'{"workState":"fulfilled"}');
+ s:=public.tla_finance_workbench_mutation('expense','pay',gen_random_uuid(),pix_id,2,null,null,jsonb_build_object('methodId',m,'currency','USD','amount','100','allocated','100','paidDate',d));
+ if exists(select from jsonb_array_elements(s->'expenses') x where x->>'id'=pix_id::text and (x->>'balance')::numeric>0) or not exists(select from jsonb_array_elements(s->'expenses') x where x->>'id'=coins_id::text and x->>'workState'='pending' and (x->>'planned')::numeric=500000) then raise exception 'Independent evaluation and payment';end if;
  s:=public.tla_finance_workbench_mutation('expense','create',gen_random_uuid(),null,null,null,null,jsonb_build_object('beneficiaryId',b,'categoryId',c,'methodId',m,'currency','USD','planned','50','purpose','V110 Payment','activityDate',d-10));
  select (x->>'id')::uuid into e from jsonb_array_elements(s->'expenses') x where x->>'purpose'='V110 Payment';
  s:=public.tla_finance_workbench_mutation('expense','evaluate',gen_random_uuid(),e,1,null,null,'{"workState":"partial","due":"30","reason":""}');
