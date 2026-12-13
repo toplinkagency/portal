@@ -1,4 +1,10 @@
 # Financeiro — histórico de desenvolvimento
+## 1.1.4 — Calendar Accuracy & UI/UX Fixes · candidata
+- Beneficiários: categorias, métodos e dados de recebimento recolhidos; resumo de seleção e carregamento privado sob demanda, sem alterar associações ou perfis guardados.
+- Calendário: Atividades por padrão (data da atividade) e Pagamentos (vencimento/data efetiva), preferência independente e detalhes das datas. Vencimentos, atraso, conversões, saldos e relatórios preservados.
+- Campos de data com apresentação DD/MM/AA, entrada manual e calendário nativo; ISO no transporte, validação civil sem conversão de fuso. Excel mantém data nativa com formato curto.
+- Sem migração de schema ou alteração de autorização; publicação condicionada a testes e validação de produção.
+
 ## 1.1.3 — Automatic Update Detection & Version Synchronization · candidata
 - Aviso de atualização independente do ADMIN, verificação periódica, ao regressar à página ou recuperar ligação, e botão de atualização manual.
 - Identidade de conteúdo estável entre publicações apenas do Events, verificação do HTML publicado antes de navegar, cache-busting sem limpar sessão ou storage.

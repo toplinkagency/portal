@@ -1,3 +1,4 @@
+import {setFinanceDate} from './date-ui.mjs';
 import {amountInput,rateInput,usd,original,positive,dateLabel,bindCoinsInput} from './expense-domain.mjs';
 const types={received:'Patrocinador → TLA',direct:'Patrocinador → vencedor',delivered:'TLA → vencedor'};
 const signedUsd=s=>String(s).startsWith('-')?'-'+usd(String(s).slice(1)):usd(s);
@@ -14,7 +15,7 @@ export function eventsUi({api,denied,el,button,field,fields,form,openDialog,choi
      const used=new Set(state.financialEvents.map(x=>x.operationalId));
      const op=optional('operationalId','Evento existente no TLA Events','',[['','Evento independente'],...state.operationalEvents.filter(x=>!used.has(x.id)).map(x=>[x.id,dateLabel(x.activityDate)+' · '+x.name])]);
      const name=make('name','Nome do evento',''),date=make('activityDate','Data',state.today,null,'date');name.maxLength=200;
-     const update=()=>{const found=state.operationalEvents.find(x=>x.id===op.value);name.readOnly=!!found;date.readOnly=!!found;if(found){name.value=found.name;date.value=found.activityDate}};op.onchange=update;
+     const update=()=>{const found=state.operationalEvents.find(x=>x.id===op.value);name.readOnly=!!found;date.readOnly=!!found;if(found){name.value=found.name;setFinanceDate(date,found.activityDate)}};op.onchange=update;
      budget();
    }else if(action==='budget'){
      budget();make('reason','Motivo obrigatório','').maxLength=1000;
