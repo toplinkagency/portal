@@ -3,7 +3,7 @@ import sys
 from openpyxl import load_workbook
 from datetime import datetime
 w=load_workbook(sys.argv[1],data_only=False)
-assert w.sheetnames == ['Resumo','Lançamentos','Pagamentos','Eventos','Patrocinadores','Prêmios movimentos','Beneficiários','Categorias','Métodos']
+assert w.sheetnames == ['Resumo','Lançamentos','Pagamentos','Eventos','Patrocinadores','Prêmios movimentos','Beneficiários','Categorias','Métodos','Receitas','Recebimentos']
 s=w['Lançamentos']
 assert s['B2'].value=='=Demo & Co' and s['B2'].data_type=='s'
 assert s['C2'].value=='0000123' and s['C2'].data_type=='s'

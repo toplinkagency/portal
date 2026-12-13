@@ -126,6 +126,7 @@ export function mount(db){
  }
  function renderChangelog(target){
    const releases=[
+     ['1.1.7','Fluxo de caixa e pagamentos antecipados',['Pagamentos antes da atividade e datas futuras programadas sem movimentar caixa.','Parceiros financeiros, categorias de receita, entradas e recebimentos com histórico.','Calendário e relatórios de entradas e saídas, lembretes atualizados automaticamente.']],
      ['1.1.6','Interface móvel e controle financeiro',['Moeda visível, proteção contra reaproveitamento de valores e referência cambial PIX.','Exclusão individual auditada, filtros recolhidos e navegação compacta.','Histórico de versões disponível no Financeiro.']],
      ['1.1.5','Múltiplos lançamentos',['Remunerações independentes no mesmo dia e evento.','Beneficiário, evento e resumo de lançamentos no calendário.']],
      ['1.1.4','Calendário e datas',['Visões por atividade e pagamento, datas DD/MM/AA e edição de beneficiários recolhida.']],
