@@ -1,3 +1,4 @@
+import {financeIcon,decorateSummary,bindDisclosure,foldPanel,foldFilters,captureLayout,beginLayout,resetLayout,addLayoutToolbar,formatRate} from './layout-ui.mjs';
 import {cancellationValues,financeCurrencies} from './expense-domain.mjs';
 import {incomeUi} from './income-ui.mjs';
 import {enhanceFinanceDate} from './date-ui.mjs';
@@ -11,8 +12,6 @@ import {expenseUi} from './expense-ui.mjs';
 import {beneficiaryEditor} from './beneficiary-ui.mjs';
 import {overviewUi} from './overview-ui.mjs';
 import {createFinanceApi,isDenied} from './api.mjs';
-const iconPaths={"dashboard":"M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z","settings":"M4 6h16M4 12h16M4 18h16M8 3v6m8 0v6M10 15v6","wallet":"M3 5h16a2 2 0 0 1 2 2v12H3z M21 10h-6a2 2 0 0 0 0 5h6M16 12.5h.1","receipt":"M5 3l3 2 4-2 4 2 3-2v18l-3-2-4 2-4-2-3 2zM8 9h8M8 13h8","calendar":"M4 6h16v15H4zM8 3v6m8-6v6M4 10h16","users":"M3 21v-2a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v2M19 21v-2a5 5 0 0 0-3-5M9 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8M16 3a4 4 0 0 1 0 8","message":"M21 11a9 9 0 0 1-9 9H4l1-5a9 9 0 1 1 16-4zM8 11h8","trophy":"M8 3h8v8a4 4 0 0 1-8 0zM8 5H3v2a5 5 0 0 0 5 5m8-7h5v2a5 5 0 0 1-5 5M12 15v6m-5 0h10","chart":"M3 3v18h18M7 16v-4m5 4V8m5 8V5","back":"M19 12H5m7-7-7 7 7 7","plus":"M12 5v14M5 12h14","bell":"M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c-3-2-3-2-3-9M10 21h4","refresh":"M20 11a8 8 0 0 0-14-5L4 9m0-5v5h5m-5 4a8 8 0 0 0 14 5l2-3m0 5v-5h-5","check":"M4 12l5 5L20 6","clock":"M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18m0 4v5l3 2","edit":"M4 20h4L20 8l-4-4L4 16zM13 7l4 4","trash":"M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7","download":"M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5","archive":"M3 4h18v5H3zM5 9v12h14V9M9 13h6","inbox":"M4 5h16l2 10v5H2v-5zM2 15h6l2 3h4l2-3h6","shield":"M12 3l8 3v6c0 5-4 8-8 10-4-2-8-5-8-10V6zM8 12l3 3 5-6","x":"M6 6l12 12M18 6 6 18","search":"M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14m5 12 6 6","info":"M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 11v5m0-8h.1","copy":"M8 8h13v13H8zM16 8V3H3v13h5"};
-function financeIcon(name){const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path');for(const [k,v] of Object.entries({class:'tla-fin-icon',viewBox:'0 0 24 24',width:'20',height:'20',fill:'none',stroke:'currentColor','stroke-width':'1.8','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true',focusable:'false'}))svg.setAttribute(k,v);path.setAttribute('d',iconPaths[name]||iconPaths.info);svg.append(path);return svg}
 function actionIcon(text){const t=String(text).toLocaleLowerCase('pt-BR');if(/whatsapp/.test(t))return 'message';if(/copiar/.test(t))return 'copy';if(/novo|adicionar|criar|incluir/.test(t))return 'plus';if(/atualizar|tentar novamente/.test(t))return 'refresh';if(/exportar|baixar/.test(t))return 'download';if(/editar|alterar|avaliar/.test(t))return 'edit';if(/excluir|remover|reverter/.test(t))return 'trash';if(/cancelar|fechar/.test(t))return 'x';if(/arquivar|encerrar/.test(t))return 'archive';if(/paga|pagamento|recebimento/.test(t))return 'wallet';if(/planejamento|agenda|mensal|semanal|^hoje$/.test(t))return 'calendar';if(/^lista$/.test(t))return 'receipt';if(/ver evento/.test(t))return 'trophy';if(/salvar|confirmar|aprovar|marcar/.test(t))return 'check';if(/filtro|pesquisar/.test(t))return 'search';return 'info'}
 export function mount(db){
  const api=createFinanceApi(db,{scoped:true}),q=s=>document.querySelector(s),root=q('#view'),dialog=q('#editor'),form=q('#form'),fields=q('#fields'),status=q('#status'),error=q('#error'),gate=q('#gate'),content=q('#private');
@@ -26,14 +25,14 @@ export function mount(db){
  const overview=overviewUi({api,el:(...a)=>el(...a),button,getState:()=>state,denied:e=>{if(isDenied(e)){clear(e.message,true);return true}return false},openExpense:e=>expenses.open('edit',e),openPlanning:initial=>openNewMovement(initial),incomeCard:e=>income.card(e,state.today),openIncome:initial=>income.open('create',null,null,initial),openEvent:id=>{events.select(id);view='events';render()},expenseCard:e=>expenses.card(e,state.today)});
  const beneficiaryForm=beneficiaryEditor({api,el:(...a)=>el(...a),button,fields,getState:()=>state,denied:e=>{if(isDenied(e)){clear(e.message,true);return true}return false}});
  const nav=q('#finance-nav'),navToggle=q('#finance-menu-toggle'),mobile=matchMedia('(max-width:680px)');let navOpen=false;const syncNav=()=>{nav.hidden=mobile.matches&&!navOpen;navToggle.hidden=!mobile.matches;navToggle.setAttribute('aria-expanded',String(navOpen));};navToggle.addEventListener('click',()=>{navOpen=!navOpen;syncNav()});mobile.addEventListener('change',()=>{navOpen=false;syncNav()});syncNav();
- const labels={methods:'Métodos de pagamento',categories:'Categorias',beneficiaries:'Beneficiários',settings:'Taxas, prazos e lembretes'};
+ const labels={methods:'Métodos de pagamento',categories:'Categorias de despesas',beneficiaries:'Beneficiários',settings:'Taxas, prazos e lembretes'};
  let state=null,view='overview',editing=null,busy=false,generation=0,activeUser=null,lastActivity=0,refreshing=false,pendingRefresh=false;
  installFinanceUpdates({isBusy:()=>busy||!!editing||!!document.querySelector('dialog[open]')});
- const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;if(text!==undefined&&['h2','h3'].includes(tag)){const key=({'A pagar':'wallet','Lançamentos':'receipt','Agenda financeira':'calendar','Beneficiários':'users','Métodos de pagamento':'wallet','Categorias':'settings','Taxas, prazos e lembretes':'settings','Dashboard e relatórios':'chart','Dashboard financeiro':'dashboard','Calendário financeiro':'calendar','Matriz financeira por beneficiário':'chart','Compromissos em aberto · todos os meses':'wallet','Prêmios · compromissos TLA atribuídos':'trophy','Lembretes financeiros':'bell','Obrigações em aberto':'receipt','Trabalho por avaliar / valor por definir':'clock','Prêmios e patrocínios pendentes':'trophy'})[text];if(key)n.prepend(financeIcon(key))}if(tag==='small'&&text!==undefined){const key=({'Previsto':'calendar','Devido':'clock','Pago · custo real':'check','Saldo a pagar':'wallet'})[text];if(key)n.prepend(financeIcon(key))}if(tag==='p'&&cls?.includes('finance-empty'))n.prepend(financeIcon('inbox'));return n};
- function button(text,fn,cls){const b=el('button',undefined,cls);b.append(financeIcon(actionIcon(text)),el('span',text));b.type='button';b.addEventListener('click',fn);return b}
+ const el=(tag,text,cls,explicitIcon)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;if(text!==undefined&&['h2','h3'].includes(tag)){const key=explicitIcon||({'A pagar':'wallet','Lançamentos':'receipt','Agenda financeira':'calendar','Beneficiários':'users','Métodos de pagamento':'wallet','Categorias':'settings','Taxas, prazos e lembretes':'settings','Dashboard e relatórios':'chart','Dashboard financeiro':'dashboard','Calendário financeiro':'calendar','Matriz financeira por beneficiário':'chart','Compromissos em aberto · todos os meses':'wallet','Prêmios · compromissos TLA atribuídos':'trophy','Lembretes financeiros':'bell','Obrigações em aberto':'receipt','Trabalho por avaliar / valor por definir':'clock','Prêmios e patrocínios pendentes':'trophy'})[text];n.prepend(financeIcon(key||'receipt'))}if(tag==='small'&&text!==undefined){const key=({'Previsto':'calendar','Devido':'clock','Pago · custo real':'check','Saldo a pagar':'wallet'})[text];if(key)n.prepend(financeIcon(key))}if(tag==='p'&&cls?.includes('finance-empty'))n.prepend(financeIcon('inbox'));if(tag==='summary'&&explicitIcon)decorateSummary(n,explicitIcon);return n};
+ function button(text,fn,cls,explicitIcon){const b=el('button',undefined,cls);b.append(financeIcon(explicitIcon||actionIcon(text)),el('span',text));b.type='button';b.addEventListener('click',fn);return b}
  function message(text){status.textContent=text}
  function clear(text,login=false){
-   generation++;passwordDialog.clear();state=null;expenses.reset();planning.reset();events.reset();payments.reset();reports.reset();overview.reset();beneficiaryForm.reset();beneficiaryFilters={query:'',category:'',method:'',status:'all',profile:'all',sort:'az'};root.replaceChildren();fields.replaceChildren();status.textContent='';error.textContent='';editing=null;
+   generation++;resetLayout();passwordDialog.clear();state=null;expenses.reset();planning.reset();events.reset();payments.reset();reports.reset();overview.reset();beneficiaryForm.reset();beneficiaryFilters={query:'',category:'',method:'',status:'all',profile:'all',sort:'az'};root.replaceChildren();fields.replaceChildren();status.textContent='';error.textContent='';editing=null;
    if(dialog.open)dialog.close();content.hidden=true;gate.hidden=false;q('#gate-message').textContent=text;q('#retry').hidden=login;q('#login').hidden=!login;
  }
  function show(data){if(view==='payable')reports.invalidateReminders();state=data;gate.hidden=true;content.hidden=false;render()}
@@ -96,16 +95,16 @@ export function mount(db){
  }
  let beneficiaryFilters={query:'',category:'',method:'',status:'all',profile:'all',sort:'az'};
  function panel(kind){
-   const section=el('section',undefined,'panel'),head=el('div',undefined,'panel-head');head.append(el('h2',labels[kind]),button('Adicionar',()=>open(kind,null),'primary'));section.append(head);
+   const section=el('section',undefined,'panel'),head=el('div',undefined,'panel-head');head.append(el('h2',labels[kind]+(kind==='beneficiaries'?'':' · '+state[kind].length),undefined,kind==='methods'?'wallet':kind==='categories'?'tag':'users'),button('Adicionar',()=>open(kind,null),'primary'));section.append(head);
    let records=state[kind];let list=section;
    if(kind==='beneficiaries'){
      const controls=el('div',undefined,'expense-filters');section.append(controls);list=el('div',undefined,'finance-beneficiary-list');section.append(list);
      const add=(key,label,options)=>{const l=el('label',label),n=el(options?'select':'input');if(options){for(const [v,t] of options){const o=el('option',t);o.value=v;n.append(o)}}else{n.type='search';n.placeholder='Nome ou ID Poppo'}n.value=beneficiaryFilters[key];l.append(n);controls.append(l);n.addEventListener(options?'change':'input',()=>{beneficiaryFilters[key]=n.value;drawRecords()})};
      add('query','Pesquisar');add('category','Categoria',[['','Todas'],...state.categories.map(x=>[x.id,x.name])]);add('method','Método de pagamento',[['','Todos'],...state.methods.map(x=>[x.id,x.name])]);add('status','Estado',[['all','Todos'],['active','Ativos'],['inactive','Inativos']]);add('profile','Dados de recebimento',[['all','Todos'],['yes','Cadastrados'],['no','Ausentes']]);add('sort','Ordenar por',[['az','Nome A–Z'],['za','Nome Z–A'],...(records.every(x=>x.createdAt)?[['recent','Criação mais recente'],['old','Criação mais antiga']]:[])]);
-     function drawRecords(){const f=beneficiaryFilters,q=f.query.trim().toLocaleLowerCase('pt-BR');const shown=records.filter(x=>(!q||[x.name,x.poppo].join(' ').toLocaleLowerCase('pt-BR').includes(q))&&(!f.category||(x.categoryIds||[x.categoryId]).includes(f.category))&&(!f.method||(x.methodIds||[x.methodId,...(x.profileMethods||[])]).includes(f.method))&&(f.status==='all'||x.active===(f.status==='active'))&&(f.profile==='all'||!!x.profileMethods?.length===(f.profile==='yes'))).sort((a,b)=>f.sort==='recent'?String(b.createdAt).localeCompare(String(a.createdAt)):f.sort==='old'?String(a.createdAt).localeCompare(String(b.createdAt)):a.name.localeCompare(b.name,'pt-BR')*(f.sort==='za'?-1:1));list.replaceChildren();head.querySelector('h2').textContent='Beneficiários ('+shown.length+')';appendRows(shown,list)}
-     drawRecords();return section;
+     function drawRecords(){const f=beneficiaryFilters,q=f.query.trim().toLocaleLowerCase('pt-BR');const shown=records.filter(x=>(!q||[x.name,x.poppo].join(' ').toLocaleLowerCase('pt-BR').includes(q))&&(!f.category||(x.categoryIds||[x.categoryId]).includes(f.category))&&(!f.method||(x.methodIds||[x.methodId,...(x.profileMethods||[])]).includes(f.method))&&(f.status==='all'||x.active===(f.status==='active'))&&(f.profile==='all'||!!x.profileMethods?.length===(f.profile==='yes'))).sort((a,b)=>f.sort==='recent'?String(b.createdAt).localeCompare(String(a.createdAt)):f.sort==='old'?String(a.createdAt).localeCompare(String(b.createdAt)):a.name.localeCompare(b.name,'pt-BR')*(f.sort==='za'?-1:1));list.replaceChildren();head.querySelector('h2').replaceChildren(financeIcon('users'),document.createTextNode('Beneficiários ('+shown.length+')'));appendRows(shown,list)}
+     drawRecords();foldFilters(controls,'beneficiary-filters');return section;
    }
-   appendRows(records,list);return section;
+   appendRows(records,list);return foldPanel(section,'settings-'+kind,kind==='methods'?'wallet':'tag');
    function appendRows(records,target){for(const x of records){
      const item=el('article',undefined,'item'),info=el('div'),actions=el('div',undefined,'actions');info.append(el('h3',x.name));
      const subtitle=kind==='methods'?(x.type==='coins'?'Coins':'Monetário'):kind==='categories'?(x.description||'Sem descrição'):[(x.categoryIds||[x.categoryId]).map(id=>state.categories.find(c=>c.id===id)?.name).filter(Boolean).join(', '),(x.methodIds||[x.methodId]).map(id=>state.methods.find(m=>m.id===id)?.name+(id===x.methodId?' (habitual)':'')).filter(Boolean).join(', '),x.poppo&&'ID '+x.poppo].filter(Boolean).join(' · ');
@@ -113,7 +112,7 @@ export function mount(db){
      if(kind==='beneficiaries'){info.append(el('small',(x.profileMethods?.length||0)+' método(s) com dados de recebimento'));actions.append(button('Dados de recebimento',()=>payments.openProfile(x)))}
      if(x.usage)info.append(el('small',x.usage+' referência(s) associada(s)'));
      actions.append(button('Editar',()=>open(kind,x)),button(x.active?(kind==='beneficiaries'?'Desativar':'Arquivar'):'Reativar',()=>{if(confirm(x.active?'Arquivar? Não aparecerá nas novas escolhas.':'Reativar este registro?'))void mutate(kind,x.active?'archive':'restore',x)}),button('Excluir',()=>{if(x.usage){message('Em uso. Arquive para preservar as referências.');return}if(confirm('Excluir definitivamente '+x.name+'?'))void mutate(kind,'delete',x)}));
-     item.append(info,actions);target.append(item);
+     item.append(info,actions);target.append(kind==='beneficiaries'?foldPanel(item,'beneficiary-'+x.id,'users',{record:true}):item);
    }
    if(!records.length)target.append(el('p','Nenhum registro encontrado.','muted'));
    }
@@ -121,11 +120,12 @@ export function mount(db){
  function settings(){
    const p=el('section',undefined,'panel'),h=el('div',undefined,'panel-head'),s=state.settings;
    h.append(el('h2',labels.settings),button('Editar',()=>open('settings',s),'primary'));p.append(h);
-   for(const [k,v] of [['Taxa Coins/USD',s.coinsPerUsd],['Primeiro dia pagável','+'+s.payableAfterDays+' dia(s)'],['Vencimento','+'+s.dueAfterDays+' dia(s)'],['Antecedência',s.reminderLeadDays+' dia(s)'],['Horário Brasília',s.reminderTime]]){const r=el('div',undefined,'item');r.append(el('span',k),el('strong',v));p.append(r)}
-   p.append(el('p','As novas taxas e prazos serão aplicados somente a novos lançamentos. Os lembretes utilizam o horário configurado; consulte A pagar.','muted'));return p;
+   for(const [k,v] of [['Taxa Coins/USD',formatRate(s.coinsPerUsd)],['Previsão padrão de pagamento','+'+s.payableAfterDays+' dia(s)'],['Vencimento','+'+s.dueAfterDays+' dia(s)'],['Antecedência',s.reminderLeadDays+' dia(s)'],['Horário Brasília',s.reminderTime]]){const r=el('div',undefined,'item');r.append(el('span',k),el('strong',v));p.append(r)}
+   p.append(el('p','As novas taxas e prazos serão aplicados somente a novos lançamentos. Os lembretes utilizam o horário configurado; consulte A pagar.','muted'));return foldPanel(p,'settings-rates','settings');
  }
  function renderChangelog(target){
    const releases=[
+     ['1.1.8','Interface uniforme e responsiva',['Seções expansíveis e cartões compactos em todas as áreas.','Ícones e ações consistentes, filtros recolhidos e melhorias de acessibilidade.','Sem mudanças nas regras financeiras ou no banco de dados.']],
      ['1.1.7','Fluxo de caixa e pagamentos antecipados',['Pagamentos antes da atividade e datas futuras programadas sem movimentar caixa.','Parceiros financeiros, categorias de receita, entradas e recebimentos com histórico.','Calendário e relatórios de entradas e saídas, lembretes atualizados automaticamente.']],
      ['1.1.6','Interface móvel e controle financeiro',['Moeda visível, proteção contra reaproveitamento de valores e referência cambial PIX.','Exclusão individual auditada, filtros recolhidos e navegação compacta.','Histórico de versões disponível no Financeiro.']],
      ['1.1.5','Múltiplos lançamentos',['Remunerações independentes no mesmo dia e evento.','Beneficiário, evento e resumo de lançamentos no calendário.']],
@@ -136,14 +136,16 @@ export function mount(db){
      ['1.1.0','Planejamento financeiro',['Múltiplos métodos e categorias por beneficiário, planejamento mensal e relatórios.']],
      ['1.0.1','Identidade visual',['Integração ao menu Admin e identidade visual TLA.']],
      ['1.0.0','Financeiro',['Lançamentos, pagamentos, beneficiários, eventos, exportações e relatórios.']]
-   ];target.append(el('h2','Histórico de versões'),el('p','Evolução do módulo Financeiro.','muted'));for(const [i,[version,title,notes]] of releases.entries()){const d=el('details',undefined,'panel finance-release');d.open=i===0;d.append(el('summary','V'+version+' · '+title+(i===0?' · Versão atual':'')));const list=el('ul');for(const note of notes)list.append(el('li',note));d.append(list);target.append(d)}
+   ];target.append(el('h2','Histórico de versões'),el('p','Evolução do módulo Financeiro.','muted'));for(const [i,[version,title,notes]] of releases.entries()){const d=el('details',undefined,'panel finance-release');d.open=i===0;d.append(el('summary','V'+version+' · '+title+(i===0?' · Versão atual':'')));const list=el('ul');for(const note of notes)list.append(el('li',note));d.append(list);target.append(bindDisclosure(d,'release-'+version,'clock',i===0))}
  }
  function render(){
-   if(!state)return;for(const b of document.querySelectorAll('nav button')){if(b.dataset.view===view){b.setAttribute('aria-current','page');navToggle.querySelector('span').textContent='Menu · '+b.textContent.trim()}else b.removeAttribute('aria-current')}
+   if(!state)return;captureLayout(root);beginLayout(view);try{renderView()}finally{addLayoutToolbar(root,button)}
+ }
+ function renderView(){for(const b of document.querySelectorAll('nav button')){if(b.dataset.view===view){b.setAttribute('aria-current','page');navToggle.querySelector('span').textContent='Menu · '+b.textContent.trim()}else b.removeAttribute('aria-current')}
    root.replaceChildren();
    if(view==='changelog'){renderChangelog(root);return}
    if(view==='overview'||view==='calendar'){overview.render(root,view,render);return}
-   if(view==='settings'){const grid=el('div',undefined,'grid');grid.append(panel('methods'),panel('categories'));root.append(grid,settings());income.catalog(root);return}
+   if(view==='settings'){root.append(panel('methods'),panel('categories'));income.catalog(root);root.append(settings());return}
    if(view==='receivable'){income.render(root);return}
    if(view==='beneficiaries'){root.append(panel('beneficiaries'));return}
    if(view==='reports'){reports.render(root,render);return}

@@ -1,3 +1,4 @@
+import {foldPanel,foldFilters,bindDisclosure,openSection} from './layout-ui.mjs';
 import {setFinanceDate,enhanceFinanceDate} from './date-ui.mjs';
 import {priorityRank} from './report-domain.mjs';
 import {amountInput,rateInput,usd,sumUsd,original,previewUsd,priority,pendingExpenses,positive,addDays,dateLabel,bindCoinsInput,financeCurrencies,convertUsdToBrl,fetchPtaxQuote,enhanceFinanceSelect,syncFinanceSelect,addBeneficiarySearch,payableBalance,payableUsd} from './expense-domain.mjs';
@@ -119,8 +120,8 @@ export function expenseUi({api,el,button,field,fields,openDialog,choices,getStat
    p.append(actions);
    if(e.payments.length){const history=el('details');history.append(el('summary','Histórico · '+e.payments.length+' pagamento(s)'));
      for(const x of e.payments){const r=el('div',undefined,'item');const description=el('div');description.append(el('strong',original(x.amount,x.currency)+' · '+usd(x.usd)),el('small',x.methodName+' · '+dateLabel(x.paidDate)+' · Liquidação: '+original(x.allocated,e.currency)));if(x.currency!=='USD')description.append(el('small','Taxa registrada: 1 USD = '+x.rate+' '+x.currency+(x.fxSource?' · '+x.fxSource+' · '+dateLabel(x.fxQuoteDate):'')));
-      if(x.reversal)description.append(el('span','Revertido · '+x.reversal.reason,'expense-state danger'));r.append(description);if(!x.reversal)r.append(button('Reverter',()=>open('reverse',e,x)));history.append(r)}p.append(history)}
-   return p;
+      if(x.reversal)description.append(el('span','Revertido · '+x.reversal.reason,'expense-state danger'));r.append(description);if(!x.reversal)r.append(button('Reverter',()=>open('reverse',e,x)));history.append(r)}p.append(bindDisclosure(history,'expense-history-'+e.id,'clock'))}
+   return foldPanel(p,'expense-'+e.id,'receipt',{record:true});
  }
  function render(root,view,rerender){
    const state=getState(),all=state.expenses??[],today=state.today;
@@ -132,15 +133,15 @@ export function expenseUi({api,el,button,field,fields,openDialog,choices,getStat
      const filters=el('div',undefined,'expense-filters');
      const filter=(label,type,value,onChange,options)=>{const l=el('label',label),n=el(options?'select':'input');if(options){for(const [v,t] of options){const o=el('option',t);o.value=v;n.append(o)}}else n.type=type;n.value=value;n.addEventListener('change',()=>{onChange(n.value);resetPage();rerender()});l.append(n);filters.append(l)};
      filter('Pesquisar','search',query,v=>query=v);filter('Mês da atividade','month',month,v=>month=v);
-     filter('Beneficiário','text',beneficiary,v=>beneficiary=v,[['','Todos'],...state.beneficiaries.map(b=>[b.id,b.name])]);root.append(filters);
+     filter('Beneficiário','text',beneficiary,v=>beneficiary=v,[['','Todos'],...state.beneficiaries.map(b=>[b.id,b.name])]);root.append(foldFilters(filters,'expense-filters'));
    }
    const visible=view==='payable'?list:list.filter(e=>(!month||e.activityDate.startsWith(month))&&(!beneficiary||e.beneficiaryId===beneficiary)&&[e.beneficiaryName,e.purpose,e.poppo,e.eventReference].join(' ').toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR')));
    const metrics=el('div',undefined,'expense-stats metrics');for(const [name,key] of [['Previsto','plannedUsd'],['Devido','dueUsd'],['Pago · custo real','paidUsd'],['Saldo a pagar','balanceUsd']]){const n=el('div',undefined,'panel');n.dataset.metric=({plannedUsd:'planned',dueUsd:'due',paidUsd:'paid',balanceUsd:'balance'})[key];n.append(el('small',name),el('strong',sumUsd(visible,key)));metrics.append(n)}if(view==='payable')root.append(metrics);
    if(view==='payable'){
      const prizes=(state.financialEvents??[]).filter(e=>positive(e.undeliveredUsd)||positive(e.sponsorOutstandingUsd));
-     if(prizes.length){root.append(el('h3','Prêmios e patrocínios pendentes'));for(const e of prizes){const p=el('section',undefined,'panel event-section');p.append(el('h3',e.name),el('p','Falta entregar '+usd(e.undeliveredUsd)+' · Patrocínio por cumprir '+usd(e.sponsorOutstandingUsd),'muted'),el('p','Consulte Eventos para registrar a entrega. Valores separados das despesas de apresentação.','muted'));root.append(p)}}
+     if(prizes.length){const group=el('section',undefined,'panel');group.append(el('h3','Prêmios e patrocínios pendentes'));for(const e of prizes){const p=el('section',undefined,'panel event-section');p.append(el('h3',e.name),el('p','Falta entregar '+usd(e.undeliveredUsd)+' · Patrocínio por cumprir '+usd(e.sponsorOutstandingUsd),'muted'),el('p','Consulte Eventos para registrar a entrega. Valores separados das despesas de apresentação.','muted'));group.append(p)}root.append(foldPanel(group,'payable-prizes','trophy'))}
      const open=visible.filter(e=>e.workState!=='pending'),pending=visible.filter(e=>e.workState==='pending');
-     for(const [name,items] of [['Obrigações em aberto',open],['Trabalho por avaliar / valor por definir',pending]]){const group=el('section',undefined,'finance-list');group.append(el('h3',name));if(!items.length)group.append(el('p',name==='Obrigações em aberto'?'Nenhuma obrigação em aberto.':'Nenhum trabalho por avaliar ou valor por definir.','panel finance-empty'));for(const x of items)group.append(card(x,today));root.append(group)}
+     for(const [name,items] of [['Obrigações em aberto',open],['Trabalho por avaliar / valor por definir',pending]]){const group=el('section',undefined,'finance-list');group.append(el('h3',name));if(!items.length)group.append(el('p',name==='Obrigações em aberto'?'Nenhuma obrigação em aberto.':'Nenhum trabalho por avaliar ou valor por definir.','panel finance-empty'));for(const x of items)group.append(card(x,today));root.append(foldPanel(group,'payable-'+(name==='Obrigações em aberto'?'open':'assessment'),name==='Obrigações em aberto'?'wallet':'clock',{initialOpen:name==='Obrigações em aberto'}))}
     }else{
      if(pageView!==view||pageState!==state){pageView=view;pageState=state;resetPage()}
      const section=el('section');root.append(section);section.append(el('p','Carregando lançamentos…','muted'));
@@ -151,7 +152,7 @@ export function expenseUi({api,el,button,field,fields,openDialog,choices,getStat
        if(!Array.isArray(data?.items)){section.append(el('p','Resposta indisponível.','danger'),button('Tentar novamente',rerender));return}
        if(data.totals){const stats=el('div',undefined,'expense-stats metrics');for(const [name,key] of [['Previsto','plannedUsd'],['Devido','dueUsd'],['Pago · custo real','paidUsd'],['Saldo a pagar','balanceUsd']]){const n=el('div',undefined,'panel');n.append(el('small',name),el('strong',usd(data.totals[key])));stats.append(n)}section.append(stats,el('p',(data.totals.activeCount??data.totals.count)+' lançamento(s) no filtro'+(data.totals.cancelledCount?' · '+data.totals.cancelledCount+' cancelado(s) no histórico':''),'muted'))}
        if(!data.items.length)section.append(el('p','Nenhum lançamento encontrado.','muted'));
-       const cancelled=data.items.filter(x=>x.reason?.startsWith('Cancelado ·')),active=data.items.filter(x=>!x.reason?.startsWith('Cancelado ·'));for(const x of active)section.append(card(x,today));if(cancelled.length){const history=el('details',undefined,'panel finance-cancelled-history');history.append(el('summary','Cancelados nesta página · '+cancelled.length));for(const x of cancelled)history.append(card(x,today));section.append(history);if(!active.length)section.prepend(el('p','Nenhum lançamento ativo nesta página.','muted'))}
+       const cancelled=data.items.filter(x=>x.reason?.startsWith('Cancelado ·')),active=data.items.filter(x=>!x.reason?.startsWith('Cancelado ·'));for(const x of active)section.append(card(x,today));if(cancelled.length){const history=el('details',undefined,'panel finance-cancelled-history');history.append(el('summary','Cancelados nesta página · '+cancelled.length));for(const x of cancelled)history.append(card(x,today));section.append(bindDisclosure(history,'cancelled-expenses','archive'));if(!active.length)section.prepend(el('p','Nenhum lançamento ativo nesta página.','muted'))}
        const controls=el('div',undefined,'actions'),back=button('Anterior',()=>{if(cursors.length>1){cursors.pop();rerender()}}),next=button('Próxima',()=>{if(data.next){cursors.push(data.next);rerender()}});
        back.disabled=cursors.length===1;next.disabled=!data.next;controls.append(back,el('span','Página '+cursors.length),next);section.append(controls);
      }).catch(e=>{if(ticket===pageToken&&section.isConnected&&getState()===state){section.replaceChildren(el('p','Não foi possível carregar a página.','danger'),button('Tentar novamente',rerender));if(denied(e))return}})
