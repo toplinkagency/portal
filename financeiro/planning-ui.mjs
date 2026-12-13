@@ -12,7 +12,7 @@ export function planningUi({api,denied,el,button,fields,form,openDialog,getState
  const mark=(r,...keys)=>{let set=overrides.get(r);if(!set){set=new Set();overrides.set(r,set)}for(const k of keys)set.add(k)};
  const isCustom=(r,k)=>overrides.get(r)?.has(k)||false;
  const rememberOpen=(node,row,set)=>{node.open=set.has(row);node.addEventListener('toggle',()=>{if(node.isConnected){if(node.open)set.add(row);else set.delete(row)}})};
- const make=(parent,label,type,value,options=null)=>{const l=el('label',label),n=el(options?'select':'input');if(options){for(const [v,t] of options){const o=el('option',t);o.value=v;n.append(o)}}else n.type=type;n.value=value??'';l.append(n);parent.append(l);if(type==='date'&&!options)enhanceFinanceDate(n);return n};
+ const make=(parent,label,type,value,options=null)=>{const l=el('label',label),n=el(options?'select':'input');n.setAttribute('aria-label',label);if(options){for(const [v,t] of options){const o=el('option',t);o.value=v;n.append(o)}}else n.type=type;n.value=value??'';l.append(n);parent.append(l);if(type==='date'&&!options)enhanceFinanceDate(n);return n};
  const opts=(kind,current)=>{const b=getState().beneficiaries.find(x=>x.id===ben),ids=kind==='categories'?(b?.categoryIds||[b?.categoryId]):kind==='methods'?(b?.methodIds||[b?.methodId]):null;return [['','Selecione'],...getState()[kind].filter(x=>x.active&&(!ids||ids.includes(x.id)||x.id===current)).map(x=>[x.id,x.name])]};
  const lastDay=m=>new Date(Date.UTC(+m.slice(0,4),+m.slice(5,7),0)).getUTCDate();
  const shift=(d,m)=>m+'-'+String(Math.min(+d.slice(-2),lastDay(m))).padStart(2,'0');
@@ -23,7 +23,7 @@ export function planningUi({api,denied,el,button,fields,form,openDialog,getState
  }
  function draw(){
    fields.replaceChildren();const state=getState(),header=el('div',undefined,'expense-filters');fields.append(header);
-   const person=make(header,'Beneficiário','text',ben,opts('beneficiaries')),period=make(header,'Mês de referência','month',month),action=make(header,'Operação','text',mode,[['create','Criar planejamento'],['recurring','Recorrência mensal · mesmo valor'],['edit','Editar futuras em lote'],['cancel','Cancelar ocorrências']]);
+   const person=make(header,'Beneficiário','text',ben,opts('beneficiaries')),period=make(header,'Mês de referência','month',month),action=make(header,'Operação','text',mode,[['create','Criar planejamento'],['recurring','Recorrência mensal · mesmo valor'],['edit','Editar futuras em lote'],['cancel','Cancelar ocorrências']]);person.name='planBeneficiary';period.name='planMonth';action.name='planOperation';
    const reset=()=>{if(rows.length&&!confirm('Alterar a seleção e descartar os lançamentos ainda não salvos?')){person.value=ben;period.value=month;action.value=mode;return}if(period.value!==month||action.value!=='create')initialDay='';ben=person.value;month=period.value;mode=action.value;monthCache=null;token++;rows=[];template=null;reason='';draw()};
    person.onchange=period.onchange=action.onchange=reset;
    if(!ben||!month){fields.append(el('p','Selecione beneficiário e mês.','muted'));return}
