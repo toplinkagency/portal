@@ -8,7 +8,7 @@ export function beneficiaryEditor({api,el,button,fields,getState,denied}){
   reset();beneficiary=item||null;const state=getState(),stamp=generation;
   categoryIds=new Set(item?.categoryIds||[item?.categoryId].filter(Boolean));methodIds=new Set(item?.methodIds||[item?.methodId].filter(Boolean));habitual=item?.methodId||'';
   function disclosure(title,rows,selected){
-   const section=el('details',undefined,'panel finance-beneficiary-disclosure'),summary=el('summary'),label=el('span',title),count=el('small'),description=el('small',undefined,'finance-selection-summary'),checklist=el('fieldset',undefined,'finance-checklist');
+   const section=el('details',undefined,'panel finance-beneficiary-disclosure'),summary=el('summary',undefined,undefined,'tag'),label=el('span',title),count=el('small'),description=el('small',undefined,'finance-selection-summary'),checklist=el('fieldset',undefined,'finance-checklist');
    checklist.setAttribute('aria-label',title);summary.append(label,count,description);section.append(summary,checklist);fields.append(section);
    const update=()=>{count.textContent=String(selected.size);description.textContent=rows.filter(x=>selected.has(x.id)).map(x=>x.name+(x.active?'':' (inativo)')).join(' · ')||'Nenhuma seleção'};
    update();return {checklist,update};
@@ -16,7 +16,7 @@ export function beneficiaryEditor({api,el,button,fields,getState,denied}){
   const categories=disclosure('Categorias associadas',state.categories,categoryIds);
   const methods=disclosure('Métodos de pagamento associados',state.methods,methodIds);
   const preferred=el('label','Método de pagamento habitual'),select=el('select');preferred.append(select);fields.append(preferred);
-  const profileSection=el('details',undefined,'panel finance-beneficiary-disclosure finance-receiving-disclosure'),profileSummary=el('summary'),profileCount=el('small'),area=el('section',undefined,'finance-profile-area');
+  const profileSection=el('details',undefined,'panel finance-beneficiary-disclosure finance-receiving-disclosure'),profileSummary=el('summary',undefined,undefined,'wallet'),profileCount=el('small'),area=el('section',undefined,'finance-profile-area');
   profileSummary.append(el('span','Dados de recebimento (opcional)'),profileCount);profileSection.append(profileSummary,el('p','Os dados são privados. Abra um método para consultá-los ou editá-los. Somente o Super Admin pode acessá-los.','muted'),area);fields.append(profileSection);
   function checks(container,rows,selected,onchange){for(const x of rows.filter(x=>x.active||selected.has(x.id))){const l=el('label',undefined,'finance-check-option'),n=el('input');n.type='checkbox';n.checked=selected.has(x.id);l.append(n,el('span',x.name+(x.active?'':' (inativo)')));container.append(l);n.onchange=()=>{if(n.checked)selected.add(x.id);else selected.delete(x.id);onchange()}}}
   checks(categories.checklist,state.categories,categoryIds,categories.update);checks(methods.checklist,state.methods,methodIds,()=>{methods.update();refresh()});
@@ -28,7 +28,7 @@ export function beneficiaryEditor({api,el,button,fields,getState,denied}){
    for(const node of [...area.querySelectorAll('details')])if(!methodIds.has(node.dataset.method))node.remove();
    for(const m of methods){
     let detail=[...area.querySelectorAll('details')].find(x=>x.dataset.method===m.id);if(detail)continue;
-    detail=el('details',undefined,'panel finance-profile');detail.dataset.method=m.id;detail.append(el('summary',m.name+((item?.profileMethods||[]).includes(m.id)?' · cadastrado':'')));
+    detail=el('details',undefined,'panel finance-profile');detail.dataset.method=m.id;detail.append(el('summary',m.name+((item?.profileMethods||[]).includes(m.id)?' · cadastrado':''),undefined,'wallet'));
     const body=el('div');detail.append(body);area.append(detail);
     const show=()=>{if(detail.open&&profileSection.open)void load(m,body)};detail.addEventListener('toggle',show);
    }

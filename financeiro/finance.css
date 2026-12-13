@@ -188,3 +188,6 @@ details[open]>.finance-summary>.finance-chevron{transform:rotate(180deg)}
  .finance-fold .finance-table-scroll{max-width:100%;min-width:0}
 }
 @media(prefers-reduced-motion:reduce){.finance-summary>.finance-chevron{transition:none}}
+
+/* V1.1.8: consistent dimensions for existing disclosure panels. */
+.finance-release[data-finance-fold]{padding:10px 12px}.finance-release[data-finance-fold]>.finance-summary{min-height:44px;padding:4px 0}.finance-summary .tla-fin-icon{flex-shrink:0}.finance-summary>span{min-width:0;overflow-wrap:anywhere}
