@@ -9,6 +9,31 @@
   },
   "releases": [
     {
+      "version": "5.7.12",
+      "title": "Personal Notes Trash Readiness & Confirmation",
+      "changes": [
+        {
+          "type": "fix",
+          "text": "Mensagens específicas de lixeira, distinguindo proteção de anexos, backup pendente e exportação em curso."
+        },
+        {
+          "type": "improvement",
+          "text": "Confirmação explícita e irreversível antes de esvaziar a lixeira ou eliminar uma nota definitivamente."
+        },
+        {
+          "type": "fix",
+          "text": "Renovação do indicador de backup das notas apenas após cópia cifrada validada e publicada pelo workflow oficial, sem ativar limpeza automática."
+        }
+      ],
+      "prs": [],
+      "commits": [
+        "965d6b7fb0d5309e05587930a0dbe7f06a0cad42"
+      ],
+      "integrated": null,
+      "publication": null,
+      "organizerSummary": "Lixeira com confirmação explícita, mensagens claras e correção da disponibilidade da eliminação definitiva após backup validado."
+    },
+    {
       "version": "5.7.11",
       "title": "Personal Notes Final UX & Editor Refinement",
       "changes": [
