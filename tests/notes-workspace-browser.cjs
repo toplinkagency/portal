@@ -95,6 +95,8 @@ async function main(){
   await page.goto(api+"/notes-qa.html");
   await page.addScriptTag({content:sdk});
   await page.addScriptTag({content:asset("tla-security.js")});
+  const initialBodyText=await page.locator("body").innerText();
+  assert.equal(initialBodyText,"Dashboard","Dashboard fixture must remain present");
   await page.evaluate(async({api,key,credentials,role})=>{
    const {createPrivateNotesFetch}=await import(api+"/tla-notes-privacy.js");
    const realFetch=window.fetch.bind(window);
@@ -320,7 +322,11 @@ async function main(){
   await page.waitForFunction(()=>!Object.keys(localStorage).some(k=>k.startsWith("tla-notes-recovery-v1:")));
   await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent("pagehide",{persisted:true})));
   await dialog.waitFor({state:"detached"});
-  assert.equal(await page.locator("body").innerText(),"");
+  assert.equal(await page.locator("body").innerText(),initialBodyText,"Workspace cleanup must restore the original dashboard without private text");
+  assert.equal(await page.locator("#tla-notes-workspace").count(),0,"Private workspace must be removed from the DOM");
+  assert.equal(await page.locator("#security-dialog").evaluate(n=>n.open),false,"Identity confirmation must be closed");
+  assert.equal(await page.locator("#security-dialog input[name=password]").inputValue(),"","Identity password must be cleared");
+  assert.doesNotMatch(await page.locator("body").textContent(),/QA rascunho pendente|Texto privado ainda não sincronizado|QA privada/,"Private note contents must not survive DOM cleanup");
   console.log("PASS: real notes workspace "+engineName+" desktop/mobile, autosave, pin, search and DOM cleanup");
  }finally{await browser.close();fs.rmSync(fixtureDir,{recursive:true,force:true});}
 }
