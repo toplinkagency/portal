@@ -87,7 +87,12 @@
         finally{if(dialog.open&&request===attempt)submit.disabled=!input.value;}
       };
       dialog.onclose=()=>{request++;input.value="";form.onsubmit=null;dialog.onclose=null;value?resolve(value):reject(Error("Operação cancelada."));};
-      dialog.showModal();input.focus();
+      try{
+        dialog.showModal();
+        if(!dialog.getClientRects().length||getComputedStyle(dialog).visibility==="hidden")throw Error("A janela de confirmação não está visível.");
+        input.focus();
+      }catch(error){dialog.onclose=null;form.onsubmit=null;input.value="";if(dialog.open)dialog.close();reject(error);}
+
     });
   }
   function account(card,id){
