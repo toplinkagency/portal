@@ -1,3 +1,4 @@
+import {foldPanel,foldFilters,bindDisclosure,openSection} from './layout-ui.mjs';
 import {enhanceFinanceDate} from './date-ui.mjs';
 import {buildPaymentList} from './payment-list.mjs';
 import {original,addDays,dateLabel} from './expense-domain.mjs';
@@ -37,21 +38,22 @@ export function paymentsUi({api,el,button,field,fields,form,openDialog,getState,
    const invalidate=()=>{token++;list=null;selected.clear();method=m.value;until=end.value;from=start.value;rate='';rerender()};
    m.onchange=end.onchange=start.onchange=invalidate;
    controls.append(button('Até hoje · inclui atrasos',()=>{until=s.today;from='';list=null;selected.clear();rerender()}),button('Próximos 7 dias · inclui atrasos',()=>{until=addDays(s.today,7);from='';list=null;selected.clear();rerender()}));
-   const generate=button('Gerar lista',async()=>{if(!end.reportValidity()||!start.reportValidity())return;const stamp=++token;generate.disabled=true;try{const next=await api.paymentList(method,until,from||null);if(stamp!==token||!guard()||!controls.isConnected)return;list=next;selected=new Set(next.rows.filter(x=>x.identifier).map(x=>x.id));rerender()}catch(e){if(stamp===token&&guard()&&!denied(e))notify(e.message||'Falha ao carregar.')}finally{generate.disabled=false}},'primary');generate.disabled=!method||!until;controls.append(generate);
+   const generate=button('Gerar lista',async()=>{if(!end.reportValidity()||!start.reportValidity())return;const stamp=++token;generate.disabled=true;try{const next=await api.paymentList(method,until,from||null);if(stamp!==token||!guard()||!controls.isConnected)return;list=next;selected=new Set(next.rows.filter(x=>x.identifier).map(x=>x.id));rerender()}catch(e){if(stamp===token&&guard()&&!denied(e))notify(e.message||'Falha ao carregar.')}finally{generate.disabled=false}},'primary');generate.disabled=!method||!until;controls.append(generate);foldPanel(controls,'whatsapp-filters','filter',{title:'Filtros e geração da lista',initialOpen:true});
    if(!list)return;
    if(!list.rows.length){root.append(el('p','Nenhuma obrigação avaliada, em aberto e já pagável neste período.','muted'));return}
    const table=el('section',undefined,'panel');root.append(table);
-   const missing=list.rows.filter(x=>!x.identifier);table.append(el('h3',list.rows.length+' lançamento(s) · '+missing.length+' sem dados'));
+   const missing=list.rows.filter(x=>!x.identifier);table.append(el('h3',list.rows.length+' lançamento(s) · '+missing.length+' sem dados'));const selection=el('section');
    const update=()=>{try{const result=buildPaymentList(list,[...selected],rate);preview.value=result.text;warning.textContent=result.missing.length?result.missing.length+' selecionado(s) excluído(s) por dados ou moeda incompatíveis.':'';copy.disabled=!result.text;resultIds=result.ids}catch(e){preview.value='';warning.textContent=e.message;copy.disabled=true;resultIds=[]}};
    let resultIds=[];
-   for(const e of list.rows){const l=el('label',undefined,'payment-select'),n=el('input');n.type='checkbox';n.checked=selected.has(e.id);n.disabled=!e.identifier;const d=el('span',e.name+(e.source==='prize'?' · Prêmio':' · Remuneração')+' · '+original(e.balance,e.currency)+' · '+dateLabel(e.dueDate)+(e.identifier?'':' · Cadastre os dados de recebimento'));l.append(n,d);table.append(l);n.onchange=()=>{if(n.checked)selected.add(e.id);else selected.delete(e.id);update()}}
+   for(const e of list.rows){const l=el('label',undefined,'payment-select'),n=el('input');n.type='checkbox';n.checked=selected.has(e.id);n.disabled=!e.identifier;const d=el('span',e.name+(e.source==='prize'?' · Prêmio':' · Remuneração')+' · '+original(e.balance,e.currency)+' · '+dateLabel(e.dueDate)+(e.identifier?'':' · Cadastre os dados de recebimento'));l.append(n,d);selection.append(l);n.onchange=()=>{if(n.checked)selected.add(e.id);else selected.delete(e.id);update()}}
+   table.append(foldPanel(selection,'whatsapp-selection','receipt',{title:'Selecionar pagamentos',initialOpen:true}));
    if(list.detailKind==='pix'){const l=el('label','Taxa BRL por USD (opcional · converte USD e agrupa em BRL)'),n=el('input');n.inputMode='decimal';n.value=rate;n.placeholder='Sem conversão';l.append(n);table.append(l);n.oninput=()=>{rate=n.value;update()}}
    const warning=el('p','','danger');table.append(warning);
-   preview=el('textarea');preview.readOnly=true;preview.rows=12;preview.setAttribute('aria-label','Prévia WhatsApp');table.append(preview);
+   preview=el('textarea');preview.readOnly=true;preview.rows=12;preview.setAttribute('aria-label','Prévia WhatsApp');const previewPanel=el('section');previewPanel.append(preview);table.append(foldPanel(previewPanel,'whatsapp-preview','message',{title:'Prévia WhatsApp',initialOpen:true}));
    const copy=button('Copiar para WhatsApp',async()=>{if(!confirm('Confirma que a empresa destinatária está autorizada a receber estes dados? Verifique titular, chave, moeda e valores.'))return;
       const before=preview.value,stamp=++token,chosen=[...selected],chosenRate=rate;copy.disabled=true;
       try{const fresh=await api.paymentList(method,until,from||null);if(stamp!==token||!guard()||!table.isConnected)return;const next=buildPaymentList(fresh,chosen,chosenRate);if(rate!==chosenRate||JSON.stringify([...selected])!==JSON.stringify(chosen)){notify('A seleção mudou. Gere a lista novamente.');return}if(next.text!==before){list=fresh;selected=new Set(chosen.filter(id=>fresh.rows.some(x=>x.id===id&&x.identifier)));rerender();notify('A lista mudou. Confira a nova prévia antes de copiar.');return}
-       try{await navigator.clipboard.writeText(before);if(stamp===token&&guard())notify('Lista copiada. Cole no WhatsApp.')}catch{if(stamp===token&&guard()){preview.focus();preview.select();notify('Selecione e copie manualmente o texto da prévia.')}}}
+       try{await navigator.clipboard.writeText(before);if(stamp===token&&guard())notify('Lista copiada. Cole no WhatsApp.')}catch{if(stamp===token&&guard()){openSection(preview);preview.focus();preview.select();notify('Selecione e copie manualmente o texto da prévia.')}}}
       catch(e){if(stamp===token&&guard()&&!denied(e))notify(e.message||'Falha ao validar a lista.')}
       finally{if(stamp===token&&guard())copy.disabled=!preview.value}
    },'primary');table.append(copy,el('p','A cópia contém dados pessoais. Compartilhe apenas com o prestador autorizado. Não marque como pago até receber confirmação.','muted'));update();

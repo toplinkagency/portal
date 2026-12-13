@@ -1,3 +1,5 @@
+
+async function expandRecord(card){await card.waitFor({state:'visible'});const summary=card.locator(':scope > summary');if(await summary.count()&&await card.getAttribute('open')===null)await summary.click()}
 // Real browser + actual local GoTrue/PostgREST/Edge; no API mocks or production traffic.
 const {chromium}=require('playwright');
 const {buildSync}=require('esbuild');
@@ -38,13 +40,13 @@ async function test(){
   await login(page,'organizer@example.invalid');await page.getByText('Acesso exclusivo ao Super Admin.',{exact:true}).waitFor();
   await login(page,'super@example.invalid');await page.locator('#private').waitFor({state:'visible'});
   await tab(page,'A pagar');await page.getByRole('heading',{name:'Auth Demo · Apresentação fictícia'}).waitFor();
-  await tab(page,'Beneficiários');await page.getByRole('button',{name:'Dados de recebimento'}).click();
+  await tab(page,'Beneficiários');await expandRecord(page.locator('.finance-fold-record').first());await page.getByRole('button',{name:'Dados de recebimento'}).click();
   await page.locator('input[name=identifier]').waitFor();assert.equal(await page.locator('input[name=identifier]').inputValue(),'demo@example.invalid');
   await page.locator('input[name=identifier]').fill('updated@example.invalid');await page.locator('#editor').getByRole('button',{name:'Salvar',exact:true}).click();assert.equal(await page.locator('#confirmation').isVisible(),false);await page.locator('#editor').waitFor({state:'hidden'});
   await tab(page,'Lista WhatsApp');await page.getByRole('button',{name:'Gerar lista'}).click();
   await page.getByLabel('Prévia WhatsApp').waitFor();assert.match(await page.getByLabel('Prévia WhatsApp').inputValue(),/updated@example.invalid/);
   const payCard=()=>page.locator('.expense-card').filter({has:page.getByRole('heading',{name:'Auth Demo · Apresentação fictícia'})});
-  await tab(page,'A pagar');await payCard().getByRole('button',{name:'Registrar pagamento'}).click();
+  await tab(page,'A pagar');await expandRecord(payCard());await payCard().getByRole('button',{name:'Registrar pagamento'}).click();
   await page.waitForFunction(()=>document.querySelector('input[name=rate]').value==='5');await page.locator('input[name=allocated]').fill('30');assert.equal(await page.locator('input[name=amount]').inputValue(),'150.00');
   await page.locator('#editor').getByRole('button',{name:'Salvar',exact:true}).click();
   assert.equal(await page.locator('#confirmation').isVisible(),false);
@@ -52,16 +54,16 @@ async function test(){
   await payCard().getByText('Em atraso',{exact:true}).waitFor();await payCard().getByText('Histórico · 1 pagamento(s)',{exact:true}).waitFor();assert.match(await payCard().locator('.expense-value').innerText(),/20,00/);
   await tab(page,'Lista WhatsApp');await page.getByRole('button',{name:'Gerar lista'}).click();await page.getByLabel('Prévia WhatsApp').waitFor();
   assert.match(await page.getByLabel('Prévia WhatsApp').inputValue(),/20[,.]00/);
-  await tab(page,'A pagar');await payCard().getByRole('button',{name:'Registrar pagamento'}).click();
+  await tab(page,'A pagar');await expandRecord(payCard());await payCard().getByRole('button',{name:'Registrar pagamento'}).click();
   await page.waitForFunction(()=>document.querySelector('input[name=rate]').value==='5');assert.equal(await page.locator('input[name=amount]').inputValue(),'100.00');await page.locator('#editor').getByRole('button',{name:'Salvar',exact:true}).click();
   assert.equal(await page.locator('#confirmation').isVisible(),false);
   await page.locator('#editor').waitFor({state:'hidden'});await payCard().waitFor({state:'detached'});
   await tab(page,'Lançamentos');await payCard().getByText('Pago',{exact:true}).waitFor();
-  await payCard().getByText('Histórico · 2 pagamento(s)',{exact:true}).click();
+  await expandRecord(payCard());await payCard().getByText('Histórico · 2 pagamento(s)',{exact:true}).click();
   await payCard().getByRole('button',{name:'Reverter'}).first().waitFor();
   await tab(page,'Configurações');const partners=page.locator('details').filter({has:page.getByText(/^Parceiros financeiros · /)});await partners.locator('summary').click();await partners.getByRole('button',{name:'Adicionar',exact:true}).click();await page.getByLabel('Nome',{exact:true}).fill('V117 Partner Demo');await page.locator('#editor').getByRole('button',{name:'Salvar',exact:true}).click();await page.locator('#editor').waitFor({state:'hidden'});
   await tab(page,'A receber');await page.getByRole('button',{name:'Nova entrada',exact:true}).click();await page.getByLabel('Parceiro financeiro',{exact:true}).selectOption({label:'V117 Partner Demo'});await page.getByLabel('Categoria de receita',{exact:true}).selectOption({label:'Patrocínio'});await page.getByLabel('Finalidade',{exact:true}).fill('Receita fictícia');await page.getByLabel('Método previsto',{exact:true}).selectOption({label:'PIX'});await page.getByLabel('Moeda',{exact:true}).selectOption('USD');await page.getByLabel('Valor previsto',{exact:true}).fill('100');await page.locator('#editor').getByRole('button',{name:'Salvar',exact:true}).click();await page.locator('#editor').waitFor({state:'hidden'});
-  const incomeCard=()=>page.locator('.finance-income-card').filter({has:page.getByRole('heading',{name:'V117 Partner Demo · Receita fictícia'})});await incomeCard().getByRole('button',{name:'Registrar recebimento'}).click();await page.getByLabel('Taxa · 1 USD = X unidades',{exact:true}).fill('5');await page.locator('input[name=allocated]').fill('40');await page.getByRole('button',{name:'Calcular valor em BRL',exact:true}).click();assert.equal(await page.locator('input[name=amount]').inputValue(),'200.00');await page.locator('#editor').getByRole('button',{name:'Salvar',exact:true}).click();await page.locator('#editor').waitFor({state:'hidden'});await incomeCard().getByText('Parcialmente recebido',{exact:true}).waitFor();assert.match(await incomeCard().locator('.finance-income-value').innerText(),/60,00/);
+  const incomeCard=()=>page.locator('.finance-income-card').filter({has:page.getByRole('heading',{name:'V117 Partner Demo · Receita fictícia'})});await expandRecord(incomeCard());await incomeCard().getByRole('button',{name:'Registrar recebimento'}).click();await page.getByLabel('Taxa · 1 USD = X unidades',{exact:true}).fill('5');await page.locator('input[name=allocated]').fill('40');await page.getByRole('button',{name:'Calcular valor em BRL',exact:true}).click();assert.equal(await page.locator('input[name=amount]').inputValue(),'200.00');await page.locator('#editor').getByRole('button',{name:'Salvar',exact:true}).click();await page.locator('#editor').waitFor({state:'hidden'});await incomeCard().getByText('Parcialmente recebido',{exact:true}).waitFor();assert.match(await incomeCard().locator('.finance-income-value').innerText(),/60,00/);
   await tab(page,'Visão geral');await page.getByRole('heading',{name:/Fluxo de caixa/}).waitFor();
   await tab(page,'Relatórios');await page.getByText('Por mês de atividade · remunerações',{exact:true}).waitFor();
   const download=page.waitForEvent('download');await page.getByRole('button',{name:'Exportar Excel .xlsx'}).click();const file=await download;assert.match(file.suggestedFilename(),/\.xlsx$/);

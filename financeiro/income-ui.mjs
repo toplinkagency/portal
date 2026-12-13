@@ -1,3 +1,4 @@
+import {foldPanel,foldFilters,bindDisclosure,openSection} from './layout-ui.mjs';
 // Private receivables UI. No financial storage in the browser.
 import {amountInput,rateInput,usd,original,positive,dateLabel,bindCoinsInput,financeCurrencies,enhanceFinanceSelect,syncFinanceSelect,convertUsdToBrl} from './expense-domain.mjs';
 import {eventCashReceivables} from './report-domain.mjs';
@@ -69,7 +70,7 @@ export function incomeUi({el,button,field,fields,form,openDialog,getState,openEv
    const panel=el('details',undefined,'panel finance-release'),summary=el('summary',label+' · '+items.length);panel.append(summary,button('Adicionar',()=>open(prefix+'_create'),'primary'));
    for(const x of items){const row=el('div',undefined,'item'),info=el('div'),actions=el('div',undefined,'actions');info.append(el('strong',x.name),el('small',[types[x.kind],x.active?'Ativo':'Arquivado',x.contact,x.usage?x.usage+' referência(s)':''].filter(Boolean).join(' · ')));
     actions.append(button('Editar',()=>open(prefix+'_edit',x)),button(x.active?'Arquivar':'Reativar',()=>open(prefix+(x.active?'_archive':'_restore'),x)));if(!x.usage)actions.append(button('Excluir',()=>open(prefix+'_delete',x),'finance-danger-action'));row.append(info,actions);panel.append(row)}
-   if(!items.length)panel.append(el('p','Nenhum registro cadastrado.','muted'));root.append(panel);
+   if(!items.length)panel.append(el('p','Nenhum registro cadastrado.','muted'));root.append(bindDisclosure(panel,'settings-'+prefix,prefix==='partner'?'partner':'tag'));
   }
  }
  function card(e,today){
@@ -80,16 +81,16 @@ export function incomeUi({el,button,field,fields,form,openDialog,getState,openEv
   const actions=el('div',undefined,'actions');
   if(e.status!=='cancelled'){if(!e.receipts.length)actions.append(button('Corrigir',()=>open('edit',e)));if(positive(e.balance))actions.append(button('Registrar recebimento',()=>open('receive',e),'primary'));if(!positive(e.allocated))actions.append(button('Cancelar entrada',()=>open('cancel',e),'finance-danger-action'))}
   panel.append(actions);
-  if(e.receipts.length){const history=el('details');history.append(el('summary','Histórico · '+e.receipts.length+' recebimento(s)'));for(const r of e.receipts){const row=el('div',undefined,'item'),d=el('div');d.append(el('strong',original(r.amount,r.currency)+' · '+usd(r.usd)),el('small',r.methodName+' · '+dateLabel(r.date)+' · Taxa '+r.rate+' · Liquidado '+original(r.allocated,e.currency)));row.append(d);if(r.reversedAt)d.append(el('span','Revertido · '+r.reversalReason,'danger'));else if(e.status!=='cancelled')row.append(button('Reverter',()=>open('reverse',e,r)));history.append(row)}panel.append(history)}
-  return panel;
+  if(e.receipts.length){const history=el('details');history.append(el('summary','Histórico · '+e.receipts.length+' recebimento(s)'));for(const r of e.receipts){const row=el('div',undefined,'item'),d=el('div');d.append(el('strong',original(r.amount,r.currency)+' · '+usd(r.usd)),el('small',r.methodName+' · '+dateLabel(r.date)+' · Taxa '+r.rate+' · Liquidado '+original(r.allocated,e.currency)));row.append(d);if(r.reversedAt)d.append(el('span','Revertido · '+r.reversalReason,'danger'));else if(e.status!=='cancelled')row.append(button('Reverter',()=>open('reverse',e,r)));history.append(row)}panel.append(bindDisclosure(history,'income-history-'+e.id,'clock'))}
+  return foldPanel(panel,'income-'+e.id,'income',{record:true});
  }
  function render(root){
   const s=getState(),head=el('div',undefined,'panel-head');head.append(el('h2','A receber'),button('Nova entrada',()=>open('create'),'primary'),button('Patrocínio de evento',openEvents));root.append(head);
   const list=s.incomeEntries||[],active=list.filter(e=>e.status!=='cancelled'&&positive(e.balance)),events=eventCashReceivables(s);
   root.append(el('p','Receitas independentes e compromissos de patrocínio em dinheiro. Entregas diretas aos vencedores não são entradas de caixa.','muted'));
-  const pending=el('section',undefined,'panel');pending.append(el('h3','Recebimentos pendentes · '+active.length));for(const e of active.sort((a,b)=>a.dueDate.localeCompare(b.dueDate)))pending.append(card(e,s.today));if(!active.length)pending.append(el('p','Nenhuma receita independente pendente.','muted'));root.append(pending);
-  const sponsors=el('section',undefined,'panel');sponsors.append(el('h3','Patrocínios de eventos'));for(const e of events.filter(x=>positive(x.balanceUsd)||x.unclassified)){const row=el('div',undefined,'item');row.append(el('strong',e.name+' · '+e.eventName),el('small',e.unclassified?'Parcela em dinheiro ainda não definida.':'A receber: '+usd(e.balanceUsd)+' · '+dateLabel(e.dueDate)),button('Ver evento',()=>openEvent(e.eventId)));sponsors.append(row)}if(!events.some(x=>positive(x.balanceUsd)||x.unclassified))sponsors.append(el('p','Nenhum patrocínio pendente.','muted'));root.append(sponsors);
-  const history=el('details',undefined,'panel');history.append(el('summary','Receitas encerradas · últimos 90 dias'));for(const e of list.filter(x=>x.status==='cancelled'||x.status==='received'))history.append(card(e,s.today));history.append(el('p','Consulte Relatórios para o histórico por período.','muted'));root.append(history);
+  const pending=el('section',undefined,'panel');pending.append(el('h3','Recebimentos pendentes · '+active.length));for(const e of active.sort((a,b)=>a.dueDate.localeCompare(b.dueDate)))pending.append(card(e,s.today));if(!active.length)pending.append(el('p','Nenhuma receita independente pendente.','muted'));root.append(foldPanel(pending,'income-pending','income',{initialOpen:true}));
+  const sponsors=el('section',undefined,'panel');sponsors.append(el('h3','Patrocínios de eventos'));for(const e of events.filter(x=>positive(x.balanceUsd)||x.unclassified)){const row=el('div',undefined,'item');row.append(el('strong',e.name+' · '+e.eventName),el('small',e.unclassified?'Parcela em dinheiro ainda não definida.':'A receber: '+usd(e.balanceUsd)+' · '+dateLabel(e.dueDate)),button('Ver evento',()=>openEvent(e.eventId)));sponsors.append(row)}if(!events.some(x=>positive(x.balanceUsd)||x.unclassified))sponsors.append(el('p','Nenhum patrocínio pendente.','muted'));root.append(foldPanel(sponsors,'income-sponsors','partner'));
+  const history=el('details',undefined,'panel');history.append(el('summary','Receitas encerradas · últimos 90 dias'));for(const e of list.filter(x=>x.status==='cancelled'||x.status==='received'))history.append(card(e,s.today));history.append(el('p','Consulte Relatórios para o histórico por período.','muted'));root.append(bindDisclosure(history,'income-closed','archive'));
  }
  return {open,payload,catalog,render,card};
 }

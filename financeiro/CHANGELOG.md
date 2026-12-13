@@ -1,4 +1,10 @@
 # Financeiro — histórico de desenvolvimento
+
+## 1.1.8 — Global UI/UX & Responsive Layout · candidata
+- Seções e cartões expansíveis, estado preservado durante atualização, controles de expansão global, ícones SVG compartilhados e filtros compactos.
+- Revisão das 11 abas, tipografia, espaçamento, toque, foco e formatação visual de taxas. Sem migração ou alteração de regras financeiras.
+- Aceitação física em Android/iOS requer evidência separada.
+
 ## 1.1.7 — Cash Flow, Early Payments & Financial Reminders · candidata
 - Pagamentos antecipados totais/parciais sem alterar avaliação; agendamento do saldo em data independente, sem contabilizar caixa futuro.
 - Parceiros e categorias de receitas, entradas independentes, recebimentos totais/parciais, reversões e cancelamentos auditados; patrocínios de eventos permanecem no ledger original, com vínculo opcional ao parceiro e parcela explícita em caixa.
