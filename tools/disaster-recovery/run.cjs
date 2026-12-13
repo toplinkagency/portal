@@ -42,6 +42,7 @@ async function main() {
       encrypted_bytes: result.encrypted_bytes,
       sha256: result.sha256,
       validation: check.status,
+      notes_coverage: check.notes_coverage,
     };
     fs.writeFileSync(path.join(dest, "backup-report.json"),
       JSON.stringify(summary, null, 2) + "\n", { mode: 0o600 });

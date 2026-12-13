@@ -2,6 +2,10 @@ name: TLA Events — Disaster Backup (encrypted)
 
 on:
   workflow_dispatch:
+  # One release-specific, read-only backup run from the trusted repository branch.
+  push:
+    branches: ['dev/v5712-notes-trash-readiness']
+    paths: ['.github/workflows/tla-disaster-backup.yml']
   schedule:
     # Quatro cópias por semana às 04:00 de Portugal continental.
     # Europe/Lisbon aplica automaticamente horário de verão/inverno.
@@ -151,6 +155,25 @@ jobs:
           test -s "${hashes[0]}"
           echo "## ✅ Backup criado, validado e enviado" >> "$GITHUB_STEP_SUMMARY"
           echo "Descarregue o artefacto em **Artifacts** nesta execução. Guarde também a palavra-passe offline." >> "$GITHUB_STEP_SUMMARY"
+
+      # Only the official main schedule/manual backup may renew the existing freshness gate.
+      # Never enable retention, schedule deletion, or change permissions from a backup job.
+      - name: Renew verified Notes backup timestamp
+        if: steps.preflight.outputs.ready == 'true' && github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${TLA_BACKUP_REQUIRE_NOTES:-}" != "true" ]]; then exit 0; fi
+          stamp="$(node -e 'const r=JSON.parse(require("node:fs").readFileSync(process.env.TLA_BACKUP_OUTPUT_DIR+"/backup-report.json","utf8"));if(r.git_sha!==process.env.GITHUB_SHA||r.validation!=="INTEGRITY_OK_NOT_RESTORE_TESTED"||r.notes_coverage?.present!==true||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(r.created_utc)||!Number.isFinite(Date.parse(r.created_utc)))process.exit(1);process.stdout.write(r.created_utc)')"
+          psql -X -v ON_ERROR_STOP=1 "$TLA_BACKUP_DB_URL" -v stamp="$stamp" <<'SQL'
+          update tla_notes.settings
+          set backup_verified_at=:'stamp'::timestamptz
+          where singleton and enabled and release_ready
+            and :'stamp'::timestamptz <= statement_timestamp()
+            and :'stamp'::timestamptz > statement_timestamp()-interval '7 days'
+            and (backup_verified_at is null or backup_verified_at < :'stamp'::timestamptz);
+          SQL
+          echo "Notes backup freshness recorded; retention setting and scheduler unchanged." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Remove plaintext staging data
         if: always()
