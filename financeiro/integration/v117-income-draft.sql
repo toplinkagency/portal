@@ -44,10 +44,17 @@ alter table tla_finance.income_receipts enable row level security;
 revoke all on tla_finance.financial_partners,tla_finance.income_categories,tla_finance.income_entries,tla_finance.income_receipts from public,anon,authenticated,service_role;
 insert into tla_finance.income_categories(name) values('Patrocínio'),('Reembolso'),('Comissão'),('Outras receitas');
 
+create function tla_finance.guard_income_method_type() returns trigger language plpgsql set search_path='' as $$
+begin
+ if new.value_type is distinct from old.value_type and (exists(select from tla_finance.income_entries where method_id=old.id) or exists(select from tla_finance.income_receipts where method_id=old.id)) then raise foreign_key_violation;end if;return new;
+end $$;
+revoke all on function tla_finance.guard_income_method_type() from public,anon,authenticated,service_role;
+create trigger finance_income_method_type_guard before update of value_type on tla_finance.methods for each row execute function tla_finance.guard_income_method_type();
+
 -- Event sponsorship remains in the existing ledger; link the global partner without copying money.
 alter table tla_finance.event_sponsors add column partner_id uuid references tla_finance.financial_partners on delete restrict;
 alter table tla_finance.event_sponsors add column cash_target_usd numeric(24,2),add column cash_due_date date;
-alter table tla_finance.event_sponsors add constraint finance_sponsor_cash_target check((cash_target_usd is null and cash_due_date is null) or (cash_target_usd>=0 and cash_target_usd<=promised_usd and (cash_target_usd=0 or cash_due_date is not null)));
+alter table tla_finance.event_sponsors add constraint finance_sponsor_cash_target check((cash_target_usd is null and cash_due_date is null) or (cash_target_usd is not null and cash_target_usd>=0 and cash_target_usd<=promised_usd and (cash_target_usd=0 or cash_due_date is not null)));
 create unique index finance_event_partner on tla_finance.event_sponsors(event_id,partner_id) where partner_id is not null;
 
 create function tla_finance.income_json(p_id uuid) returns jsonb language sql stable set search_path='' as $$
