@@ -1,3 +1,4 @@
+import {enhanceFinanceDate} from './date-ui.mjs';
 import {installFinanceUpdates} from './update.mjs';
 import {confirmationContext,attachProof,createPasswordDialog,requiresPassword} from './critical-confirmation.mjs';
 import {reportsUi} from './reports-ui.mjs';
@@ -48,7 +49,7 @@ export function mount(db){
  function field(name,label,value,options,type='text'){
    const l=el('label',label),input=el(options?'select':'input');input.name=name;
    if(options){for(const [v,t] of options){const o=el('option',t);o.value=v;input.append(o)}}else{input.type=type;if(type==='text')input.maxLength=name==='description'?300:100;if(name==='coinsPerUsd')input.inputMode='decimal';if(['payableAfterDays','dueAfterDays','reminderLeadDays'].includes(name)){input.min='0';input.max='365';input.step='1'}}
-   input.value=value??'';input.required=!['description','poppo'].includes(name);l.append(input);fields.append(l);
+   input.value=value??'';input.required=!['description','poppo'].includes(name);l.append(input);fields.append(l);if(type==='date'&&!options)enhanceFinanceDate(input);
  }
  const choices=(k,current)=>[['','Selecione'],...state[k].filter(x=>x.active||x.id===current).map(x=>[x.id,x.name+(x.active?'':' (arquivado)')])];
  function openExpenseDialog(action,item,title,payment){editing={kind:action==='profile'?'profile':action.startsWith('event:')?'event':action==='plan'?'plan':'expense',action:action.startsWith('event:')?action.slice(6):action,item,payment,request:crypto.randomUUID(),lastPayload:null};fields.replaceChildren();error.textContent='';q('#editor-title').textContent=title;dialog.showModal()}

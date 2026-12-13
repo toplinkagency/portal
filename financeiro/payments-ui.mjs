@@ -1,3 +1,4 @@
+import {enhanceFinanceDate} from './date-ui.mjs';
 import {buildPaymentList} from './payment-list.mjs';
 import {original,addDays,dateLabel} from './expense-domain.mjs';
 const types={pix:'Chave PIX',revolut:'Revtag ou identificador',paypal:'Email PayPal',wise:'Email ou identificador Wise',mbway:'Telefone com código internacional',bank:'IBAN ou conta bancária',poppo:'ID Poppo',custom:'Identificador de recebimento'};
@@ -31,12 +32,12 @@ export function paymentsUi({api,el,button,field,fields,form,openDialog,getState,
    if(!method)method=s.methods.find(m=>m.active&&m.detailKind==='pix')?.id||'';
    root.append(el('h2','Lista de pagamentos · WhatsApp'),el('p','Selecione vencimentos, incluindo atrasados, e confira os destinatários antes de copiar. A lista não registra pagamentos.','muted'));
    const controls=el('div',undefined,'panel');root.append(controls);
-   const add=(label,type,value,opts)=>{const l=el('label',label),n=el(opts?'select':'input');if(opts){for(const [v,t] of opts){const o=el('option',t);o.value=v;n.append(o)}}else n.type=type;n.value=value;l.append(n);controls.append(l);return n};
+   const add=(label,type,value,opts)=>{const l=el('label',label),n=el(opts?'select':'input');if(opts){for(const [v,t] of opts){const o=el('option',t);o.value=v;n.append(o)}}else n.type=type;n.value=value;l.append(n);controls.append(l);if(type==='date'&&!opts)enhanceFinanceDate(n);return n};
    const m=add('Método','text',method,[['','Selecione'],...s.methods.filter(x=>x.active).map(x=>[x.id,x.name])]),end=add('Vencimento até','date',until),start=add('Vencimento desde (opcional)','date',from);
    const invalidate=()=>{token++;list=null;selected.clear();method=m.value;until=end.value;from=start.value;rate='';rerender()};
    m.onchange=end.onchange=start.onchange=invalidate;
    controls.append(button('Até hoje · inclui atrasos',()=>{until=s.today;from='';list=null;selected.clear();rerender()}),button('Próximos 7 dias · inclui atrasos',()=>{until=addDays(s.today,7);from='';list=null;selected.clear();rerender()}));
-   const generate=button('Gerar lista',async()=>{const stamp=++token;generate.disabled=true;try{const next=await api.paymentList(method,until,from||null);if(stamp!==token||!guard()||!controls.isConnected)return;list=next;selected=new Set(next.rows.filter(x=>x.identifier).map(x=>x.id));rerender()}catch(e){if(stamp===token&&guard()&&!denied(e))notify(e.message||'Falha ao carregar.')}finally{generate.disabled=false}},'primary');generate.disabled=!method||!until;controls.append(generate);
+   const generate=button('Gerar lista',async()=>{if(!end.reportValidity()||!start.reportValidity())return;const stamp=++token;generate.disabled=true;try{const next=await api.paymentList(method,until,from||null);if(stamp!==token||!guard()||!controls.isConnected)return;list=next;selected=new Set(next.rows.filter(x=>x.identifier).map(x=>x.id));rerender()}catch(e){if(stamp===token&&guard()&&!denied(e))notify(e.message||'Falha ao carregar.')}finally{generate.disabled=false}},'primary');generate.disabled=!method||!until;controls.append(generate);
    if(!list)return;
    if(!list.rows.length){root.append(el('p','Nenhuma obrigação avaliada, em aberto e já pagável neste período.','muted'));return}
    const table=el('section',undefined,'panel');root.append(table);

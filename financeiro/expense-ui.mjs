@@ -1,3 +1,4 @@
+import {setFinanceDate} from './date-ui.mjs';
 import {priorityRank} from './report-domain.mjs';
 import {amountInput,rateInput,usd,sumUsd,original,previewUsd,priority,pendingExpenses,positive,addDays,dateLabel,bindCoinsInput} from './expense-domain.mjs';
 
@@ -36,7 +37,7 @@ export function expenseUi({api,el,button,field,fields,openDialog,choices,getStat
      const day=make('activityDate','Data da atividade',item?.activityDate??state.today,null,'date');
      const start=optional('payableDate','Primeiro dia pagável',item?.payableDate??addDays(state.today,state.settings.payableAfterDays),null,'date');
      const due=optional('dueDate','Vencimento',item?.dueDate??addDays(state.today,state.settings.dueAfterDays),null,'date');
-     day.addEventListener('change',()=>{if(day.value){start.value=addDays(day.value,state.settings.payableAfterDays);due.value=addDays(day.value,state.settings.dueAfterDays)}});
+     const updateDates=()=>{if(day.value){setFinanceDate(start,addDays(day.value,state.settings.payableAfterDays));setFinanceDate(due,addDays(day.value,state.settings.dueAfterDays))}};day.addEventListener('input',updateDates);day.addEventListener('change',updateDates);
      
      const initial=item?.currency??(state.methods.find(x=>x.id===method.value)?.type==='coins'?'COINS':'USD');
      const money=moneyFields(item,method,initial,item?.rate??(initial==='COINS'?state.settings.coinsPerUsd:'1'),item?.planned==null?'':item.currency==='COINS'?item.planned.split('.')[0]:item.planned,'planned','Salário atribuído',true);money.amount.parentElement.classList.add('finance-salary');fields.insertBefore(money.amount.parentElement,day.parentElement);fields.insertBefore(money.note,day.parentElement);const advanced=el('details',undefined,'panel finance-advanced');advanced.append(el('summary','Configurações avançadas'),start.parentElement,due.parentElement,money.cur.parentElement,money.rate.parentElement);fields.append(advanced);
