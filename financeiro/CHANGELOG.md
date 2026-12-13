@@ -3,7 +3,7 @@
 - Moedas compatíveis com o método, valor limpo na troca de unidade, PIX acordado em USD/BRL e liquidação BRL com PTAX venda da data ou última disponível, opção manual e referência cambial no pedido auditado.
 - Exclusão lógica individual, com motivo, confirmação e proteção de histórico de pagamentos; cancelados excluídos dos totais de atividade.
 - Dashboard com filtros recolhidos, navegação mobile compacta, busca por nome/ID, editor com corpo rolável e ações persistentes; changelog dentro do Financeiro.
-- Sem alteração de schema nesta etapa: taxa, valor e data efetiva continuam nos pagamentos; fonte/data da cotação seguem no payload auditado. Publicação depende dos testes de contrato, segurança e navegador.
+- Revisão: draft de migração aditiva para moedas aceitas por método, fonte/data da cotação no pagamento, validação server-side e totais ativos sem cancelados. Nenhuma alteração na produção até preflight, backup, ensaio isolado e aprovação dos gates.
 
 ## 1.1.5 — Multiple Entries & Calendar Identity · candidata
 - Planejamento: vários lançamentos no mesmo dia, ações para adicionar ou duplicar, método e valor independentes, alerta não bloqueante de semelhança, limite transacional de 31 preservado. Mudanças de moeda não reutilizam montantes incompatíveis.

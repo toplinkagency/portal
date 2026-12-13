@@ -1,0 +1,52 @@
+-- Synthetic data only. Rehearsal after V1.1.2 and V1.1.6.
+begin;
+set local role authenticated;
+do $$
+declare s jsonb; b uuid;c uuid;pix uuid;custom uuid; e uuid; paid_id uuid; d date:=(now() at time zone 'America/Sao_Paulo')::date-10; req uuid; v jsonb; p jsonb;
+begin
+ perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+ perform set_config('request.jwt.claim.sid','10000000-0000-0000-0000-000000000001',true);
+ s:=public.tla_finance_view('workbench',null);
+ select (x->>'id')::uuid into pix from jsonb_array_elements(s->'methods') x where x->>'detailKind'='pix';
+ select (x->>'id')::uuid into c from jsonb_array_elements(s->'categories') x where x->>'name'='Eventos';
+ s:=public.tla_finance_workbench_mutation('catalog','add',null,null,null,'methods',null,'{"name":"V116 BRL only","type":"money","allowedCurrencies":["BRL"]}');
+ select (x->>'id')::uuid into custom from jsonb_array_elements(s->'methods') x where x->>'name'='V116 BRL only' and x->'allowedCurrencies'='["BRL"]'::jsonb;
+ if custom is null or pix is null then raise exception 'V116 method currency contract missing';end if;
+ s:=public.tla_finance_beneficiary_save(gen_random_uuid(),null,null,jsonb_build_object('name','V116 Fixture','categoryIds',jsonb_build_array(c),'methodIds',jsonb_build_array(pix,custom),'methodId',pix,'profiles','[]'::jsonb));
+ select (x->>'id')::uuid into b from jsonb_array_elements(s->'beneficiaries') x where x->>'name'='V116 Fixture';
+ v:=jsonb_build_object('beneficiaryId',b,'categoryId',c,'methodId',custom,'currency','USD','planned','50','purpose','V116 Cancel pending','activityDate',d);
+ begin perform public.tla_finance_workbench_mutation('expense','create',gen_random_uuid(),null,null,null,null,v);raise exception 'Disallowed custom currency accepted';exception when invalid_parameter_value then null;end;
+ v:=v||jsonb_build_object('methodId',pix,'currency','EUR','rate','1');
+ begin perform public.tla_finance_workbench_mutation('expense','create',gen_random_uuid(),null,null,null,null,v);raise exception 'PIX EUR accepted';exception when invalid_parameter_value then null;end;
+ v:=v||jsonb_build_object('currency','USD');
+ s:=public.tla_finance_workbench_mutation('expense','create',gen_random_uuid(),null,null,null,null,v);
+ select (x->>'id')::uuid into e from jsonb_array_elements(s->'expenses') x where x->>'purpose'='V116 Cancel pending';
+ s:=public.tla_finance_workbench_mutation('plan','cancel',gen_random_uuid(),null,null,null,null,jsonb_build_object('beneficiaryId',b,'month',to_char(d,'YYYY-MM'),'reason','Erro','rows',jsonb_build_array(jsonb_build_object('id',e,'version','1'))));
+ if exists(select from jsonb_array_elements(s->'expenses') x where x->>'id'=e::text) then raise exception 'Cancelled pending remains active';end if;
+ p:=public.tla_finance_expense_page('expenses',null,b,'V116 Cancel pending',null,null,40);
+ if (p->'totals'->>'plannedUsd')::numeric<>0 or (p->'totals'->>'cancelledCount')::int<>1 or jsonb_array_length(p->'items')<>1 then raise exception 'Cancelled totals/history incorrect';end if;
+ s:=public.tla_finance_workbench_mutation('expense','create',gen_random_uuid(),null,null,null,null,v||'{"purpose":"V116 Cancel evaluated"}');
+ select (x->>'id')::uuid into e from jsonb_array_elements(s->'expenses') x where x->>'purpose'='V116 Cancel evaluated';
+ s:=public.tla_finance_workbench_mutation('expense','evaluate',gen_random_uuid(),e,1,null,null,'{"workState":"fulfilled"}');
+ s:=public.tla_finance_workbench_mutation('expense','evaluate',gen_random_uuid(),e,2,null,null,'{"workState":"no_payment","reason":"Cancelado · Erro"}');
+ if exists(select from jsonb_array_elements(s->'expenses') x where x->>'id'=e::text) then raise exception 'Cancelled evaluated remains active';end if;
+ s:=public.tla_finance_workbench_mutation('expense','create',gen_random_uuid(),null,null,null,null,v||'{"purpose":"V116 Paid"}');
+ select (x->>'id')::uuid into paid_id from jsonb_array_elements(s->'expenses') x where x->>'purpose'='V116 Paid';
+ s:=public.tla_finance_workbench_mutation('expense','evaluate',gen_random_uuid(),paid_id,1,null,null,'{"workState":"fulfilled"}');
+ v:=jsonb_build_object('methodId',pix,'currency','USD','amount','50','allocated','50','paidDate',d+10);
+ begin perform public.tla_finance_workbench_mutation('expense','pay',gen_random_uuid(),paid_id,2,null,null,v);raise exception 'PIX USD settlement accepted';exception when invalid_parameter_value then null;end;
+ v:=v||jsonb_build_object('currency','BRL','amount','260','rate','5.2');
+ begin perform public.tla_finance_workbench_mutation('expense','pay',gen_random_uuid(),paid_id,2,null,null,v);raise exception 'Missing PIX provenance accepted';exception when invalid_parameter_value then null;end;
+ v:=v||jsonb_build_object('fxSource','BCB PTAX venda','fxQuoteDate',d+11);
+ begin perform public.tla_finance_workbench_mutation('expense','pay',gen_random_uuid(),paid_id,2,null,null,v);raise exception 'Future quote accepted';exception when invalid_parameter_value then null;end;
+ v:=v||jsonb_build_object('fxQuoteDate',d+9);
+ req:=gen_random_uuid();s:=public.tla_finance_workbench_mutation('expense','pay',req,paid_id,2,null,null,v);s:=public.tla_finance_workbench_mutation('expense','pay',req,paid_id,2,null,null,v);
+ p:=public.tla_finance_expense_page('expenses',null,b,'V116 Paid',null,null,40);
+ if jsonb_array_length(p->'items'->0->'payments')<>1 or p->'items'->0->'payments'->0->>'fxSource' is distinct from 'BCB PTAX venda' or p->'items'->0->'payments'->0->>'fxQuoteDate' is distinct from (d+9)::text or (p->'items'->0->>'paidUsd')::numeric<>50 then raise exception 'PIX provenance/value/idempotency incorrect';end if;
+ begin perform public.tla_finance_workbench_mutation('expense','evaluate',gen_random_uuid(),paid_id,3,null,null,'{"workState":"no_payment","reason":"Cancelado · Erro"}');raise exception 'Paid cancellation accepted';exception when invalid_parameter_value then null;end;
+end $$;
+reset role;
+do $$ begin
+ if has_function_privilege('anon','public.tla_finance_expense_page(text,date,uuid,text,date,uuid,integer)','EXECUTE') or has_function_privilege('authenticated','tla_finance.method_currencies(text,text,text[])','EXECUTE') then raise exception 'V116 privileges changed';end if;
+end $$;
+rollback;

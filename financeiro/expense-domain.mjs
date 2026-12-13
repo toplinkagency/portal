@@ -44,7 +44,8 @@ export function bindCoinsInput(input,isCoins){const format=()=>{if(!isCoins())re
 export function financeCurrencies(method,settlement=false){
  if(method?.type==='coins')return [['COINS','Coins Poppo']];
  if(method?.detailKind==='pix')return settlement?[['BRL','BRL · Real']]:[['USD','USD · Dólar'],['BRL','BRL · Real']];
- return [['USD','USD · Dólar'],['BRL','BRL · Real'],['EUR','EUR · Euro']];
+ if(method?.detailKind==='mbway')return [['EUR','EUR · Euro']];
+ const choices=[['USD','USD · Dólar'],['BRL','BRL · Real'],['EUR','EUR · Euro']];const allowed=method?.allowedCurrencies;const selected=Array.isArray(allowed)?choices.filter(([v])=>allowed.includes(v)):choices;return selected.length?selected:choices;
 }
 export function convertUsdToBrl(usdAmount,brlRate){
  const n=scaled(amountInput(usdAmount,'USD')),r=scaled(rateInput(brlRate,'BRL'));
@@ -72,15 +73,26 @@ export function cancellationValues(e,reason){
  if(e.workState==='pending')return {kind:'plan',action:'cancel',item:null,values:{beneficiaryId:e.beneficiaryId,month:e.activityDate.slice(0,7),reason:why,rows:[{id:e.id,version:e.version}]}};
  return {kind:'expense',action:'evaluate',item:e,values:{workState:'no_payment',due:null,reason:'Cancelado · '+why}};
 }
-// Inline searchable option list, native select retained for keyboard/platform accessibility.
-export function addBeneficiarySearch(select,beneficiaries){
+// Mobile uses an inline disclosure with native form value retained. Desktop keeps native controls.
+const compactSelects=new WeakMap();
+export function syncFinanceSelect(select){compactSelects.get(select)?.()}
+export function enhanceFinanceSelect(select,{beneficiaries=[],searchable=false}={}){
+ if(!select||select.tagName!=='SELECT'||compactSelects.has(select))return;
  const label=select.parentElement,doc=select.ownerDocument;if(!label||label.tagName!=='LABEL')return;
- const details=doc.createElement('details');details.className='finance-person-search';const summary=doc.createElement('summary');summary.textContent='Pesquisar beneficiário';details.append(summary);
- const input=doc.createElement('input');input.type='search';input.placeholder='Nome ou ID Poppo';input.setAttribute('aria-label','Pesquisar beneficiário por nome ou ID');input.autocomplete='off';const list=doc.createElement('div');list.className='finance-person-results';details.append(input,list);label.after(details);
+ const caption=select.getAttribute('aria-label')||[...label.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join('').trim(),wrapper=doc.createElement('div'),details=doc.createElement('details'),summary=doc.createElement('summary'),title=doc.createElement('span'),selected=doc.createElement('strong'),input=doc.createElement('input'),list=doc.createElement('div'),notice=doc.createElement('small');
+ wrapper.className='finance-compact-select';details.className='finance-compact-picker'+(searchable?' searchable':'');label.classList.add('finance-compact-native');summary.append(title,selected);details.append(summary);input.type='search';input.placeholder='Nome ou ID Poppo';input.setAttribute('aria-label','Pesquisar beneficiário por nome ou ID');input.autocomplete='off';input.hidden=!searchable;list.className='finance-person-results';notice.setAttribute('role','status');details.append(input,list,notice);label.replaceWith(wrapper);wrapper.append(label,details);
+ const mobile=()=>doc.defaultView.matchMedia('(max-width:680px)').matches;
  const normalize=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
  function draw(){list.replaceChildren();const q=normalize(input.value.trim());const options=[...select.options].filter(o=>o.value&&!o.disabled&&normalize(o.textContent+' '+(beneficiaries.find(b=>b.id===o.value)?.poppo||'')).includes(q));
- for(const o of options.slice(0,50)){const b=doc.createElement('button');b.type='button';b.textContent=o.textContent;b.setAttribute('aria-pressed',String(o.value===select.value));b.addEventListener('click',()=>{select.value=o.value;details.open=false;select.dispatchEvent(new Event('input',{bubbles:true}));select.dispatchEvent(new Event('change',{bubbles:true}));});list.append(b)}
- if(!options.length||options.length>50){const s=doc.createElement('small');s.textContent=options.length?'Refine a pesquisa para ver mais resultados.':'Nenhum beneficiário encontrado.';list.append(s)}}
- input.addEventListener('input',draw);details.addEventListener('toggle',()=>{if(details.open)draw()});
+ for(const o of options.slice(0,50)){const b=doc.createElement('button');b.type='button';b.textContent=o.textContent;b.setAttribute('aria-pressed',String(o.value===select.value));b.addEventListener('click',()=>{select.value=o.value;details.open=false;input.value='';sync();select.dispatchEvent(new Event('input',{bubbles:true}));select.dispatchEvent(new Event('change',{bubbles:true}));if(details.isConnected)summary.focus()});list.append(b)}
+ notice.textContent=options.length>50?'Refine a pesquisa para ver mais resultados.':options.length?'':'Nenhuma opção encontrada.'}
+ function sync(){const current=select.selectedOptions[0];title.textContent=mobile()?caption:'Pesquisar beneficiário';selected.textContent=mobile()?(current?.textContent||'Selecione'):'';if(details.open)draw()}
+ function viewport(){const small=mobile();if(small){select.tabIndex=-1;select.setAttribute('aria-hidden','true')}else{select.removeAttribute('tabindex');select.removeAttribute('aria-hidden')}sync()}
+ const observer=new MutationObserver(sync);observer.observe(select,{childList:true,subtree:true,attributes:true,attributeFilter:['disabled','selected','label']});
+ input.addEventListener('input',draw);details.addEventListener('toggle',()=>{if(details.open)draw()});select.addEventListener('change',sync);select.addEventListener('invalid',e=>{if(mobile()){e.preventDefault();details.open=true;notice.textContent='Selecione uma opção válida.';summary.focus()}});
+ details.addEventListener('keydown',e=>{if(e.key==='Escape'&&details.open){e.preventDefault();e.stopPropagation();details.open=false;summary.focus()}});
+ // The resize handler is scoped to the element; stale detached controls are released.
+ const media=doc.defaultView.matchMedia('(max-width:680px)'),onChange=()=>{if(!select.isConnected){media.removeEventListener('change',onChange);observer.disconnect();return}viewport()};media.addEventListener('change',onChange);
+ compactSelects.set(select,sync);viewport();
 }
-
+export function addBeneficiarySearch(select,beneficiaries){enhanceFinanceSelect(select,{beneficiaries,searchable:true})}

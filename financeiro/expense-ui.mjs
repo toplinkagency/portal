@@ -1,6 +1,6 @@
-import {setFinanceDate} from './date-ui.mjs';
+import {setFinanceDate,enhanceFinanceDate} from './date-ui.mjs';
 import {priorityRank} from './report-domain.mjs';
-import {amountInput,rateInput,usd,sumUsd,original,previewUsd,priority,pendingExpenses,positive,addDays,dateLabel,bindCoinsInput,financeCurrencies,convertUsdToBrl,fetchPtaxQuote,cancellationValues,addBeneficiarySearch} from './expense-domain.mjs';
+import {amountInput,rateInput,usd,sumUsd,original,previewUsd,priority,pendingExpenses,positive,addDays,dateLabel,bindCoinsInput,financeCurrencies,convertUsdToBrl,fetchPtaxQuote,enhanceFinanceSelect,syncFinanceSelect,addBeneficiarySearch} from './expense-domain.mjs';
 
 const workLabels={fulfilled:'Cumpriu',partial:'Cumpriu parcialmente',no_payment:'Sem pagamento'};
 export function expenseUi({api,el,button,field,fields,openDialog,choices,getState,notify,form,denied,openPlanning,removeExpense}){
@@ -22,7 +22,7 @@ export function expenseUi({api,el,button,field,fields,openDialog,choices,getStat
      if(previous!==cur.value){amount.value='';rate.value=cur.value==='COINS'?state.settings.coinsPerUsd:cur.value==='USD'?'1':'';previous=cur.value}
      if(cur.value==='USD')rate.value='1';if(cur.value==='COINS'&&!rate.value)rate.value=state.settings.coinsPerUsd;
      rate.parentElement.hidden=cur.value==='USD';rate.readOnly=cur.value==='USD';rate.inputMode='decimal';amount.inputMode=cur.value==='COINS'?'numeric':'decimal';
-     unit.textContent=({COINS:'Coins Poppo',USD:'US$ · Dólares',BRL:'R$ · Reais',EUR:'€ · Euros'})[cur.value]||'';format();
+     syncFinanceSelect(cur);unit.textContent=({COINS:'Coins Poppo',USD:'US$ · Dólares',BRL:'R$ · Reais',EUR:'€ · Euros'})[cur.value]||'';format();
      try{const a=amountInput(amount.value,cur.value,optionalAmount);note.textContent=a==null?'Valor por definir':original(a,cur.value)+' · Equivalente '+previewUsd(a,rateInput(rate.value,cur.value));}catch{note.textContent='Informe o valor e a taxa para calcular o equivalente em USD.'}
    }
    method.addEventListener('change',()=>refresh(true));cur.addEventListener('change',()=>refresh(true));rate.addEventListener('input',()=>refresh());amount.addEventListener('input',()=>refresh());refresh();return {cur,rate,amount,note,refresh};
@@ -30,20 +30,21 @@ export function expenseUi({api,el,button,field,fields,openDialog,choices,getStat
  function settlementQuote(item,method,money,allocated,paid){
    const state=getState(),box=el('section',undefined,'finance-fx-box'),status=el('p','','muted'),source=optional('fxSource','Fonte da taxa',''),quoteDay=optional('fxQuoteDate','Data da cotação','');
    for(const n of [source,quoteDay]){n.type='hidden';n.parentElement.hidden=true}
+   const manualFields=el('div',undefined,'finance-fx-manual'),sl=el('label','Fonte da cotação manual'),choice=el('select'),dl=el('label','Data da cotação manual'),quoteInput=el('input');choice.setAttribute('aria-label','Fonte da cotação manual');for(const name of ['Manual / comprovante','Google Finance (manual)']){const o=el('option',name);o.value=name;choice.append(o)}sl.append(choice);quoteInput.type='date';quoteInput.value=paid.value;quoteInput.max=paid.value;dl.append(quoteInput);manualFields.append(sl,dl);enhanceFinanceDate(quoteInput);manualFields.hidden=true;
    let ticket=0,controller=null,manualAmount=false;
    const pix=()=>state.methods.find(x=>x.id===method.value)?.detailKind==='pix'&&money.cur.value==='BRL';
    const calculate=()=>{if(!pix()||manualAmount)return;try{money.amount.value=item.currency==='USD'?convertUsdToBrl(allocated.value,money.rate.value):item.currency==='BRL'?amountInput(allocated.value,'BRL'):money.amount.value;money.refresh()}catch{/* Invalid allocation/rate remains visible for correction. */}};
-   const manual=()=>{ticket++;controller?.abort();source.value='Manual';quoteDay.value=paid.value;status.textContent='Taxa manual para '+dateLabel(paid.value)+'. Confira a cotação ou o comprovante.';calculate()};
-   const lookup=async()=>{const stamp=++ticket;controller?.abort();source.value='';quoteDay.value='';box.hidden=!pix();if(!pix())return;money.rate.value='';if(!manualAmount&&item.currency==='USD')money.amount.value='';money.refresh();status.textContent='Consultando PTAX…';
+   const manual=()=>{ticket++;controller?.abort();manualFields.hidden=false;source.value=choice.value;quoteDay.value=quoteInput.validity.valid?quoteInput.value:'';status.textContent='Cotação manual. Informe a fonte e a data da cotação ou do comprovante.';calculate()};choice.addEventListener('change',manual);quoteInput.addEventListener('input',manual);quoteInput.addEventListener('change',manual);
+   const lookup=async()=>{const stamp=++ticket;controller?.abort();source.value='';quoteDay.value='';manualFields.hidden=true;box.hidden=!pix();if(!pix())return;quoteInput.max=paid.value;setFinanceDate(quoteInput,paid.value);money.rate.value='';if(!manualAmount&&item.currency==='USD')money.amount.value='';money.refresh();status.textContent='Consultando PTAX…';
      controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),8000);
-     try{const q=await fetchPtaxQuote(paid.value,controller.signal);if(stamp!==ticket||!box.isConnected||!pix())return;money.rate.value=q.rate;source.value=q.source;quoteDay.value=q.date;status.textContent='PTAX venda · '+dateLabel(q.date)+(q.date!==paid.value?' · última cotação disponível, não é a data do pagamento.':' · cotação da data do pagamento.');calculate();money.refresh()}
-     catch{if(stamp===ticket&&box.isConnected){status.textContent='Não foi possível obter a PTAX. Informe a taxa manualmente; nenhuma taxa anterior será reutilizada.';money.refresh()}}
+     try{const q=await fetchPtaxQuote(paid.value,controller.signal);if(stamp!==ticket||!box.isConnected||!pix())return;money.rate.value=q.rate;source.value=q.source;quoteDay.value=q.date;manualFields.hidden=true;status.textContent='PTAX venda · '+dateLabel(q.date)+(q.date!==paid.value?' · última cotação disponível, não é a data do pagamento.':' · cotação da data do pagamento.');calculate();money.refresh()}
+     catch{if(stamp===ticket&&box.isConnected){status.textContent='Não foi possível obter a PTAX. Informe a taxa manualmente; nenhuma taxa anterior será reutilizada.';manualFields.hidden=false;money.refresh()}}
      finally{clearTimeout(timeout)}
    };
    const recalc=button('Consultar PTAX',()=>{manualAmount=false;void lookup()}),google=el('a','Consultar Google Finance');google.href='https://www.google.com/finance/quote/USD-BRL';google.target='_blank';google.rel='noopener noreferrer';
-   box.append(status,recalc,google);money.rate.parentElement.after(box);
+   box.append(status,recalc,google,manualFields);money.rate.parentElement.after(box);
    money.rate.addEventListener('input',()=>{if(pix())manual()});money.amount.addEventListener('input',()=>{manualAmount=true});allocated.addEventListener('input',calculate);
-   const changed=()=>{manualAmount=false;void lookup()};paid.addEventListener('change',changed);method.addEventListener('change',changed);money.cur.addEventListener('change',changed);
+   const changed=()=>{manualAmount=false;void lookup()};paid.addEventListener('change',()=>void lookup());method.addEventListener('change',changed);money.cur.addEventListener('change',changed);
    if(pix())void lookup();else box.hidden=true;
  }
  function open(action,item=null,payment=null){
@@ -64,8 +65,8 @@ export function expenseUi({api,el,button,field,fields,openDialog,choices,getStat
      
      const initial=item?.currency??(state.methods.find(x=>x.id===method.value)?.type==='coins'?'COINS':'USD');
      const money=moneyFields(item,method,initial,item?.rate??(initial==='COINS'?state.settings.coinsPerUsd:'1'),item?.planned==null?'':item.currency==='COINS'?item.planned.split('.')[0]:item.planned,'planned','Salário atribuído',true);money.amount.parentElement.classList.add('finance-salary');method.parentElement.after(money.cur.parentElement,money.amount.parentElement,money.rate.parentElement,money.note);const advanced=el('details',undefined,'panel finance-advanced');advanced.append(el('summary','Configurações avançadas'),start.parentElement,due.parentElement);fields.append(advanced);
-     const updateChoices=(keep=false)=>{const b=state.beneficiaries.find(x=>x.id===ben.value);if(!b)return;const fill=(node,kind,ids,selected)=>{node.replaceChildren();for(const [v,t] of choices(kind,selected).filter(([id])=>!id||ids.includes(id)||id===selected)){const o=el('option',t);o.value=v;node.append(o)}node.value=selected??''};const ids=b.categoryIds||[b.categoryId],mids=b.methodIds||[b.methodId];const cats=state.categories.filter(x=>x.active&&ids.includes(x.id));fill(cat,'categories',ids,keep?item?.categoryId:cats.length===1?cats[0].id:'');fill(method,'methods',mids,keep?item?.methodId:mids.includes(b.methodId)&&state.methods.some(x=>x.id===b.methodId&&x.active)?b.methodId:'');if(!keep)method.dispatchEvent(new Event('change'))};ben.addEventListener('change',()=>updateChoices());if(item)updateChoices(true);
-     if(item)make('reason','Motivo da correção','').maxLength=1000;
+     const updateChoices=(keep=false)=>{const b=state.beneficiaries.find(x=>x.id===ben.value);if(!b)return;const fill=(node,kind,ids,selected)=>{node.replaceChildren();for(const [v,t] of choices(kind,selected).filter(([id])=>!id||ids.includes(id)||id===selected)){const o=el('option',t);o.value=v;node.append(o)}node.value=selected??'';syncFinanceSelect(node)};const ids=b.categoryIds||[b.categoryId],mids=b.methodIds||[b.methodId];const cats=state.categories.filter(x=>x.active&&ids.includes(x.id));fill(cat,'categories',ids,keep?item?.categoryId:cats.length===1?cats[0].id:'');fill(method,'methods',mids,keep?item?.methodId:mids.includes(b.methodId)&&state.methods.some(x=>x.id===b.methodId&&x.active)?b.methodId:'');if(!keep)method.dispatchEvent(new Event('change'))};ben.addEventListener('change',()=>updateChoices());if(item)updateChoices(true);
+     if(item)make('reason','Motivo da correção','').maxLength=1000;for(const control of [cat,method,money.cur])enhanceFinanceSelect(control);
    }else if(action==='evaluate'){
      const select=make('workState','Resultado',item.workState==='pending'?'fulfilled':item.workState,[['fulfilled','Cumpriu'],['partial','Cumpriu parcialmente'],['no_payment','Sem pagamento · falta/outro motivo']]);
      const due=optional('due','Valor final devido · '+item.currency,item.due==null?'':item.currency==='COINS'?item.due.split('.')[0]:item.due);const reason=optional('reason','Motivo (opcional)',item.reason??'');reason.maxLength=1000;bindCoinsInput(due,()=>item.currency==='COINS');
@@ -78,7 +79,7 @@ export function expenseUi({api,el,button,field,fields,openDialog,choices,getStat
      const currency=item.currency;
      const money=moneyFields(item,method,currency,item.rate,currency==='COINS'?item.balance.split('.')[0]:item.balance,'amount','Valor efetivamente debitado');
      const allocated=make('allocated','Parcela que liquida a obrigação · '+item.currency,currency==='COINS'?item.balance.split('.')[0]:item.balance);bindCoinsInput(allocated,()=>item.currency==='COINS');
-     const paid=make('paidDate','Data efetiva do pagamento',state.today,null,'date');paid.min=item.payableDate;paid.max=state.today;settlementQuote(item,method,money,allocated,paid);
+     const paid=make('paidDate','Data efetiva do pagamento',state.today,null,'date');paid.min=item.payableDate;paid.max=state.today;settlementQuote(item,method,money,allocated,paid);for(const control of [method,money.cur])enhanceFinanceSelect(control);
      fields.append(el('p','O valor debitado e a parcela da obrigação são guardados separadamente. Confirme ambos; esta ação não envia dinheiro nem Coins.','muted'));
    }else{
      fields.append(el('p','Reverter '+original(payment.amount,payment.currency)+' registrado em '+dateLabel(payment.paidDate)+'. O pagamento original permanece no histórico.','muted'));
@@ -87,13 +88,13 @@ export function expenseUi({api,el,button,field,fields,openDialog,choices,getStat
  }
  function payload(action,item,payment,values){
    if(action==='create'||action==='edit'){
-     values.planned=amountInput(values.planned,values.currency,true);values.rate=rateInput(values.rate,values.currency);
+     if(!financeCurrencies(getState().methods.find(m=>m.id===values.methodId)).some(([v])=>v===values.currency))throw Error('Moeda incompatível com o método de pagamento.');values.planned=amountInput(values.planned,values.currency,true);values.rate=rateInput(values.rate,values.currency);
      return values;
    }
    if(action==='evaluate')return {workState:values.workState,due:values.workState==='partial'?amountInput(values.due,item.currency):null,reason:values.reason};
    if(action==='pay'){
      const v={...values,amount:amountInput(values.amount,values.currency),rate:rateInput(values.rate,values.currency),allocated:amountInput(values.allocated,item.currency)};
-     if(!positive(v.amount)||!positive(v.allocated))throw Error('Informe montantes positivos.');
+     if(!positive(v.amount)||!positive(v.allocated))throw Error('Informe montantes positivos.');if(!financeCurrencies(getState().methods.find(m=>m.id===v.methodId),true).some(([x])=>x===v.currency))throw Error('Moeda incompatível com o pagamento.');
      if(getState().methods.find(m=>m.id===v.methodId)?.detailKind==='pix'){if(v.currency!=='BRL'||!v.fxSource||!v.fxQuoteDate||v.fxQuoteDate>v.paidDate)throw Error('Confirme a cotação do PIX para a data do pagamento.')}else{delete v.fxSource;delete v.fxQuoteDate;}
      return v;
    }
@@ -114,7 +115,7 @@ export function expenseUi({api,el,button,field,fields,openDialog,choices,getStat
    if(positive(e.balance)&&e.payableDate<=today)actions.append(button('Registrar pagamento',()=>open('pay',e),'primary'));
    p.append(actions);
    if(e.payments.length){const history=el('details');history.append(el('summary','Histórico · '+e.payments.length+' pagamento(s)'));
-     for(const x of e.payments){const r=el('div',undefined,'item');const description=el('div');description.append(el('strong',original(x.amount,x.currency)+' · '+usd(x.usd)),el('small',x.methodName+' · '+dateLabel(x.paidDate)+' · Liquidação: '+original(x.allocated,e.currency)));
+     for(const x of e.payments){const r=el('div',undefined,'item');const description=el('div');description.append(el('strong',original(x.amount,x.currency)+' · '+usd(x.usd)),el('small',x.methodName+' · '+dateLabel(x.paidDate)+' · Liquidação: '+original(x.allocated,e.currency)));if(x.currency!=='USD')description.append(el('small','Taxa registrada: 1 USD = '+x.rate+' '+x.currency+(x.fxSource?' · '+x.fxSource+' · '+dateLabel(x.fxQuoteDate):'')));
       if(x.reversal)description.append(el('span','Revertido · '+x.reversal.reason,'expense-state danger'));r.append(description);if(!x.reversal)r.append(button('Reverter',()=>open('reverse',e,x)));history.append(r)}p.append(history)}
    return p;
  }
@@ -145,9 +146,9 @@ export function expenseUi({api,el,button,field,fields,openDialog,choices,getStat
        if(ticket!==pageToken||!section.isConnected||getState()!==state)return;
        section.replaceChildren();
        if(!Array.isArray(data?.items)){section.append(el('p','Resposta indisponível.','danger'),button('Tentar novamente',rerender));return}
-       if(data.totals){const stats=el('div',undefined,'expense-stats metrics');for(const [name,key] of [['Previsto','plannedUsd'],['Devido','dueUsd'],['Pago · custo real','paidUsd'],['Saldo a pagar','balanceUsd']]){const n=el('div',undefined,'panel');n.append(el('small',name),el('strong',usd(data.totals[key])));stats.append(n)}section.append(stats,el('p',data.totals.count+' lançamento(s) no filtro','muted'))}
+       if(data.totals){const stats=el('div',undefined,'expense-stats metrics');for(const [name,key] of [['Previsto','plannedUsd'],['Devido','dueUsd'],['Pago · custo real','paidUsd'],['Saldo a pagar','balanceUsd']]){const n=el('div',undefined,'panel');n.append(el('small',name),el('strong',usd(data.totals[key])));stats.append(n)}section.append(stats,el('p',(data.totals.activeCount??data.totals.count)+' lançamento(s) no filtro'+(data.totals.cancelledCount?' · '+data.totals.cancelledCount+' cancelado(s) no histórico':''),'muted'))}
        if(!data.items.length)section.append(el('p','Nenhum lançamento encontrado.','muted'));
-       for(const x of data.items)section.append(card(x,today));
+       const cancelled=data.items.filter(x=>x.reason?.startsWith('Cancelado ·')),active=data.items.filter(x=>!x.reason?.startsWith('Cancelado ·'));for(const x of active)section.append(card(x,today));if(cancelled.length){const history=el('details',undefined,'panel finance-cancelled-history');history.append(el('summary','Cancelados nesta página · '+cancelled.length));for(const x of cancelled)history.append(card(x,today));section.append(history);if(!active.length)section.prepend(el('p','Nenhum lançamento ativo nesta página.','muted'))}
        const controls=el('div',undefined,'actions'),back=button('Anterior',()=>{if(cursors.length>1){cursors.pop();rerender()}}),next=button('Próxima',()=>{if(data.next){cursors.push(data.next);rerender()}});
        back.disabled=cursors.length===1;next.disabled=!data.next;controls.append(back,el('span','Página '+cursors.length),next);section.append(controls);
      }).catch(e=>{if(ticket===pageToken&&section.isConnected&&getState()===state){section.replaceChildren(el('p','Não foi possível carregar a página.','danger'),button('Tentar novamente',rerender));if(denied(e))return}})
