@@ -83,6 +83,7 @@ begin
  'incomeCategories',(select coalesce(jsonb_agg(jsonb_build_object('id',c.id,'name',c.name,'active',c.archived_at is null,'version',c.version::text,'usage',(select count(*) from tla_finance.income_entries e where e.category_id=c.id)) order by c.name,c.id),'[]'::jsonb) from tla_finance.income_categories c));
 end $$;
 create function tla_finance.income_mutation(p_action text,p_request uuid,p_id uuid,p_expected bigint,p_values jsonb) returns jsonb language plpgsql volatile set search_path='' as $$
+<<v117>>
 declare v jsonb:=p_values-'_proof';prior tla_finance.requests%rowtype;e tla_finance.income_entries%rowtype;p tla_finance.financial_partners%rowtype;c tla_finance.income_categories%rowtype;m tla_finance.methods%rowtype;r tla_finance.income_receipts%rowtype;
  entity text;id uuid;before_state jsonb;after_state jsonb;name text;kind text;reason text;currency text;amt numeric;rate numeric;allocated numeric;total numeric;day date;due date;today date:=(statement_timestamp() at time zone 'America/Sao_Paulo')::date;event_id uuid;
 begin
@@ -114,9 +115,9 @@ begin
    if entity='financial_partners' then
     if kind is null or kind not in ('sponsor','supplier','partner','other') then raise invalid_parameter_value;end if;
     if p_action='partner_create' then insert into tla_finance.financial_partners(id,name,kind,contact,details) values(id,name,kind,nullif(v->>'contact',''),nullif(v->>'details',''));
-    else update tla_finance.financial_partners t set name=income_mutation.name,kind=income_mutation.kind,contact=nullif(v->>'contact',''),details=nullif(v->>'details',''),version=t.version+1 where t.id=income_mutation.id;end if;
+    else update tla_finance.financial_partners t set name=v117.name,kind=v117.kind,contact=nullif(v->>'contact',''),details=nullif(v->>'details',''),version=t.version+1 where t.id=v117.id;end if;
    elsif p_action='category_create' then insert into tla_finance.income_categories(id,name) values(id,name);
-   else update tla_finance.income_categories t set name=income_mutation.name,version=t.version+1 where t.id=income_mutation.id;end if;
+   else update tla_finance.income_categories t set name=v117.name,version=t.version+1 where t.id=v117.id;end if;
   elsif p_action in ('partner_delete','category_delete') then
    execute format('delete from tla_finance.%I where id=$1',entity) using id;
   else
@@ -142,12 +143,12 @@ begin
    select * into m from tla_finance.methods t where t.id=(v->>'methodId')::uuid and t.archived_at is null;if not found then raise invalid_parameter_value;end if;
    event_id:=nullif(v->>'eventId','')::uuid;
    -- Event sponsor commitments must use the existing event ledger, never a second receivable.
-   if event_id is not null and (p.kind='sponsor' or lower(c.name)='patrocínio' or exists(select from tla_finance.event_sponsors s where s.event_id=income_mutation.event_id and (s.partner_id=p.id or lower(s.name)=lower(p.name)))) then raise invalid_parameter_value;end if;
+   if event_id is not null and (p.kind='sponsor' or lower(c.name)='patrocínio' or exists(select from tla_finance.event_sponsors s where s.event_id=v117.event_id and (s.partner_id=p.id or lower(s.name)=lower(p.name)))) then raise invalid_parameter_value;end if;
    currency:=v->>'currency';if currency is null or not currency=any(tla_finance.method_currencies(m.value_type,m.detail_kind,m.allowed_currencies)) then raise invalid_parameter_value;end if;
    amt:=tla_finance.amount(v->>'amount',currency);rate:=tla_finance.rate(v->>'rate',currency);name:=btrim(coalesce(v->>'purpose',''));day:=(v->>'activityDate')::date;due:=(v->>'dueDate')::date;
    if amt<=0 or length(name) not between 1 and 200 or day is null or due is null or day not between date '2000-01-01' and date '2100-01-01' or due not between date '2000-01-01' and date '2100-01-01' then raise invalid_parameter_value;end if;
    if p_action='create' then insert into tla_finance.income_entries(id,partner_id,category_id,method_id,event_id,partner_name,category_name,method_name,purpose,activity_date,due_date,currency,amount,rate,created_by) values(id,p.id,c.id,m.id,event_id,p.name,c.name,m.name,name,day,due,currency,amt,rate,auth.uid());
-   else update tla_finance.income_entries t set partner_id=p.id,category_id=c.id,method_id=m.id,event_id=income_mutation.event_id,partner_name=p.name,category_name=c.name,method_name=m.name,purpose=name,activity_date=day,due_date=due,currency=income_mutation.currency,amount=amt,rate=income_mutation.rate,version=t.version+1 where t.id=income_mutation.id;end if;
+   else update tla_finance.income_entries t set partner_id=p.id,category_id=c.id,method_id=m.id,event_id=v117.event_id,partner_name=p.name,category_name=c.name,method_name=m.name,purpose=name,activity_date=day,due_date=due,currency=v117.currency,amount=amt,rate=v117.rate,version=t.version+1 where t.id=v117.id;end if;
   elsif p_action='receive' then
    select * into m from tla_finance.methods t where t.id=(v->>'methodId')::uuid and t.archived_at is null;if not found then raise invalid_parameter_value;end if;
    currency:=v->>'currency';if currency is null or not currency=any(tla_finance.method_currencies(m.value_type,m.detail_kind,m.allowed_currencies)) or (m.detail_kind='pix' and currency<>'BRL') then raise invalid_parameter_value;end if;

@@ -11,7 +11,7 @@ const matches=(v,f)=>!f||v===f;
 export function report(state,filters={}){
  const {month='',beneficiary='',category='',method='',event='',sponsor='',status='',partner=''}=filters;
  const expenses=state.expenses??[],events=state.financialEvents??[],byExpense=new Map();
- for(const ev of events)for(const id of ev.presentationIds)byExpense.set(id,ev);
+ for(const ev of events)for(const id of (ev.presentationIds||[]))byExpense.set(id,ev);
  const base=expenses.filter(e=>matches(e.beneficiaryId,beneficiary)&&matches(e.categoryId,category)&&matches(e.methodId,method)&&matches(byExpense.get(e.id)?.id,event)&&matches(e.paymentState,status)&&!sponsor&&!partner);
  const activity=base.filter(e=>inMonth(e.activityDate,month)&&!e.reason?.startsWith('Cancelado ·'));
  // Cash uses actual payment method, not planned method. Beneficiary/category/event still constrain source expense.
@@ -20,9 +20,9 @@ export function report(state,filters={}){
  // Prizes are a separate ledger. Beneficiary/category/status filters apply only to remuneration.
  const eventBase=events.filter(e=>matches(e.id,event)&&!beneficiary&&!category&&!status);
  const activityEvents=eventBase.filter(e=>inMonth(e.activityDate,month)&&!method);
- const sponsorRows=activityEvents.flatMap(e=>e.sponsors.filter(s=>matches(s.id,sponsor)&&matches(s.partnerId,partner)).map(s=>({...s,eventId:e.id,eventName:e.name,activityDate:e.activityDate})));
+ const sponsorRows=activityEvents.flatMap(e=>(e.sponsors||[]).filter(s=>matches(s.id,sponsor)&&matches(s.partnerId,partner)).map(s=>({...s,eventId:e.id,eventName:e.name,activityDate:e.activityDate})));
  const prizeRows=activityEvents.filter(e=>!sponsor&&!partner);
- const movements=eventBase.flatMap(e=>e.movements.filter(m=>inMonth(m.date,month)&&matches(m.sponsorId,sponsor)&&(!partner||e.sponsors.some(s=>s.id===m.sponsorId&&s.partnerId===partner))&&(!method||m.methodId===method)).map(m=>({...m,eventId:e.id,eventName:e.name,activityDate:e.activityDate,sponsorName:e.sponsors.find(s=>s.id===m.sponsorId)?.name??'',winner:e.allocations.find(a=>a.id===m.allocationId)?.winner??'',usd:convert(m.amount,m.rate)})));
+ const movements=eventBase.flatMap(e=>(e.movements||[]).filter(m=>inMonth(m.date,month)&&matches(m.sponsorId,sponsor)&&(!partner||(e.sponsors||[]).some(s=>s.id===m.sponsorId&&s.partnerId===partner))&&(!method||m.methodId===method)).map(m=>({...m,eventId:e.id,eventName:e.name,activityDate:e.activityDate,sponsorName:(e.sponsors||[]).find(s=>s.id===m.sponsorId)?.name??'',winner:(e.allocations||[]).find(a=>a.id===m.allocationId)?.winner??'',usd:convert(m.amount,m.rate)})));
  const actual=payments.filter(p=>!p.reversal),active=movements.filter(m=>!m.reversal);
  const incomeBase=(state.incomeEntries||[]).filter(e=>!beneficiary&&!category&&!sponsor&&!status&&matches(e.eventId,event)&&matches(e.partnerId,partner));
  const incomeEntries=incomeBase.filter(e=>(inMonth(e.activityDate,month)||inMonth(e.dueDate,month))&&matches(e.methodId,method)),incomeReceipts=incomeBase.flatMap(e=>(e.receipts||[]).filter(p=>inMonth(p.date,month)&&matches(p.methodId,method)).map(p=>({...p,incomeId:e.id,partnerName:e.partnerName,categoryName:e.categoryName,eventName:e.eventName,obligationCurrency:e.currency})));const independentReceived=sum(incomeReceipts.filter(p=>!p.reversedAt),'usd');const cashForecast=incomeRows({},state,month,{beneficiary,category,method,event,partner,sponsor,status},'payment').filter(x=>x.kind==='receivable');
