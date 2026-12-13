@@ -17,9 +17,10 @@ const service=createClient(api,process.env.SERVICE_ROLE_KEY,{auth:{persistSessio
 const root=path.join(__dirname,".."), asset=n=>fs.readFileSync(path.join(root,"events",n),"utf8");
 const sdk=buildSync({stdin:{contents:'export {createClient} from "@supabase/supabase-js"',resolveDir:root},platform:"browser",format:"iife",globalName:"SupabaseQA",bundle:true,write:false}).outputFiles[0].text;
 async function main(){
+ const role=process.env.TLA_NOTES_ROLE||"organizer";assert.ok(["organizer","super_admin"].includes(role));
  const credentials={email:randomUUID()+"@example.test",password:randomUUID()};
  const user=await service.auth.admin.createUser({...credentials,email_confirm:true});assert.ifError(user.error);
- assert.ifError((await service.from("admin_users").insert({user_id:user.data.user.id,role:"organizer"})).error);
+ assert.ifError((await service.from("admin_users").insert({user_id:user.data.user.id,role})).error);
  const fixtureDir=fs.mkdtempSync(path.join(os.tmpdir(),"tla-notes-image-"));
  const fixturePath=path.join(fixtureDir,"qa-pixel.png");
  const fixtureBytes=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAGUlEQVR4nGO8ty6CgRTARJLqUQ2jGoaUBgD7WQIE+gq2uAAAAABJRU5ErkJggg==","base64");fs.writeFileSync(fixturePath,fixtureBytes);
@@ -27,7 +28,7 @@ async function main(){
  try{
   const page=await browser.newPage({viewport:{width:1440,height:900}});
   page.setDefaultTimeout(20000);page.setDefaultNavigationTimeout(20000);
-  let edgeUploads=0,edgeDownloads=0;
+  let edgeUploads=0,edgeDownloads=0,bulkProofCalls=0;
   const stage=label=>console.log("QA "+engineName+": "+label);
   page.on("pageerror",error=>stage("page error: "+error.name+": "+error.message));
   page.on("console",msg=>{if(msg.text().startsWith("QA image:"))stage(msg.text());});
@@ -52,6 +53,7 @@ async function main(){
   await page.route(api+"/functions/v1/tla-security",async route=>{
    assert.equal(new URL(route.request().url()).origin,"http://127.0.0.1:54321");
    const response=await route.fetch({headers:{...route.request().headers(),origin:"https://toplinkagency.github.io"},maxRedirects:0,timeout:15000});
+   if(route.request().method()==="POST"){const body=route.request().postDataJSON();if(body?.action==="verify"&&body.operation==="notes_purge")bulkProofCalls++;}
    stage("Disposable security Edge HTTP "+response.status());
    await route.fulfill({response});
   });
@@ -59,7 +61,12 @@ async function main(){
   const adminHtml=asset("admin.html");
   const adminStyles=Array.from(adminHtml.matchAll(/<style[^>]*>([\s\S]*?)<\/style>|<link\b[^>]*href="\.\/([^"?]+\.css)(?:\?[^"]*)?"[^>]*>/gi),m=>m[1]??asset(m[2])).join("\n");
   assert.ok(adminStyles.includes("details {")&&adminStyles.includes("margin: 20px 0"),"ADMIN details cascade must be included");
-  await page.route(api+"/notes-qa.html",r=>r.fulfill({contentType:"text/html",body:'<!doctype html><html lang="pt-PT"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+adminStyles+'</style><body class="admin-page"></body></html>'}));
+  const securityDialog=adminHtml.match(/<dialog id="security-dialog"[\s\S]*?<\/dialog>/)?.[0];
+  const securityPanel=adminHtml.match(/<details id="security-sessions"[\s\S]*?<\/details>/)?.[0];
+  assert.ok(securityDialog&&securityPanel,"Production security markup missing");
+  const dialogOutsideMain=adminHtml.indexOf(securityDialog)>adminHtml.indexOf("</main>");
+  const fixturePanel='<main><div id="admin-panel" data-v5-view="overview"><section id="v5-overview">Dashboard</section>'+securityPanel+(dialogOutsideMain?"":securityDialog)+'</div></main>';
+  await page.route(api+"/notes-qa.html",r=>r.fulfill({contentType:"text/html",body:'<!doctype html><html lang="pt-PT"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+adminStyles+'</style><body class="admin-page">'+fixturePanel+(dialogOutsideMain?securityDialog:"")+'</body></html>'}));
   await page.route(api+"/tla-notes-privacy.js",r=>r.fulfill({contentType:"application/javascript",body:asset("tla-notes-privacy.js")}));
   await page.route(api+"/tla-notes-workspace.js",r=>r.fulfill({contentType:"application/javascript",body:asset("tla-notes-workspace.js")}));
   await page.route(api+"/tla-notes-attachments.js",r=>r.fulfill({contentType:"application/javascript",body:asset("tla-notes-attachments.js")}));
@@ -87,7 +94,8 @@ async function main(){
   }
   await page.goto(api+"/notes-qa.html");
   await page.addScriptTag({content:sdk});
-  await page.evaluate(async({api,key,credentials})=>{
+  await page.addScriptTag({content:asset("tla-security.js")});
+  await page.evaluate(async({api,key,credentials,role})=>{
    const {createPrivateNotesFetch}=await import(api+"/tla-notes-privacy.js");
    const realFetch=window.fetch.bind(window);
    window.qaEdgeResponses=[];window.qaImageEvents=[];
@@ -107,10 +115,13 @@ async function main(){
     return new Response(new Uint8Array(result.body),{status:result.status,headers:result.headers});
    };
    window.notesClient=SupabaseQA.createClient(api,key,{auth:{persistSession:false,autoRefreshToken:false},global:{fetch:createPrivateNotesFetch(api,qaFetch)}});
-   const {error}=await notesClient.auth.signInWithPassword(credentials);if(error)throw Error(error.message);
+   const {data,error}=await notesClient.auth.signInWithPassword(credentials);if(error)throw Error(error.message);
+   window.TLAChangelog={start(){},stop(){}}; // Unrelated changelog UI is outside this fixture.
+   window.tlaEndAdminSession=()=>{throw Error("Unexpected QA session termination");};
+   window.TLASecurity.start(notesClient,data.user.id,role==="super_admin");
    const {createNotesWorkspace}=await import(api+"/tla-notes-workspace.js");
    window.workspace=createNotesWorkspace(notesClient);await workspace.open();
-  },{api,key:process.env.ANON_KEY,credentials});
+  },{api,key:process.env.ANON_KEY,credentials,role});
   const dialog=page.getByRole("dialog",{name:"Minhas notas"});
   stage("workspace opened");
   await dialog.getByText("Nenhuma nota encontrada.").waitFor();
@@ -258,13 +269,21 @@ async function main(){
   try{
    await dialog.getByRole("button",{name:"Esvaziar lixeira",exact:true}).click();await dialog.getByText(/2 aguardam um backup de segurança validado/).waitFor();
    psql("update tla_notes.settings set release_ready=true,retention_enabled=true,backup_verified_at=now() where singleton");
-   await page.evaluate(password=>{window.qaBulkProofCalls=0;window.TLASecurity={proof:async(operation,target,label,options)=>{if(!options?.requirePassword)return null;window.qaBulkProofCalls++;const r=await notesClient.functions.invoke("tla-security",{body:{action:"verify",operation,target,password}});if(r.error||!r.data?.proof)throw Error("Test confirmation failed");return r.data.proof;}};},credentials.password);
-   const cancelDialog=page.waitForEvent("dialog");const cancelClick=dialog.getByRole("button",{name:"Esvaziar lixeira",exact:true}).click();const cancellation=await cancelDialog;assert.match(cancellation.message(),/Tem a certeza de que pretende esvaziar a lixeira/);assert.match(cancellation.message(),/2 nota\(s\) serão eliminadas/);await cancellation.dismiss();await cancelClick;await dialog.getByText("Operação cancelada.",{exact:true}).waitFor();assert.equal(await page.evaluate(()=>window.qaBulkProofCalls),0);
+   assert.equal(bulkProofCalls,0);
+   const cancelDialog=page.waitForEvent("dialog");const cancelClick=dialog.getByRole("button",{name:"Esvaziar lixeira",exact:true}).click();const cancellation=await cancelDialog;assert.match(cancellation.message(),/Tem a certeza de que pretende esvaziar a lixeira/);assert.match(cancellation.message(),/2 nota\(s\) serão eliminadas/);await cancellation.dismiss();await cancelClick;await dialog.getByText("Operação cancelada.",{exact:true}).waitFor();assert.equal(bulkProofCalls,0);
+   const identity=page.getByRole("dialog",{name:"Confirmar identidade"});
+   const passwordCancel=page.waitForEvent("dialog");const passwordCancelClick=dialog.getByRole("button",{name:"Esvaziar lixeira",exact:true}).click();await (await passwordCancel).accept();await passwordCancelClick;
+   await identity.getByLabel("Palavra-passe atual").waitFor({state:"visible"});
+   await identity.getByRole("button",{name:"Cancelar",exact:true}).click();
+   await dialog.getByText("Operação cancelada. Nenhuma nota foi eliminada.",{exact:true}).waitFor();assert.equal(bulkProofCalls,0);
    const purgeDialog=page.waitForEvent("dialog");const purgeClick=dialog.getByRole("button",{name:"Esvaziar lixeira",exact:true}).click();const confirmation=await purgeDialog;assert.match(confirmation.message(),/Tem a certeza/);await confirmation.accept();await purgeClick;
-   try{await dialog.getByText("2 notas eliminadas definitivamente. 1 com anexos protegidos.",{exact:true}).waitFor({timeout:30000});}catch(error){stage("Bulk trash diagnostic: "+JSON.stringify(await page.evaluate(()=>({status:document.querySelector(".notes-list .notes-status")?.textContent,proofCalls:window.qaBulkProofCalls,workspaceOpen:!!document.querySelector("#tla-notes-workspace[open]")}))));throw error;}
-   assert.equal(await page.evaluate(()=>window.qaBulkProofCalls),1);
+   await identity.getByLabel("Palavra-passe atual").fill(credentials.password);
+   await identity.getByRole("button",{name:"Confirmar e continuar",exact:true}).click();
+   await identity.waitFor({state:"hidden"});
+   try{await dialog.getByText("2 notas eliminadas definitivamente. 1 com anexos protegidos.",{exact:true}).waitFor({timeout:30000});}catch(error){stage("Bulk trash diagnostic: "+JSON.stringify(await page.evaluate(()=>({status:document.querySelector(".notes-list .notes-status")?.textContent,securityDialogOpen:!!document.querySelector("#security-dialog[open]"),workspaceOpen:!!document.querySelector("#tla-notes-workspace[open]")}))));throw error;}
+   assert.equal(bulkProofCalls,1);stage("PASS real identity confirmation and purge for "+role);
    const remains=await page.evaluate(async ids=>{const r=await notesClient.rpc("tla_notes_search",{p_query:"",p_view:"trash",p_limit:100,p_offset:0});if(r.error)throw Error(r.error.message);return r.data.map(x=>x.id).filter(id=>ids.includes(id));},trashIds);assert.deepEqual(remains,[]);
-  }finally{const stamp=oldSettings.backup_verified_at;assert.ok(stamp===null||Number.isFinite(Date.parse(stamp)));psql("update tla_notes.settings set release_ready="+Boolean(oldSettings.release_ready)+",retention_enabled="+Boolean(oldSettings.retention_enabled)+",backup_verified_at="+(stamp===null?"null":"'"+new Date(stamp).toISOString()+"'::timestamptz")+" where singleton");await page.evaluate(()=>{delete window.TLASecurity;});}
+  }finally{const stamp=oldSettings.backup_verified_at;assert.ok(stamp===null||Number.isFinite(Date.parse(stamp)));psql("update tla_notes.settings set release_ready="+Boolean(oldSettings.release_ready)+",retention_enabled="+Boolean(oldSettings.retention_enabled)+",backup_verified_at="+(stamp===null?"null":"'"+new Date(stamp).toISOString()+"'::timestamptz")+" where singleton");}
   await dialog.getByRole("button",{name:"Recuperar nota: QA privada",exact:true}).click();await dialog.getByText("Nota recuperada.",{exact:true}).waitFor();
   await dialog.getByRole("button",{name:"Organização",exact:true}).click();await dialog.getByRole("button",{name:"Todas as notas",exact:true}).click();
   await page.setViewportSize({width:320,height:780});assert.equal(await dialog.evaluate(n=>n.scrollWidth<=n.clientWidth),true);

@@ -9,6 +9,27 @@
   },
   "releases": [
     {
+      "version": "5.7.13",
+      "title": "Personal Notes Trash Authorization Hotfix",
+      "changes": [
+        {
+          "type": "fix",
+          "text": "Confirmação de identidade acessível também na visão geral do Dashboard Executivo, sem bloquear a lixeira."
+        },
+        {
+          "type": "fix",
+          "text": "Estado explícito durante a confirmação de identidade e testes reais de confirmação e cancelamento para os dois perfis administrativos."
+        }
+      ],
+      "prs": [],
+      "commits": [
+        "4b65455ea74042d69df1236a10e08c990ee654e5"
+      ],
+      "integrated": null,
+      "publication": null,
+      "organizerSummary": "Correção da confirmação de identidade ao esvaziar a lixeira."
+    },
+    {
       "version": "5.7.12",
       "title": "Personal Notes Trash Readiness & Confirmation",
       "changes": [
