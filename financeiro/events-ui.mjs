@@ -7,6 +7,7 @@ export function eventsUi({api,denied,el,button,field,fields,form,openDialog,choi
  const optional=(...args)=>{const n=make(...args);n.required=false;return n};
  let selected=null,eventCache=null,eventToken=0;
  const ops=(items,key='name')=>[['','Selecione'],...items.map(x=>[x.id,x[key]])];
+ function sponsorFields(s,movement){const partner=optional('partnerId','Parceiro financeiro (opcional)',movement?.partnerId||'',[['','Sem vínculo'],...(s.financialPartners||[]).filter(p=>p.active||p.id===movement?.partnerId).map(p=>[p.id,p.name])]);const name=make('name','Nome do patrocinador',movement?.name||'');const update=()=>{const p=(s.financialPartners||[]).find(x=>x.id===partner.value);if(p)name.value=p.name};partner.addEventListener('change',update);make('promisedUsd','Valor prometido · USD',movement?.promisedUsd||'');optional('cashTargetUsd','Parcela a receber pela TLA · USD',movement?.cashTargetUsd??'');optional('cashDueDate','Data prevista do recebimento',movement?.cashDueDate||'',null,'date');fields.append(el('p','Informe a parcela que entrará no caixa da TLA. Deixe vazia quando o tipo de entrega ainda não estiver definido. Use zero se toda a entrega for direta ao vencedor.','muted'))}
  function open(action,event=null,movement=null){
    const state=getState(),titles={create:'Novo evento financeiro',budget:'Alterar prêmio total',presentation:'Associar apresentação',sponsor:'Adicionar patrocinador',allocation:'Distribuir prêmio',movement:'Registrar movimentação',reverse:'Reverter movimentação',sponsor_edit:'Corrigir patrocínio',allocation_edit:'Corrigir distribuição',payout:'Definir pagamento pela TLA'};
    openDialog('event:'+action,event,titles[action],movement);
@@ -25,11 +26,11 @@ export function eventsUi({api,denied,el,button,field,fields,form,openDialog,choi
      make('expenseId','Lançamento de apresentação existente','',[['','Selecione'],...list.map(x=>[x.id,x.beneficiaryName+' · '+x.purpose+' · '+usd(x.plannedUsd)])]);
      fields.append(el('p','Crie primeiro o lançamento de apresentação em Lançamentos. A associação não cria outra despesa.','muted'));
    }else if(action==='sponsor'){
-     make('name','Nome do patrocinador','');make('promisedUsd','Valor prometido · USD','');
+     sponsorFields(state,null);
    }else if(action==='allocation'){
      make('winner','Nome do vencedor','').maxLength=150;optional('poppo','ID Poppo (opcional)','');make('allocatedUsd','Parcela do prêmio · USD','');
    }else if(action==='sponsor_edit'){
-     make('name','Nome do patrocinador',movement.name);make('promisedUsd','Valor prometido · USD',movement.promisedUsd);make('reason','Motivo obrigatório','').maxLength=1000;
+     sponsorFields(state,movement);make('reason','Motivo obrigatório','').maxLength=1000;
    }else if(action==='allocation_edit'){
      make('winner','Nome do vencedor',movement.winner).maxLength=150;optional('poppo','ID Poppo',movement.poppo??'');make('allocatedUsd','Parcela do prêmio · USD',movement.allocatedUsd);make('reason','Motivo obrigatório','').maxLength=1000;
    }else if(action==='payout'){
@@ -56,7 +57,7 @@ export function eventsUi({api,denied,el,button,field,fields,form,openDialog,choi
  }
  function payload(action,item,movement,values){
    if(['create','budget'].includes(action)){values.prizeAmount=amountInput(values.prizeAmount,values.prizeCurrency);values.prizeRate=rateInput(values.prizeRate,values.prizeCurrency)}
-   if(['sponsor','sponsor_edit'].includes(action))values.promisedUsd=amountInput(values.promisedUsd,'USD');if(action==='sponsor_edit')values.sponsorId=movement.id;
+   if(['sponsor','sponsor_edit'].includes(action)){values.promisedUsd=amountInput(values.promisedUsd,'USD');values.cashTargetUsd=amountInput(values.cashTargetUsd,'USD',true);if(values.cashTargetUsd!==null&&positive(values.cashTargetUsd)&&!values.cashDueDate)throw Error('Informe a data prevista do recebimento.');if(values.cashTargetUsd===null||!positive(values.cashTargetUsd))values.cashDueDate='';}if(action==='sponsor_edit')values.sponsorId=movement.id;
    if(['allocation','allocation_edit'].includes(action))values.allocatedUsd=amountInput(values.allocatedUsd,'USD');if(action==='allocation_edit')values.allocationId=movement.id;if(action==='payout'){values.allocationId=movement.id;values.targetUsd=amountInput(values.targetUsd,'USD')}
    if(action==='movement'){values.amount=amountInput(values.amount,values.currency);values.rate=rateInput(values.rate,values.currency);values.allocatedUsd=amountInput(values.allocatedUsd,'USD')}
    if(action==='reverse')return {movementId:movement.id,reason:values.reason};
@@ -74,7 +75,7 @@ export function eventsUi({api,denied,el,button,field,fields,form,openDialog,choi
    const metrics=el('div',undefined,'expense-stats');for(const [n,k] of [['Apresentações previstas','presentationPlannedUsd'],['Prêmio total','prizeUsd'],['Financiamento próprio previsto','tlaPrizeCommitmentUsd'],['Custo TLA previsto','tlaTotalPlannedUsd'],['Falta distribuir','undistributedUsd'],['Falta entregar','undeliveredUsd'],['Patrocínio pendente','sponsorOutstandingUsd'],['Custo líquido efetivo TLA','tlaTotalNetCashUsd'],['Prêmios enviados pela TLA','tlaPrizeSentUsd'],['Patrocínio recebido pela TLA','sponsorReceivedUsd'],['Entregue direto pelo sponsor','sponsorDirectUsd']])metric(metrics,n,e[k]);root.append(metrics);if(e.prizeCurrency==='COINS')root.append(el('p','Orçamento original: '+original(e.prizeAmount,'COINS')+' · 1 USD = '+e.prizeRate+' Coins','muted'));
    const actions=el('div',undefined,'actions');actions.append(button('Alterar prêmio',()=>open('budget',e)),button('Registrar movimentação',()=>open('movement',e),'primary'));root.append(actions);
    if(!eventCache||eventCache.id!==e.id||eventCache.revision!==s.revision){const box=el('p','Carregando apresentações…','muted');root.append(box);const ticket=++eventToken;void api.eventExpenses(e.id).then(rows=>{if(ticket!==eventToken||!box.isConnected)return;eventCache={id:e.id,revision:s.revision,rows};rerender()}).catch(err=>{if(ticket===eventToken&&box.isConnected&&!denied(err)){box.textContent=err.message||'Não foi possível carregar apresentações.';root.append(button('Tentar novamente',rerender))}})}else group(root,'Apresentadores',button('Associar',()=>open('presentation',e)),eventCache.rows.filter(x=>e.presentationIds.includes(x.id)),x=>row(x.beneficiaryName,x.purpose+' · '+x.methodName,usd(x.plannedUsd)));
-   group(root,'Patrocinadores',button('Adicionar',()=>open('sponsor',e)),e.sponsors,x=>{const p=row(x.name,'Prometido '+usd(x.promisedUsd)+' · Confirmado '+usd(x.confirmedUsd),'Falta '+usd(x.outstandingUsd));p.append(button('Corrigir',()=>open('sponsor_edit',e,x)));return p});
+   group(root,'Patrocinadores',button('Adicionar',()=>open('sponsor',e)),e.sponsors,x=>{const p=row(x.name,'Prometido '+usd(x.promisedUsd)+' · Confirmado '+usd(x.confirmedUsd),'Falta '+usd(x.outstandingUsd));if(x.cashTargetUsd!=null)p.append(el('small','Parcela em caixa: '+usd(x.cashTargetUsd)+' · '+dateLabel(x.cashDueDate)));p.append(button('Corrigir',()=>open('sponsor_edit',e,x)));return p});
    group(root,'Vencedores e distribuição',button('Distribuir',()=>open('allocation',e)),e.allocations,x=>{const p=row(x.winner,'Distribuído '+usd(x.allocatedUsd)+' · Entregue '+usd(x.deliveredUsd),'Falta '+usd(x.balanceUsd));if(x.tlaTargetUsd!=null)p.append(el('small','Responsabilidade TLA '+usd(x.tlaTargetUsd)+' · '+dateLabel(x.payDueDate)));p.append(button('Corrigir',()=>open('allocation_edit',e,x)),button('Definir entrega TLA',()=>open('payout',e,x)));return p});
    group(root,'Histórico de movimentações',null,e.movements,x=>{const p=row(types[x.kind],x.methodName+' · '+dateLabel(x.date)+' · '+original(x.amount,x.currency),usd(x.allocatedUsd));if(x.reversal)p.append(el('small','Revertido · '+x.reversal,'danger'));else p.append(button('Reverter',()=>open('reverse',e,x)));return p});
  }

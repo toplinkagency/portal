@@ -1,14 +1,14 @@
 
-import {fixed,display,decimal} from './report-domain.mjs';
-import {dateLabel,addDays,original} from './expense-domain.mjs';
+import {fixed,display,decimal,incomeRows,report} from './report-domain.mjs';
+import {dateLabel,addDays,original,payableBalance,payableUsd} from './expense-domain.mjs';
 const dateKey=(month,day)=>month+'-'+String(day).padStart(2,'0');
 const daysIn=m=>new Date(Date.UTC(+m.slice(0,4),+m.slice(5,7),0)).getUTCDate();
 export function overviewRows(workbench,history,month,filters={},basis='payment'){
  const byId=new Map((history.expenses||[]).map(e=>[e.id,e]));const eventIds=new Map(),eventNames=new Map();for(const ev of workbench.financialEvents||[])for(const id of ev.presentationIds||[]){eventIds.set(id,ev.id);eventNames.set(id,ev.name)}for(const e of workbench.expenses||[])byId.set(e.id,e);
  const rows=[];for(const e of byId.values()){
   if(filters.beneficiary&&e.beneficiaryId!==filters.beneficiary||filters.category&&e.categoryId!==filters.category||filters.event&&eventIds.get(e.id)!==filters.event)continue;
-  const planned=e.workState==='pending',open=fixed(e.balanceUsd)>0n,obligationDate=basis==='activity'?e.activityDate:e.dueDate;
-  if((planned||open)&&obligationDate?.startsWith(month)&&(!filters.method||e.methodId===filters.method))rows.push({id:e.id,expense:e,name:e.beneficiaryName,eventName:eventNames.get(e.id),date:obligationDate,activityDate:e.activityDate,dueDate:e.dueDate,kind:planned?'forecast':'due',currency:e.currency,originalAmount:planned?e.planned:e.balance,value:planned?(e.planned==null?null:fixed(e.plannedUsd)):fixed(e.balanceUsd)});
+  const planned=e.workState==='pending',remaining=payableUsd(e),open=fixed(remaining)>0n,obligationDate=basis==='activity'?e.activityDate:e.scheduledPaymentDate||e.dueDate;
+  if(((planned&&remaining==null)||open)&&obligationDate?.startsWith(month)&&(!filters.method||e.methodId===filters.method))rows.push({id:e.id,expense:e,name:e.beneficiaryName,eventName:eventNames.get(e.id),date:obligationDate,activityDate:e.activityDate,dueDate:e.dueDate,kind:planned?'forecast':'due',currency:e.currency,originalAmount:payableBalance(e),value:remaining==null?null:fixed(remaining)});
   for(const p of e.payments||[]){const paidDate=basis==='activity'?e.activityDate:p.paidDate;if(!p.reversal&&paidDate?.startsWith(month)&&(!filters.method||p.methodId===filters.method))rows.push({id:p.id,expense:e,name:e.beneficiaryName,eventName:eventNames.get(e.id),date:paidDate,activityDate:e.activityDate,dueDate:e.dueDate,paymentDate:p.paidDate,kind:'paid',currency:p.currency,originalAmount:p.amount,value:fixed(p.usd)})}
  }
  return rows.sort((a,b)=>a.date.localeCompare(b.date)||a.name.localeCompare(b.name,'pt-BR'));
@@ -36,10 +36,10 @@ export function annualOpenRows(rows,year){
 }
 function denominationTotals(rows){const values=new Map();for(const r of rows){if(!r.currency||r.originalAmount==null)continue;values.set(r.currency,(values.get(r.currency)||0n)+fixed(r.originalAmount))}return [...values.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([currency,value])=>original(decimal(value),currency)).join(' · ')||'—'}
 const status={paid:'Pago',due:'Devido',forecast:'Previsto'};
-const calendarLabels={paid:'Pago',due:'Devido',overdue:'Em atraso',forecast:'Previsto',mixed:'Misto',empty:'Sem lançamentos'};
-const calendarKinds=['paid','due','overdue','forecast'];
-export function calendarEntryLabel(row){return {name:String(row.name||'').trim(),reference:String(row.eventName||row.expense?.eventReference||row.expense?.purpose||'').trim()}}
-export function calendarKind(row,today){return row.kind==='due'&&(row.dueDate||row.date)<today?'overdue':row.kind}
+const calendarLabels={paid:'Pago',due:'Devido',overdue:'Em atraso',forecast:'Previsto',received:'Recebido',receivable:'A receber',receivable_overdue:'Receita em atraso',mixed:'Misto',empty:'Sem lançamentos'};
+const calendarKinds=['paid','due','overdue','forecast','received','receivable','receivable_overdue'];
+export function calendarEntryLabel(row){return {name:String(row.name||'').trim(),reference:String(row.eventName||row.income?.purpose||row.expense?.eventReference||row.expense?.purpose||'').trim()}}
+export function calendarKind(row,today){return row.kind==='due'&&(row.dueDate||row.date)<today?'overdue':row.kind==='receivable'&&(row.dueDate||row.date)<today?'receivable_overdue':row.kind}
 export function calendarSummary(items,today){
  const kinds=[...new Set(items.map(r=>calendarKind(r,today)))];
  return {kind:kinds.length===0?'empty':kinds.length===1?kinds[0]:'mixed',kinds,count:items.length,total:sum(items),unknown:items.filter(r=>r.value===null).length};
@@ -48,19 +48,20 @@ export function calendarWeekStart(day){return addDays(day,-((new Date(day+'T00:0
 export function calendarWeekMonths(day){const first=calendarWeekStart(day);return [...new Set([first.slice(0,7),addDays(first,6).slice(0,7)])]}
 const monthName=m=>new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(m+'-01T00:00:00Z'));
 const shiftMonth=(m,n)=>{const d=new Date(m+'-01T00:00:00Z');d.setUTCMonth(d.getUTCMonth()+n);return d.toISOString().slice(0,7)};
-const amountLabel=items=>{const unknown=items.filter(r=>r.value===null).length,known=items.length-unknown;return unknown?(known?display(sum(items))+' + ?':'A definir'):display(sum(items))};
+const amountLabel=items=>{if(items.some(r=>r.direction==='income')){const i=items.filter(r=>r.direction==='income'),o=items.filter(r=>r.direction!=='income');return '+'+display(sum(i))+(o.length?' / −'+display(sum(o))+(o.some(r=>r.value===null)?' + ?':''):'')}const unknown=items.filter(r=>r.value===null).length,known=items.length-unknown;return unknown?(known?display(sum(items))+' + ?':'A definir'):display(sum(items))};
 // Compact mobile display only. Full exact USD values remain in the accessible label and details.
 export function calendarCompactAmount(items){
+ if(items.some(r=>r.direction==='income')&&items.some(r=>r.direction!=='income'))return '±';const prefix=items.some(r=>r.direction==='income')?'+':'';
  const unknown=items.some(r=>r.value===null),known=items.some(r=>r.value!==null);
  if(!known)return '?';
  const value=Number(decimal(sum(items))),abs=Math.abs(value);
  const unit=abs>=1e12?[1e12,'T']:abs>=1e9?[1e9,'B']:abs>=1e6?[1e6,'M']:abs>=1000?[1000,'k']:[1,''];
  const digits=unit[0]>1?1:abs>=100?0:2;
  const text=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:digits,useGrouping:false}).format(value/unit[0])+unit[1];
- return text+(unknown?'+?':'');
+ return prefix+text+(unknown?'+?':'');
 }
 
-export function overviewUi({api,el,button,getState,denied,openExpense,openPlanning,openEvent,expenseCard}){
+export function overviewUi({api,el,button,getState,denied,openExpense,openPlanning,openEvent,expenseCard,incomeCard,openIncome}){
  const preferenceKey='tla-finance-calendar-basis';let basis='activity';try{if(localStorage.getItem(preferenceKey)==='payment')basis='payment'}catch{/* storage unavailable */}
  let month='',filter={},cache=null,ticket=0,mode='month',selected='',failed=false,filtersOpen=false,dashboardFiltersOpen=false;
  function reset(){month='';filter={};cache=null;ticket++;mode='month';selected='';failed=false;filtersOpen=false;dashboardFiltersOpen=false}
@@ -70,14 +71,16 @@ export function overviewUi({api,el,button,getState,denied,openExpense,openPlanni
   const add=(label,value,opts,onChange,type='text')=>{const l=el('label',label),n=el(opts?'select':'input');n.setAttribute('aria-label',label);if(opts){for(const [v,t] of opts){const o=el('option',t);o.value=v;n.append(o)}}else n.type=type;n.value=value||'';n.addEventListener('change',()=>{if(isCalendar)filtersOpen=true;else dashboardFiltersOpen=true;onChange(n.value)});l.append(n);controls.append(l)};
   if(!isCalendar)add('Mês',month,null,v=>{if(v){month=v;selected='';cache=null;failed=false;rerender()}},'month');
   for(const [key,label,items] of [['beneficiary','Beneficiário',s.beneficiaries],['category','Categoria',s.categories],['method','Método',s.methods],['event','Evento',s.financialEvents||[]]])add(label,filter[key],[['','Todos'],...items.map(x=>[x.id,x.name])],v=>{filter[key]=v;rerender()});
-  add('Estado',filter.kind,[['','Todos'],['paid','Pago'],['due','Devido'],['forecast','Previsto']],v=>{filter.kind=v;rerender()});
+  if(isCalendar){add('Movimento',filter.direction,[['','Todos'],['income','Entradas'],['expense','Saídas']],v=>{filter.direction=v;rerender()});add('Parceiro financeiro',filter.partner,[['','Todos'],...(s.financialPartners||[]).map(x=>[x.id,x.name])],v=>{filter.partner=v;rerender()})}else{delete filter.direction;delete filter.partner;if(['received','receivable'].includes(filter.kind))delete filter.kind}
+  add('Estado',filter.kind,[['','Todos'],['paid','Pago'],['due','Devido'],['forecast','Previsto'],...(isCalendar?[['received','Recebido'],['receivable','A receber']]:[])],v=>{filter.kind=v;rerender()});
   controls.append(button('Limpar filtros',()=>{filter={};rerender()}));const body=el('div',undefined,'finance-overview');root.append(body);
   const months=isCalendar&&mode==='week'?calendarWeekMonths(selected):[month];const key=months.join(',')+'|'+(s.revision||'')+'|'+s.today;
   if(!cache||cache.key!==key){body.append(el('p',failed?'Não foi possível carregar o período.':'Carregando visão financeira…','muted'));if(failed){body.append(button('Tentar novamente',()=>{failed=false;rerender()}));return}const id=++ticket;void Promise.all(months.map(m=>api.report(m))).then(data=>{if(id!==ticket||!body.isConnected||getState()!==s)return;cache={key,data};rerender()}).catch(e=>{if(id!==ticket||!body.isConnected||denied(e))return;failed=true;rerender()});return}
-  const rowBasis=isCalendar?basis:'payment';const all=months.flatMap((m,i)=>overviewRows(s,cache.data[i],m,filter,rowBasis)),rows=all.filter(r=>!filter.kind||r.kind===filter.kind),prizes=months.flatMap(m=>prizeRows(s,m,filter,rowBasis)).filter(r=>!filter.kind||r.kind===filter.kind);
+  const rowBasis=isCalendar?basis:'payment';const incoming=months.flatMap((m,i)=>incomeRows(s,cache.data[i],m,filter,rowBasis)).filter(r=>!isCalendar||!filter.kind||r.kind===filter.kind);const all=months.flatMap((m,i)=>overviewRows(s,cache.data[i],m,filter,rowBasis)),rows=all.filter(r=>!filter.kind||r.kind===filter.kind),prizes=months.flatMap(m=>prizeRows(s,m,filter,rowBasis)).filter(r=>!filter.kind||r.kind===filter.kind);
   if(!isCalendar)body.append(el('p','Remunerações · vencimentos previstos e devidos; caixa pela data do pagamento efetivo. Prêmios com responsabilidade TLA atribuída são exibidos separadamente, sem duplicar apresentações.','muted'));
   if(view==='overview'){
    const kpis=el('div',undefined,'expense-stats metrics');for(const [kind,label] of [['forecast','Compromissos previstos'],['due','Saldo devido'],['paid','Pago no período']]){const n=el('section',undefined,'panel');n.dataset.metric=kind==='forecast'?'planned':kind;n.append(el('small',label),el('strong',display(sum(rows.filter(r=>r.kind===kind)))));kpis.append(n)}const unknown=el('section',undefined,'panel');unknown.append(el('small','Valores por definir'),el('strong',String(rows.filter(r=>r.value===null).length)));kpis.append(unknown);body.append(kpis);
+   const flowRows=all,inflow=sum(incoming.filter(r=>r.kind==='received')),inOpen=sum(incoming.filter(r=>r.kind==='receivable')),outActual=sum(flowRows.filter(r=>r.kind==='paid'))+report(cache.data[0],{month,beneficiary:filter.beneficiary,category:filter.category,method:filter.method,event:filter.event}).totals.sent,outOpen=sum(flowRows.filter(r=>r.kind!=='paid'))+sum(prizeRows(s,month,filter)),net=inflow-outActual;const flow=el('section',undefined,'panel');flow.append(el('h3','Fluxo de caixa · '+month.slice(5)+'/'+month.slice(0,4)));const flowGrid=el('div',undefined,'expense-stats');for(const [label,amount] of [['Entradas recebidas',inflow],['Entradas a receber',inOpen],['Saídas pagas',outActual],['Saídas em aberto',outOpen],['Saldo líquido realizado',net],['Saldo projetado',net+inOpen-outOpen]]){const c=el('div',undefined,'panel');c.append(el('small',label),el('strong',display(amount)));flowGrid.append(c)}flow.append(flowGrid,el('p','Saldo projetado = realizado + entradas em aberto − saídas em aberto no período. Valores por definir não são incluídos. Não representa o saldo bancário.','muted'));body.append(flow);
    const originals=el('details',undefined,'panel');originals.append(el('summary','Valores nas moedas originais'));for(const [kind,label] of [['forecast','Previsto'],['due','Devido'],['paid','Pago']])originals.append(el('p',label+': '+denominationTotals(rows.filter(r=>r.kind===kind)),'muted'));originals.append(el('p','Moedas diferentes não são somadas entre si. O equivalente USD usa a taxa guardada em cada lançamento.','muted'));body.append(originals);
    const globalRows=overviewRows(s,{expenses:[]},'',filter).filter(r=>r.kind!=='paid'&&(!filter.kind||r.kind===filter.kind));
    const horizon=addDays(s.today,6),global=el('section',undefined,'panel');global.append(el('h3','Compromissos em aberto · todos os meses'));
@@ -100,10 +103,10 @@ export function overviewUi({api,el,button,getState,denied,openExpense,openPlanni
    for(const g of [...grouped.values()].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')))append(g.name,g.rows);append('Total',rows);body.append(matrix,details);return
   }
   const first=mode==='week'?calendarWeekStart(selected):dateKey(month,1),last=addDays(first,mode==='week'?6:daysIn(month)-1);
-  const calendarRows=[...rows,...prizes].filter(r=>r.date>=first&&r.date<=last).sort((a,b)=>a.date.localeCompare(b.date)||a.name.localeCompare(b.name,'pt-BR'));
+  const calendarRows=[...(filter.direction==='income'||filter.partner?[]:[...rows,...prizes]),...(filter.direction==='expense'?[]:incoming)].filter(r=>r.date>=first&&r.date<=last).sort((a,b)=>a.date.localeCompare(b.date)||a.name.localeCompare(b.name,'pt-BR'));
   const byDay=new Map();for(const r of calendarRows){if(!byDay.has(r.date))byDay.set(r.date,[]);byDay.get(r.date).push(r)}
   const metrics=el('section',undefined,'finance-calendar-kpis');metrics.setAttribute('aria-label','Resumo financeiro do período');
-  for(const [kind,label] of [['paid','Pago'],['due','Devido'],['forecast','Previsto']]){
+  for(const [kind,label] of [['paid','Pago'],['due','Devido'],['forecast','Previsto'],['received','Recebido'],['receivable','A receber']]){
    const items=calendarRows.filter(r=>r.kind===kind),card=el('div',undefined,'finance-calendar-kpi '+kind);card.append(el('span',label),el('strong',amountLabel(items)),el('small',items.length+' registro(s)'));metrics.append(card);
   }
   const daysCard=el('div',undefined,'finance-calendar-kpi neutral');daysCard.append(el('span','Dias com movimento'),el('strong',String(byDay.size)),el('small',calendarRows.length+' registro(s)'));metrics.append(daysCard);body.append(metrics);
@@ -139,14 +142,14 @@ export function overviewUi({api,el,button,getState,denied,openExpense,openPlanni
   }else cal.append(el('p',calendarRows.length?'Lançamentos agrupados por data, do primeiro ao último dia.':'Nenhum lançamento neste período.','finance-calendar-list-note'));
   const details=el('section',undefined,'panel finance-calendar-details');body.append(details);
   const visible=mode==='list'?calendarRows:byDay.get(selected)||[];
-  const detailHead=el('div',undefined,'finance-calendar-detail-head');detailHead.append(el('h3',mode==='list'?'Lançamentos do período selecionado':'Lançamentos · '+dateLabel(selected)),el('span',visible.length+' registro(s)','muted'));if(mode!=='list'&&basis==='activity')detailHead.append(button('Novo lançamento neste dia',()=>openPlanning({month:selected.slice(0,7),day:selected,beneficiary:filter.beneficiary||''})));details.append(detailHead);
+  const detailHead=el('div',undefined,'finance-calendar-detail-head');detailHead.append(el('h3',mode==='list'?'Lançamentos do período selecionado':'Lançamentos · '+dateLabel(selected)),el('span',visible.length+' registro(s)','muted'));if(mode!=='list'&&basis==='activity')detailHead.append(button('Novo lançamento neste dia',()=>openPlanning({month:selected.slice(0,7),day:selected,beneficiary:filter.beneficiary||''})));if(mode!=='list'&&basis==='payment')detailHead.append(button('Nova entrada neste dia',()=>openIncome({day:selected})));details.append(detailHead);
   if(!visible.length){details.append(el('p','Nenhum lançamento nesta seleção.','finance-empty'));return}
   const groups=new Map();for(const r of visible){if(!groups.has(r.date))groups.set(r.date,[]);groups.get(r.date).push(r)}
   for(const [day,items] of groups){const group=el('section',undefined,'finance-calendar-detail-group');if(mode==='list')group.append(el('h4',dateLabel(day)+' · '+items.length+' registro(s)','finance-calendar-date-heading'));
    for(const r of items){const kind=calendarKind(r,s.today),line=el('article',undefined,'finance-calendar-detail '+kind);line.dataset.kind=kind;const top=el('div',undefined,'finance-calendar-detail-top'),identity=el('div',undefined,'finance-calendar-identity');
-    identity.append(el('strong',r.name),el('span',r.expense?r.expense.purpose:'Prêmio · '+r.eventName,'finance-calendar-purpose'),el('small',[r.eventName||r.expense?.eventReference,r.expense?.categoryName,r.expense?.methodName].filter(Boolean).join(' · ')),el('small',[r.activityDate?'Atividade: '+dateLabel(r.activityDate):'',r.dueDate?'Vencimento: '+dateLabel(r.dueDate):'',r.paymentDate?'Pagamento: '+dateLabel(r.paymentDate):''].filter(Boolean).join(' · ')));
-    const values=el('div',undefined,'finance-calendar-values');values.append(el('span',calendarLabels[kind],'finance-calendar-status '+kind),el('strong',r.value===null?'A definir':display(r.value)+' USD'));if(r.originalAmount!=null&&r.currency)values.append(el('small',original(r.originalAmount,r.currency)));top.append(identity,values);line.append(top);
-    if(r.expense){const disclosure=el('details',undefined,'finance-calendar-disclosure');disclosure.append(el('summary','Ver lançamento'),expenseCard(r.expense));line.append(disclosure)}else line.append(button('Ver evento',()=>openEvent(r.eventId),'finance-calendar-event-action'));group.append(line);
+    identity.append(el('strong',r.name),el('span',r.income?r.income.purpose:r.direction==='income'?'Patrocínio · '+r.eventName:r.expense?r.expense.purpose:'Prêmio · '+r.eventName,'finance-calendar-purpose'),el('small',[r.eventName||r.expense?.eventReference,r.expense?.categoryName,r.expense?.methodName].filter(Boolean).join(' · ')),el('small',[r.activityDate?'Atividade: '+dateLabel(r.activityDate):'',r.dueDate?'Vencimento: '+dateLabel(r.dueDate):'',r.paymentDate?'Pagamento: '+dateLabel(r.paymentDate):''].filter(Boolean).join(' · ')));
+    const values=el('div',undefined,'finance-calendar-values');values.append(el('span',calendarLabels[kind],'finance-calendar-status '+kind),el('strong',r.value===null?'A definir':(r.direction==='income'?'+':'−')+display(r.value)+' USD'));if(r.originalAmount!=null&&r.currency)values.append(el('small',original(r.originalAmount,r.currency)));top.append(identity,values);line.append(top);
+    if(r.income){const disclosure=el('details',undefined,'finance-calendar-disclosure');disclosure.append(el('summary','Ver receita'),incomeCard(r.income));line.append(disclosure)}else if(r.expense){const disclosure=el('details',undefined,'finance-calendar-disclosure');disclosure.append(el('summary','Ver lançamento'),expenseCard(r.expense));line.append(disclosure)}else line.append(button('Ver evento',()=>openEvent(r.eventId),'finance-calendar-event-action'));group.append(line);
    }details.append(group)}
   cal.append(el('p','Valores em USD. No celular, os valores podem aparecer abreviados (k = mil, M = milhão); consulte o dia para o valor exato. Atividades e pagamentos são duas visões dos mesmos registros; não some os totais entre elas. Prêmios TLA atribuídos incluídos sem duplicar apresentações.','finance-calendar-note'));
   function drawDetails(target,items){target.replaceChildren(el('h3','Lançamentos do período selecionado'));for(const r of items){const line=el('div',undefined,'item');const text=el('div');text.append(el('strong',r.expense?r.name+' · '+r.expense.purpose:r.eventName+' · '+r.name+' · Prêmio'),el('small',dateLabel(r.date)+' · '+status[r.kind]+' · '+(r.value===null?'Por definir':display(r.value))+(r.originalAmount!=null&&r.currency!=='USD'?' · '+original(r.originalAmount,r.currency):'')));line.append(text);if(r.expense){const detail=el('details');detail.append(el('summary','Ver lançamento'),expenseCard(r.expense));line.append(detail)}else line.append(button('Ver evento',()=>openEvent(r.eventId)));target.append(line)}if(!items.length)target.append(el('p','Nenhum compromisso nesta seleção.','muted'))}

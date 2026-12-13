@@ -1,5 +1,6 @@
 // Verify dump coverage without printing any SQL, rows or personal data.
 const fs=require('node:fs'),readline=require('node:readline');
+const incomeTables=['financial_partners','income_categories','income_entries','income_receipts'];
 const tables=['methods','categories','beneficiaries','settings','audit','expenses','payments','reversals','requests','financial_events','event_presentations','event_sponsors','prize_allocations','prize_movements','prize_reversals','payment_profiles','reminders','confirmations','confirmation_attempts','beneficiary_categories','beneficiary_methods'];
 async function inventory(path,kind){
  const found=new Set();
@@ -16,9 +17,10 @@ async function inventory(path,kind){
 }
 async function verify(schema,data){
  const s=await inventory(schema,'schema'),d=await inventory(data,'data');
- const missing=tables.filter(t=>!s.has(t)||!d.has(t));
+ const required=incomeTables.some(t=>s.has(t)||d.has(t))?[...tables,...incomeTables]:tables;
+ const missing=required.filter(t=>!s.has(t)||!d.has(t));
  if(missing.length)throw Error('Financeiro backup coverage incomplete: '+missing.join(', '));
- return tables.length;
+ return required.length;
 }
-module.exports={verify,tables};
+module.exports={verify,tables,incomeTables};
 if(require.main===module)verify(process.argv[2],process.argv[3]).then(n=>console.log('Financeiro backup coverage: '+n+' required tables in schema and COPY data.')).catch(e=>{console.error(e.message);process.exitCode=1});

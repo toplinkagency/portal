@@ -17,3 +17,6 @@ test('individual cancellation uses existing audited operations and protects paym
 
 
 test('configured monetary methods restrict currencies and MB WAY remains EUR only',()=>{assert.deepEqual(financeCurrencies({type:'money',allowedCurrencies:['BRL','EUR']}).map(x=>x[0]),['BRL','EUR']);assert.deepEqual(financeCurrencies({type:'money',detailKind:'mbway'}).map(x=>x[0]),['EUR'])});
+
+import {payableBalance,payableUsd} from './expense-domain.mjs';
+test('advance payments reduce the open forecast without marking the activity fulfilled',()=>{const e={workState:'pending',planned:'50',plannedUsd:'50',allocated:'30',rate:'1',activityDate:'2026-12-20'};assert.equal(payableBalance(e),'20.00');assert.equal(payableUsd(e),'20.000000000000000000');assert.equal(priority(e,'2026-12-13'),'Adiantamento parcial · por avaliar');assert.equal(priority({...e,allocated:'50'},'2026-12-13'),'Pago antecipadamente · por avaliar');assert.equal(payableBalance({...e,planned:null}),null);assert.equal(payableBalance({...e,workState:'fulfilled',balance:'15'}),'15')});

@@ -1,4 +1,10 @@
 # Financeiro — histórico de desenvolvimento
+## 1.1.7 — Cash Flow, Early Payments & Financial Reminders · candidata
+- Pagamentos antecipados totais/parciais sem alterar avaliação; agendamento do saldo em data independente, sem contabilizar caixa futuro.
+- Parceiros e categorias de receitas, entradas independentes, recebimentos totais/parciais, reversões e cancelamentos auditados; patrocínios de eventos permanecem no ledger original, com vínculo opcional ao parceiro e parcela explícita em caixa.
+- A receber, calendário de entradas/saídas, fluxo de caixa, relatórios e Excel; lembretes de obrigação pendente e atualização automática ao retornar à aba.
+- Migração aditiva em duas fases, condicionada a todos os testes, backup cifrado, ensaio de schema real e publicação coordenada. Novas exclusões/reversões/cancelamentos de receitas exigem prova de palavra-passe.
+
 ## 1.1.6 — Mobile UX, Currency & Financial Management · candidata
 - Moedas compatíveis com o método, valor limpo na troca de unidade, PIX acordado em USD/BRL e liquidação BRL com PTAX venda da data ou última disponível, opção manual e referência cambial no pedido auditado.
 - Exclusão lógica individual, com motivo, confirmação e proteção de histórico de pagamentos; cancelados excluídos dos totais de atividade.

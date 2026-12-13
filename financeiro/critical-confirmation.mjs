@@ -1,5 +1,5 @@
 // One-time password entry. Never persist password or proof; no logging.
-const criticalActions={expense:['reverse'],event:['movement','reverse','budget','sponsor_edit','allocation_edit','payout'],plan:['cancel'],profile:['save','delete'],catalog:['delete','settings']};
+const criticalActions={income:['reverse','cancel','partner_delete','category_delete'],expense:['reverse'],event:['movement','reverse','budget','sponsor_edit','allocation_edit','payout'],plan:['cancel'],profile:['save','delete'],catalog:['delete','settings']};
 const sessionAuthorized=new Set(["beneficiary:save","profile:save","profile:delete","catalog:delete","catalog:settings","expense:reverse","plan:cancel","event:budget","event:movement","event:reverse","event:sponsor_edit","event:allocation_edit","event:payout"]);
 export function requiresPassword(context){return !!context&&!sessionAuthorized.has(context.operation)}
 export function confirmationContext(kind,action,item,values,request){
@@ -9,7 +9,7 @@ export function confirmationContext(kind,action,item,values,request){
  const expected=item?.version==null?null:String(item.version);
  const operation=scope+':'+action;
  if(scope==='profile')return {operation,target:item.id,values:{values:values.values,method:values.method,expected:values.version==null?null:String(values.version)}};
- if(scope==='expense'||scope==='event')return {operation,target:request,values:{values,id:item?.id??null,expected}};
+ if(scope==='expense'||scope==='event'||scope==='income')return {operation,target:request,values:{values,id:item?.id??null,expected}};
  if(scope==='plan')return {operation,target:request,values:{values}};
  return {operation,target:item?.id??'00000000-0000-0000-0000-000000000000',values:{values,kind:kind==='settings'?null:kind,expected}};
 }
