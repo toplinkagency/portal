@@ -13,7 +13,7 @@ export function report(state,filters={}){
  const expenses=state.expenses??[],events=state.financialEvents??[],byExpense=new Map();
  for(const ev of events)for(const id of ev.presentationIds)byExpense.set(id,ev);
  const base=expenses.filter(e=>matches(e.beneficiaryId,beneficiary)&&matches(e.categoryId,category)&&matches(e.methodId,method)&&matches(byExpense.get(e.id)?.id,event)&&matches(e.paymentState,status)&&!sponsor);
- const activity=base.filter(e=>inMonth(e.activityDate,month));
+ const activity=base.filter(e=>inMonth(e.activityDate,month)&&!e.reason?.startsWith('Cancelado ·'));
  // Cash uses actual payment method, not planned method. Beneficiary/category/event still constrain source expense.
  const cashBase=expenses.filter(e=>matches(e.beneficiaryId,beneficiary)&&matches(e.categoryId,category)&&matches(byExpense.get(e.id)?.id,event)&&matches(e.paymentState,status)&&!sponsor);
  const payments=cashBase.flatMap(e=>e.payments.filter(p=>inMonth(p.paidDate,month)&&matches(p.methodId,method)).map(p=>({...p,expenseId:e.id,beneficiaryId:e.beneficiaryId,beneficiaryName:e.beneficiaryName,poppo:e.poppo,categoryId:e.categoryId,categoryName:e.categoryName,eventId:byExpense.get(e.id)?.id??'',eventName:byExpense.get(e.id)?.name??'',activityDate:e.activityDate,obligationCurrency:e.currency})));

@@ -8,3 +8,12 @@ test('short ISO dates and coin grouping',()=>{assert.equal(dateLabel('2026-12-27
 
 import {parseFinanceDate} from './date-ui.mjs';
 test('locale-independent date input rejects impossible dates and preserves civil dates',()=>{for(const [input,expected] of [['15/12/26','2026-12-15'],['151226','2026-12-15'],['15/12/2026','2026-12-15'],['29/02/28','2028-02-29'],['29/02/26',null],['31/04/26',null],['12/15/26',null],['2026-12-15',null],['',''],['25/10/26','2026-10-25'],['01/01/00','2000-01-01'],['31/12/99','1999-12-31']])assert.equal(parseFinanceDate(input,2026),expected,input)});
+
+
+import {financeCurrencies,convertUsdToBrl,selectPtaxQuote,cancellationValues} from './expense-domain.mjs';
+test('PIX contract currencies and actual settlement are distinct',()=>{assert.deepEqual(financeCurrencies({detailKind:'pix'}).map(x=>x[0]),['USD','BRL']);assert.deepEqual(financeCurrencies({detailKind:'pix'},true).map(x=>x[0]),['BRL']);assert.deepEqual(financeCurrencies({type:'coins'}).map(x=>x[0]),['COINS']);assert.equal(convertUsdToBrl('50','5.2'),'260.00');assert.equal(convertUsdToBrl('0.01','5.5'),'0.06');assert.equal(convertUsdToBrl('30','5.123456'),'153.70')});
+test('PTAX latest available quote never after settlement and handles weekend',()=>{const rows=[{cotacaoVenda:5.2,dataHoraCotacao:'2026-12-11 13:00:00'},{cotacaoVenda:6,dataHoraCotacao:'2026-12-14 13:00:00'},{cotacaoVenda:0,dataHoraCotacao:'2026-12-12 13:00:00'}];assert.deepEqual(selectPtaxQuote(rows,'2026-12-13'),{source:'BCB PTAX venda',date:'2026-12-11',rate:'5.2'});assert.throws(()=>selectPtaxQuote(rows,'2026-12-01'))});
+test('individual cancellation uses existing audited operations and protects payment history',()=>{const e={id:'e',version:'1',beneficiaryId:'b',activityDate:'2026-12-18',workState:'pending',payments:[]};assert.deepEqual(cancellationValues(e,'Erro').values.rows,[{id:'e',version:'1'}]);assert.equal(cancellationValues({...e,workState:'fulfilled'},'Erro').values.reason,'Cancelado · Erro');assert.throws(()=>cancellationValues({...e,payments:[{id:'p',reversal:{}}]},'Erro'))});
+
+
+test('configured monetary methods restrict currencies and MB WAY remains EUR only',()=>{assert.deepEqual(financeCurrencies({type:'money',allowedCurrencies:['BRL','EUR']}).map(x=>x[0]),['BRL','EUR']);assert.deepEqual(financeCurrencies({type:'money',detailKind:'mbway'}).map(x=>x[0]),['EUR'])});

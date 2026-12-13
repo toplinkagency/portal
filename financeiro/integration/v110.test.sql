@@ -33,7 +33,7 @@ begin
  select (x->>'id')::uuid into pix_id from jsonb_array_elements(s->'expenses') x where x->>'purpose'='V115 Same Day' and x->>'methodId'=m::text and (x->>'planned')::numeric=100;
  if coins_id is null or pix_id is null or coins_id=pix_id then raise exception 'Independent entries required';end if;
  s:=public.tla_finance_workbench_mutation('expense','evaluate',gen_random_uuid(),pix_id,1,null,null,'{"workState":"fulfilled"}');
- s:=public.tla_finance_workbench_mutation('expense','pay',gen_random_uuid(),pix_id,2,null,null,jsonb_build_object('methodId',m,'currency','USD','amount','100','allocated','100','paidDate',d));
+ s:=public.tla_finance_workbench_mutation('expense','pay',gen_random_uuid(),pix_id,2,null,null,jsonb_build_object('methodId',m,'currency','BRL','amount','500','allocated','100','rate','5','paidDate',d,'fxSource','BCB PTAX venda','fxQuoteDate',d));
  if exists(select from jsonb_array_elements(s->'expenses') x where x->>'id'=pix_id::text and (x->>'balance')::numeric>0) or not exists(select from jsonb_array_elements(s->'expenses') x where x->>'id'=coins_id::text and x->>'workState'='pending' and (x->>'planned')::numeric=500000) then raise exception 'Independent evaluation and payment';end if;
  s:=public.tla_finance_workbench_mutation('expense','create',gen_random_uuid(),null,null,null,null,jsonb_build_object('beneficiaryId',b,'categoryId',c,'methodId',m,'currency','USD','planned','50','purpose','V110 Payment','activityDate',d-10));
  select (x->>'id')::uuid into e from jsonb_array_elements(s->'expenses') x where x->>'purpose'='V110 Payment';
@@ -45,6 +45,7 @@ begin
 end $$;
 reset role;
 do $$ begin
+ if not exists(select from tla_finance.requests where action='pay' and payload->>'fxSource'='BCB PTAX venda' and payload?'fxQuoteDate' and payload->>'currency'='BRL') then raise exception 'Missing exchange-rate provenance in audited request';end if;
  if exists(select from tla_finance.requests where action='beneficiary:save' and (payload?'profiles' or payload?'_proof')) then raise exception 'Sensitive request payload retained';end if;
 end $$;
 rollback;
