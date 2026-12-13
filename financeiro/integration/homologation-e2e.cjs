@@ -27,6 +27,7 @@ async function test(){
   // Replace only the CDN module with a locally bundled, pinned genuine SDK; all service requests are real.
   await context.route('**/*',route=>{
    const url=route.request().url();
+   if(url.startsWith('https://olinda.bcb.gov.br/')){const u=new URL(url),end=u.searchParams.get('@dataFinalCotacao').replaceAll("'",'').split('-'),date=end[2]+'-'+end[0]+'-'+end[1];return route.fulfill({contentType:'application/json',headers:{'Access-Control-Allow-Origin':origin},body:JSON.stringify({value:[{cotacaoVenda:5,dataHoraCotacao:date+' 13:00:00'}]})})}
    if(url===sdkUrl)return route.fulfill({contentType:'text/javascript',body:sdk,headers:{'Access-Control-Allow-Origin':origin}});
    const u=new URL(url);
    if(u.protocol==='http:'&&['127.0.0.1','localhost','[::1]'].includes(u.hostname)&&[8765,54321].includes(Number(u.port)))return route.continue();
@@ -44,7 +45,7 @@ async function test(){
   await page.getByLabel('Prévia WhatsApp').waitFor();assert.match(await page.getByLabel('Prévia WhatsApp').inputValue(),/updated@example.invalid/);
   const payCard=()=>page.locator('.expense-card').filter({has:page.getByRole('heading',{name:'Auth Demo · Apresentação fictícia'})});
   await tab(page,'A pagar');await payCard().getByRole('button',{name:'Registrar pagamento'}).click();
-  await page.locator('input[name=amount]').fill('30');await page.locator('input[name=allocated]').fill('30');
+  await page.waitForFunction(()=>document.querySelector('input[name=rate]').value==='5');await page.locator('input[name=allocated]').fill('30');assert.equal(await page.locator('input[name=amount]').inputValue(),'150.00');
   await page.locator('#editor').getByRole('button',{name:'Salvar',exact:true}).click();
   assert.equal(await page.locator('#confirmation').isVisible(),false);
   await page.getByText('Alteração salva.',{exact:true}).waitFor();await page.locator('#editor').waitFor({state:'hidden'});
@@ -52,7 +53,7 @@ async function test(){
   await tab(page,'Lista WhatsApp');await page.getByRole('button',{name:'Gerar lista'}).click();await page.getByLabel('Prévia WhatsApp').waitFor();
   assert.match(await page.getByLabel('Prévia WhatsApp').inputValue(),/20[,.]00/);
   await tab(page,'A pagar');await payCard().getByRole('button',{name:'Registrar pagamento'}).click();
-  await page.locator('#editor').getByRole('button',{name:'Salvar',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('input[name=rate]').value==='5');assert.equal(await page.locator('input[name=amount]').inputValue(),'100.00');await page.locator('#editor').getByRole('button',{name:'Salvar',exact:true}).click();
   assert.equal(await page.locator('#confirmation').isVisible(),false);
   await page.locator('#editor').waitFor({state:'hidden'});await payCard().waitFor({state:'detached'});
   await tab(page,'Lançamentos');await payCard().getByText('Pago',{exact:true}).waitFor();
