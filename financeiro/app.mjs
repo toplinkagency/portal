@@ -143,10 +143,10 @@ export function mount(db){
    if(!state)return;captureLayout(root);beginLayout(view);try{renderView()}finally{addLayoutToolbar(root,button)}
  }
  function renderView(){for(const b of document.querySelectorAll('nav button')){if(b.dataset.view===view){b.setAttribute('aria-current','page');navToggle.querySelector('span').textContent='Menu · '+b.textContent.trim()}else b.removeAttribute('aria-current')}
-   root.replaceChildren();
+   root.replaceChildren();root.dataset.financeView=view;
    if(view==='changelog'){renderChangelog(root);return}
    if(view==='overview'||view==='calendar'){overview.render(root,view,render);return}
-   if(view==='settings'){root.append(panel('methods'),panel('categories'));income.catalog(root);root.append(settings());return}
+   if(view==='settings'){const grid=el('div',undefined,'finance-settings-grid');grid.append(panel('methods'),panel('categories'));income.catalog(grid);grid.append(settings());root.append(grid);return}
    if(view==='receivable'){income.render(root);return}
    if(view==='beneficiaries'){root.append(panel('beneficiaries'));return}
    if(view==='reports'){reports.render(root,render);return}

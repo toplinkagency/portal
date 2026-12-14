@@ -67,10 +67,10 @@ export function incomeUi({el,button,field,fields,form,openDialog,getState,openEv
  }
  function catalog(root){
   const s=getState();for(const [prefix,label,items] of [['partner','Parceiros financeiros',s.financialPartners||[]],['category','Categorias de receita',s.incomeCategories||[]]]){
-   const panel=el('details',undefined,'panel finance-release'),summary=el('summary',label+' · '+items.length);panel.append(summary,button('Adicionar',()=>open(prefix+'_create'),'primary'));
+   const panel=el('section',undefined,'panel');panel.append(el('h3',label+' · '+items.length),button('Adicionar',()=>open(prefix+'_create'),'primary'));
    for(const x of items){const row=el('div',undefined,'item'),info=el('div'),actions=el('div',undefined,'actions');info.append(el('strong',x.name),el('small',[types[x.kind],x.active?'Ativo':'Arquivado',x.contact,x.usage?x.usage+' referência(s)':''].filter(Boolean).join(' · ')));
     actions.append(button('Editar',()=>open(prefix+'_edit',x)),button(x.active?'Arquivar':'Reativar',()=>open(prefix+(x.active?'_archive':'_restore'),x)));if(!x.usage)actions.append(button('Excluir',()=>open(prefix+'_delete',x),'finance-danger-action'));row.append(info,actions);panel.append(row)}
-   if(!items.length)panel.append(el('p','Nenhum registro cadastrado.','muted'));root.append(bindDisclosure(panel,'settings-'+prefix,prefix==='partner'?'partner':'tag'));
+   if(!items.length)panel.append(el('p','Nenhum registro cadastrado.','muted'));root.append(foldPanel(panel,'settings-'+prefix,prefix==='partner'?'partner':'tag'));
   }
  }
  function card(e,today){
