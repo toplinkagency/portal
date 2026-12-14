@@ -10,7 +10,7 @@ create unique index finance_saved_fields_unique on tla_finance.saved_fields(kind
 create table tla_finance.coin_price_tables(
  id uuid primary key default gen_random_uuid(),name text not null check(length(btrim(name)) between 1 and 100),
  active boolean not null default false,starts_at timestamptz,ends_at timestamptz,priority integer not null default 0 check(priority between 0 and 1000),
- packages jsonb not null check(jsonb_typeof(packages)='array'),version bigint not null default 1,
+ packages jsonb not null check(jsonb_typeof(packages)='array'),image_data text check(image_data is null or octet_length(image_data)<=240000),version bigint not null default 1,
  check(starts_at is null or ends_at is null or starts_at<ends_at)
 );
 create unique index finance_coin_price_name on tla_finance.coin_price_tables(lower(btrim(name)));
@@ -89,12 +89,56 @@ declare v jsonb:=p_values; rec tla_finance.coin_sales%rowtype; t tla_finance.coi
   if extract(day from month_start)<>1 or month_start not between date '2000-01-01' and date '2100-01-01' then raise invalid_parameter_value;end if;
   if (select count(*) from tla_finance.coin_sales s where s.sale_at>=month_start::timestamp at time zone 'Europe/Lisbon' and s.sale_at<(month_start+interval '1 month') at time zone 'Europe/Lisbon')>5000 then raise program_limit_exceeded;end if;
   return jsonb_build_object('now',to_char(statement_timestamp() at time zone 'Europe/Lisbon','YYYY-MM-DD"T"HH24:MI'),'month',month_start,
-   'tables',(select coalesce(jsonb_agg(to_jsonb(q) order by q.priority desc,q.name),'[]') from (select p.*,to_char(p.starts_at at time zone 'Europe/Lisbon','YYYY-MM-DD"T"HH24:MI') as start_local,to_char(p.ends_at at time zone 'Europe/Lisbon','YYYY-MM-DD"T"HH24:MI') as end_local from tla_finance.coin_price_tables p) q),
+   'tables',(select coalesce(jsonb_agg((to_jsonb(q)-'image_data')||jsonb_build_object('has_image',q.image_data is not null) order by q.priority desc,q.name),'[]') from (select p.*,to_char(p.starts_at at time zone 'Europe/Lisbon','YYYY-MM-DD"T"HH24:MI') as start_local,to_char(p.ends_at at time zone 'Europe/Lisbon','YYYY-MM-DD"T"HH24:MI') as end_local from tla_finance.coin_price_tables p) q),
    'costs',(select jsonb_agg(to_jsonb(q) order by q.effective_date desc) from tla_finance.coin_cost_rates q),
    'preferences',(select to_jsonb(p) from tla_finance.coin_preferences p where p.singleton),
    'lastFx',(select s.usd_eur::text from tla_finance.coin_sales s order by s.sale_at desc limit 1),
    'sales',(select coalesce(jsonb_agg((to_jsonb(s)-'payload'-'actor')||jsonb_build_object('reversed',r.reversed_at is not null,'localDate',to_char(s.sale_at at time zone 'Europe/Lisbon','DD/MM/YYYY HH24:MI')) order by s.sale_at desc),'[]') from tla_finance.coin_sales s join tla_finance.income_receipts r on r.id=s.receipt_id where s.sale_at>=month_start::timestamp at time zone 'Europe/Lisbon' and s.sale_at<(month_start+interval '1 month') at time zone 'Europe/Lisbon'),
    'historical',(select to_jsonb(i)-'actor' from tla_finance.coin_imports i where i.month=month_start));
+ elsif p_action='annual' then
+  if coalesce(v->>'year','') !~ '^[0-9]{4}$' or (v->>'year')::int not between 2000 and 2100 then raise invalid_parameter_value;end if;
+  month_start:=make_date((v->>'year')::int,1,1);
+  with sales as materialized (
+    select s.*,date_trunc('month',s.sale_at at time zone 'Europe/Lisbon')::date as month
+    from tla_finance.coin_sales s join tla_finance.income_receipts r on r.id=s.receipt_id
+    where r.reversed_at is null and s.sale_at>=month_start::timestamp at time zone 'Europe/Lisbon'
+      and s.sale_at<(month_start+interval '1 year') at time zone 'Europe/Lisbon'
+  ), live_months as (
+    select month,count(*) as sales,sum(coins) as coins,sum(price_eur) as revenue,sum(cost_eur) as cost,sum(fee_eur) as fees,sum(profit_eur) as profit
+    from sales group by month
+  ), historical as (
+    select i.month,sum((x->>'quantity')::numeric) as packages,sum((x->>'quantity')::numeric*(x->>'coins')::numeric) as coins,
+      sum((x->>'quantity')::numeric*(x->>'price')::numeric) as revenue,
+      sum((x->>'quantity')::numeric*(x->>'profit')::numeric) as profit,
+      coalesce(sum((x->>'quantity')::numeric) filter(where x->>'profit' is null),0) as unknown
+    from tla_finance.coin_imports i cross join lateral jsonb_array_elements(i.rows) x
+    where i.month>=month_start and i.month<month_start+interval '1 year' group by i.month
+  ), months as (
+    select to_char(g.month,'YYYY-MM') as month,coalesce(l.sales,0)::text as sales,coalesce(l.coins,0)::text as coins,
+      coalesce(l.revenue,0)::text as revenue,coalesce(l.cost,0)::text as cost,coalesce(l.fees,0)::text as fees,coalesce(l.profit,0)::text as profit,
+      coalesce(h.packages,0)::text as historical_packages,coalesce(h.coins,0)::text as historical_coins,coalesce(h.revenue,0)::text as historical_revenue,
+      coalesce(h.profit,0)::text as historical_profit,coalesce(h.unknown,0)::text as historical_unknown
+    from generate_series(month_start::timestamp,month_start::timestamp+interval '11 months',interval '1 month') g(month)
+    left join live_months l on l.month=g.month::date left join historical h on h.month=g.month::date
+  ), customers as (
+    select poppo_id,(array_agg(customer_name order by sale_at desc) filter(where customer_name is not null))[1] as name,count(*) as sales,
+      sum(coins)::text as coins,sum(price_eur)::text as revenue
+    from sales group by poppo_id order by sum(price_eur) desc,poppo_id limit 20
+  ), packages as (
+    select price_table_name,coins::text as coins,price_eur::text as price,count(*) as sales,sum(price_eur)::text as revenue,sum(profit_eur)::text as profit
+    from sales group by price_table_name,coins,price_eur order by count(*) desc,sum(price_eur) desc,price_table_name,coins,price_eur limit 20
+  ), promotions as (
+    select price_table_name as name,count(*) as sales,sum(coins)::text as coins,sum(price_eur)::text as revenue,sum(profit_eur)::text as profit
+    from sales group by price_table_name order by sum(price_eur) desc,price_table_name limit 100
+  )
+  select jsonb_build_object('months',(select jsonb_agg(to_jsonb(q) order by q.month) from months q),
+    'customers',(select coalesce(jsonb_agg(to_jsonb(q) order by q.revenue::numeric desc,q.poppo_id),'[]') from customers q),
+    'packages',(select coalesce(jsonb_agg(to_jsonb(q) order by q.sales desc,q.revenue::numeric desc,q.price_table_name,q.coins::numeric,q.price::numeric),'[]') from packages q),
+    'promotions',(select coalesce(jsonb_agg(to_jsonb(q) order by q.revenue::numeric desc,q.name),'[]') from promotions q)) into result;
+  return result;
+ elsif p_action='picture_read' then
+  select * into t from tla_finance.coin_price_tables p where p.id=(v->>'id')::uuid;if not found then raise no_data_found;end if;
+  return jsonb_build_object('image',t.image_data,'version',t.version);
  elsif p_action='customer' then
   val:=v->>'id';if val is null or val !~ '^[0-9]{1,32}$' then raise invalid_parameter_value;end if;
   return jsonb_build_object('name',(select s.customer_name from tla_finance.coin_sales s where s.poppo_id=val and s.customer_name is not null order by s.sale_at desc limit 1));
@@ -116,6 +160,15 @@ declare v jsonb:=p_values; rec tla_finance.coin_sales%rowtype; t tla_finance.coi
   if (select count(distinct (x->>'coins')::bigint) from jsonb_array_elements(list) x)<>jsonb_array_length(list) then raise invalid_parameter_value;end if;
   if rid is null then insert into tla_finance.coin_price_tables(name,active,starts_at,ends_at,priority,packages) values(nm,(v->>'active')::boolean,nullif(v->>'start','')::timestamp at time zone 'Europe/Lisbon',case when nullif(v->>'end','') is not null then ((v->>'end')::timestamp at time zone 'Europe/Lisbon')+interval '1 minute'-interval '1 microsecond' end,(v->>'priority')::int,list) returning id into rid;
   else update tla_finance.coin_price_tables p set name=nm,active=(v->>'active')::boolean,starts_at=nullif(v->>'start','')::timestamp at time zone 'Europe/Lisbon',ends_at=case when nullif(v->>'end','') is not null then ((v->>'end')::timestamp at time zone 'Europe/Lisbon')+interval '1 minute'-interval '1 microsecond' end,priority=(v->>'priority')::int,packages=list,version=p.version+1 where p.id=rid and p.version=(v->>'version')::bigint;if not found then raise serialization_failure;end if;end if;
+ elsif p_action='picture_save' then
+  rid:=(v->>'id')::uuid;val:=v->>'image';
+  if not (v?'image') then raise invalid_parameter_value;end if;
+  if val is not null then
+   if octet_length(val)>240000 or val !~ '^data:image/jpeg;base64,/9j/[A-Za-z0-9+/]+={0,2}$' then raise invalid_parameter_value;end if;
+   if right(encode(decode(substring(val from 24),'base64'),'hex'),4)<>'ffd9' then raise invalid_parameter_value;end if;
+  end if;
+  update tla_finance.coin_price_tables p set image_data=val,version=p.version+1 where p.id=rid and p.version=(v->>'version')::bigint;
+  if not found then raise serialization_failure;end if;
  elsif p_action='cost_add' then
   if coalesce(v->>'usdAmount','') !~ '^[0-9]{1,12}(\.[0-9]{1,2})?$' or coalesce(v->>'coins','') !~ '^[0-9]{1,12}$' then raise invalid_parameter_value;end if;
   day:=(v->>'effectiveDate')::date;price:=(v->>'usdAmount')::numeric;units:=(v->>'coins')::bigint;

@@ -25,9 +25,18 @@ begin
  if jsonb_array_length(public.tla_finance_commercial('fields','{}'))<>1 then raise exception 'Reusable duplicate accepted';end if;
  perform public.tla_finance_commercial('import',jsonb_build_object('id',gen_random_uuid(),'month','2025-11-01','source','xlsx','rows',jsonb_build_array(jsonb_build_object('quantity',2,'coins',500000,'price','52','profit','6.27'))));
  if coalesce(public.tla_finance_commercial('read','{"month":"2025-11-01"}')->'historical','null'::jsonb)='null'::jsonb then raise exception 'Historical import missing';end if;
+ d:=public.tla_finance_commercial('annual',jsonb_build_object('year',left(day,4)));
+ if jsonb_array_length(d->'months')<>12 or d->'customers'->0->>'poppo_id'<>'0000123' or (d->'packages'->0->>'sales')::int<>1 or (d->'promotions'->0->>'revenue')::numeric<>52 then raise exception 'Annual rankings incorrect';end if;
+ d:=public.tla_finance_commercial('annual','{"year":"2025"}');
+ if not exists(select from jsonb_array_elements(d->'months') x where x->>'month'='2025-11' and (x->>'historical_revenue')::numeric=104 and (x->>'historical_profit')::numeric=12.54 and (x->>'sales')::int=0) then raise exception 'Historical annual totals incorrect';end if;
+ begin perform public.tla_finance_commercial('picture_save',jsonb_build_object('id',t->>'id','version',t->>'version','image','data:image/svg+xml;base64,AAAA'));raise exception 'Unsafe image accepted';exception when invalid_parameter_value then null;end;
+ perform public.tla_finance_commercial('picture_save',jsonb_build_object('id',t->>'id','version',t->>'version','image',null));
+ if (public.tla_finance_commercial('picture_read',jsonb_build_object('id',t->>'id'))->>'version')::bigint<>(t->>'version')::bigint+1 then raise exception 'Image version not advanced';end if;
  perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
  perform set_config('request.jwt.claim.sid','10000000-0000-0000-0000-000000000002',true);
  begin perform public.tla_finance_commercial('read','{}');raise exception 'Organizer data exposure';exception when insufficient_privilege then null;end;
+ begin perform public.tla_finance_commercial('annual','{"year":"2026"}');raise exception 'Organizer annual data exposure';exception when insufficient_privilege then null;end;
+ begin perform public.tla_finance_commercial('picture_read',jsonb_build_object('id',t->>'id'));raise exception 'Organizer image exposure';exception when insufficient_privilege then null;end;
 end $$;
 reset role;
 do $$ begin

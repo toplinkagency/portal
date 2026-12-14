@@ -13,3 +13,12 @@ export function costAt(costs,date){return costs.filter(c=>c.effective_date<=date
 export function noteRows(text,table){const raw=text.trim().replace(/^[A-Za-zÀ-ÿ ]+\r?\n/,'');const tokens=raw.split('/').map(x=>x.trim()).filter(Boolean);if(!tokens.length||tokens.length>2000||tokens.some(x=>!/^\d{1,9}$/.test(x)||BigInt(x)===0n))throw Error('Use quantidades em milhares, separadas por / (ex.: 385 / 190 / 8000).');return tokens.map(x=>{const coins=String(BigInt(x)*1000n),p=table?.packages.find(y=>String(y.coins)===coins);return {quantity:1,coins,price:p?.price??'',profit:null}})}
 export function historicalTotals(rows){let quantity=0n,coins=0n,revenue=0n,profit=0n,unknown=0;for(const r of rows){const q=units(r.quantity);quantity+=q;coins+=q*units(r.coins);revenue+=q*decimal(r.price);if(r.profit==null||r.profit==='')unknown++;else profit+=q*signedCents(r.profit)}return {quantity,coins,revenue,profit,unknown}}
 export function validateTemplate(s){if(!s||s.length>2000||!s.includes('{poppo_id}')||!s.includes('{coins}')||/[{}]/.test(s.replace(/\{(poppo_id|coins|customer_name|agency_name|instagram)\}/g,'')))throw Error('Inclua {poppo_id} e {coins}; use somente as variáveis disponíveis.');return s}
+
+export function annualTotals(months){
+ const total={sales:0n,coins:0n,revenue:0n,cost:0n,fees:0n,profit:0n,historical_packages:0n,historical_coins:0n,historical_revenue:0n,historical_profit:0n,historical_unknown:0n};
+ for(const m of months){
+  for(const k of ['sales','coins','historical_packages','historical_coins','historical_unknown'])total[k]+=BigInt(m[k]);
+  for(const k of ['revenue','cost','fees','profit','historical_revenue','historical_profit'])total[k]+=signedCents(m[k]);
+ }
+ return total;
+}
