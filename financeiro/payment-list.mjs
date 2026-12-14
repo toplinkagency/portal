@@ -14,17 +14,17 @@ export function buildPaymentList(data,selected,rate=''){
    if(rateInt!==null&&!['USD','BRL'].includes(e.currency)){missing.push({id:e.id,name:e.name,reason:'Moeda não conversível nesta lista'});continue}
    const currency=rateInt!==null?'BRL':e.currency,key=e.beneficiaryId+'|'+currency;
    let g=groups.get(key);
-   if(!g){g={name:e.name,holder:e.holder,identifier:e.identifier,type:e.identifierType,currency,amount:0n,usd:0n,brl:0n,count:0,ids:[]};groups.set(key,g)}
+   if(!g){g={name:e.name,holder:e.holder,identifier:e.identifier,type:e.identifierType,currency,amount:0n,usd:0n,brl:0n,count:0,advanceCount:0,unassessedCount:0,ids:[]};groups.set(key,g)}
    const a=cents(e.balance);if(rateInt!==null&&e.currency==='USD')g.usd+=a;else if(rateInt!==null)g.brl+=a;else g.amount+=a;
-   g.count++;g.ids.push(e.id);
+   g.count++;if(e.advance)g.advanceCount++;if(e.workState==='pending')g.unassessedCount++;g.ids.push(e.id);
  }
  const entries=[...groups.values()];const totals=new Map();
  for(const g of entries){if(rateInt!==null)g.amount=g.brl+(g.usd*rateInt+500000n)/1000000n;totals.set(g.currency,(totals.get(g.currency)||0n)+g.amount)}
  if(entries.some(g=>g.amount<=0n))throw Error('Uma conversão resultou em zero. Revise a taxa ou os valores.');
- const lines=['📋 *SOLICITAÇÃO DE PAGAMENTOS — TLA*','💳 *Método:* '+safe(data.method),'📅 Vencimentos '+(data.from?day(data.from)+' a ':'até ')+day(data.until),'Somente saldos já pagáveis e selecionados.'];
+ const lines=['📋 *SOLICITAÇÃO DE PAGAMENTOS — TLA*','💳 *Método:* '+safe(data.method),'📅 Vencimentos '+(data.until?(data.from?day(data.from)+' a ':'até ')+day(data.until):(data.from?'desde '+day(data.from):'sem limite')),'Saldos selecionados; antecipações identificadas abaixo.'];
  if(rateInt!==null)lines.push('Taxa acordada: 1 USD = '+safe(rate.replace('.',','))+' BRL');
  lines.push('');
- entries.forEach((g,i)=>{lines.push(String(i+1).padStart(2,'0')+'. *'+safe(g.name)+' — '+fmt(g.amount,g.currency)+'*');if(g.holder&&data.methodType!=='coins'&&data.detailKind!=='poppo')lines.push('Titular: '+safe(g.holder));lines.push((data.detailKind==='pix'?'Chave PIX ('+safe(g.type)+')':safe(g.type||'Identificador'))+': '+String(g.identifier));if(g.count>1)lines.push('Lançamentos: '+g.count);if(rateInt!==null&&g.usd>0n)lines.push('Origem: '+fmt(g.usd,'USD')+(g.brl>0n?' + '+fmt(g.brl,'BRL'):''));lines.push('')});
+ entries.forEach((g,i)=>{lines.push(String(i+1).padStart(2,'0')+'. *'+safe(g.name)+' — '+fmt(g.amount,g.currency)+'*');if(g.holder&&data.methodType!=='coins'&&data.detailKind!=='poppo')lines.push('Titular: '+safe(g.holder));lines.push((data.detailKind==='pix'?'Chave PIX ('+safe(g.type)+')':safe(g.type||'Identificador'))+': '+String(g.identifier));if(g.count>1)lines.push('Lançamentos: '+g.count);if(g.advanceCount)lines.push('Atenção: '+g.advanceCount+' pagamento(s) antecipado(s)'+(g.unassessedCount?' · '+g.unassessedCount+' por avaliar (valor previsto)':''));if(rateInt!==null&&g.usd>0n)lines.push('Origem: '+fmt(g.usd,'USD')+(g.brl>0n?' + '+fmt(g.brl,'BRL'):''));lines.push('')});
  lines.push('*TOTAL A PAGAR:* '+[...totals].map(([c,n])=>fmt(n,c)).join(' + '),'Beneficiários: '+new Set(entries.flatMap(g=>g.ids.map(id=>data.rows.find(x=>x.id===id).beneficiaryId))).size+' · Pagamentos agrupados: '+entries.length,'Por favor, confirmar os pagamentos realizados.');
- return {text:entries.length?lines.join('\n'):'',missing,entries:entries.length,ids:entries.flatMap(g=>g.ids)};
+ return {text:entries.length?lines.join('\n'):'',missing,totals:[...totals].map(([c,n])=>fmt(n,c)),entries:entries.length,ids:entries.flatMap(g=>g.ids)};
 }

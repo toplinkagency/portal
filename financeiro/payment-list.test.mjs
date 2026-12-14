@@ -7,3 +7,5 @@ test('selection, missing and unsupported currency never copy',()=>{assert.equal(
 test('no markdown injection or internal data',()=>{const r=buildPaymentList({...data,rows:[{...a,name:'Demo*\n_new_',purpose:'secret purpose'}]},['a']);assert.doesNotMatch(r.text,/secret purpose|_new_/);assert.match(r.text,/Demo new/)});
 
 test('recipient identifiers retain exact underscores and punctuation',()=>{const r=buildPaymentList({...data,rows:[{...a,identifier:'first_last+test@example.invalid'}]},['a']);assert.match(r.text,/first_last\+test@example\.invalid/)})
+
+test('early and unassessed obligations are explicitly labeled, all dates and totals are supported',()=>{const r=buildPaymentList({...data,until:null,rows:[{...a,advance:true,workState:'pending',balance:'50.00'}]},['a']);assert.match(r.text,/sem limite/);assert.match(r.text,/antecipado/);assert.match(r.text,/por avaliar/);assert.deepEqual(r.totals,['US$ 50,00']);assert.doesNotMatch(r.text,/undefined|NaN|já pagáveis/)});
