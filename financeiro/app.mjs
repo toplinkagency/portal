@@ -125,6 +125,7 @@ export function mount(db){
  }
  function renderChangelog(target){
    const releases=[
+     ['1.1.9','Lista WhatsApp e pagamentos antecipados',['Vencimentos futuros dentro do período aparecem com aviso e seleção explícita.','Opção para valores por avaliar, filtros rápidos, totais e seleção individual.','Exportação não registra pagamentos; mantém confirmação e revalidação.']],
      ['1.1.8','Interface uniforme e responsiva',['Seções expansíveis e cartões compactos em todas as áreas.','Ícones e ações consistentes, filtros recolhidos e melhorias de acessibilidade.','Sem mudanças nas regras financeiras ou no banco de dados.']],
      ['1.1.7','Fluxo de caixa e pagamentos antecipados',['Pagamentos antes da atividade e datas futuras programadas sem movimentar caixa.','Parceiros financeiros, categorias de receita, entradas e recebimentos com histórico.','Calendário e relatórios de entradas e saídas, lembretes atualizados automaticamente.']],
      ['1.1.6','Interface móvel e controle financeiro',['Moeda visível, proteção contra reaproveitamento de valores e referência cambial PIX.','Exclusão individual auditada, filtros recolhidos e navegação compacta.','Histórico de versões disponível no Financeiro.']],

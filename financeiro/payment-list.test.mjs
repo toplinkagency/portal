@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {buildPaymentList} from './payment-list.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {buildPaymentList,summarizePaymentBalances} from './payment-list.mjs';
 const a={id:'a',beneficiaryId:'b',name:'Demo',holder:'Titular Demo',identifier:'demo@example.invalid',identifierType:'Email',currency:'USD',balance:'30.00',extra:'private-demo'};
 const data={method:'PIX',detailKind:'pix',until:'2026-12-11',rows:[a,{...a,id:'c',balance:'20.00'},{...a,id:'d',currency:'BRL',balance:'10.00'},{...a,id:'e',beneficiaryId:'missing',identifier:null}]};
 test('group by beneficiary and currency, exclude missing details',()=>{const r=buildPaymentList(data,['a','c','d','e']);assert.equal(r.entries,2);assert.equal(r.missing.length,1);assert.match(r.text,/US\$ 50,00/);assert.match(r.text,/R\$ 10,00/);assert.doesNotMatch(r.text,/private-demo|\*\*/)});
@@ -7,3 +7,7 @@ test('selection, missing and unsupported currency never copy',()=>{assert.equal(
 test('no markdown injection or internal data',()=>{const r=buildPaymentList({...data,rows:[{...a,name:'Demo*\n_new_',purpose:'secret purpose'}]},['a']);assert.doesNotMatch(r.text,/secret purpose|_new_/);assert.match(r.text,/Demo new/)});
 
 test('recipient identifiers retain exact underscores and punctuation',()=>{const r=buildPaymentList({...data,rows:[{...a,identifier:'first_last+test@example.invalid'}]},['a']);assert.match(r.text,/first_last\+test@example\.invalid/)})
+
+test('early and unassessed obligations are explicitly labeled, all dates and totals are supported',()=>{const r=buildPaymentList({...data,until:null,rows:[{...a,advance:true,workState:'pending',balance:'50.00'}]},['a']);assert.match(r.text,/sem limite/);assert.match(r.text,/antecipado/);assert.match(r.text,/por avaliar/);assert.deepEqual(r.totals,['US$ 50,00']);assert.doesNotMatch(r.text,/undefined|NaN|já pagáveis/)});
+
+test('method overview totals include every positive balance without leaking identifiers',()=>{assert.deepEqual(summarizePaymentBalances([{...a,balance:'0.01'},{...a,balance:'9.99',identifier:null},{...a,currency:'BRL',balance:'1.00'}]),['US$ 10,00','R$ 1,00'])});

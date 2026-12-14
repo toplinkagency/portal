@@ -191,3 +191,12 @@ details[open]>.finance-summary>.finance-chevron{transform:rotate(180deg)}
 
 /* V1.1.8: consistent dimensions for existing disclosure panels. */
 .finance-release[data-finance-fold]{padding:10px 12px}.finance-release[data-finance-fold]>.finance-summary{min-height:44px;padding:4px 0}.finance-summary .tla-fin-icon{flex-shrink:0}.finance-summary>span{min-width:0;overflow-wrap:anywhere}
+
+/* V1.1.9: full-width export filters, compact actions and explicit selection. */
+#view>.finance-payment-filter,#view>.finance-payment-results{width:100%;min-width:0;grid-column:1/-1}
+.finance-payment-filter>.expense-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start}
+.finance-payment-filter .finance-payment-optin,.finance-payment-filter .finance-payment-presets,.finance-payment-filter [role=status]{grid-column:1/-1;margin:0}
+.finance-payment-presets{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.finance-payment-presets button{min-height:44px;min-width:0}
+.finance-payment-results>.panel{min-width:0;width:100%}
+@media(max-width:680px){.finance-payment-filter>.expense-filters{grid-template-columns:minmax(0,1fr);gap:8px}.finance-payment-presets button{flex:1 1 140px}}
