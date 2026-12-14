@@ -1,5 +1,10 @@
 # Financeiro — histórico de desenvolvimento
 
+## 1.1.11 — Sales Workflow Simplification, Automatic FX & Responsive Layout Fix
+- Registo rápido, cotação diária de referência, taxa fixa opcional e fallback datado de até sete dias. Sem câmbio, venda preservada e lucro/caixa por apurar; reconciliação idempotente.
+- Detalhes financeiros recolhidos, último método, campos opcionais, datas e valores em formato português, erros específicos.
+- Grelha de configurações legível, secção comercial expandida em largura total, botões de pacotes uniformes.
+
 ## 1.1.10 — UI/UX Optimization, WhatsApp Formatting & Coin Sales · candidata
 - Formato WhatsApp aprovado, contagem de lançamentos, revalidação da elegibilidade antes da cópia; grelha responsiva e biblioteca de campos reutilizáveis.
 - Vendas concluídas, ID Poppo obrigatório, tabelas e promoções configuráveis em Europe/Lisbon, histórico de custos, cotação USD/EUR confirmada, lucro/margem, confirmação editável. Receita ligada ao ledger uma única vez; taxa descontada reduz o recebimento real. Custos de aquisição são estimativas comerciais, não novos débitos de caixa. Sem gestão de stock.
