@@ -4,7 +4,7 @@ import {priorityRank} from './report-domain.mjs';
 import {amountInput,rateInput,usd,sumUsd,original,previewUsd,priority,pendingExpenses,positive,addDays,dateLabel,bindCoinsInput,financeCurrencies,convertUsdToBrl,fetchPtaxQuote,enhanceFinanceSelect,syncFinanceSelect,addBeneficiarySearch,payableBalance,payableUsd} from './expense-domain.mjs';
 
 const workLabels={fulfilled:'Cumpriu',partial:'Cumpriu parcialmente',no_payment:'Sem pagamento'};
-export function expenseUi({api,el,button,field,fields,openDialog,choices,getState,notify,form,denied,openPlanning,removeExpense}){
+export function expenseUi({reuseField=()=>{},api,el,button,field,fields,openDialog,choices,getState,notify,form,denied,openPlanning,removeExpense}){
  let query='',month='',beneficiary='',pageView='',pageState=null,cursors=[null],pageToken=0;
  function resetPage(){cursors=[null];pageToken++}
  const make=(name,label,value,options,type)=>{field(name,label,value,options,type);return form.elements[name]};
@@ -57,8 +57,7 @@ export function expenseUi({api,el,button,field,fields,openDialog,choices,getStat
      addBeneficiarySearch(ben,state.beneficiaries);
      const cat=make('categoryId','Categoria',item?.categoryId??'',choices('categories',item?.categoryId));
      const method=make('methodId','Método previsto',item?.methodId??'',choices('methods',item?.methodId));
-     make('purpose','Responsabilidade / Tarefa',item?.purpose??'').maxLength=200;
-     optional('eventReference','Evento ou referência (opcional)',item?.eventReference??'').maxLength=200;
+     const task=make('purpose','Responsabilidade / Tarefa',item?.purpose??''),reference=optional('eventReference','Evento ou referência (opcional)',item?.eventReference??'');task.maxLength=reference.maxLength=200;reuseField(task,'purpose');reuseField(reference,'eventReference');
      const day=make('activityDate','Data da atividade',item?.activityDate??state.today,null,'date');
      const start=optional('payableDate','Primeiro dia pagável',item?.payableDate??addDays(state.today,state.settings.payableAfterDays),null,'date');
      const due=optional('dueDate','Vencimento',item?.dueDate??addDays(state.today,state.settings.dueAfterDays),null,'date');
