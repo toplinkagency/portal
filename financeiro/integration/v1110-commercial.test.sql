@@ -24,7 +24,7 @@ begin
  perform public.tla_finance_commercial('field_save','{"kind":"purpose","value":"instagram"}');
  if jsonb_array_length(public.tla_finance_commercial('fields','{}'))<>1 then raise exception 'Reusable duplicate accepted';end if;
  perform public.tla_finance_commercial('import',jsonb_build_object('id',gen_random_uuid(),'month','2025-11-01','source','xlsx','rows',jsonb_build_array(jsonb_build_object('quantity',2,'coins',500000,'price','52','profit','6.27'))));
- if public.tla_finance_commercial('read','{"month":"2025-11-01"}')->'historical' is null then raise exception 'Historical import missing';end if;
+ if coalesce(public.tla_finance_commercial('read','{"month":"2025-11-01"}')->'historical','null'::jsonb)='null'::jsonb then raise exception 'Historical import missing';end if;
  perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
  perform set_config('request.jwt.claim.sid','10000000-0000-0000-0000-000000000002',true);
  begin perform public.tla_finance_commercial('read','{}');raise exception 'Organizer data exposure';exception when insufficient_privilege then null;end;
@@ -33,6 +33,8 @@ reset role;
 do $$ begin
  if (select count(*) from tla_finance.coin_sales)<>1 or (select count(*) from tla_finance.income_receipts r join tla_finance.coin_sales s on s.receipt_id=r.id where r.amount=51 and r.allocated=52)<>1 then raise exception 'Ledger duplication or fee mismatch';end if;
  if exists(select from tla_finance.coin_sales s join tla_finance.income_entries e on e.id=s.income_id where e.amount<>s.price_eur) then raise exception 'Ledger price mismatch';end if;
+ update tla_finance.income_receipts r set reversed_at=clock_timestamp(),reversed_by='00000000-0000-0000-0000-000000000001',reversal_reason='Synthetic reversal' where exists(select from tla_finance.coin_sales s where s.receipt_id=r.id);
+ if exists(select from tla_finance.coin_sales s join tla_finance.income_entries e on e.id=s.income_id where e.cancelled_at is null) then raise exception 'Linked reversal did not close income';end if;
  if has_function_privilege('anon','public.tla_finance_commercial(text,jsonb)','EXECUTE') or has_table_privilege('authenticated','tla_finance.coin_sales','SELECT') then raise exception 'Commercial ACL exposure';end if;
 end $$;
 rollback;

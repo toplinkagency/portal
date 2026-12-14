@@ -147,7 +147,7 @@ declare v jsonb:=p_values; rec tla_finance.coin_sales%rowtype; t tla_finance.coi
   select p.message into msg from tla_finance.coin_preferences p where p.singleton;
   income_rate:=tla_finance.rate(fx::text,'EUR');iid:=gen_random_uuid();receipt:=gen_random_uuid();
   insert into tla_finance.income_entries(id,partner_id,category_id,method_id,partner_name,category_name,method_name,purpose,activity_date,due_date,currency,amount,rate,created_by,version)
-  values(iid,partner.id,category.id,m.id,partner.name,category.name,m.name,'Venda de moedas · ID '+val,day,day,'EUR',price,income_rate,auth.uid(),2);
+  values(iid,partner.id,category.id,m.id,partner.name,category.name,m.name,'Venda de moedas · ID '||val,day,day,'EUR',price,income_rate,auth.uid(),2);
   insert into tla_finance.income_receipts(id,income_id,method_id,method_name,currency,amount,rate,allocated,received_date,recorded_by) values(receipt,iid,m.id,m.name,'EUR',price-fee,income_rate,price,day,auth.uid());
   insert into tla_finance.coin_sales(id,actor,payload,sale_at,poppo_id,customer_name,price_table_id,price_table_name,coins,price_eur,cost_rate_id,cost_usd_amount,cost_coins,usd_eur,cost_eur,fee_eur,method_id,method_name,income_id,receipt_id,message)
   values(rid,auth.uid(),v,dt,val,nm,t.id,t.name,units,price,c.id,c.usd_amount,c.coins,fx,cost,fee,m.id,m.name,iid,receipt,msg) returning * into rec;
