@@ -127,6 +127,7 @@ export function mount(db){
  }
  function renderChangelog(target){
    const releases=[
+     ['1.1.11','Venda rápida e câmbio automático',['Registo sem preenchimento de câmbio; cotação de referência, taxa fixa e apuramento posterior.','Detalhes financeiros recolhidos; moeda, preço e data em formato português.','Configurações responsivas, títulos legíveis e botões uniformes.']],
      ['1.1.10','Vendas de moedas e interface',['Lista WhatsApp simplificada e secções de configuração responsivas.','Tarefas e referências reutilizáveis.','Vendas de moedas, preços, custos, confirmação configurável e importação histórica.']],
      ['1.1.9','Lista WhatsApp e pagamentos antecipados',['Vencimentos futuros dentro do período aparecem com aviso e seleção explícita.','Opção para valores por avaliar, filtros rápidos, totais e seleção individual.','Exportação não registra pagamentos; mantém confirmação e revalidação.']],
      ['1.1.8','Interface uniforme e responsiva',['Seções expansíveis e cartões compactos em todas as áreas.','Ícones e ações consistentes, filtros recolhidos e melhorias de acessibilidade.','Sem mudanças nas regras financeiras ou no banco de dados.']],

@@ -11,7 +11,7 @@ alter table tla_finance.coin_sales add constraint finance_coin_fx_state check(
  or (usd_eur is not null and cost_eur is not null and income_id is not null and receipt_id is not null)
 );
 alter table tla_finance.coin_sales add constraint finance_coin_fx_provenance check(
- (fx_source is null and fx_date is null) or (fx_source in ('reference','cached','fixed','manual') and fx_date is not null and usd_eur is not null)
+ (fx_source is null and fx_date is null) or (fx_source is not null and fx_source in ('reference','cached','fixed','manual') and fx_date is not null and usd_eur is not null)
 );
 -- Existing sales retain their original rate and historic values without inventing a source/date.
 create or replace function public.tla_finance_commercial(p_action text,p_values jsonb default '{}'::jsonb) returns jsonb
@@ -136,7 +136,7 @@ declare v jsonb:=p_values; rec tla_finance.coin_sales%rowtype; t tla_finance.coi
   if rec.usd_eur is not null then return to_jsonb(rec)-'payload'-'actor';end if;
   day:=(rec.sale_at at time zone 'Europe/Lisbon')::date;
   fx:=nullif(v->>'usdEur','')::numeric;k:=v->>'fxSource';dt:=(v->>'fxDate')::date::timestamp at time zone 'Europe/Lisbon';
-  if fx is null or fx<=0 or fx>1000 or fx<>round(fx,6) or k is null or k not in ('reference','cached','fixed','manual') or dt is null or (dt at time zone 'Europe/Lisbon')::date>day then raise invalid_parameter_value;end if;
+  if fx is null or fx<=0 or fx>1000 or fx<>round(fx,6) or k is null or k not in ('reference','cached','fixed','manual') or dt is null or (dt at time zone 'Europe/Lisbon')::date>day or (k in ('reference','cached') and (dt at time zone 'Europe/Lisbon')::date<day-7) then raise invalid_parameter_value;end if;
   select * into partner from tla_finance.financial_partners q where q.id=(select p.partner_id from tla_finance.coin_preferences p where p.singleton);if not found then raise invalid_parameter_value;end if;
   select * into category from tla_finance.income_categories q where q.id=(select p.category_id from tla_finance.coin_preferences p where p.singleton);if not found then raise invalid_parameter_value;end if;
   cost:=round(rec.coins::numeric*rec.cost_usd_amount/rec.cost_coins*fx,2);
@@ -169,7 +169,7 @@ declare v jsonb:=p_values; rec tla_finance.coin_sales%rowtype; t tla_finance.coi
   -- The browser supplies a dated reference; old clients remain compatible (legacy manual rate).
   k:=v->>'fxSource';val:=v->>'poppoId';
   if fx is not null and k is not null then
-   if k not in ('reference','cached','fixed','manual') or nullif(v->>'fxDate','') is null or (v->>'fxDate')::date>day then raise invalid_parameter_value;end if;
+   if k not in ('reference','cached','fixed','manual') or nullif(v->>'fxDate','') is null or (v->>'fxDate')::date>day or (k in ('reference','cached') and (v->>'fxDate')::date<day-7) then raise invalid_parameter_value;end if;
   elsif fx is null then
    -- Fixed setting applies only from its effective date, and only if no explicit quote.
    select p.fixed_fx,p.fixed_fx_from into fx,fx_day from tla_finance.coin_preferences p where p.singleton and p.fixed_fx_from<=day;
