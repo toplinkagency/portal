@@ -200,3 +200,28 @@ details[open]>.finance-summary>.finance-chevron{transform:rotate(180deg)}
 .finance-payment-presets button{min-height:44px;min-width:0}
 .finance-payment-results>.panel{min-width:0;width:100%}
 @media(max-width:680px){.finance-payment-filter>.expense-filters{grid-template-columns:minmax(0,1fr);gap:8px}.finance-payment-presets button{flex:1 1 140px}}
+
+/* V1.1.10: settings cards stretch within responsive tracks, independent content height. */
+#view[data-finance-view=settings]{display:block}
+#view[data-finance-view=settings]>.finance-fold-toolbar{margin-bottom:16px}
+.finance-settings-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:12px;align-items:start;width:100%;min-width:0}
+.finance-settings-grid>.finance-fold{width:100%;min-width:0;align-self:start;justify-self:stretch}
+.finance-settings-grid>.finance-fold>.finance-summary{min-height:56px;color:var(--fg);padding:12px 16px}
+.finance-settings-grid .finance-fold-body>.item>.actions{flex-wrap:wrap;justify-content:flex-end}
+.finance-settings-grid .finance-fold-body>.item>div:first-child{min-width:120px}
+@media(min-width:1600px){header,main{max-width:1800px}.finance-settings-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:767px){.finance-settings-grid{grid-template-columns:minmax(0,1fr)}.finance-settings-grid>.finance-fold>.finance-summary{padding:10px 12px}}
+
+/* Commercial workspace and reusable field controls. */
+#view[data-finance-view=coin-sales]>.finance-commercial{width:100%;min-width:0;grid-column:1/-1}
+.finance-commercial-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px;align-items:end;margin:10px 0;min-width:0}
+.finance-commercial-grid label{min-width:0;margin:0}.finance-commercial-grid input,.finance-commercial-grid select{min-width:0;max-width:100%}
+.finance-commercial-grid .metric strong{font-size:clamp(16px,2vw,22px);overflow-wrap:anywhere}
+.finance-coin-packages{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:8px;margin:12px 0}.finance-coin-packages button[aria-pressed=true]{background:var(--raised);border:2px solid var(--gold);color:var(--fg)}
+.finance-commercial-dialog{width:min(780px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:16px}.finance-commercial-dialog .panel-head{position:sticky;top:0;background:var(--panel);z-index:2;padding:8px 0}.finance-commercial-dialog label{min-width:0}.finance-commercial-dialog input,.finance-commercial-dialog select,.finance-commercial-dialog textarea{font-size:16px;max-width:100%}.finance-commercial-dialog form>button{margin:6px 6px 0 0}.finance-commercial-dialog form>p{margin:10px 0}
+.finance-reuse-field{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;margin:0 0 8px}.finance-reuse-field select,.finance-reuse-field label{flex:1 1 130px;min-width:0;margin:0}.finance-reuse-field button{min-height:44px;font-size:13px}.finance-commercial .finance-fold-record{width:100%;margin:8px 0}.finance-commercial>div>.actions{margin:8px 0}
+@media(max-width:680px){.finance-commercial-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.finance-commercial-dialog .finance-commercial-grid{grid-template-columns:minmax(0,1fr)}.finance-coin-packages{grid-template-columns:repeat(2,minmax(0,1fr))}.finance-coin-packages button{padding:8px;line-height:1.35;font-size:13px}.finance-commercial-dialog .panel-head h2{flex:1;min-width:0}.finance-commercial-dialog{padding:12px}.finance-commercial .finance-commercial-grid .metric{padding:10px}}
+
+/* Private promotional preview and bounded annual report tables. */
+.finance-promo-preview{display:block;max-width:min(100%,360px);max-height:55vh;object-fit:contain;margin:12px auto;border-radius:10px}
+.finance-commercial-report{margin:12px 0;min-width:0}.finance-report-scroll{overflow:auto;max-width:100%;overscroll-behavior-inline:contain}.finance-report-scroll table{border-collapse:collapse;min-width:100%;font-size:13px}.finance-report-scroll th,.finance-report-scroll td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}.finance-report-scroll th{color:var(--gold)}

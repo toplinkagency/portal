@@ -1,3 +1,4 @@
+import {commercialUi} from './commercial-ui.mjs';
 import {financeIcon,decorateSummary,bindDisclosure,foldPanel,foldFilters,captureLayout,beginLayout,resetLayout,addLayoutToolbar,formatRate} from './layout-ui.mjs';
 import {cancellationValues,financeCurrencies} from './expense-domain.mjs';
 import {incomeUi} from './income-ui.mjs';
@@ -12,12 +13,13 @@ import {expenseUi} from './expense-ui.mjs';
 import {beneficiaryEditor} from './beneficiary-ui.mjs';
 import {overviewUi} from './overview-ui.mjs';
 import {createFinanceApi,isDenied} from './api.mjs';
-function actionIcon(text){const t=String(text).toLocaleLowerCase('pt-BR');if(/whatsapp/.test(t))return 'message';if(/copiar/.test(t))return 'copy';if(/novo|adicionar|criar|incluir/.test(t))return 'plus';if(/atualizar|tentar novamente/.test(t))return 'refresh';if(/exportar|baixar/.test(t))return 'download';if(/editar|alterar|avaliar/.test(t))return 'edit';if(/excluir|remover|reverter/.test(t))return 'trash';if(/cancelar|fechar/.test(t))return 'x';if(/arquivar|encerrar/.test(t))return 'archive';if(/paga|pagamento|recebimento/.test(t))return 'wallet';if(/planejamento|agenda|mensal|semanal|^hoje$/.test(t))return 'calendar';if(/^lista$/.test(t))return 'receipt';if(/ver evento/.test(t))return 'trophy';if(/salvar|confirmar|aprovar|marcar/.test(t))return 'check';if(/filtro|pesquisar/.test(t))return 'search';return 'info'}
+function actionIcon(text){const t=String(text).toLocaleLowerCase('pt-BR');if(/whatsapp/.test(t))return 'message';if(/duplicar|copiar/.test(t))return 'copy';if(/novo|adicionar|criar|incluir/.test(t))return 'plus';if(/atualizar|tentar novamente/.test(t))return 'refresh';if(/exportar|baixar/.test(t))return 'download';if(/editar|alterar|avaliar/.test(t))return 'edit';if(/excluir|remover|reverter/.test(t))return 'trash';if(/cancelar|fechar/.test(t))return 'x';if(/arquivar|encerrar/.test(t))return 'archive';if(/paga|pagamento|recebimento/.test(t))return 'wallet';if(/planejamento|agenda|mensal|semanal|^hoje$/.test(t))return 'calendar';if(/^lista$/.test(t))return 'receipt';if(/ver evento/.test(t))return 'trophy';if(/salvar|confirmar|aprovar|marcar/.test(t))return 'check';if(/filtro|pesquisar/.test(t))return 'search';return 'info'}
 export function mount(db){
  const api=createFinanceApi(db,{scoped:true}),q=s=>document.querySelector(s),root=q('#view'),dialog=q('#editor'),form=q('#form'),fields=q('#fields'),status=q('#status'),error=q('#error'),gate=q('#gate'),content=q('#private');
  const passwordDialog=createPasswordDialog(document);
- const expenses=expenseUi({openPlanning:()=>openNewMovement(),removeExpense:openCancellation,api,el:(...a)=>el(...a),button,field,fields,openDialog:openExpenseDialog,choices:(...a)=>choices(...a),getState:()=>state,notify:message,form,denied:e=>{if(isDenied(e)){clear(e.message,true);return true}return false}});
- const planning=planningUi({api,denied:e=>{if(isDenied(e)){clear(e.message,true);return true}return false},el:(...a)=>el(...a),button,fields,form,openDialog:openExpenseDialog,getState:()=>state});
+ const commercial=commercialUi({api,el:(...a)=>el(...a),button,getState:()=>state,notify:message,onLedgerChange:()=>void refresh(),guard:()=>!!state,denied:e=>{if(isDenied(e)){clear(e.message,true);return true}return false}});
+ const expenses=expenseUi({reuseField:commercial.attachField,openPlanning:()=>openNewMovement(),removeExpense:openCancellation,api,el:(...a)=>el(...a),button,field,fields,openDialog:openExpenseDialog,choices:(...a)=>choices(...a),getState:()=>state,notify:message,form,denied:e=>{if(isDenied(e)){clear(e.message,true);return true}return false}});
+ const planning=planningUi({reuseField:commercial.attachField,api,denied:e=>{if(isDenied(e)){clear(e.message,true);return true}return false},el:(...a)=>el(...a),button,fields,form,openDialog:openExpenseDialog,getState:()=>state});
  const events=eventsUi({api,denied:e=>{if(isDenied(e)){clear(e.message,true);return true}return false},el:(...a)=>el(...a),button,field,fields,form,openDialog:openExpenseDialog,choices:(...a)=>choices(...a),getState:()=>state});
  const payments=paymentsUi({api,el:(...a)=>el(...a),button,field,fields,form,openDialog:openExpenseDialog,getState:()=>state,notify:message,guard:()=>!!state,denied:e=>{if(isDenied(e)){clear(e.message,true);return true}return false}});
  const reports=reportsUi({api,updateState:show,el:(...a)=>el(...a),button,getState:()=>state,notify:message,guard:()=>!!state,denied:e=>{if(isDenied(e)){clear(e.message,true);return true}return false}});
@@ -32,7 +34,7 @@ export function mount(db){
  function button(text,fn,cls,explicitIcon){const b=el('button',undefined,cls);b.append(financeIcon(explicitIcon||actionIcon(text)),el('span',text));b.type='button';b.addEventListener('click',fn);return b}
  function message(text){status.textContent=text}
  function clear(text,login=false){
-   generation++;resetLayout();passwordDialog.clear();state=null;expenses.reset();planning.reset();events.reset();payments.reset();reports.reset();overview.reset();beneficiaryForm.reset();beneficiaryFilters={query:'',category:'',method:'',status:'all',profile:'all',sort:'az'};root.replaceChildren();fields.replaceChildren();status.textContent='';error.textContent='';editing=null;
+   generation++;commercial.reset();resetLayout();passwordDialog.clear();state=null;expenses.reset();planning.reset();events.reset();payments.reset();reports.reset();overview.reset();beneficiaryForm.reset();beneficiaryFilters={query:'',category:'',method:'',status:'all',profile:'all',sort:'az'};root.replaceChildren();fields.replaceChildren();status.textContent='';error.textContent='';editing=null;
    if(dialog.open)dialog.close();content.hidden=true;gate.hidden=false;q('#gate-message').textContent=text;q('#retry').hidden=login;q('#login').hidden=!login;
  }
  function show(data){if(view==='payable')reports.invalidateReminders();state=data;gate.hidden=true;content.hidden=false;render()}
@@ -125,6 +127,7 @@ export function mount(db){
  }
  function renderChangelog(target){
    const releases=[
+     ['1.1.10','Vendas de moedas e interface',['Lista WhatsApp simplificada e secções de configuração responsivas.','Tarefas e referências reutilizáveis.','Vendas de moedas, preços, custos, confirmação configurável e importação histórica.']],
      ['1.1.9','Lista WhatsApp e pagamentos antecipados',['Vencimentos futuros dentro do período aparecem com aviso e seleção explícita.','Opção para valores por avaliar, filtros rápidos, totais e seleção individual.','Exportação não registra pagamentos; mantém confirmação e revalidação.']],
      ['1.1.8','Interface uniforme e responsiva',['Seções expansíveis e cartões compactos em todas as áreas.','Ícones e ações consistentes, filtros recolhidos e melhorias de acessibilidade.','Sem mudanças nas regras financeiras ou no banco de dados.']],
      ['1.1.7','Fluxo de caixa e pagamentos antecipados',['Pagamentos antes da atividade e datas futuras programadas sem movimentar caixa.','Parceiros financeiros, categorias de receita, entradas e recebimentos com histórico.','Calendário e relatórios de entradas e saídas, lembretes atualizados automaticamente.']],
@@ -143,10 +146,11 @@ export function mount(db){
    if(!state)return;captureLayout(root);beginLayout(view);try{renderView()}finally{addLayoutToolbar(root,button)}
  }
  function renderView(){for(const b of document.querySelectorAll('nav button')){if(b.dataset.view===view){b.setAttribute('aria-current','page');navToggle.querySelector('span').textContent='Menu · '+b.textContent.trim()}else b.removeAttribute('aria-current')}
-   root.replaceChildren();
+   root.replaceChildren();root.dataset.financeView=view;
    if(view==='changelog'){renderChangelog(root);return}
    if(view==='overview'||view==='calendar'){overview.render(root,view,render);return}
-   if(view==='settings'){root.append(panel('methods'),panel('categories'));income.catalog(root);root.append(settings());return}
+   if(view==='settings'){const grid=el('div',undefined,'finance-settings-grid');grid.append(panel('methods'),panel('categories'));income.catalog(grid);grid.append(settings());commercial.showSettings(grid);root.append(grid);return}
+   if(view==='coin-sales'){commercial.render(root);return}
    if(view==='receivable'){income.render(root);return}
    if(view==='beneficiaries'){root.append(panel('beneficiaries'));return}
    if(view==='reports'){reports.render(root,render);return}

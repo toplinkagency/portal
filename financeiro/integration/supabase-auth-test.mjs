@@ -56,7 +56,7 @@ const profileRead=await call('/rest/v1/rpc/tla_finance_profile_read',a.token,{p_
 assert.ok((await call('/rest/v1/rpc/tla_finance_profile_read',o.token,{p_beneficiary:b.id,p_method:m.id})).status>=400);
 sql(readFileSync('financeiro/integration/v110-draft.sql','utf8'));sql("notify pgrst,'reload schema';");await sleep(1000);
 if(['--preview','--acceptance'].includes(process.argv[3])){
- sql(readFileSync('financeiro/integration/v112-session-authorization.sql','utf8'));sql(readFileSync('financeiro/integration/v116-draft.sql','utf8'));sql(readFileSync('financeiro/integration/v117-advance-reminders-draft.sql','utf8'));sql(readFileSync('financeiro/integration/v117-income-draft.sql','utf8'));sql(readFileSync('financeiro/integration/v119-payment-list-draft.sql','utf8'));
+ sql(readFileSync('financeiro/integration/v112-session-authorization.sql','utf8'));sql(readFileSync('financeiro/integration/v116-draft.sql','utf8'));sql(readFileSync('financeiro/integration/v117-advance-reminders-draft.sql','utf8'));sql(readFileSync('financeiro/integration/v117-income-draft.sql','utf8'));sql(readFileSync('financeiro/integration/v119-payment-list-draft.sql','utf8'));sql(readFileSync('financeiro/integration/v1110-commercial-draft.sql','utf8'));
  if(process.argv[3]==='--preview'&&process.env.GITHUB_ACTIONS==='true')throw Error('Interactive mode forbidden in CI');
  const {buildLocal}=await import('./homologation-build.cjs');
  const today=scoped.data.today;
@@ -106,7 +106,7 @@ for(let i=0;i<5;i++){const attempt=await call('/rest/v1/rpc/tla_finance_confirma
 assert.equal((await edge(a.token,{...edgeBody,password})).status,429,'Rate limit');
 sql("delete from tla_finance.confirmation_attempts where actor='"+a.id+"';");
 console.log('Actual local Edge runtime: origin, password, organizer, payload binding, replay, expiry, rate limit and private issuance verified.');
-sql(readFileSync('financeiro/integration/v112-session-authorization.sql','utf8'));sql(readFileSync('financeiro/integration/v116-draft.sql','utf8'));sql(readFileSync('financeiro/integration/v117-advance-reminders-draft.sql','utf8'));sql(readFileSync('financeiro/integration/v117-income-draft.sql','utf8'));sql(readFileSync('financeiro/integration/v119-payment-list-draft.sql','utf8'));
+sql(readFileSync('financeiro/integration/v112-session-authorization.sql','utf8'));sql(readFileSync('financeiro/integration/v116-draft.sql','utf8'));sql(readFileSync('financeiro/integration/v117-advance-reminders-draft.sql','utf8'));sql(readFileSync('financeiro/integration/v117-income-draft.sql','utf8'));sql(readFileSync('financeiro/integration/v119-payment-list-draft.sql','utf8'));sql(readFileSync('financeiro/integration/v1110-commercial-draft.sql','utf8'));
 const noProof={...nextBody,p_values:{identifierType:'Email',identifier:'session-only@example.invalid',holder:'Demo'}};
 for(const token of [anon,o.token,blocked.token])assert.ok((await call('/rest/v1/rpc/tla_finance_workbench_mutation',token,noProof)).status>=400,'No-proof unauthorized write');
 assert.equal((await call('/rest/v1/rpc/tla_finance_workbench_mutation',a.token,noProof)).status,200,'Authorized receiving detail edit without password');

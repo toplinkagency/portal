@@ -1,5 +1,11 @@
 # Financeiro — histórico de desenvolvimento
 
+## 1.1.10 — UI/UX Optimization, WhatsApp Formatting & Coin Sales · candidata
+- Formato WhatsApp aprovado, contagem de lançamentos, revalidação da elegibilidade antes da cópia; grelha responsiva e biblioteca de campos reutilizáveis.
+- Vendas concluídas, ID Poppo obrigatório, tabelas e promoções configuráveis em Europe/Lisbon, histórico de custos, cotação USD/EUR confirmada, lucro/margem, confirmação editável. Receita ligada ao ledger uma única vez; taxa descontada reduz o recebimento real. Custos de aquisição são estimativas comerciais, não novos débitos de caixa. Sem gestão de stock.
+- Importação histórica do Excel e bloco de notas com prévia e mês único, separada do caixa para evitar dupla contabilização. Exportação XLSX comercial, relatório anual, rankings de clientes e pacotes, comparação de promoções e imagens promocionais privadas por tabela.
+- Migração candidata aditiva, publicação proibida até revisão, testes, backup e ensaio real.
+
 ## 1.1.9 — WhatsApp Payment Export & Eligibility Fix · candidata
 - Lista inclui obrigações avaliadas com vencimento selecionado mesmo antes do primeiro dia pagável; antecipações identificadas e não pré-selecionadas. Valores por avaliar só com opção explícita; saldo remanescente calculado no servidor.
 - Filtros rápidos, datas sem limite, seleção individual/em lote, totais por moeda, estado de carregamento e layout responsivo. Todos os métodos exibe totais por método; cópia individual preserva separação entre destinatários.
