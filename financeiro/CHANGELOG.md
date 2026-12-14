@@ -2,7 +2,7 @@
 
 ## 1.1.9 — WhatsApp Payment Export & Eligibility Fix · candidata
 - Lista inclui obrigações avaliadas com vencimento selecionado mesmo antes do primeiro dia pagável; antecipações identificadas e não pré-selecionadas. Valores por avaliar só com opção explícita; saldo remanescente calculado no servidor.
-- Filtros rápidos, datas sem limite, seleção individual/em lote, totais por moeda, estado de carregamento e layout responsivo. Exportação por método preserva separação entre destinatários.
+- Filtros rápidos, datas sem limite, seleção individual/em lote, totais por moeda, estado de carregamento e layout responsivo. Todos os métodos exibe totais por método; cópia individual preserva separação entre destinatários.
 - RPC versionado preserva clientes antigos e autorização Super Admin. Não registra pagamentos; confirmação e revalidação antes de copiar. Publicação depende de testes, backup e ensaio do schema real.
 
 ## 1.1.8 — Global UI/UX & Responsive Layout · candidata

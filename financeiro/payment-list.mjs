@@ -4,6 +4,7 @@ const cents=s=>{const [w,f='']=String(s).split('.');return BigInt(w)*100n+BigInt
 const decimal=n=>(n/100n).toString()+'.'+(n%100n).toString().padStart(2,'0');
 const fmt=(n,c)=>{const [w,f]=decimal(n).split('.');return c==='COINS'?BigInt(w).toLocaleString('en-US')+' Coins':({USD:'US$',BRL:'R$',EUR:'€'}[c]||c)+' '+BigInt(w).toLocaleString('pt-BR')+','+f};
 const day=s=>String(s).slice(8,10)+'/'+String(s).slice(5,7)+'/'+String(s).slice(2,4);
+export function summarizePaymentBalances(rows){const totals=new Map();for(const e of rows)totals.set(e.currency,(totals.get(e.currency)||0n)+cents(e.balance));return [...totals].map(([currency,value])=>fmt(value,currency))}
 export function buildPaymentList(data,selected,rate=''){
  const ids=new Set(selected),missing=[],groups=new Map();
  let rateInt=null;
@@ -26,5 +27,5 @@ export function buildPaymentList(data,selected,rate=''){
  lines.push('');
  entries.forEach((g,i)=>{lines.push(String(i+1).padStart(2,'0')+'. *'+safe(g.name)+' — '+fmt(g.amount,g.currency)+'*');if(g.holder&&data.methodType!=='coins'&&data.detailKind!=='poppo')lines.push('Titular: '+safe(g.holder));lines.push((data.detailKind==='pix'?'Chave PIX ('+safe(g.type)+')':safe(g.type||'Identificador'))+': '+String(g.identifier));if(g.count>1)lines.push('Lançamentos: '+g.count);if(g.advanceCount)lines.push('Atenção: '+g.advanceCount+' pagamento(s) antecipado(s)'+(g.unassessedCount?' · '+g.unassessedCount+' por avaliar (valor previsto)':''));if(rateInt!==null&&g.usd>0n)lines.push('Origem: '+fmt(g.usd,'USD')+(g.brl>0n?' + '+fmt(g.brl,'BRL'):''));lines.push('')});
  lines.push('*TOTAL A PAGAR:* '+[...totals].map(([c,n])=>fmt(n,c)).join(' + '),'Beneficiários: '+new Set(entries.flatMap(g=>g.ids.map(id=>data.rows.find(x=>x.id===id).beneficiaryId))).size+' · Pagamentos agrupados: '+entries.length,'Por favor, confirmar os pagamentos realizados.');
- return {text:entries.length?lines.join('\n'):'',missing,totals:[...totals].map(([c,n])=>fmt(n,c)),entries:entries.length,ids:entries.flatMap(g=>g.ids)};
+ return {text:entries.length?lines.join('\n'):'',missing,beneficiaries:new Set(entries.flatMap(g=>g.ids.map(id=>data.rows.find(x=>x.id===id).beneficiaryId))).size,totals:[...totals].map(([c,n])=>fmt(n,c)),entries:entries.length,ids:entries.flatMap(g=>g.ids)};
 }
