@@ -15,10 +15,33 @@ export function historicalTotals(rows){let quantity=0n,coins=0n,revenue=0n,profi
 export function validateTemplate(s){if(!s||s.length>2000||!s.includes('{poppo_id}')||!s.includes('{coins}')||/[{}]/.test(s.replace(/\{(poppo_id|coins|customer_name|agency_name|instagram)\}/g,'')))throw Error('Inclua {poppo_id} e {coins}; use somente as variáveis disponíveis.');return s}
 
 export function annualTotals(months){
- const total={sales:0n,coins:0n,revenue:0n,cost:0n,fees:0n,profit:0n,historical_packages:0n,historical_coins:0n,historical_revenue:0n,historical_profit:0n,historical_unknown:0n};
+ const total={sales:0n,coins:0n,revenue:0n,cost:0n,fees:0n,profit:0n,historical_packages:0n,historical_coins:0n,historical_revenue:0n,historical_profit:0n,historical_unknown:0n,pending_fx:0n};
  for(const m of months){
-  for(const k of ['sales','coins','historical_packages','historical_coins','historical_unknown'])total[k]+=BigInt(m[k]);
+  for(const k of ['sales','coins','historical_packages','historical_coins','historical_unknown','pending_fx'])total[k]+=BigInt(m[k]??0);
   for(const k of ['revenue','cost','fees','profit','historical_revenue','historical_profit'])total[k]+=signedCents(m[k]);
  }
  return total;
 }
+
+export function formatSaleDate(iso){const m=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(String(iso));return m?m[3]+'/'+m[2]+'/'+m[1]+' '+m[4]+':'+m[5]:''}
+export function parseSaleDate(text){const m=/^(\d{2})\/(\d{2})\/(\d{4}) (\d{2}):(\d{2})$/.exec(String(text).trim());if(!m)return null;const iso=m[3]+'-'+m[2]+'-'+m[1]+'T'+m[4]+':'+m[5];const d=new Date(iso+'Z');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,16)===iso?iso:null}
+export function parseSaleCoins(value){const s=String(value??'').trim();return units(/^\d{1,3}(?:\.\d{3})+$/.test(s)?s.replaceAll('.',''):s)}
+export function parseSaleMoney(value){const s=String(value??'').trim().replace(/\s*€$/,'');return decimal(/^\d{1,3}(?:\.\d{3})+,\d{1,2}$/.test(s)?s.replaceAll('.',''):s)}
+export function rateValue(value){const s=String(value??'').trim().replace(',','.');try{const n=decimal(s,6);return n>0n&&n<=1000000000n?s:null}catch{return null}}
+export function fixedQuote(preferences,day){const rate=rateValue(preferences?.fixed_fx),date=preferences?.fixed_fx_from;return rate&&date&&date<=day?{rate,date,source:'fixed'}:null}
+export function cachedQuote(quote,day){const rate=rateValue(quote?.rate),date=quote?.date;if(!rate||!date||!['reference','cached'].includes(quote.source)||!/^\d{4}-\d{2}-\d{2}$/.test(date))return null;const age=(Date.parse(day+'T00:00:00Z')-Date.parse(date+'T00:00:00Z'))/86400000;return age>=0&&age<=7?{rate,date,source:'cached'}:null}
+const referenceCache=new Map();
+export async function fetchSaleQuote(day,{fetcher=globalThis.fetch,now=Date.now()}={}){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(day))throw Error('Data de venda inválida.');
+ const existing=referenceCache.get(day);if(existing&&now-existing.at<15*60000)return existing.quote;
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),3500);
+ try{
+  const response=await fetcher('https://api.frankfurter.dev/v1/'+day+'?base=USD&symbols=EUR',{signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer',headers:{Accept:'application/json'}});
+  if(!response.ok)throw Error('Cotação indisponível.');
+  const result=await response.json(),rate=rateValue(Number(result?.rates?.EUR).toFixed(6));
+  const q=cachedQuote({rate,date:result.date,source:'reference'},day);
+  if(result.base!=='USD'||!q)throw Error('Cotação inválida.');
+  const quote={...q,source:'reference'};referenceCache.set(day,{at:now,quote});if(referenceCache.size>64)referenceCache.delete(referenceCache.keys().next().value);return quote;
+ }finally{clearTimeout(timeout)}
+}
+export async function resolveSaleQuote(day,data,options){const fixed=fixedQuote(data.preferences,day);if(fixed)return fixed;try{return await fetchSaleQuote(day,options)}catch{return cachedQuote(data.lastQuote,day)}}

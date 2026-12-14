@@ -225,3 +225,16 @@ details[open]>.finance-summary>.finance-chevron{transform:rotate(180deg)}
 /* Private promotional preview and bounded annual report tables. */
 .finance-promo-preview{display:block;max-width:min(100%,360px);max-height:55vh;object-fit:contain;margin:12px auto;border-radius:10px}
 .finance-commercial-report{margin:12px 0;min-width:0}.finance-report-scroll{overflow:auto;max-width:100%;overscroll-behavior-inline:contain}.finance-report-scroll table{border-collapse:collapse;min-width:100%;font-size:13px}.finance-report-scroll th,.finance-report-scroll td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}.finance-report-scroll th{color:var(--gold)}
+
+/* V1.1.11: use available width without squeezing information into action columns. */
+.finance-settings-grid>.finance-fold[open]{grid-column:span 1}
+.finance-settings-grid .finance-fold .item{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;min-width:0}
+.finance-settings-grid .finance-fold .item>div:first-child,.finance-settings-grid .finance-fold .item>label:first-child{flex:1 1 190px;min-width:0;max-width:100%;overflow-wrap:break-word;word-break:normal}
+.finance-settings-grid .finance-fold .item>.actions{display:flex;flex:0 1 auto;max-width:100%;flex-wrap:wrap;gap:6px;justify-content:flex-start}
+.finance-settings-grid .finance-fold .item>.actions>button{flex:0 1 auto;max-width:100%;white-space:normal}
+.finance-settings-grid .finance-commercial-price-row>div:first-child{flex:1 1 100%;min-width:0;display:grid;gap:3px;word-break:normal;overflow-wrap:break-word}
+.finance-commercial-price-row strong,.finance-commercial-price-row small{display:block;white-space:normal;word-break:normal;overflow-wrap:break-word}
+.finance-commercial-settings-actions{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}.finance-commercial-settings-actions>button{max-width:100%;white-space:normal}
+@media(min-width:768px){.finance-settings-grid>.finance-fold[open][data-finance-fold$=":settings-coin"]{grid-column:1/-1}.finance-settings-grid .finance-commercial-price-row>div:first-child{flex:1 1 260px}}
+.finance-coin-packages{grid-auto-rows:minmax(58px,1fr)}.finance-coin-packages>button{height:100%;white-space:normal;justify-content:center;text-align:center;line-height:1.35;overflow-wrap:normal;min-width:0}.finance-sale-details{padding:10px 12px;margin:12px 0;border:1px solid var(--line);border-radius:10px}.finance-sale-details>summary{cursor:pointer;color:var(--gold);font-weight:600}.finance-commercial-dialog input[aria-invalid=true],.finance-commercial-dialog select[aria-invalid=true]{outline:2px solid #ef9999}.finance-commercial-dialog [readonly]{color:var(--fg)}
+@media(max-width:767px){.finance-settings-grid .finance-fold .item>.actions{flex:1 1 100%}.finance-commercial-settings-actions>button{flex:1 1 140px}}
