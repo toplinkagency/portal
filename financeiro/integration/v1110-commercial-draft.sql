@@ -125,17 +125,21 @@ declare v jsonb:=p_values; rec tla_finance.coin_sales%rowtype; t tla_finance.coi
       sum(coins)::text as coins,sum(price_eur)::text as revenue
     from sales group by poppo_id order by sum(price_eur) desc,poppo_id limit 20
   ), packages as (
-    select price_table_name,coins::text as coins,price_eur::text as price,count(*) as sales,sum(price_eur)::text as revenue,sum(profit_eur)::text as profit
-    from sales group by price_table_name,coins,price_eur order by count(*) desc,sum(price_eur) desc,price_table_name,coins,price_eur limit 20
+    select (array_agg(price_table_name order by sale_at desc,id))[1] as price_table_name,coins::text as coins,price_eur::text as price,count(*) as sales,sum(price_eur)::text as revenue,sum(profit_eur)::text as profit
+    from sales group by price_table_id,coins,price_eur order by count(*) desc,sum(price_eur) desc,price_table_id,coins,price_eur limit 20
   ), promotions as (
-    select price_table_name as name,count(*) as sales,sum(coins)::text as coins,sum(price_eur)::text as revenue,sum(profit_eur)::text as profit
-    from sales group by price_table_name order by sum(price_eur) desc,price_table_name limit 100
+    select (array_agg(price_table_name order by sale_at desc,id))[1] as name,count(*) as sales,sum(coins)::text as coins,sum(price_eur)::text as revenue,sum(profit_eur)::text as profit
+    from sales group by price_table_id order by sum(price_eur) desc,price_table_id limit 100
   )
   select jsonb_build_object('months',(select jsonb_agg(to_jsonb(q) order by q.month) from months q),
     'customers',(select coalesce(jsonb_agg(to_jsonb(q) order by q.revenue::numeric desc,q.poppo_id),'[]') from customers q),
     'packages',(select coalesce(jsonb_agg(to_jsonb(q) order by q.sales desc,q.revenue::numeric desc,q.price_table_name,q.coins::numeric,q.price::numeric),'[]') from packages q),
     'promotions',(select coalesce(jsonb_agg(to_jsonb(q) order by q.revenue::numeric desc,q.name),'[]') from promotions q)) into result;
   return result;
+ elsif p_action='sale_read' then
+  select s.* into rec from tla_finance.coin_sales s join tla_finance.income_receipts r on r.id=s.receipt_id where s.id=(v->>'id')::uuid and r.reversed_at is null;
+  if not found then raise no_data_found;end if;
+  return to_jsonb(rec)-'payload'-'actor';
  elsif p_action='picture_read' then
   select * into t from tla_finance.coin_price_tables p where p.id=(v->>'id')::uuid;if not found then raise no_data_found;end if;
   return jsonb_build_object('image',t.image_data,'version',t.version);

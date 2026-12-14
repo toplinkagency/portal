@@ -57,7 +57,7 @@ export function expenseUi({reuseField=()=>{},api,el,button,field,fields,openDial
      addBeneficiarySearch(ben,state.beneficiaries);
      const cat=make('categoryId','Categoria',item?.categoryId??'',choices('categories',item?.categoryId));
      const method=make('methodId','Método previsto',item?.methodId??'',choices('methods',item?.methodId));
-     const task=make('purpose','Responsabilidade / Tarefa',item?.purpose??''),reference=optional('eventReference','Evento ou referência (opcional)',item?.eventReference??'');task.maxLength=reference.maxLength=200;reuseField(task,'purpose');reuseField(reference,'eventReference');
+     const task=make('purpose','Responsabilidade / Tarefa',item?.purpose??''),reference=optional('eventReference','Evento ou referência (opcional)',item?.eventReference??'');task.maxLength=reference.maxLength=200;reuseField(task,'purpose',item?.beneficiaryId);reuseField(reference,'eventReference',item?.beneficiaryId);
      const day=make('activityDate','Data da atividade',item?.activityDate??state.today,null,'date');
      const start=optional('payableDate','Primeiro dia pagável',item?.payableDate??addDays(state.today,state.settings.payableAfterDays),null,'date');
      const due=optional('dueDate','Vencimento',item?.dueDate??addDays(state.today,state.settings.dueAfterDays),null,'date');

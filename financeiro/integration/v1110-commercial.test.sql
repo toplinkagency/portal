@@ -18,6 +18,7 @@ begin
  r:=public.tla_finance_commercial('sale_create',v);
  if (r->>'cost_eur')::numeric<>42.93 or (r->>'profit_eur')::numeric<>8.07 then raise exception 'Coin sale monetary arithmetic';end if;
  if public.tla_finance_commercial('sale_create',v)->>'id'<>r->>'id' then raise exception 'Idempotency';end if;
+ if public.tla_finance_commercial('sale_read',jsonb_build_object('id',req))->>'poppo_id'<>'0000123' then raise exception 'Receipt read mismatch';end if;
  begin perform public.tla_finance_commercial('sale_create',v||'{"price":"51"}');raise exception 'Changed retry accepted';exception when invalid_parameter_value then null;end;
  begin perform public.tla_finance_commercial('sale_create',v||jsonb_build_object('id',gen_random_uuid(),'poppoId',''));raise exception 'Empty ID accepted';exception when invalid_parameter_value then null;end;
  perform public.tla_finance_commercial('field_save','{"kind":"purpose","value":"Instagram"}');
@@ -36,6 +37,7 @@ begin
  perform set_config('request.jwt.claim.sid','10000000-0000-0000-0000-000000000002',true);
  begin perform public.tla_finance_commercial('read','{}');raise exception 'Organizer data exposure';exception when insufficient_privilege then null;end;
  begin perform public.tla_finance_commercial('annual','{"year":"2026"}');raise exception 'Organizer annual data exposure';exception when insufficient_privilege then null;end;
+ begin perform public.tla_finance_commercial('sale_read',jsonb_build_object('id',req));raise exception 'Organizer receipt exposure';exception when insufficient_privilege then null;end;
  begin perform public.tla_finance_commercial('picture_read',jsonb_build_object('id',t->>'id'));raise exception 'Organizer image exposure';exception when insufficient_privilege then null;end;
 end $$;
 reset role;
