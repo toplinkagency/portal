@@ -1,0 +1,26 @@
+// Read the legacy .xlsx package summary locally. No upload of spreadsheet bytes or formula execution.
+const MAX_FILE=8*1024*1024,MAX_PART=4*1024*1024;
+const ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+const descendants=(node,name)=>[...node.getElementsByTagNameNS(ns,name)];
+async function archive(file){
+ if(file.size>MAX_FILE)throw Error('Arquivo Excel muito grande (máximo 8 MB).');
+ const bytes=new Uint8Array(await file.arrayBuffer()),d=new DataView(bytes.buffer);let end=-1;
+ for(let i=bytes.length-22;i>=Math.max(0,bytes.length-65557);i--)if(d.getUint32(i,true)===0x06054b50&&i+22+d.getUint16(i+20,true)===bytes.length){end=i;break}
+ if(end<0||d.getUint16(end+4,true)!==0||d.getUint16(end+6,true)!==0)throw Error('Arquivo XLSX inválido.');
+ const count=d.getUint16(end+10,true);if(count>300)throw Error('Arquivo Excel demasiado complexo.');
+ const entries=new Map();let p=d.getUint32(end+16,true);
+ for(let i=0;i<count;i++){if(p+46>bytes.length||d.getUint32(p,true)!==0x02014b50)throw Error('Arquivo XLSX inválido.');const flags=d.getUint16(p+8,true),method=d.getUint16(p+10,true),size=d.getUint32(p+20,true),plain=d.getUint32(p+24,true),len=d.getUint16(p+28,true),extra=d.getUint16(p+30,true),comment=d.getUint16(p+32,true),offset=d.getUint32(p+42,true);const name=new TextDecoder().decode(bytes.subarray(p+46,p+46+len));p+=46+len+extra+comment;if(flags&1||entries.has(name)||offset+30>bytes.length||size>MAX_FILE||plain>MAX_PART)throw Error('Arquivo Excel não suportado.');entries.set(name,{method,size,plain,offset})}
+ return async name=>{const e=entries.get(name);if(!e)return null;const p=e.offset;if(d.getUint32(p,true)!==0x04034b50)throw Error('Arquivo XLSX inválido.');const start=p+30+d.getUint16(p+26,true)+d.getUint16(p+28,true);if(start+e.size>bytes.length)throw Error('Arquivo XLSX truncado.');let raw=bytes.slice(start,start+e.size);if(e.method===8){if(typeof DecompressionStream==='undefined')throw Error('Use Chrome ou Edge atualizado para importar Excel.');const reader=new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();let total=0,chunks=[];try{for(;;){const {done,value}=await reader.read();if(done)break;total+=value.length;if(total>MAX_PART||total>e.plain)throw Error('Arquivo Excel excede o limite de descompressão.');chunks.push(value)}}finally{await reader.cancel().catch(()=>{})}raw=new Uint8Array(total);let at=0;for(const chunk of chunks){raw.set(chunk,at);at+=chunk.length}}else if(e.method!==0)throw Error('Compressão Excel não suportada.');if(raw.length!==e.plain)throw Error('Arquivo XLSX incompleto.');const text=new TextDecoder().decode(raw);if(/<!DOCTYPE|<!ENTITY/i.test(text))throw Error('XML Excel não suportado.');return text}
+}
+function xml(text){if(!text)throw Error('Estrutura Excel ausente.');const doc=new DOMParser().parseFromString(text,'application/xml');if(doc.getElementsByTagName('parsererror').length)throw Error('XML Excel inválido.');return doc}
+export async function readLegacyCoins(file,month){
+ const read=await archive(file),workbook=xml(await read('xl/workbook.xml')),rels=xml(await read('xl/_rels/workbook.xml.rels'));
+ const sheetName=month.slice(5,7)+'.'+month.slice(2,4);const sheet=descendants(workbook,'sheet').find(x=>x.getAttribute('name')===sheetName);
+ if(!sheet)throw Error('Não encontrei a aba '+sheetName+' no Excel. Selecione o mês correto.');
+ const rid=sheet.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id'),rel=[...rels.getElementsByTagNameNS('*','Relationship')].find(x=>x.getAttribute('Id')===rid);
+ const target=rel?.getAttribute('Target')||'',path=target.startsWith('/')?target.slice(1):'xl/'+target;if(!/^xl\/worksheets\/sheet[0-9]+\.xml$/.test(path))throw Error('Caminho de planilha inválido.');
+ const sharedText=await read('xl/sharedStrings.xml'),shared=sharedText?descendants(xml(sharedText),'si').map(x=>descendants(x,'t').map(t=>t.textContent).join('')):[];
+ const cells=new Map();for(const c of descendants(xml(await read(path)),'c')){const type=c.getAttribute('t'),raw=descendants(c,'v')[0]?.textContent??'',value=type==='s'?shared[Number(raw)]:type==='inlineStr'?descendants(c,'t').map(t=>t.textContent).join(''):raw;cells.set(c.getAttribute('r'),value)}
+ let start=0;for(let i=1;i<=100;i++)if(cells.get('A'+i)==='Number'&&cells.get('B'+i)==='Coins'&&cells.get('C'+i)==='Profit'){start=i+1;break}if(!start)throw Error('Formato incompatível. Esperado: Number / Coins / Profit e preço na coluna E.');
+ const rows=[],warnings=[];for(let i=start;i<start+2000;i++){const a=cells.get('A'+i),b=cells.get('B'+i),c=cells.get('C'+i),e=cells.get('E'+i);if(!a&&!b)break;if(!/^\d{1,6}$/.test(a??'')||!/^\d{1,9}$/.test(b??'')||!/^-?\d+(?:\.\d{1,2})?$/.test(c??'')||!/^\d+(?:\.\d{1,2})?$/.test(e??''))throw Error('Confira os valores da linha '+i+' do Excel.');if(Number(a)>0){rows.push({quantity:Number(a),coins:String(BigInt(b)*1000n),price:e,profit:c});const expectedProfit=Number(a)*Number(c),expectedRevenue=Number(a)*Number(e);if(cells.get('D'+i)&&Math.abs(Number(cells.get('D'+i))-expectedProfit)>0.005||cells.get('F'+i)&&Math.abs(Number(cells.get('F'+i))-expectedRevenue)>0.005)warnings.push('Linha '+i+': totais calculados diferem dos valores guardados no Excel.')}}if(!rows.length)throw Error('Não existem vendas positivas nesta aba.');return {rows,warnings}
+}
