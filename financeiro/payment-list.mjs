@@ -26,3 +26,14 @@ export function buildPaymentList(data,selected,rate=''){
  lines.push('💰 *TOTAL A PAGAR: '+[...totals].map(([c,n])=>fmt(n,c)).join(' + ')+'*','Beneficiários: '+new Set(entries.flatMap(g=>g.ids.map(id=>data.rows.find(x=>x.id===id).beneficiaryId))).size+' | Lançamentos: '+entries.reduce((sum,g)=>sum+g.count,0));
  return {text:entries.length?lines.join('\n'):'',missing,beneficiaries:new Set(entries.flatMap(g=>g.ids.map(id=>data.rows.find(x=>x.id===id).beneficiaryId))).size,totals:[...totals].map(([c,n])=>fmt(n,c)),entries:entries.length,ids:entries.flatMap(g=>g.ids)};
 }
+
+export const paymentStatusOptions=Object.freeze([['all','Todos'],['overdue','Em atraso'],['payable','A pagar'],['advance','Antecipados'],['pending','Por avaliar']]);
+export function paymentStatusMatches(row,status,today){
+ if(status==='all')return true;
+ if(status==='pending')return row.workState==='pending';
+ if(status==='advance')return row.advance===true;
+ if(status==='overdue')return row.dueDate<today;
+ if(status==='payable')return !row.advance&&row.workState!=='pending';
+ return false;
+}
+export function readyPaymentIds(rows){return rows.filter(r=>r.identifier&&!r.advance&&r.workState!=='pending').map(r=>r.id)}

@@ -13,12 +13,11 @@ const settingsHelp=Object.freeze({
  'settings-reuse-eventReference':'Gerencie referências reutilizáveis para identificar eventos e atividades nos lançamentos.',
  'settings-coin':'Gerencie tabelas de preços, promoções, custos de aquisição, câmbio e mensagens de confirmação.'
 });
-let helpSequence=0,activeHelp=null;
+let helpSequence=0,activeHelp=null,helpBound=false;
 function closeHelp(){activeHelp?.close();activeHelp=null}
-document.addEventListener('pointerdown',e=>{if(activeHelp&&!activeHelp.wrapper.contains(e.target))closeHelp()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&activeHelp){closeHelp();e.preventDefault()}});
+function bindHelp(){if(helpBound)return;helpBound=true;document.addEventListener('pointerdown',e=>{if(activeHelp&&!activeHelp.wrapper.contains(e.target))closeHelp()});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&activeHelp){closeHelp();e.preventDefault()}})}
 function contextualHelp(details,key){
- const text=settingsHelp[key];if(!text)return details;
+ const text=settingsHelp[key];if(!text)return details;bindHelp();
  const wrapper=document.createElement('div'),control=document.createElement('button'),tip=document.createElement('div'),glyph=document.createElement('span');
  wrapper.className='finance-help-card';control.type='button';control.className='finance-help-trigger';glyph.textContent='?';glyph.setAttribute('aria-hidden','true');control.append(glyph);
  const title=details.querySelector('summary')?.textContent.trim()||'Configuração';

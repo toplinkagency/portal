@@ -1,5 +1,10 @@
 # Financeiro — histórico de desenvolvimento
 
+## 1.1.12 — Global Responsive Layout, Payment Visibility & Contextual Help
+- Grelha global adaptativa, secções com largura útil, alinhamento de ações e cabeçalhos, cartões de configuração com ajuda contextual independente.
+- Lista WhatsApp inclui lançamentos futuros e por avaliar com saldo positivo por defeito, filtros de estado, aviso e seleção explícita de antecipações.
+- Mantém RPC V1.1.9, segurança e formatação de exportação. Sem migração de dados.
+
 ## 1.1.11 — Sales Workflow Simplification, Automatic FX & Responsive Layout Fix
 - Registo rápido, cotação diária de referência, taxa fixa opcional e fallback datado de até sete dias. Sem câmbio, venda preservada e lucro/caixa por apurar; reconciliação idempotente.
 - Detalhes financeiros recolhidos, último método, campos opcionais, datas e valores em formato português, erros específicos.
