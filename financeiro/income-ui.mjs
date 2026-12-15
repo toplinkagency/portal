@@ -85,7 +85,7 @@ export function incomeUi({el,button,field,fields,form,openDialog,getState,openEv
   return foldPanel(panel,'income-'+e.id,'income',{record:true});
  }
  function render(root){
-  const s=getState(),head=el('div',undefined,'panel-head');head.append(el('h2','A receber'),button('Nova entrada',()=>open('create'),'primary'),button('Patrocínio de evento',openEvents));root.append(head);
+  const s=getState(),head=el('div',undefined,'panel-head');const actions=el('div',undefined,'actions');actions.append(button('Nova entrada',()=>open('create'),'primary','plus'),button('Patrocínio de evento',openEvents,undefined,'trophy'));head.append(el('h2','A receber'),actions);root.append(head);
   const list=s.incomeEntries||[],active=list.filter(e=>e.status!=='cancelled'&&positive(e.balance)),events=eventCashReceivables(s);
   root.append(el('p','Receitas independentes e compromissos de patrocínio em dinheiro. Entregas diretas aos vencedores não são entradas de caixa.','muted'));
   const pending=el('section',undefined,'panel');pending.append(el('h3','Recebimentos pendentes · '+active.length));for(const e of active.sort((a,b)=>a.dueDate.localeCompare(b.dueDate)))pending.append(card(e,s.today));if(!active.length)pending.append(el('p','Nenhuma receita independente pendente.','muted'));root.append(foldPanel(pending,'income-pending','income',{initialOpen:true}));

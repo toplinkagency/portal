@@ -13,7 +13,7 @@ import {expenseUi} from './expense-ui.mjs';
 import {beneficiaryEditor} from './beneficiary-ui.mjs';
 import {overviewUi} from './overview-ui.mjs';
 import {createFinanceApi,isDenied} from './api.mjs';
-function actionIcon(text){const t=String(text).toLocaleLowerCase('pt-BR');if(/whatsapp/.test(t))return 'message';if(/duplicar|copiar/.test(t))return 'copy';if(/novo|adicionar|criar|incluir/.test(t))return 'plus';if(/atualizar|tentar novamente/.test(t))return 'refresh';if(/exportar|baixar/.test(t))return 'download';if(/editar|alterar|avaliar/.test(t))return 'edit';if(/excluir|remover|reverter/.test(t))return 'trash';if(/cancelar|fechar/.test(t))return 'x';if(/arquivar|encerrar/.test(t))return 'archive';if(/paga|pagamento|recebimento/.test(t))return 'wallet';if(/planejamento|agenda|mensal|semanal|^hoje$/.test(t))return 'calendar';if(/^lista$/.test(t))return 'receipt';if(/ver evento/.test(t))return 'trophy';if(/salvar|confirmar|aprovar|marcar/.test(t))return 'check';if(/filtro|pesquisar/.test(t))return 'search';return 'info'}
+function actionIcon(text){const t=String(text).toLocaleLowerCase('pt-BR');if(/whatsapp/.test(t))return 'message';if(/duplicar|copiar/.test(t))return 'copy';if(/nov[oa]|adicionar|criar|incluir/.test(t))return 'plus';if(/atualizar|tentar novamente/.test(t))return 'refresh';if(/exportar|baixar/.test(t))return 'download';if(/editar|alterar|avaliar/.test(t))return 'edit';if(/excluir|remover|reverter/.test(t))return 'trash';if(/cancelar|fechar/.test(t))return 'x';if(/arquivar|encerrar/.test(t))return 'archive';if(/paga|pagamento|recebimento/.test(t))return 'wallet';if(/planejamento|agenda|mensal|semanal|^hoje$/.test(t))return 'calendar';if(/^lista$/.test(t))return 'receipt';if(/ver evento|patrocínio de evento/.test(t))return 'trophy';if(/salvar|confirmar|aprovar|marcar/.test(t))return 'check';if(/filtro|pesquisar/.test(t))return 'search';return 'info'}
 export function mount(db){
  const api=createFinanceApi(db,{scoped:true}),q=s=>document.querySelector(s),root=q('#view'),dialog=q('#editor'),form=q('#form'),fields=q('#fields'),status=q('#status'),error=q('#error'),gate=q('#gate'),content=q('#private');
  const passwordDialog=createPasswordDialog(document);
@@ -127,6 +127,7 @@ export function mount(db){
  }
  function renderChangelog(target){
    const releases=[
+     ['1.1.12','Layout global e pagamentos antecipados',['Grelha adaptativa, cartões expandidos e ações alinhadas em todas as páginas.','Lista WhatsApp inclui lançamentos futuros e por avaliar, com seleção explícita dos adiantamentos.','Ajuda contextual em cada configuração, acessível por teclado e toque.']],
      ['1.1.11','Venda rápida e câmbio automático',['Registo sem preenchimento de câmbio; cotação de referência, taxa fixa e apuramento posterior.','Detalhes financeiros recolhidos; moeda, preço e data em formato português.','Configurações responsivas, títulos legíveis e botões uniformes.']],
      ['1.1.10','Vendas de moedas e interface',['Lista WhatsApp simplificada e secções de configuração responsivas.','Tarefas e referências reutilizáveis.','Vendas de moedas, preços, custos, confirmação configurável e importação histórica.']],
      ['1.1.9','Lista WhatsApp e pagamentos antecipados',['Vencimentos futuros dentro do período aparecem com aviso e seleção explícita.','Opção para valores por avaliar, filtros rápidos, totais e seleção individual.','Exportação não registra pagamentos; mantém confirmação e revalidação.']],
@@ -150,7 +151,7 @@ export function mount(db){
    root.replaceChildren();root.dataset.financeView=view;
    if(view==='changelog'){renderChangelog(root);return}
    if(view==='overview'||view==='calendar'){overview.render(root,view,render);return}
-   if(view==='settings'){const grid=el('div',undefined,'finance-settings-grid');grid.append(panel('methods'),panel('categories'));income.catalog(grid);grid.append(settings());commercial.showSettings(grid);root.append(grid);return}
+   if(view==='settings'){root.append(el('h2','Configurações',undefined,'settings'));const grid=el('div',undefined,'finance-settings-grid');grid.append(panel('methods'),panel('categories'));income.catalog(grid);grid.append(settings());commercial.showSettings(grid);root.append(grid);return}
    if(view==='coin-sales'){commercial.render(root);return}
    if(view==='receivable'){income.render(root);return}
    if(view==='beneficiaries'){root.append(panel('beneficiaries'));return}
