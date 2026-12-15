@@ -3,10 +3,41 @@ export function financeIcon(name){const ns='http://www.w3.org/2000/svg',svg=docu
 
 // UI-only disclosure state, held in memory and cleared on sign-out.
 const opened=new Map();
+const settingsHelp=Object.freeze({
+ 'settings-methods':'Gerencie os métodos disponíveis para pagamentos e recebimentos, como PIX, Revolut e moedas Poppo.',
+ 'settings-categories':'Organize os gastos da agência por tipo de atividade ou serviço.',
+ 'settings-partner':'Cadastre patrocinadores, fornecedores e outros parceiros financeiros da agência.',
+ 'settings-category':'Classifique as entradas financeiras por origem e finalidade.',
+ 'settings-rates':'Configure taxas de referência, prazos de pagamento e lembretes financeiros.',
+ 'settings-reuse-purpose':'Gerencie tarefas reutilizáveis para agilizar a criação de lançamentos.',
+ 'settings-reuse-eventReference':'Gerencie referências reutilizáveis para identificar eventos e atividades nos lançamentos.',
+ 'settings-coin':'Gerencie tabelas de preços, promoções, custos de aquisição, câmbio e mensagens de confirmação.'
+});
+let helpSequence=0,activeHelp=null;
+function closeHelp(){activeHelp?.close();activeHelp=null}
+document.addEventListener('pointerdown',e=>{if(activeHelp&&!activeHelp.wrapper.contains(e.target))closeHelp()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&activeHelp){closeHelp();e.preventDefault()}});
+function contextualHelp(details,key){
+ const text=settingsHelp[key];if(!text)return details;
+ const wrapper=document.createElement('div'),control=document.createElement('button'),tip=document.createElement('div'),glyph=document.createElement('span');
+ wrapper.className='finance-help-card';control.type='button';control.className='finance-help-trigger';glyph.textContent='?';glyph.setAttribute('aria-hidden','true');control.append(glyph);
+ const title=details.querySelector('summary')?.textContent.trim()||'Configuração';
+ tip.id='finance-help-'+(++helpSequence);tip.className='finance-help-tip';tip.setAttribute('role','tooltip');tip.textContent=text;tip.hidden=true;
+ control.setAttribute('aria-label','Ajuda: '+title);control.setAttribute('aria-describedby',tip.id);control.setAttribute('aria-controls',tip.id);control.setAttribute('aria-expanded','false');
+ let pinned=false;
+ const close=()=>{pinned=false;tip.hidden=true;control.setAttribute('aria-expanded','false');wrapper.classList.remove('finance-help-visible')};
+ const show=()=>{if(activeHelp?.wrapper!==wrapper)closeHelp();activeHelp={wrapper,close};tip.hidden=false;control.setAttribute('aria-expanded','true');wrapper.classList.add('finance-help-visible')};
+ control.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')show()});
+ wrapper.addEventListener('pointerleave',()=>{if(!pinned&&document.activeElement!==control&&activeHelp?.wrapper===wrapper)closeHelp()});
+ control.addEventListener('focus',show);
+ control.addEventListener('blur',()=>{if(!pinned&&activeHelp?.wrapper===wrapper)closeHelp()});
+ control.addEventListener('click',()=>{if(pinned)closeHelp();else{show();pinned=true}});
+ if(details.parentNode)details.replaceWith(wrapper);wrapper.append(details,control,tip);return wrapper
+}
 let scope='';
-export function captureLayout(root){for(const node of root.querySelectorAll('details[data-finance-fold]'))opened.set(node.dataset.financeFold,node.open)}
+export function captureLayout(root){closeHelp();for(const node of root.querySelectorAll('details[data-finance-fold]'))opened.set(node.dataset.financeFold,node.open)}
 export function beginLayout(next){scope=next}
-export function resetLayout(){opened.clear();scope=''}
+export function resetLayout(){closeHelp();opened.clear();scope=''}
 export function decorateSummary(summary,icon='layers'){
  if(!summary||summary.classList.contains('finance-summary'))return summary;
  summary.classList.add('finance-summary');summary.prepend(financeIcon(icon));const chevron=financeIcon('chevron');chevron.classList.add('finance-chevron');summary.append(chevron);return summary;
@@ -31,7 +62,7 @@ export function foldPanel(panel,key,icon,{initialOpen=false,title,record=false}=
  const filter=panel.classList.contains('expense-filters');panel.className='finance-fold-body'+(filter?' expense-filters':'');
  if(filter)details.classList.remove('expense-filters');
  if(panel.parentNode)panel.replaceWith(details);
- details.append(summary,panel);return bindDisclosure(details,key,icon,initialOpen);
+ details.append(summary,panel);bindDisclosure(details,key,icon,initialOpen);return contextualHelp(details,key);
 }
 export function foldFilters(controls,key,title='Filtros'){return foldPanel(controls,key,'filter',{title})}
 export function openSection(node){for(let d=node.closest('details');d;d=d.parentElement?.closest('details')){d.open=true;if(d.dataset.financeFold)opened.set(d.dataset.financeFold,true)}}
@@ -39,7 +70,7 @@ export function addLayoutToolbar(root,button){
  const toolbar=document.createElement('div');toolbar.className='finance-fold-toolbar';
  function change(open){for(const d of root.querySelectorAll('details[data-finance-fold]')){d.open=open;opened.set(d.dataset.financeFold,open)}}
  toolbar.append(button('Expandir tudo',()=>change(true),undefined,'layers'),button('Recolher tudo',()=>change(false),undefined,'chevron'));
- const first=root.firstElementChild;if(first?.classList.contains('panel-head'))first.after(toolbar);else root.prepend(toolbar);
+ const head=root.querySelector(':scope > .panel-head');if(head)head.after(toolbar);else{const title=root.querySelector(':scope > h2');if(title)title.after(toolbar);else root.prepend(toolbar)}
 }
 export function formatRate(value){
  const raw=String(value??'');if(!/^\d+(?:\.\d+)?$/.test(raw))return raw;
