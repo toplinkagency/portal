@@ -95,7 +95,7 @@ jobs:
           name: finance-calendar-visual-qa
           path: ${{ runner.temp }}/finance-calendar-evidence/*.png
           if-no-files-found: error
-          retention-days: 14
+          retention-days: ${{ job.status == 'success' && 2 || 7 }}
   supabase-auth-qa:
     runs-on: ubuntu-latest
     timeout-minutes: 25
