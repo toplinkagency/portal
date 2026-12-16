@@ -7,9 +7,9 @@ on:
     branches: ['dev/v5712-notes-trash-readiness']
     paths: ['.github/workflows/tla-disaster-backup.yml']
   schedule:
-    # Quatro cópias por semana às 04:00 de Portugal continental.
+    # Cópia diária às 04:00 de Portugal continental.
     # Europe/Lisbon aplica automaticamente horário de verão/inverno.
-    - cron: "0 4 * * 0,1,3,5"
+    - cron: "0 4 * * *"
       timezone: "Europe/Lisbon"
 
 permissions:
@@ -133,7 +133,7 @@ jobs:
             ${{ runner.temp }}/tla-backup-encrypted/*.tla.enc
             ${{ runner.temp }}/tla-backup-encrypted/*.sha256
             ${{ runner.temp }}/tla-backup-encrypted/backup-report.json
-          retention-days: 90
+          retention-days: 14
           if-no-files-found: error
           compression-level: 0
 
