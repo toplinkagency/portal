@@ -213,7 +213,7 @@ async function deployment(){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),"tla-pages-"));
  execFileSync(process.execPath,[path.resolve(__dirname,"../tools/build-events.cjs")],{env:{...process.env,TLA_DIST_DIR:dir},stdio:"ignore"});
  const files=path.join(dir,"events"),source=JSON.parse(fs.readFileSync(path.join(files,"version.json")));
- let current=source.buildId;
+ let current=source.eventsBuildId||source.buildId,globalBuild=source.buildId;
  const basePath="/portal/events/";
  const mime={".html":"text/html; charset=utf-8",".js":"application/javascript; charset=utf-8",".json":"application/json",".webmanifest":"application/manifest+json",".svg":"image/svg+xml",".css":"text/css",".png":"image/png",".webp":"image/webp",".ico":"image/x-icon"};
  const server=http.createServer((req,res)=>{
@@ -226,17 +226,17 @@ async function deployment(){
    const name=p.slice(basePath.length)||"index.html";
    if(!/^[a-zA-Z0-9._-]+$/.test(name)||!fs.existsSync(path.join(files,name))){res.statusCode=404;return res.end();}
    res.setHeader("Cache-Control","no-store");
-   if(name==="version.json")return json({...source,buildId:current});
+   if(name==="version.json")return json({...source,buildId:globalBuild,eventsBuildId:current});
    res.setHeader("Content-Type",mime[path.extname(name)]||"application/octet-stream");
    let content=fs.readFileSync(path.join(files,name));
    if(/\.(html|js)$/.test(name)){
      content=content.toString("utf8").replaceAll("https://zuhozwndujsnnxkrcopk.supabase.co","http://127.0.0.1:"+server.address().port);
-     if(name==="index.html")content=content.replace('name="tla-build-id" content="'+source.buildId+'"','name="tla-build-id" content="'+current+'"');
+     if(name==="index.html")content=content.replace('name="tla-build-id" content="'+source.buildId+'"','name="tla-build-id" content="'+globalBuild+'"').replace('name="tla-module-build-id" content="'+source.eventsBuildId+'"','name="tla-module-build-id" content="'+current+'"');
    }
    res.end(content);
  });
  await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
- return {url:"http://127.0.0.1:"+server.address().port+basePath,initial:current,publish:id=>{current=id;},close:()=>server.close()};
+ return {url:"http://127.0.0.1:"+server.address().port+basePath,initial:current,publish:id=>{current=id;globalBuild='deployment-'+id;},publishUnrelated:()=>{globalBuild='finance-only-deployment';},close:()=>server.close()};
 }
 // An installed PWA creates its own target. Talk to that target by its returned
 // CDP session ID, independently of Playwright's browser-tab discovery.
@@ -351,6 +351,13 @@ async function installedApp(){
    }
    const image=await app.call("Page.captureScreenshot",{format:"png"});
    fs.writeFileSync(path.join(out,"v51-installed.png"),Buffer.from(image.data,"base64"));
+   // A global Financeiro-only release must not reload the installed Events application.
+   const beforeUnrelated=await app.state();
+   site.publishUnrelated();
+   const unrelated=await app.call("Runtime.evaluate",{expression:"window.TLA_APP_UPDATES.check().then(m=>m?.buildId)",awaitPromise:true,returnByValue:true});
+   assert.equal(unrelated.result.value,site.initial);
+   const afterUnrelated=await app.state();
+   assert.equal(afterUnrelated.build,beforeUnrelated.build);assert.equal(afterUnrelated.url,beforeUnrelated.url);
    for(const next of ["qa-next-build",site.initial]){
      // Navigation starts its own version check. Let it finish against the
      // current deployment before publishing the next simulated revision.

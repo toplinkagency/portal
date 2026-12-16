@@ -39,11 +39,11 @@ test("compiled pages reference only content-addressed CSS/JS and preserve deep l
  assert.ok(read("index.html").includes('new URLSearchParams(window.location.search)'));
  assert.ok(!exists("tla-v49.css"),"Unhashed CSS should not ship");
 });
-test("hotfix with same functional version has different deployment identity",()=>{
+test("identical published content keeps module identities across distinct deployment metadata",()=>{
  const other=fs.mkdtempSync(path.join(os.tmpdir(),"tla-hash-hotfix-"));
  try{
   const result=cp.spawnSync(process.execPath,["tools/build-events.cjs"],{
-   cwd:root,env:{...process.env,TLA_DIST_DIR:other,
+   cwd:root,env:{...process.env,TLA_FINANCE_RELEASE:fs.existsSync(path.join(root,".site","financeiro","version.json"))?"1":"0",TLA_FINANCE_DEV:"0",TLA_DIST_DIR:other,
      GITHUB_SHA:"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
      GITHUB_RUN_ID:"987654321",GITHUB_RUN_ATTEMPT:"2"},
    encoding:"utf8"
@@ -53,7 +53,6 @@ test("hotfix with same functional version has different deployment identity",()=
   const next=JSON.parse(fs.readFileSync(path.join(other,"events/version.json"),"utf8"));
   assert.equal(old.appVersion,next.appVersion);
   assert.notEqual(old.buildId,next.buildId);
-  if(process.env.TLA_FINANCE_RELEASE==='1'||process.env.TLA_FINANCE_DEV==='1'){/* Both builds use the same release mode when available. */}
   for(const key of ["eventsBuildId","adminBuildId","resetBuildId"]){assert.match(next[key],/^[a-z]+-[a-f0-9]{24}$/);assert.equal(old[key],next[key],key+" changed on identical content")};
   assert.ok(fs.existsSync(path.join(other,"events/index.html")));
  }finally{fs.rmSync(other,{recursive:true,force:true});}
