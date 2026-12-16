@@ -1,0 +1,61 @@
+-- Rollback-only: verified sale replacement, cancellation, stale writes and authorization.
+begin;
+set local role authenticated;
+do $$
+declare d jsonb;t jsonb;c jsonb;m uuid;v jsonb;s jsonb;r jsonb;updated jsonb;replacement jsonb;cancel jsonb;pending jsonb;day text;
+ original uuid:=gen_random_uuid();new_id uuid:=gen_random_uuid();pending_id uuid:=gen_random_uuid();
+begin
+ perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+ perform set_config('request.jwt.claim.sid','10000000-0000-0000-0000-000000000001',true);
+ d:=public.tla_finance_commercial('read','{}');
+ select x into t from jsonb_array_elements(d->'tables') x where x->>'name'='Tabela normal';
+ select x into c from jsonb_array_elements(d->'costs') x limit 1;
+ s:=public.tla_finance_view('workbench',null);
+ select (x->>'id')::uuid into m from jsonb_array_elements(s->'methods') x where x->>'detailKind'='mbway' and (x->>'active')::boolean limit 1;
+ day:=d->>'now';
+ v:=jsonb_build_object('id',original,'poppoId','001113','customerName','Fixture','saleAt',day,'tableId',t->>'id','tableVersion',t->>'version','costId',c->>'id','coins','500000','price','52.00','fee','1.00','usdEur','0.85','methodId',m,'custom',true,'fxSource','manual','fxDate',left(day,10));
+ -- Create and remove a missing-FX sale before any rates exist.
+ pending:=public.tla_finance_commercial('sale_create',v||jsonb_build_object('id',pending_id,'usdEur',null,'fxSource',null,'fxDate',null));
+ if pending->>'income_id' is not null then raise exception 'Pending fixture unexpectedly posted';end if;
+ cancel:=jsonb_build_object('id',pending_id,'revision',pending->>'revision','request',gen_random_uuid(),'reason','Invalid pending sale');
+ r:=public.tla_finance_commercial('sale_void',cancel);
+ if r->>'voided_at' is null then raise exception 'Pending void failed';end if;
+ if public.tla_finance_commercial('sale_void',cancel)->>'voided_at' is distinct from r->>'voided_at' then raise exception 'Void retry not idempotent';end if;
+ begin perform public.tla_finance_commercial('sale_reconcile',jsonb_build_object('id',pending_id,'usdEur','0.85','fxSource','manual','fxDate',left(day,10)));raise exception 'Voided sale resurrected';exception when no_data_found then null;end;
+ r:=public.tla_finance_commercial('sale_create',v);
+ if (r->>'profit_eur')::numeric is distinct from 8.07::numeric then raise exception 'Original arithmetic wrong';end if;
+ replacement:=v||jsonb_build_object('id',new_id,'originalId',original,'revision',r->>'revision','reason','Correct ID and amount','poppoId','001114','price','60.00','fee','2.00');
+ begin perform public.tla_finance_commercial('sale_replace',replacement||'{"revision":"99"}');raise exception 'Stale replacement accepted';exception when serialization_failure then null;end;
+ begin perform public.tla_finance_commercial('sale_replace',replacement||'{"fee":"60.00"}');raise exception 'Invalid replacement accepted';exception when invalid_parameter_value then null;end;
+ if public.tla_finance_commercial('sale_read',jsonb_build_object('id',original))->>'id' is distinct from original::text then raise exception 'Failed replacement changed original';end if;
+ updated:=public.tla_finance_commercial('sale_replace',replacement);
+ if (updated->>'profit_eur')::numeric is distinct from 15.07::numeric or updated->>'poppo_id' is distinct from '001114' or updated->>'income_id' is null then raise exception 'Replacement arithmetic/receipt wrong';end if;
+ if public.tla_finance_commercial('sale_replace',replacement)->>'income_id' is distinct from updated->>'income_id' then raise exception 'Replacement retry duplicated receipt';end if;
+ begin perform public.tla_finance_commercial('sale_read',jsonb_build_object('id',original));raise exception 'Old receipt remains copyable';exception when no_data_found then null;end;
+ begin perform public.tla_finance_commercial('sale_replace',replacement||jsonb_build_object('id',gen_random_uuid()));raise exception 'Original replaced twice';exception when serialization_failure then null;end;
+ d:=public.tla_finance_commercial('read','{}');
+ if not exists(select from jsonb_array_elements(d->'sales') x where x->>'id'=original::text and (x->>'reversed')::boolean and x->>'replaced_by'=new_id::text) then raise exception 'Correction history missing';end if;
+ d:=public.tla_finance_commercial('annual',jsonb_build_object('year',left(day,4)));
+ if not exists(select from jsonb_array_elements(d->'months') x where x->>'month'=left(day,7) and (x->>'sales')::int=1 and (x->>'revenue')::numeric=60 and (x->>'profit')::numeric=15.07) then raise exception 'Annual includes voided or replaced sale';end if;
+ cancel:=jsonb_build_object('id',new_id,'revision',updated->>'revision','request',gen_random_uuid(),'reason','Cancel corrected sale');
+ perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
+ perform set_config('request.jwt.claim.sid','10000000-0000-0000-0000-000000000002',true);
+ begin perform public.tla_finance_commercial('sale_void',cancel);raise exception 'Organizer void accepted';exception when insufficient_privilege then null;end;
+ begin perform public.tla_finance_commercial('sale_replace',replacement);raise exception 'Organizer edit accepted';exception when insufficient_privilege then null;end;
+ perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+ perform set_config('request.jwt.claim.sid','10000000-0000-0000-0000-000000000001',true);
+ r:=public.tla_finance_commercial('sale_void',cancel);
+ if r->>'voided_at' is null then raise exception 'Posted void failed';end if;
+ if public.tla_finance_commercial('sale_void',cancel)->>'voided_at' is distinct from r->>'voided_at' then raise exception 'Posted void retry failed';end if;
+ d:=public.tla_finance_commercial('annual',jsonb_build_object('year',left(day,4)));
+ if not exists(select from jsonb_array_elements(d->'months') x where x->>'month'=left(day,7) and (x->>'sales')::int=0 and (x->>'revenue')::numeric=0) then raise exception 'Voided revenue still counted';end if;
+end $$;
+reset role;
+do $$ begin
+ if (select count(*) from tla_finance.coin_sales)<>3 or (select count(*) from tla_finance.coin_sales where voided_at is not null)<>3 then raise exception 'Sale history count mismatch';end if;
+ if (select count(*) from tla_finance.coin_sales s join tla_finance.income_receipts r on r.id=s.receipt_id join tla_finance.income_entries e on e.id=s.income_id where r.reversed_at is not null and e.cancelled_at is not null)<>2 then raise exception 'Ledger reversal mismatch';end if;
+ if exists(select from tla_finance.coin_sales s join tla_finance.income_receipts r on r.id=s.receipt_id where r.reversed_at is null) then raise exception 'Active duplicate receipt';end if;
+ if (select count(*) from tla_finance.audit where action in ('coin_sale_replace','coin_sale_void'))<>3 then raise exception 'Audit/retry mismatch';end if;
+ if has_function_privilege('authenticated','tla_finance.close_coin_sale(uuid,bigint,uuid,text,uuid)','EXECUTE') or has_function_privilege('anon','tla_finance.close_coin_sale(uuid,bigint,uuid,text,uuid)','EXECUTE') or has_function_privilege('service_role','tla_finance.close_coin_sale(uuid,bigint,uuid,text,uuid)','EXECUTE') then raise exception 'Private helper exposed';end if;
+end $$;
+rollback;

@@ -350,3 +350,5 @@ header,main{width:100%;max-width:1920px}
  .finance-calendar-amount-full{display:none}
  .finance-calendar-entry-name{font-size:10px}
 }
+
+.finance-calendar-amount-compact>span{display:block;overflow:hidden;text-overflow:ellipsis}
