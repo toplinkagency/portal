@@ -15,11 +15,12 @@ test("V4.21.0: source and deployment manifests versioned consistently",()=>{
  assert.equal(source.appVersion,version);
  for(const p of ["index.html","admin.html","reset-password.html"]){
   const html=read("events/"+p);
+  const pageVersion=p==="admin.html"?version:p==="index.html"?source.eventsVersion:source.resetVersion;
   assert.ok(html.includes('name="tla-build-id" content="source-'+version+'"'));
-  assert.ok(html.includes('name="tla-app-version" content="'+version+'"'));
+  assert.ok(html.includes('name="tla-app-version" content="'+pageVersion+'"'));
   const scripts=[...html.matchAll(/(?:src|href)="\.\/[^"]+\.(?:js|css)\?v=([^"]+)"/g)];
   assert.ok(scripts.length>0);
-  assert.ok(scripts.every(match=>match[1]===version));
+  assert.ok(scripts.every(match=>match[1]===pageVersion));
  }
 });
 test("V4.21.0: banner keeps existing storage constraints and two separate previews",()=>{

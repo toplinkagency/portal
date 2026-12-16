@@ -15,10 +15,11 @@ test("V4.21.0: version and asset urls are synchronized",()=>{
  assert.equal(source.appVersion,app);
  for(const page of ["admin.html","index.html","reset-password.html"]){
   const html=read("events/"+page);
+  const pageVersion=page==="admin.html"?app:page==="index.html"?source.eventsVersion:source.resetVersion;
   assert.ok(html.includes('name="tla-build-id" content="source-'+app+'"'));
-  assert.ok(html.includes('name="tla-app-version" content="'+app+'"'));
+  assert.ok(html.includes('name="tla-app-version" content="'+pageVersion+'"'));
   const scripts=[...html.matchAll(/(?:src|href)="\.\/[^"]+\.(?:js|css)\?v=([^"]+)"/g)];
-  assert.ok(scripts.length>0&&scripts.every(m=>m[1]===app));
+  assert.ok(scripts.length>0&&scripts.every(m=>m[1]===pageVersion));
  }
 });
 test("V4.21.0: original form and final confirmation remain inside disclosure",()=>{

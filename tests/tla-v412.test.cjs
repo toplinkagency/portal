@@ -16,9 +16,10 @@ test("V4.21.0: version and cache-busted assets are coherent",()=>{
  assert.equal(v.buildId,"source-"+version);
  for(const p of ["index.html","admin.html","reset-password.html"]){
   const html=read("events/"+p);
-  assert.match(html,new RegExp('name="tla-app-version" content="'+version.replace(/\./g,"\\.")+'"'));
+  const pageVersion=p==="admin.html"?version:p==="index.html"?v.eventsVersion:v.resetVersion;
+  assert.match(html,new RegExp('name="tla-app-version" content="'+pageVersion.replace(/\./g,"\\.")+'"'));
   const urls=[...html.matchAll(/(?:src|href)="\.\/[^"]+\.(?:js|css)\?v=([^"]+)"/g)];
-  assert.ok(urls.length&&urls.every(x=>x[1]===version),p+" assets should match version");
+  assert.ok(urls.length&&urls.every(x=>x[1]===pageVersion),p+" assets should match version");
  }
 });
 test("V4.21.0: original supplied Poppo guide is not modified",()=>{
