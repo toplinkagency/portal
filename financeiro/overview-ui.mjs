@@ -37,13 +37,15 @@ export function annualOpenRows(rows,year){
 }
 function denominationTotals(rows){const values=new Map();for(const r of rows){if(!r.currency||r.originalAmount==null)continue;values.set(r.currency,(values.get(r.currency)||0n)+fixed(r.originalAmount))}return [...values.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([currency,value])=>original(decimal(value),currency)).join(' · ')||'—'}
 const status={paid:'Pago',due:'Devido',forecast:'Previsto'};
-const calendarLabels={paid:'Pago',due:'Devido',overdue:'Em atraso',forecast:'Previsto',received:'Recebido',receivable:'A receber',receivable_overdue:'Receita em atraso',mixed:'Misto',empty:'Sem lançamentos'};
+const calendarLabels={paid:'Pago',due:'Devido',overdue:'Em atraso',forecast:'Previsto',received:'Recebido',receivable:'A receber',receivable_overdue:'Receita em atraso',settled:'Liquidado',mixed:'Misto',empty:'Sem lançamentos'};
 const calendarKinds=['paid','due','overdue','forecast','received','receivable','receivable_overdue'];
 export function calendarEntryLabel(row){return {name:String(row.name||'').trim(),reference:String(row.eventName||row.income?.purpose||row.expense?.eventReference||row.expense?.purpose||'').trim()}}
 export function calendarKind(row,today){return row.kind==='due'&&(row.dueDate||row.date)<today?'overdue':row.kind==='receivable'&&(row.dueDate||row.date)<today?'receivable_overdue':row.kind}
 export function calendarSummary(items,today){
  const kinds=[...new Set(items.map(r=>calendarKind(r,today)))];
- return {kind:kinds.length===0?'empty':kinds.length===1?kinds[0]:'mixed',kinds,count:items.length,total:sum(items),unknown:items.filter(r=>r.value===null).length};
+ const kind=kinds.length===0?'empty':kinds.length===1?kinds[0]:kinds.every(k=>k==='paid'||k==='received')?'settled':'mixed';
+ const urgent=kinds.includes('overdue')||kinds.includes('receivable_overdue')?'overdue':kinds.includes('due')?'due':null;
+ return {kind,kinds,count:items.length,total:sum(items),unknown:items.filter(r=>r.value===null).length,urgent};
 }
 export function calendarWeekStart(day){return addDays(day,-((new Date(day+'T00:00:00Z').getUTCDay()+6)%7))}
 export function calendarWeekMonths(day){const first=calendarWeekStart(day);return [...new Set([first.slice(0,7),addDays(first,6).slice(0,7)])]}
@@ -107,10 +109,12 @@ export function overviewUi({api,el,button,getState,denied,openExpense,openPlanni
   const calendarRows=[...(filter.direction==='income'||filter.partner?[]:[...rows,...prizes]),...(filter.direction==='expense'?[]:incoming)].filter(r=>r.date>=first&&r.date<=last).sort((a,b)=>a.date.localeCompare(b.date)||a.name.localeCompare(b.name,'pt-BR'));
   const byDay=new Map();for(const r of calendarRows){if(!byDay.has(r.date))byDay.set(r.date,[]);byDay.get(r.date).push(r)}
   const metrics=el('section',undefined,'finance-calendar-kpis');metrics.setAttribute('aria-label','Resumo financeiro do período');
-  for(const [kind,label] of [['paid','Pago'],['due','Devido'],['forecast','Previsto'],['received','Recebido'],['receivable','A receber']]){
-   const items=calendarRows.filter(r=>r.kind===kind),card=el('div',undefined,'finance-calendar-kpi '+kind);card.append(el('span',label),el('strong',amountLabel(items)),el('small',items.length+' registro(s)'));metrics.append(card);
+  for(const kind of ['paid','received','due','overdue','forecast','receivable','receivable_overdue']){
+   const items=calendarRows.filter(r=>calendarKind(r,s.today)===kind),card=el('div',undefined,'finance-calendar-kpi '+kind);
+   const label=el('span',calendarLabels[kind],'finance-calendar-kpi-title');
+   card.append(label,el('strong',amountLabel(items)),el('small',items.length+' registro(s)'));metrics.append(card);
   }
-  const daysCard=el('div',undefined,'finance-calendar-kpi neutral');daysCard.append(el('span','Dias com movimento'),el('strong',String(byDay.size)),el('small',calendarRows.length+' registro(s)'));metrics.append(daysCard);body.append(metrics);
+  const daysCard=el('div',undefined,'finance-calendar-kpi neutral');daysCard.append(el('span','Dias com movimento','finance-calendar-kpi-title'),el('strong',String(byDay.size)),el('small',calendarRows.length+' registro(s)'));metrics.append(daysCard);body.append(metrics);
   const cal=el('section',undefined,'panel finance-calendar-panel');body.append(cal);
   const basisControls=el('div',undefined,'finance-calendar-basis');basisControls.setAttribute('role','group');basisControls.setAttribute('aria-label','Data de referência do calendário');
   for(const [key,label] of [['activity','Atividades'],['payment','Pagamentos']]){const b=button(label,()=>{basis=key;try{localStorage.setItem(preferenceKey,key)}catch{/* storage unavailable */}rerender()});b.setAttribute('aria-pressed',String(basis===key));basisControls.append(b)}cal.append(basisControls);
@@ -124,7 +128,7 @@ export function overviewUi({api,el,button,getState,denied,openExpense,openPlanni
   toolbar.append(modes,navigation,todayButton);cal.append(toolbar);
   const jump=el('div',undefined,'finance-calendar-jump');const ml=el('label','Mês'),ms=el('select');ms.setAttribute('aria-label','Mês');for(let i=1;i<=12;i++){const m=String(i).padStart(2,'0'),o=el('option',new Intl.DateTimeFormat('pt-BR',{month:'long',timeZone:'UTC'}).format(new Date('2026-'+m+'-01T00:00:00Z')));o.value=m;ms.append(o)}ms.value=month.slice(5);ml.append(ms);
   const yl=el('label','Ano'),ys=el('select');ys.setAttribute('aria-label','Ano');const year=+month.slice(0,4),currentYear=+s.today.slice(0,4);for(let y=Math.min(year,currentYear-5);y<=Math.max(year,currentYear+10);y++){const o=el('option',String(y));o.value=String(y);ys.append(o)}ys.value=String(year);yl.append(ys);for(const n of [ms,ys])n.addEventListener('change',()=>{month=ys.value+'-'+ms.value;selected=dateKey(month,1);failed=false;rerender()});jump.append(ml,yl);cal.append(jump);
-  const legend=el('div',undefined,'finance-calendar-legend');legend.setAttribute('aria-label','Legenda de estados');for(const kind of [...calendarKinds,'mixed'])legend.append(el('span',calendarLabels[kind],'finance-calendar-legend-item '+kind));cal.append(legend);
+  const legend=el('div',undefined,'finance-calendar-legend');legend.setAttribute('aria-label','Legenda de estados');for(const kind of [...calendarKinds,'settled','mixed'])legend.append(el('span',calendarLabels[kind],'finance-calendar-legend-item '+kind));cal.append(legend);
   if(mode!=='list'){
    const grid=el('div',undefined,'finance-calendar-grid finance-calendar-display'+(mode==='week'?' is-week':''));grid.setAttribute('aria-label','Dias do período');
    for(const w of ['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'])grid.append(el('span',w,'finance-calendar-weekday'));
@@ -133,10 +137,10 @@ export function overviewUi({api,el,button,getState,denied,openExpense,openPlanni
    for(let i=0;i<cellCount;i++){
     const day=addDays(first,i-offset);
     if(mode==='month'&&!day.startsWith(month)){const blank=el('div',undefined,'finance-calendar-blank');blank.setAttribute('aria-hidden','true');grid.append(blank);continue}
-    const items=byDay.get(day)||[],summary=calendarSummary(items,s.today),b=el('button',undefined,'finance-calendar-day '+summary.kind);b.type='button';b.dataset.date=day;b.dataset.kind=summary.kind;b.setAttribute('aria-pressed',String(selected===day));if(day===s.today)b.setAttribute('aria-current','date');
+    const items=byDay.get(day)||[],summary=calendarSummary(items,s.today),b=el('button',undefined,'finance-calendar-day '+summary.kind);b.type='button';b.dataset.date=day;b.dataset.kind=summary.kind;if(summary.urgent&&summary.kind==='mixed')b.dataset.attention=summary.urgent;b.setAttribute('aria-pressed',String(selected===day));if(day===s.today)b.setAttribute('aria-current','date');
     const labels=items.map(calendarEntryLabel);b.setAttribute('aria-label',dateLabel(day)+' · '+calendarLabels[summary.kind]+(items.length?' · '+items.length+' registro(s) · '+amountLabel(items)+' · '+[labels[0].name,labels[0].reference].filter(Boolean).join(' · ')+(items.length>1?' · Mais '+(items.length-1)+' lançamento(s)':''):''));
     const top=el('span',undefined,'finance-calendar-day-top');top.append(el('span',String(+day.slice(8)),'finance-calendar-number'));if(items.length)top.append(el('span',String(items.length),'finance-calendar-count'));b.append(top);
-    if(items.length){const indicators=el('span',undefined,'finance-calendar-indicators');for(const kind of summary.kinds){const dot=el('span',undefined,'finance-calendar-dot '+kind);dot.setAttribute('aria-hidden','true');indicators.append(dot)}indicators.append(el('span',calendarLabels[summary.kind],'finance-calendar-state-text'));const amount=el('span',undefined,'finance-calendar-amount');amount.append(el('span',amountLabel(items),'finance-calendar-amount-full'),el('span',calendarCompactAmount(items),'finance-calendar-amount-compact'));b.append(indicators,amount);const preview=el('span',undefined,'finance-calendar-entry-preview'),name=el('span',labels[0].name,'finance-calendar-entry-name'),reference=el('span',labels[0].reference,'finance-calendar-entry-reference');name.title=labels[0].name;reference.title=labels[0].reference;preview.append(name);if(labels[0].reference)preview.append(reference);if(items.length>1)preview.append(el('span','+'+(items.length-1),'finance-calendar-entry-more'));preview.setAttribute('aria-hidden','true');b.append(preview)}
+    if(items.length){const indicators=el('span',undefined,'finance-calendar-indicators');for(const kind of summary.kinds){const dot=el('span',undefined,'finance-calendar-dot '+kind);dot.setAttribute('aria-hidden','true');indicators.append(dot)}indicators.append(el('span',calendarLabels[summary.kind],'finance-calendar-state-text'));const amount=el('span',undefined,'finance-calendar-amount');const full=el('span',undefined,'finance-calendar-amount-full');const incoming=items.filter(r=>r.direction==='income'),outgoing=items.filter(r=>r.direction!=='income');for(const [group,direction,sign] of [[incoming,'income','+'],[outgoing,'expense','−']]){if(!group.length)continue;const line=el('span',undefined,'finance-calendar-value-line '+direction);line.append(el('span',sign,'finance-calendar-value-sign'),el('span',amountLabel(group).replace(/^\+/,'')));full.append(line)}amount.append(full,el('span',calendarCompactAmount(items),'finance-calendar-amount-compact'));b.append(indicators,amount);const preview=el('span',undefined,'finance-calendar-entry-preview'),name=el('span',labels[0].name,'finance-calendar-entry-name'),reference=el('span',labels[0].reference,'finance-calendar-entry-reference');name.title=labels[0].name;reference.title=labels[0].reference;preview.append(name);if(labels[0].reference)preview.append(reference);if(items.length>1)preview.append(el('span','+'+(items.length-1),'finance-calendar-entry-more'));preview.setAttribute('aria-hidden','true');b.append(preview)}
     if(day===s.today)b.classList.add('is-today');
     b.addEventListener('click',()=>{selected=day;if(!day.startsWith(month))month=day.slice(0,7);failed=false;rerender();root.querySelector('[data-date="'+day+'"]')?.focus({preventScroll:true})});grid.append(b);
    }cal.append(grid);

@@ -20,9 +20,7 @@ const attempt=(process.env.GITHUB_RUN_ATTEMPT||"1").trim();
 const buildId=[sha.slice(0,12),run,attempt].join("-");
 const builtAt=new Date().toISOString();
 if(!/^[a-zA-Z0-9._-]+$/.test(buildId))throw Error("Unsafe build identifier");
-const manifest=Object.freeze({
- appVersion:meta.appVersion,buildId,gitSha:sha,builtAt
-});
+const manifest={appVersion:meta.appVersion,buildId,gitSha:sha,builtAt};
 fs.rmSync(target,{force:true,recursive:true});
 fs.mkdirSync(eventsTarget,{recursive:true});
 fs.writeFileSync(path.join(target,".nojekyll"),"");
@@ -79,8 +77,7 @@ for(const name of files.filter(x=>x.endsWith(".html"))){
    .replace(/__TLA_APP_VERSION__/g,meta.appVersion);
  fs.writeFileSync(path.join(eventsTarget,name),html);
 }
-fs.writeFileSync(path.join(eventsTarget,"version.json"),
- JSON.stringify(manifest,null,2)+"\n");
+
 for(const filename of fs.readdirSync(root)){
  const full=path.join(root,filename);
  if(!fs.statSync(full).isFile())continue;
@@ -90,6 +87,16 @@ for(const filename of fs.readdirSync(root)){
 }
 if(process.env.TLA_FINANCE_DEV==='1')require('../financeiro/integration/preview-build.cjs').addFinancePreview(target);
 if(process.env.TLA_FINANCE_RELEASE==='1')require('../financeiro/integration/production-build.cjs').addFinanceProduction(target,{sha,buildId});
+// Compatibility: retain the global build ID for previously cached watchers, but
+// new clients compare their own deterministic content fingerprint.
+const {moduleFingerprint}=require('./module-fingerprint.cjs');
+for(const [page,key,kind] of [['index.html','eventsBuildId','events'],['admin.html','adminBuildId','admin'],['reset-password.html','resetBuildId','reset']]){
+ const file=path.join(eventsTarget,page),html=fs.readFileSync(file,'utf8');
+ const id=moduleFingerprint(eventsTarget,page,kind);
+ manifest[key]=id;
+ fs.writeFileSync(file,html.replace(/(<meta\s+name="tla-build-id"\s+content="[^"]+"\s*>)/i,'$1\n  <meta name="tla-module-build-id" content="'+id+'">'));
+}
+fs.writeFileSync(path.join(eventsTarget,"version.json"),JSON.stringify(manifest,null,2)+"\n");
 // Published-site total, NOT repository size. A fixed-width string gives this
 // file a stable byte length so the report includes its own exact byte count.
 // Only public build metadata is published; no API tokens or account billing.

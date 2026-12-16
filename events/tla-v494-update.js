@@ -8,10 +8,12 @@
  const version=document.querySelector('meta[name="tla-app-version"]')?.content||"";
  // Even pages served from an older/unbuilt HTML must be able to recover.
  // A missing build identifier is not grounds to silently disable updates.
- const currentBuild=build.startsWith("__TLA_")?"":build;
  const IS_ADMIN=document.body.classList.contains("admin-page");
+ const moduleKey=IS_ADMIN?'adminBuildId':location.pathname.endsWith('/reset-password.html')?'resetBuildId':'eventsBuildId';
+ const moduleBuild=document.querySelector('meta[name="tla-module-build-id"]')?.content||'';
+ const currentBuild=moduleBuild||(build.startsWith("__TLA_")?"":build);
  const INTERVAL_MS=60000;
- const lastGuardKey="tla-update-last-reload-v2";
+ const lastGuardKey="tla-update-last-reload-v2-"+moduleKey;
  const deploymentProofTTL=30000;
  let verified=null;
  let lastCheckedAt=0;
@@ -128,7 +130,7 @@
      headers:{"Accept":"text/html"}});
    if(!response.ok)throw Error("Nova página ainda não disponível");
    const html=await response.text();
-   const match=html.match(/<meta\s+name=["']tla-build-id["']\s+content=["']([^"']+)/i);
+   const match=next.moduleIdentity?html.match(/<meta\s+name=["']tla-module-build-id["']\s+content=["']([^"']+)/i):html.match(/<meta\s+name=["']tla-build-id["']\s+content=["']([^"']+)/i);
    if(match?.[1]!==next.buildId)return false;
    verified={id:next.buildId,when:Date.now()};
    return true;
@@ -158,7 +160,7 @@
      box.setAttribute("role","status");
      box.setAttribute("aria-live","polite");
      const label=document.createElement("p");
-     label.textContent="Nova versão do TLA Events disponível.";
+     label.textContent=IS_ADMIN?"Nova versão do TLA Admin disponível.":"Nova versão do TLA Events disponível.";
      const actions=document.createElement("div");
      const apply=document.createElement("button");
      apply.type="button";apply.textContent="Atualizar agora";
@@ -220,7 +222,9 @@
        });
        if(!response.ok)throw Error("Arquivo de versão indisponível");
        lastCheckedAt=Date.now();
-       const next=await response.json();
+       const manifest=await response.json();
+       const moduleIdentity=typeof manifest?.[moduleKey]==="string"&&/^[a-zA-Z0-9._-]+$/.test(manifest[moduleKey]);
+       const next=moduleIdentity?{...manifest,buildId:manifest[moduleKey],moduleIdentity:true}:manifest;
        if(!next||typeof next.buildId!=="string"||
           typeof next.appVersion!=="string"||
           !/^[a-zA-Z0-9._-]+$/.test(next.buildId)){

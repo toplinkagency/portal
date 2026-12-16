@@ -53,6 +53,21 @@ test("hotfix with same functional version has different deployment identity",()=
   const next=JSON.parse(fs.readFileSync(path.join(other,"events/version.json"),"utf8"));
   assert.equal(old.appVersion,next.appVersion);
   assert.notEqual(old.buildId,next.buildId);
+  if(process.env.TLA_FINANCE_RELEASE==='1'||process.env.TLA_FINANCE_DEV==='1'){/* Both builds use the same release mode when available. */}
+  for(const key of ["eventsBuildId","adminBuildId","resetBuildId"]){assert.match(next[key],/^[a-z]+-[a-f0-9]{24}$/);assert.equal(old[key],next[key],key+" changed on identical content")};
   assert.ok(fs.existsSync(path.join(other,"events/index.html")));
  }finally{fs.rmSync(other,{recursive:true,force:true});}
+});
+
+test("per-module identities respond to owned and shared content, not global CI metadata",()=>{
+ const {moduleFingerprint}=require("../tools/module-fingerprint.cjs");
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),"tla-module-"));
+ try{const events=path.join(dir,"events");fs.mkdirSync(events);const write=(f,s)=>fs.writeFileSync(path.join(events,f),s);const html=(own,global)=>'<meta name="tla-build-id" content="'+global+'"><script src="./shared.js"></script><script src="./'+own+'.js"></script>';
+ write("index.html",html("public","first"));write("admin.html",html("admin","first"));write("shared.js","shared");write("public.js","public");write("admin.js","admin");
+ const ids=()=>[moduleFingerprint(events,"index.html","events"),moduleFingerprint(events,"admin.html","admin")];
+ const initial=ids();write("admin.html",html("admin","second"));assert.deepEqual(ids(),initial);
+ write("admin.js","updated admin");const a=ids();assert.equal(a[0],initial[0]);assert.notEqual(a[1],initial[1]);
+ write("public.js","updated public");const b=ids();assert.notEqual(b[0],a[0]);assert.equal(b[1],a[1]);
+ write("shared.js","updated shared");const c=ids();assert.notEqual(c[0],b[0]);assert.notEqual(c[1],b[1]);
+ }finally{fs.rmSync(dir,{recursive:true,force:true})}
 });
