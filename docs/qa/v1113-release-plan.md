@@ -1,0 +1,6 @@
+# V1.1.13 candidate release gates
+
+- Calendar: approved high contrast direction, green settled mixed income/expense days, distinct forecast, due and overdue; retain exact amounts in detail view, no illustrative figures. Compact mobile view shows signed amounts. Test all existing viewports; physical device review still required.
+- Sales: transactional void + replacement; retained history, server-side audit, optimistic revision, idempotency, ledger reversal and original receipt invalidation, including FX-pending sales. No actual bank refund or Poppo coin operation. Existing historical imports remain separate and immutable.
+- Independent module updates: global deployment metadata retained for compatibility; stable Events/Admin/reset identity based on final content and dependencies, Finance content identity preserved. First upgrade changes the watcher itself, so one last reload is expected. Test identical rebuild, owned and shared asset changes; preserve login, deep links, unsaved form guards and PWA identity.
+- Release requires green isolated PostgreSQL, actual local Auth/REST, browser QA, real browser commercial lifecycle, production encrypted backup and exact SQL review/rehearsal, verified migration and security ACLs, merge and deploy. No production migration from this draft until validated. The existing Financeiro version stays live until deployment.

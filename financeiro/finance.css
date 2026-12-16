@@ -306,3 +306,49 @@ header,main{width:100%;max-width:1920px}
 @media(max-width:420px){#view .finance-fold:not(.finance-fold-record)>.finance-summary{min-height:56px}.finance-help-card>.finance-fold>.finance-summary{padding-right:60px}.finance-help-card .finance-help-trigger{right:33px}.finance-help-card>.finance-fold>.finance-summary>.finance-chevron{right:12px}}
 
 #view .finance-payment-filter .finance-payment-status-filter{grid-column:1/-1}
+
+/* V1.1.13 — approved Calendar redesign: stronger contrast, meaningful status, separate cash directions. */
+.finance-calendar-kpis{grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:8px}
+.finance-calendar-kpi,.finance-calendar-day,.finance-calendar-detail,.finance-calendar-legend-item,.finance-calendar-status{--state-color:#e2e8f0;--state-border:#454e66;--state-bg:#192237}
+:is(.finance-calendar-kpi,.finance-calendar-day,.finance-calendar-detail,.finance-calendar-legend-item,.finance-calendar-status):is(.paid,.settled){--state-color:#c3ffe0;--state-border:#29bf72;--state-bg:#094c2b}
+:is(.finance-calendar-kpi,.finance-calendar-day,.finance-calendar-detail,.finance-calendar-legend-item,.finance-calendar-status).received{--state-color:#bcfff2;--state-border:#23bea8;--state-bg:#075044}
+:is(.finance-calendar-kpi,.finance-calendar-day,.finance-calendar-detail,.finance-calendar-legend-item,.finance-calendar-status).forecast{--state-color:#f0d7ff;--state-border:#b47aff;--state-bg:#48207b}
+:is(.finance-calendar-kpi,.finance-calendar-day,.finance-calendar-detail,.finance-calendar-legend-item,.finance-calendar-status).due{--state-color:#fff0bd;--state-border:#e4b54a;--state-bg:#503704}
+:is(.finance-calendar-kpi,.finance-calendar-day,.finance-calendar-detail,.finance-calendar-legend-item,.finance-calendar-status).overdue{--state-color:#ffd4d4;--state-border:#ff737b;--state-bg:#621f2b}
+:is(.finance-calendar-kpi,.finance-calendar-day,.finance-calendar-detail,.finance-calendar-legend-item,.finance-calendar-status).receivable{--state-color:#d4ecff;--state-border:#65aaff;--state-bg:#183e70}
+:is(.finance-calendar-kpi,.finance-calendar-day,.finance-calendar-detail,.finance-calendar-legend-item,.finance-calendar-status).receivable_overdue{--state-color:#ffd5e9;--state-border:#f58bb7;--state-bg:#63233e}
+:is(.finance-calendar-day,.finance-calendar-legend-item).mixed{--state-color:#edf4ff;--state-border:#869bbd;--state-bg:#33435b}
+.finance-calendar-day.mixed[data-attention=due]{--state-border:#e4b54a;border-width:2px}
+.finance-calendar-day.mixed[data-attention=overdue]{--state-border:#ff737b;border-width:2px}
+.finance-calendar-kpi{padding:10px 12px;gap:6px;border-radius:10px}
+.finance-calendar-kpi-title{display:flex;align-items:center;gap:6px}
+.finance-calendar-kpi-title::before{content:'';width:9px;height:9px;border-radius:50%;background:var(--state-color);flex:none}
+.finance-calendar-kpi>strong{font-size:clamp(16px,1.5vw,24px)}
+.finance-calendar-kpi>small{color:#e2e8f0}
+.finance-calendar-display .finance-calendar-day.empty,.finance-calendar-display .finance-calendar-blank{background:#121524;border-color:#30374b}
+.finance-calendar-display .finance-calendar-day.empty{--state-bg:#121524;--state-border:#30374b;--state-color:#a9b5cb}
+.finance-calendar-display .finance-calendar-day{border-radius:10px;padding:9px;gap:6px}
+.finance-calendar-display .finance-calendar-day:not(.empty){min-height:132px}
+.finance-calendar-display .finance-calendar-weekday{background:#22283b;border-radius:6px;padding:7px;color:#e3eaf9;font-weight:700}
+.finance-calendar-state-text{padding:2px 6px;border-radius:12px;background:#0b122c55;border:1px solid currentColor;line-height:1.2}
+.finance-calendar-dot.paid{background:#55ef96}.finance-calendar-dot.received{background:#44e8cd}.finance-calendar-dot.forecast{background:#c18cff}.finance-calendar-dot.due{background:#ffcf5b}.finance-calendar-dot.overdue{background:#ff777d}.finance-calendar-dot.receivable{background:#83bdff}.finance-calendar-dot.receivable_overdue{background:#ff9ac4}
+.finance-calendar-amount-full{display:grid;gap:3px}
+.finance-calendar-value-line{display:flex;gap:4px;align-items:baseline;color:#fff;min-width:0;font-variant-numeric:tabular-nums}
+.finance-calendar-value-line>span:last-child{min-width:0;overflow-wrap:anywhere}
+.finance-calendar-value-sign{font-weight:800;flex:none}
+.finance-calendar-value-line.income>.finance-calendar-value-sign{color:#9ffbd2}
+.finance-calendar-value-line.expense>.finance-calendar-value-sign{color:#fff1b7}
+.finance-calendar-entry-name{font-size:13px;color:#fff}.finance-calendar-entry-reference{color:#e3e8f2;font-size:12px}
+.finance-calendar-entry-more{font-weight:750;color:var(--state-color);justify-self:start}
+.finance-calendar-legend-item.mixed::before{background:#33435b}
+@media(min-width:1500px){.finance-calendar-kpis{grid-template-columns:repeat(8,minmax(0,1fr))}}
+@media(max-width:680px){
+ .finance-calendar-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .finance-calendar-display .finance-calendar-day{padding:4px 2px;gap:4px}
+ .finance-calendar-display .finance-calendar-day:not(.empty){min-height:90px}
+ .finance-calendar-display .finance-calendar-weekday{padding:4px 0}
+ .finance-calendar-amount-full{display:none}
+ .finance-calendar-entry-name{font-size:10px}
+}
+
+.finance-calendar-amount-compact>span{display:block;overflow:hidden;text-overflow:ellipsis}
