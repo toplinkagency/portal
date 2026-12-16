@@ -124,3 +124,11 @@ node tools/disaster-recovery/restore.cjs /caminho/backup.tla.enc
 ````
 
 O comando verifica o arquivo antes de restaurar, recusa a produção e bases não vazias, executa o SQL numa transação e restaura os objetos Storage, verificando hashes. Não exige um ensaio anterior. Em caso de erro no Storage, não executar novamente a fase SQL: extrair novamente o mesmo arquivo com `run.cjs extract` e retomar com `restore-storage.cjs`. Os dados temporários são removidos. Metadados geridos pelo fornecedor, propriedade de objetos, extensões, Auth, configuração de Edge Functions e secrets requerem validação/configuração manual. Não há comutação automática; confirmar RLS, login, ficheiros e funcionalidade no destino antes de mudar a configuração do portal. Não colocar a palavra-passe nem as credenciais na linha de comandos ou em logs. A operação real ainda não foi ensaiada end-to-end.
+
+## Otimização dos artifacts
+
+Novos backups: 14 dias. Evidências de QA regulares: 2 dias em sucesso, 7 em falha; evidências nativas: 3 em sucesso, 7 em falha. O workflow `tla-artifact-retention.yml` faz a limpeza diária de artifacts legados de nomes conhecidos, com modo de pré-visualização manual. Preserva a última evidência bem-sucedida de main durante 14 dias quando ainda disponível, os dois backups mais recentes e só elimina backups antigos se existir uma cópia oficial de main recente. Não elimina deploys, logs, caches, histórico Git ou nomes desconhecidos. A retenção dos logs da conta/repositório pode ser configurada pelo proprietário nas definições do GitHub. Não confundir o total de artifacts com faturação.
+
+## Cobertura dinâmica
+
+O workflow oficial captura o catálogo de tabelas aplicacionais antes e após os dumps e verifica cada tabela na estrutura e nos blocos COPY. O relatório V2 guarda contagens por módulo, incluindo outras tabelas aplicacionais detetadas. Relatórios antigos ou preflight sem inventário apresentam cobertura dinâmica não verificada. Não implica snapshot atómico entre PostgreSQL e Storage nem validação funcional do restauro. Os schemas geridos e as dependências externas requerem verificações próprias.

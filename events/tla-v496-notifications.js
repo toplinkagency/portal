@@ -51,8 +51,9 @@ function pendingNotices(rows){
     };
   });
 }
-function externalBackupNotices(){return role==="super"&&window.TLA_BACKUP_REMINDER?.due()? [{id:"backup:external",kind:"backup_external",read_at:null,created_at:null}]:[];}
+function externalBackupNotices(){if(role!=="super")return [];const result=[];const alert=window.TLA_BACKUP_REMINDER?.alert();if(alert)result.push({id:"backup:status",kind:"backup_status",title:alert.title,read_at:null,created_at:null});if(window.TLA_BACKUP_REMINDER?.due())result.push({id:"backup:external",kind:"backup_external",read_at:null,created_at:null});return result;}
 function display(n){
+  if(n.kind==="backup_status")return {title:"Backup · "+n.title,detail:"Consulte a última execução e a última cópia disponível na Central de Backup.",icon:"alert-circle"};
   if(n.kind==="backup_external")return {title:"Guardar backup no Google Drive",detail:"Confirme a cópia externa semanal na Central de Backup. O lembrete é local a este dispositivo.",icon:"database"};
   if(n.kind==="withdrawal_requested")return {title:"Pedido de desistência",detail:n.event_name||"Evento TLA",icon:"clipboard-list"};
   if(n.automation)return {title:n.kind==="full"?"Evento lotado":"Falha na automatização",detail:n.event_name,icon:n.kind==="full"?"users-round":"alert-circle"};
@@ -139,7 +140,7 @@ function row(notice){
   const actions=node("div","v496-notification-actions");
   const navigate=node("button","secondary v417-notification-link",
     notice.kind==="pending_review"?"Rever inscrições":
-      notice.kind==="github_capacity"?"Ver capacidade":notice.kind==="backup_external"?"Ver backups":"Ver evento");
+      notice.kind==="github_capacity"?"Ver capacidade":["backup_external","backup_status"].includes(notice.kind)?"Ver backups":"Ver evento");
   navigate.type="button";
   navigate.addEventListener("click",()=>void navigateTo(notice));
   actions.append(navigate);
@@ -220,7 +221,7 @@ function findEvent(id){
 async function navigateTo(notice){
   if(!active()||actionBusy)return;
   if(notice.automation){await window.TLA_AUTOMATION.manager(notice.event_id,notice.event_name,notice.operation_id);return;}
-  if(notice.kind==="backup_external"){if(role!=="super")return;const dest=$("v411-recovery-panel");if(dest&&!dest.hidden){dest.open=true;dest.scrollIntoView({block:"start"});}return;}
+  if(["backup_external","backup_status"].includes(notice.kind)){if(role!=="super")return;const dest=$("v411-recovery-panel");if(dest&&!dest.hidden){dest.open=true;dest.scrollIntoView({block:"start"});}return;}
   if(notice.kind==="github_capacity"){
     if(role!=="super")return;
     const dest=$("v416-github-panel");

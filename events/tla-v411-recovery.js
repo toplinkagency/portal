@@ -12,16 +12,18 @@
  const EXTERNAL_KEY="tla.v5714.external-backup-confirmation";
  function externalStamp(){try{const raw=localStorage.getItem(EXTERNAL_KEY);const value=raw?Number(raw):0;return Number.isSafeInteger(value)&&value>0&&value<=Date.now()?value:0;}catch{return 0;}}
  function externalReminder(){return allowed()&&Date.now()-externalStamp()>=WEEK;}
- function renderExternal(){const el=$("v5714-external-status");if(!el||!allowed())return;const stamp=externalStamp();el.textContent=stamp?"Cópia Google Drive confirmada manualmente: "+date(stamp)+(externalReminder()?" · Renovar esta semana.":" · Em dia neste dispositivo."):"Cópia Google Drive ainda não confirmada neste dispositivo.";}
+ function renderNext(){const el=$("v5714-next-backup");if(!el)return;const hour=Number(new Intl.DateTimeFormat("en-GB",{hour:"2-digit",hourCycle:"h23",timeZone:"Europe/Lisbon"}).format(new Date()));el.textContent=(hour<4?"Hoje":"Amanhã")+" · 04:00 (Portugal)";}
+ function renderExternal(){renderNext();const el=$("v5714-external-status");if(!el||!allowed())return;const stamp=externalStamp();el.textContent=stamp?"Cópia Google Drive confirmada manualmente: "+date(stamp)+(externalReminder()?" · Renovar esta semana.":" · Em dia neste dispositivo."):"Cópia Google Drive ainda não confirmada neste dispositivo.";}
  function confirmExternal(){if(!allowed()||!window.confirm("Confirma que guardou o arquivo cifrado e o checksum numa pasta privada do Google Drive?"))return;try{localStorage.setItem(EXTERNAL_KEY,String(Date.now()));}catch{const el=$("v5714-external-status");if(el)el.textContent="Não foi possível guardar a confirmação neste dispositivo.";return;}renderExternal();window.dispatchEvent(new Event("tla:external-backup-confirmed"));}
- window.TLA_BACKUP_REMINDER=Object.freeze({due:externalReminder});
+ let backupAlert=null;
+ window.TLA_BACKUP_REMINDER=Object.freeze({due:externalReminder,alert:()=>allowed()?backupAlert:null});
  let busy=false;
  let lastRefresh=0;
  const formatBytes=n=>Number.isFinite(n)&&n>=0
    ?new Intl.NumberFormat("pt-PT",{maximumFractionDigits:1}).format(n/(n>=1e9?1e9:1e6))+
      (n>=1e9?" GB":" MB")
    :"Indisponível";
- const date=iso=>new Intl.DateTimeFormat("pt-PT",{dateStyle:"short",timeStyle:"short"})
+ const date=iso=>new Intl.DateTimeFormat("pt-PT",{dateStyle:"short",timeStyle:"short",timeZone:"Europe/Lisbon"})
    .format(new Date(iso));
  function allowed(){
    return !$("admin-panel")?.hidden&&$("admin-role")?.textContent.trim()==="Super Administrador"&&
@@ -30,6 +32,9 @@
  function state(kind,content){
    const el=$("v411-recovery-state");
    if(el){el.dataset.level=kind;el.textContent=content;}
+   if(kind==="neutral")return;
+   const next=kind==="critical"||kind==="warning"?{level:kind,title:content}:null;
+   if(JSON.stringify(backupAlert)!==JSON.stringify(next)){backupAlert=next;window.dispatchEvent(new Event("tla:external-backup-confirmed"));}
  }
  function lastLocal(){
    try{
@@ -79,9 +84,11 @@
    setLatestDownload(null);
    try{
      const data=await fetchJSON(API+"/actions/workflows/tla-disaster-backup.yml/runs?per_page=20");
-     const runs=(Array.isArray(data.workflow_runs)?data.workflow_runs:[])
+     if(!Array.isArray(data.workflow_runs))throw Error("Resposta do GitHub inválida");
+     const runs=data.workflow_runs
        .filter(run=>run?.head_branch==="main"&&run?.status==="completed");
      const newest=runs[0]||null;
+     const history=$("v5714-backup-history");if(history){history.replaceChildren();for(const run of runs.slice(0,10)){if(!Number.isSafeInteger(run.id)||run.id<=0||!Number.isFinite(Date.parse(run.created_at)))continue;const line=document.createElement("li"),link=document.createElement("a");link.href="https://github.com/toplinkagency/portal/actions/runs/"+run.id;link.target="_blank";link.rel="noopener noreferrer";link.textContent=date(run.created_at)+" · "+(run.conclusion==="success"?"Execução concluída":run.conclusion==="failure"?"Falhou":String(run.conclusion||"Estado desconhecido"));line.append(link);history.append(line);}if(!history.childElementCount){const line=document.createElement("li");line.textContent="Nenhuma execução concluída encontrada.";history.append(line);}}
      let latest=null;
      for(const run of runs){
        if(run.conclusion!=="success")continue;
@@ -102,7 +109,7 @@
      }else{
        const created=new Date(latest.valid.created_at||latest.run.created_at);
        const overdue=Date.now()-created.getTime()>30*60*60*1000;
-       const failed=newest?.conclusion==="failure"&&
+       const failed=["failure","timed_out","cancelled","action_required"].includes(newest?.conclusion)&&
          new Date(newest.created_at).getTime()>created.getTime();
        state(failed?"critical":overdue?"warning":"normal",
          failed?"Falha de execução":overdue?"Backup desatualizado":"Backup disponível");
