@@ -7,6 +7,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { snapshotStorage } = require("./storage.cjs");
+const { verifyInventory } = require("./inventory.cjs");
 const { verifyNotesCoverage } = require("./check-notes-coverage.cjs");
 const { packPrepared, verifyArchive, extractArchive } = require("./archive.cjs");
 
@@ -20,6 +21,7 @@ async function main() {
     const stage = process.env.TLA_BACKUP_STAGE_DIR;
     const dest = process.env.TLA_BACKUP_OUTPUT_DIR;
     if (!stage || !dest) throw new Error("Caminhos de trabalho de backup não configurados.");
+    await verifyInventory(stage,{required:process.env.TLA_BACKUP_REQUIRE_INVENTORY==="true"});
     const { buckets, objects } = await snapshotStorage(stage);
     const notes=await verifyNotesCoverage(path.join(stage,"database/schema.sql"),path.join(stage,"database/data.sql"),buckets,objects,{required:process.env.TLA_BACKUP_REQUIRE_NOTES==="true"});
     console.log("NOTES_BACKUP_COVERAGE "+JSON.stringify(notes));
@@ -35,6 +37,9 @@ async function main() {
       throw new Error("Número de objetos Storage inconsistente.");
     }
     const summary = {
+      report_version: 2,
+      module_coverage: check.module_coverage,
+      restore_status: "NOT_RESTORE_TESTED",
       created_utc: result.manifest.created_utc,
       git_sha: check.git_sha,
       files: check.file_count,

@@ -71,7 +71,7 @@ async function listFiles(bucket) {
         } else if (!item.id) {
           queue.push(fullName);
         } else {
-          throw new Error("Metadados de objeto em falta: " + fullName);
+          throw new Error("Metadados de objeto Storage em falta.");
         }
       }
       if (items.length < 1000) break;
