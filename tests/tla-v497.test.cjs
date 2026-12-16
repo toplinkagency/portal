@@ -12,7 +12,8 @@ test("V4.9.7: app update checks deployment proof, supports unknown old build, av
  const js=read("events/tla-v494-update.js");
  assert.doesNotThrow(()=>new vm.Script(js));
  assert.doesNotMatch(js,/if\(!build\|\|build\.startsWith\("__TLA_"\)\)return/);
- assert.match(js,/currentBuild=build\.startsWith\("__TLA_"\)\?"":build/);
+ assert.match(js,/currentBuild=moduleBuild\|\|\(build\.startsWith\("__TLA_"\)\?"":build\)/);
+ assert.match(js,/const moduleKey=IS_ADMIN\?'adminBuildId'/);
  assert.match(js,/async function verifyHtml\(next\)/);
  assert.match(js,/await verifyHtml\(available\)/);
  assert.match(js,/tla_html_probe/);
@@ -103,4 +104,30 @@ test("V4.9.7: archived admin page has central version",()=>{
   assert.match(html,/tla-v494-update\.js/);
   assert.match(html,/name="tla-build-id"/);
  }
+});
+
+test("V1.1.13: actual watcher ignores unrelated builds, verifies own HTML before navigating",async()=>{
+ const source=read("events/tla-v494-update.js");
+ const make=async({page,meta,manifest,html})=>{
+  const navigations=[],requests=[],window={},document={
+   readyState:'complete',hidden:false,forms:[],
+   body:{classList:{contains:()=>page==='admin.html'}},
+   querySelector:q=>q.includes('tla-module-build-id')?(meta?{content:meta}:null):q.includes('tla-build-id')?{content:'legacy'}:q.includes('tla-app-version')?{content:'5.7.13'}:null,
+   getElementById:()=>null,addEventListener:()=>{}
+  };
+  window.setInterval=()=>0;window.addEventListener=()=>{};
+  const location={pathname:'/portal/events/'+page,href:'https://fixture.invalid/portal/events/'+page,replace:url=>navigations.push(url)};
+  const fetch=async url=>{requests.push(url);return {ok:true,json:async()=>manifest,text:async()=>html}};
+  vm.runInNewContext(source,{window,document,location,fetch,URL,sessionStorage:{getItem:()=>null,setItem:()=>{}},setTimeout,clearTimeout,queueMicrotask});
+  await window.TLA_APP_UPDATES.check();
+  return {navigations,requests};
+ };
+ const manifest={appVersion:'5.7.13',buildId:'new-global',eventsBuildId:'events-a',adminBuildId:'admin-b',resetBuildId:'reset-a'};
+ const own=id=>'<meta name="tla-module-build-id" content="'+id+'">';
+ for(const [page,meta] of [['index.html','events-a'],['admin.html','admin-b'],['reset-password.html','reset-a']]){
+  const r=await make({page,meta,manifest,html:own(meta)});assert.equal(r.navigations.length,0);assert.equal(r.requests.length,1);
+ }
+ const changed=await make({page:'admin.html',meta:'admin-old',manifest,html:own('admin-b')});assert.equal(changed.navigations.length,1);assert.match(changed.navigations[0],/tla_build=admin-b/);
+ const stale=await make({page:'admin.html',meta:'admin-old',manifest,html:own('admin-old')});assert.equal(stale.navigations.length,0);assert.equal(stale.requests.length,2);
+ const legacy=await make({page:'index.html',meta:null,manifest,html:own('events-a')});assert.equal(legacy.navigations.length,1);assert.match(legacy.navigations[0],/tla_build=events-a/);
 });
