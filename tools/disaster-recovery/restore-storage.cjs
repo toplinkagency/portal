@@ -94,13 +94,19 @@ async function restoreStorage(root) {
       skipped++;
       continue;
     }
-    if (found.status!==404)throw new Error("Falha ao verificar objeto de staging: "+found.status);
+    let missing=found.status===404;
+    if(found.status===400){const error=await found.json().catch(()=>null);missing=String(error?.statusCode)==="404"||error?.error==="not_found"||error?.code==="NoSuchKey";}
+    if(!missing)throw new Error("Falha ao verificar objeto de recuperação: "+found.status);
+    // SQL restore can recreate metadata without the actual bytes. Only allow
+    // upsert after a confirmed missing object, on the guarded new target.
     const upload=await api(url,{
       method:"POST",
-      headers:{"content-type":"application/octet-stream","x-upsert":"false"},
+      headers:{"content-type":typeof obj.content_type==="string"&&/^[\w.+-]+\/[\w.+-]+$/.test(obj.content_type)?obj.content_type:"application/octet-stream","x-upsert":"true"},
       body,
     });
     if (!upload.ok)throw new Error("Upload para staging falhou: "+upload.status);
+    const verified=await api(url);
+    if(!verified.ok||crypto.createHash("sha256").update(Buffer.from(await verified.arrayBuffer())).digest("hex")!==digest)throw Error("Objeto restaurado não passou a verificação de integridade.");
     restored++;
   }
   console.log("STAGING_STORAGE_RESTORED "+JSON.stringify({restored,skipped,total:objectList.length}));

@@ -114,3 +114,13 @@ O Supabase Security Advisor também sinalizou uma função pública `tla_v493_li
 ## Política de cópia externa
 
 Guardar semanalmente o ZIP cifrado e o checksum numa pasta privada do Google Drive, com MFA na conta e a chave de encriptação guardada separadamente. Confirmar no Admin depois de guardar. A confirmação é local ao navegador e não verifica o Google Drive. Artifacts antigos mantêm a expiração original; a limpeza controlada não deve apagar a última cópia utilizável. A recuperação real não exige que um ensaio tenha sido registado. A base ativa não é sobrescrita; recuperar para um projeto novo e comutar após validação. Os segredos e configurações externas continuam a exigir configuração manual.
+
+## Comando de recuperação real (operador)
+
+Num computador de confiança com Node 24, tar e psql, preparar um projeto Supabase **novo e vazio**, configurar as extensões requeridas e a CA de PostgreSQL para SSL verify-full. Definir, por via segura, `TLA_BACKUP_PASSPHRASE`, `TLA_RESTORE_TARGET_REF`, `TLA_RESTORE_TARGET_URL`, `TLA_RESTORE_TARGET_SERVICE_KEY`, `TLA_RESTORE_DB_URL` (ligação direta ou Session Pooler do projeto novo) e `TLA_RESTORE_APPROVAL=I_CONFIRM_STAGING_ONLY`. Executar:
+
+```bash
+node tools/disaster-recovery/restore.cjs /caminho/backup.tla.enc
+````
+
+O comando verifica o arquivo antes de restaurar, recusa a produção e bases não vazias, executa o SQL numa transação e restaura os objetos Storage, verificando hashes. Não exige um ensaio anterior. Em caso de erro no Storage, não executar novamente a fase SQL: extrair novamente o mesmo arquivo com `run.cjs extract` e retomar com `restore-storage.cjs`. Os dados temporários são removidos. Metadados geridos pelo fornecedor, propriedade de objetos, extensões, Auth, configuração de Edge Functions e secrets requerem validação/configuração manual. Não há comutação automática; confirmar RLS, login, ficheiros e funcionalidade no destino antes de mudar a configuração do portal. Não colocar a palavra-passe nem as credenciais na linha de comandos ou em logs. A operação real ainda não foi ensaiada end-to-end.
