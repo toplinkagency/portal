@@ -9,6 +9,36 @@
   },
   "releases": [
     {
+      "version": "5.7.14",
+      "title": "Backup, Recovery & Storage Optimization",
+      "changes": [
+        {
+          "type": "infra",
+          "text": "Backups diários às 04:00 de Portugal, retenção de 14 dias e limpeza controlada dos artifacts conhecidos."
+        },
+        {
+          "type": "feature",
+          "text": "Comando de recuperação real para um novo projeto vazio, sem exigência de ensaio prévio; recuperação integral ainda não comprovada."
+        },
+        {
+          "type": "improvement",
+          "text": "Central de Backup simplificada e lembrete semanal de cópia externa com confirmação local."
+        },
+        {
+          "type": "security",
+          "text": "Validação do inventário dinâmico de tabelas aplicacionais e relatório de cobertura versionado."
+        }
+      ],
+      "prs": [],
+      "commits": [
+        "36c6974ede96d5a778c05adf78d57ca2af3afed3",
+        "e38e6632b31ca75ae23d8c876fc5d7010e626e47",
+        "27ee4092aab41ffeedf04ac1baf30c9ccd1f8c0d"
+      ],
+      "integrated": null,
+      "publication": null
+    },
+    {
       "version": "5.7.13",
       "title": "Personal Notes Trash Authorization Hotfix",
       "changes": [
