@@ -2,9 +2,9 @@ name: TLA Events — Disaster Backup (encrypted)
 
 on:
   workflow_dispatch:
-  # One release-specific, read-only backup run from the trusted repository branch.
+  # Generate a fresh backup after release of this backup policy.
   push:
-    branches: ['dev/v5712-notes-trash-readiness']
+    branches: [main]
     paths: ['.github/workflows/tla-disaster-backup.yml']
   schedule:
     # Cópia diária às 04:00 de Portugal continental.

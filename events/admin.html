@@ -713,11 +713,11 @@
 <!-- V4.11 — BACKUP E RECUPERAÇÃO: exclusivo Super Administrador -->
 <details id="v411-recovery-panel" hidden>
   <summary>
-    <span>Backup e recuperação</span>
+    <span>Central de Backup e Recuperação</span>
     <span id="v411-recovery-state" data-level="neutral">A verificar...</span>
   </summary>
   <div class="v411-recovery-body">
-    <p>Backups automáticos: segunda, quarta, sexta e domingo às 04:00 de Portugal (Europe/Lisbon). Incluem código, base de dados e ficheiros Storage, encriptados e com verificação de integridade.</p>
+    <p>Backups automáticos: todos os dias às 04:00 de Portugal (Europe/Lisbon). Retenção: 14 dias para novas cópias. Incluem código, base de dados e ficheiros Storage, encriptados e com verificação de integridade.</p>
     <p id="v415-backup-diagnostic" class="v415-backup-diagnostic" role="status">A verificar a existência de cópias.</p>
     <dl class="v411-recovery-facts">
       <div>
@@ -734,10 +734,12 @@
       </div>
       <div>
         <dt>Recuperação</dt>
-        <dd>Restauro testado primeiro num projeto isolado; produção protegida.</dd>
+        <dd>Recuperação disponível por operador num novo projeto Supabase. Restauro funcional ainda não validado.</dd>
       </div>
     </dl>
+    <p id="v5714-external-status" role="status">Cópia externa ainda não confirmada neste dispositivo.</p>
     <div class="v411-recovery-actions">
+      <button id="v5714-external-confirm" type="button" class="secondary">Confirmar cópia no Google Drive</button>
       <a id="v416-download-latest" href="#" target="_blank" rel="noopener noreferrer" hidden
          aria-label="Descarregar o último backup encriptado em ZIP">Descarregar último backup</a>
       <a id="v411-workflow-link" href="https://github.com/toplinkagency/portal/actions/workflows/tla-disaster-backup.yml"
@@ -769,11 +771,10 @@
     <details class="v411-restore">
       <summary>Restaurar sistema · recuperação protegida</summary>
       <p class="v411-recovery-warning">
-        O restauro direto sobre a base de dados ativa está bloqueado por segurança. 
-        Para recuperação de desastre, valide o arquivo com a palavra-passe de backup e restaure primeiro num Supabase isolado.
+        A recuperação está disponível através do procedimento de operador num novo projeto Supabase, sem sobrescrever a base ativa. Não exige um ensaio prévio. A comutação do portal é feita após validação do destino.
       </p>
       <p><a href="https://github.com/toplinkagency/portal/blob/main/docs/tla-disaster-recovery.md"
-          target="_blank" rel="noopener noreferrer">Procedimento de restauro e recuperação</a></p>
+          target="_blank" rel="noopener noreferrer">Abrir procedimento de recuperação real</a></p>
     </details>
   </div>
 </details>

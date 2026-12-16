@@ -51,7 +51,9 @@ function pendingNotices(rows){
     };
   });
 }
+function externalBackupNotices(){return role==="super"&&window.TLA_BACKUP_REMINDER?.due()? [{id:"backup:external",kind:"backup_external",read_at:null,created_at:null}]:[];}
 function display(n){
+  if(n.kind==="backup_external")return {title:"Guardar backup no Google Drive",detail:"Confirme a cópia externa semanal na Central de Backup. O lembrete é local a este dispositivo.",icon:"database"};
   if(n.kind==="withdrawal_requested")return {title:"Pedido de desistência",detail:n.event_name||"Evento TLA",icon:"clipboard-list"};
   if(n.automation)return {title:n.kind==="full"?"Evento lotado":"Falha na automatização",detail:n.event_name,icon:n.kind==="full"?"users-round":"alert-circle"};
   const title=n.kind==="pending_review"
@@ -78,7 +80,7 @@ function display(n){
     n.kind==="github_capacity"?"github":"check-circle"};
 }
 function updateButtons(data){
-  const unread=Math.max(0,Number(data.unread_count)+autoNotices.length||0);
+  const unread=Math.max(0,Number(data.unread_count)+autoNotices.length+externalBackupNotices().length||0);
   badge.hidden=unread===0;
   badge.textContent=unread?countText(unread):"";
   badge.setAttribute("aria-label",unread+" notificações ou pendências por ler");
@@ -137,7 +139,7 @@ function row(notice){
   const actions=node("div","v496-notification-actions");
   const navigate=node("button","secondary v417-notification-link",
     notice.kind==="pending_review"?"Rever inscrições":
-      notice.kind==="github_capacity"?"Ver capacidade":"Ver evento");
+      notice.kind==="github_capacity"?"Ver capacidade":notice.kind==="backup_external"?"Ver backups":"Ver evento");
   navigate.type="button";
   navigate.addEventListener("click",()=>void navigateTo(notice));
   actions.append(navigate);
@@ -186,7 +188,7 @@ function paint(){
   // Read receipts leave the active inbox immediately, but the history remains
   // accessible until Super Admin explicitly clears it on the server.
   const history=role==="super"?lastData.items.filter(n=>isDurable(n)&&Boolean(n.read_at)):[];
-  const items=autoNotices.concat(lastData.items.filter(n=>n.kind==="pending_review"||n.kind==="withdrawal_requested"||!n.read_at)
+  const items=externalBackupNotices().concat(autoNotices,lastData.items.filter(n=>n.kind==="pending_review"||n.kind==="withdrawal_requested"||!n.read_at)
     .concat(historyOpen?history:[]));
   list.replaceChildren();
   if(!items.length){
@@ -199,7 +201,7 @@ function paint(){
     status.hidden=false;
     status.textContent=lastData.partial;
     status.classList.add("v417-notifications-error");
-  }else if(items.length>0&&lastData.unread_count===0){
+  }else if(items.length>0&&lastData.unread_count===0&&externalBackupNotices().length===0){
     status.hidden=false;
     status.textContent="Tudo em dia";
     status.classList.remove("v417-notifications-error");
@@ -209,6 +211,7 @@ function paint(){
     status.classList.remove("v417-notifications-error");
   }
 }
+window.addEventListener("tla:external-backup-confirmed",()=>{if(active()&&lastData)paint();});
 function findEvent(id){
   return [...document.querySelectorAll(
     "#admin-events .event-card[data-event-id],#archive-events .event-card[data-event-id]")]
@@ -217,6 +220,7 @@ function findEvent(id){
 async function navigateTo(notice){
   if(!active()||actionBusy)return;
   if(notice.automation){await window.TLA_AUTOMATION.manager(notice.event_id,notice.event_name,notice.operation_id);return;}
+  if(notice.kind==="backup_external"){if(role!=="super")return;const dest=$("v411-recovery-panel");if(dest&&!dest.hidden){dest.open=true;dest.scrollIntoView({block:"start"});}return;}
   if(notice.kind==="github_capacity"){
     if(role!=="super")return;
     const dest=$("v416-github-panel");

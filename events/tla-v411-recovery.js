@@ -9,6 +9,12 @@
  const API="https://api.github.com/repos/toplinkagency/portal";
  const WEEK=7*24*60*60*1000;
  const LOCAL_KEY="tla.v411.last-verified-local-backup";
+ const EXTERNAL_KEY="tla.v5714.external-backup-confirmation";
+ function externalStamp(){try{const raw=localStorage.getItem(EXTERNAL_KEY);const value=raw?Number(raw):0;return Number.isSafeInteger(value)&&value>0&&value<=Date.now()?value:0;}catch{return 0;}}
+ function externalReminder(){return allowed()&&Date.now()-externalStamp()>=WEEK;}
+ function renderExternal(){const el=$("v5714-external-status");if(!el||!allowed())return;const stamp=externalStamp();el.textContent=stamp?"Cópia Google Drive confirmada manualmente: "+date(stamp)+(externalReminder()?" · Renovar esta semana.":" · Em dia neste dispositivo."):"Cópia Google Drive ainda não confirmada neste dispositivo.";}
+ function confirmExternal(){if(!allowed()||!window.confirm("Confirma que guardou o arquivo cifrado e o checksum numa pasta privada do Google Drive?"))return;try{localStorage.setItem(EXTERNAL_KEY,String(Date.now()));}catch{const el=$("v5714-external-status");if(el)el.textContent="Não foi possível guardar a confirmação neste dispositivo.";return;}renderExternal();window.dispatchEvent(new Event("tla:external-backup-confirmed"));}
+ window.TLA_BACKUP_REMINDER=Object.freeze({due:externalReminder});
  let busy=false;
  let lastRefresh=0;
  const formatBytes=n=>Number.isFinite(n)&&n>=0
@@ -95,7 +101,7 @@
          :"Nenhum ficheiro de backup foi encontrado. Confirme se os quatro segredos foram guardados no GitHub. Uma execução verde antiga pode não ter criado ficheiros.";
      }else{
        const created=new Date(latest.valid.created_at||latest.run.created_at);
-       const overdue=Date.now()-created.getTime()>72*60*60*1000;
+       const overdue=Date.now()-created.getTime()>30*60*60*1000;
        const failed=newest?.conclusion==="failure"&&
          new Date(newest.created_at).getTime()>created.getTime();
        state(failed?"critical":overdue?"warning":"normal",
@@ -105,7 +111,7 @@
        if(diagnostic)diagnostic.textContent=failed
          ?"A execução mais recente falhou. Existe um arquivo anterior, sujeito a expiração."
          :overdue?"A última cópia ultrapassou o intervalo previsto. Verifique o agendamento."
-         :"O GitHub disponibiliza um arquivo encriptado. A recuperação completa ainda necessita de um ensaio isolado.";
+         :"O GitHub disponibiliza um arquivo encriptado. A integridade não comprova o restauro funcional. O procedimento de recuperação está disponível.";
      }
      lastRefresh=Date.now();
    }catch(error){
@@ -115,7 +121,7 @@
    }finally{
      busy=false;
      if(refreshButton)refreshButton.disabled=false;
-     renderLocal();
+     renderLocal();renderExternal();
    }
  }
  function updateEstimate(){
@@ -173,8 +179,9 @@
    if(link)link.href=WORKFLOW;
    $("v411-recovery-refresh")?.addEventListener("click",()=>void refresh(true));
    $("v411-file-verify")?.addEventListener("click",()=>void validateLocal());
+   $("v5714-external-confirm")?.addEventListener("click",confirmExternal);
    section.addEventListener("toggle",()=>{if(section.open)void refresh();});
-   const check=()=>{if(allowed()) {renderLocal();updateEstimate();void refresh();}};
+   const check=()=>{if(allowed()) {renderLocal();renderExternal();updateEstimate();void refresh();}};
    new MutationObserver(check).observe($("admin-panel"),{attributes:true,attributeFilter:["hidden"]});
    new MutationObserver(check).observe(section,{attributes:true,attributeFilter:["hidden"]});
    new MutationObserver(updateEstimate).observe($("v410-capacity-status"),{childList:true,subtree:true});
