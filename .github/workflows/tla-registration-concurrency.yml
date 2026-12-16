@@ -132,7 +132,7 @@ jobs:
             test-results/v56-*.png
             test-results/v577-notes-*.png
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: ${{ job.status == 'success' && 2 || 7 }}
   isolated-postgres:
     runs-on: ubuntu-latest
     timeout-minutes: 8

@@ -177,4 +177,4 @@ jobs:
           name: finance-v110-release-manifest
           path: ${{ runner.temp }}/finance-v110-manifest.json
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 14

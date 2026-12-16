@@ -74,5 +74,5 @@ jobs:
         with:
           name: tla-574-native-android
           path: test-results/v574-native-android/
-          retention-days: 14
+          retention-days: ${{ job.status == 'success' && 3 || 7 }}
           if-no-files-found: warn

@@ -46,7 +46,7 @@ jobs:
         run: python tests/native-install-evidence.py windows
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: native-install-windows, path: test-results/smart-native-windows/, retention-days: 14 }
+        with: { name: native-install-windows, path: test-results/smart-native-windows/, retention-days: ${{ job.status == 'success' && 3 || 7 }} }
   android:
     needs: scope
     if: needs.scope.outputs.android == 'true'
@@ -94,7 +94,7 @@ jobs:
           if [ -x "$RUNNER_TEMP/guide-venv/bin/python" ]; then "$RUNNER_TEMP/guide-venv/bin/python" tests/native-install-evidence.py android; fi
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: native-install-android, path: test-results/smart-native-android/, retention-days: 14 }
+        with: { name: native-install-android, path: test-results/smart-native-android/, retention-days: ${{ job.status == 'success' && 3 || 7 }} }
   ios:
     needs: scope
     if: needs.scope.outputs.ios == 'true'
@@ -158,4 +158,4 @@ jobs:
           "$RUNNER_TEMP/evidence-venv/bin/python" tests/native-install-evidence.py ios
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: native-install-ios, path: test-results/smart-native-ios/, retention-days: 14 }
+        with: { name: native-install-ios, path: test-results/smart-native-ios/, retention-days: ${{ job.status == 'success' && 3 || 7 }} }
