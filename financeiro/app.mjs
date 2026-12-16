@@ -127,7 +127,7 @@ export function mount(db){
  }
  function renderChangelog(target){
    const releases=[
-     ['1.1.13','Calendário e atualizações independentes',['Calendário com cores de alto contraste, dias liquidados em verde e valores separados por direção.','Identidade independente de publicação para Events, Admin e Financeiro.']],
+     ['1.1.13','Calendário e atualizações independentes',['Calendário com cores de alto contraste, dias liquidados em verde e valores separados por direção.','Identidade independente de publicação para Events, Admin e Financeiro.','Editar e excluir vendas com correção atômica do caixa, motivo e histórico de auditoria.']],
      ['1.1.12','Layout global e pagamentos antecipados',['Grelha adaptativa, cartões expandidos e ações alinhadas em todas as páginas.','Lista WhatsApp inclui lançamentos futuros e por avaliar, com seleção explícita dos adiantamentos.','Ajuda contextual em cada configuração, acessível por teclado e toque.']],
      ['1.1.11','Venda rápida e câmbio automático',['Registo sem preenchimento de câmbio; cotação de referência, taxa fixa e apuramento posterior.','Detalhes financeiros recolhidos; moeda, preço e data em formato português.','Configurações responsivas, títulos legíveis e botões uniformes.']],
      ['1.1.10','Vendas de moedas e interface',['Lista WhatsApp simplificada e secções de configuração responsivas.','Tarefas e referências reutilizáveis.','Vendas de moedas, preços, custos, confirmação configurável e importação histórica.']],

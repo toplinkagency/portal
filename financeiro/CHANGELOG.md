@@ -3,6 +3,7 @@
 ## 1.1.13 — Calendar Redesign, Sales Management & Independent Module Updates
 - Calendário de alto contraste; pagamentos e recebimentos liquidados partilham a cor verde, indicadores de atraso separados e entradas/saídas legíveis.
 - Identidade de conteúdo por página para evitar avisos de atualização em módulos não alterados.
+- Edição por substituição atômica, exclusão lógica, histórico e reversão de caixa das vendas. Motivo obrigatório, proteção de concorrência e recibo atualizado.
 
 ## 1.1.12 — Global Responsive Layout, Payment Visibility & Contextual Help
 - Grelha global adaptativa, secções com largura útil, alinhamento de ações e cabeçalhos, cartões de configuração com ajuda contextual independente.
