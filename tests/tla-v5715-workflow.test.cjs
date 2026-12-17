@@ -8,7 +8,18 @@ test("V5.7.15: backup credentials are scoped to individual steps and dependencie
   const s=read(file);
   assert.doesNotMatch(s,/^      TLA_BACKUP_(?:DB_URL|SUPABASE_URL|SERVICE_ROLE_KEY|PASSPHRASE):/m);
   const uses=[...s.matchAll(/uses: [^@\s]+@([^\s]+)/g)];
-  assert.equal(uses.length,file.includes("legacy-workflows")?4:7);for(const [,sha] of uses)assert.match(sha,/^[a-f0-9]{40}$/);
+  assert.equal(uses.length,file.includes("legacy-workflows")?4:11);for(const [,sha] of uses)assert.match(sha,/^[a-f0-9]{40}$/);
+  if(!file.includes("legacy-workflows")){
+   const reservation=s.slice(s.indexOf("  reservation-check:"),s.indexOf("  reservation-maintenance:"));
+   const maintenance=s.slice(s.indexOf("  reservation-maintenance:"),s.indexOf("  encrypted-backup:"));
+   assert.match(reservation,/actions: read/);
+   assert.doesNotMatch(reservation,/actions: write/);
+   assert.match(reservation,/default_transaction_read_only=on/);
+   assert.match(maintenance,/actions: write/);
+   assert.doesNotMatch(maintenance,/secrets\.|TLA_BACKUP_DB_URL|TLA_BACKUP_SERVICE_ROLE_KEY|TLA_BACKUP_PASSPHRASE/);
+   assert.equal([...reservation.matchAll(/uses: [^@\s]+@([a-f0-9]{40})/g)].length,2);
+   assert.equal([...maintenance.matchAll(/uses: [^@\s]+@([a-f0-9]{40})/g)].length,2);
+  }
   assert.match(s,file.includes("legacy-workflows")?/retention-days: 14/:/retention-days: 4/);
   assert.match(s,/steps\.upload\.outputs\.artifact-id/);
   assert.match(s,/steps\.upload\.outputs\.artifact-digest/);
