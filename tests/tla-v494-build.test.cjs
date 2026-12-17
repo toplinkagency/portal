@@ -76,11 +76,11 @@ test("per-module identities respond to owned and shared content, not global CI m
  }finally{fs.rmSync(dir,{recursive:true,force:true})}
 });
 
-test("V5.7.14: Admin release preserves independent public and reset versions",()=>{
+test("Admin release preserves independent public and reset versions",()=>{
  const config=JSON.parse(fs.readFileSync(path.join(root,"events/app-version.json")));
  const source=JSON.parse(fs.readFileSync(path.join(root,"events/version.json")));
  const manifest=JSON.parse(read("version.json"));
- assert.equal(config.appVersion,"5.7.14");
+ assert.equal(config.appVersion,require("./release-version.cjs"));
  assert.equal(config.eventsVersion,"5.7.13");
  assert.equal(config.resetVersion,"5.7.13");
  for(const key of ["eventsVersion","resetVersion"]){assert.equal(source[key],config[key]);assert.equal(manifest[key],config[key]);}
