@@ -9,6 +9,37 @@
   },
   "releases": [
     {
+      "version": "5.7.15",
+      "title": "Backup Security & Private Vault",
+      "changes": [
+        {
+          "type": "security",
+          "text": "Cofre privado de backups com validação da visibilidade, dependências fixadas por SHA e credenciais limitadas às etapas necessárias."
+        },
+        {
+          "type": "security",
+          "text": "Limpeza de backups antigos condicionada a duas execuções oficiais recentes e limitada a três arquivos por execução."
+        },
+        {
+          "type": "feature",
+          "text": "Estado do cofre privado e confirmação manual centralizada de cópias externas pelo Super Admin, sem expor o token GitHub."
+        },
+        {
+          "type": "improvement",
+          "text": "Transição protegida: cópias anteriores preservadas, validação de disponibilidade e distinção entre cópia íntegra e restauro funcional."
+        }
+      ],
+      "prs": [],
+      "commits": [
+        "6a34eada5a46777b731d4954b59db64f08d4bb88",
+        "2338883285da42c7fe7f9ce4145c690f9821dd2f",
+        "b987d1aa32f5a2b4ab269a87e28772f599b68477"
+      ],
+      "integrated": null,
+      "publication": null,
+      "organizerSummary": "Reforço da segurança operacional dos backups."
+    },
+    {
       "version": "5.7.14",
       "title": "Backup, Recovery & Storage Optimization",
       "changes": [

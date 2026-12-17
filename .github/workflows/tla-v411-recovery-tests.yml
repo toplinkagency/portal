@@ -5,6 +5,12 @@ on:
     branches: [main]
     paths:
       - "tools/disaster-recovery/**"
+      - "docs/backup-vault/**"
+      - "supabase/functions/tla-github-capacity/vault-metadata.mjs"
+      - "tests/tla-v5715-vault.test.mjs"
+      - "tests/tla-v5715-workflow.test.cjs"
+      - "tests/tla-v5715-attestation.sql"
+      - "supabase/functions/tla-github-capacity/index.ts"
       - "tests/tla-v411-recovery.test.cjs"
       - "tests/notes-backup-coverage.test.cjs"
       - "tests/tla-v5714-restore-guard.test.cjs"
@@ -19,6 +25,12 @@ on:
     branches: [main]
     paths:
       - "tools/disaster-recovery/**"
+      - "docs/backup-vault/**"
+      - "supabase/functions/tla-github-capacity/vault-metadata.mjs"
+      - "tests/tla-v5715-vault.test.mjs"
+      - "tests/tla-v5715-workflow.test.cjs"
+      - "tests/tla-v5715-attestation.sql"
+      - "supabase/functions/tla-github-capacity/index.ts"
       - "tests/tla-v411-recovery.test.cjs"
       - "tests/notes-backup-coverage.test.cjs"
       - "tests/tla-v5714-restore-guard.test.cjs"
@@ -42,8 +54,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: "24"
       - name: Verify Node and frontend syntax
@@ -56,6 +68,44 @@ jobs:
           node --check tools/disaster-recovery/restore.cjs
           node --check events/tla-v411-recovery.js
       - name: Unit tests — authenticated archives and malicious files
-        run: node --test tests/tla-v411-recovery.test.cjs tests/notes-backup-coverage.test.cjs tests/tla-v5714-restore-guard.test.cjs tests/tla-v5714-artifact-retention.test.cjs tests/tla-v5714-inventory.test.cjs
+        run: node --test tests/tla-v411-recovery.test.cjs tests/notes-backup-coverage.test.cjs tests/tla-v5714-restore-guard.test.cjs tests/tla-v5714-artifact-retention.test.cjs tests/tla-v5714-inventory.test.cjs tests/tla-v5715-vault.test.mjs tests/tla-v5715-workflow.test.cjs
       - name: Verify GitHub Pages build
         run: node tools/build-events.cjs
+  vault-attestation-sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_DB: tla_vault_ci
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: local_ci_only_not_a_secret
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d tla_vault_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: local_ci_only_not_a_secret
+      PGDATABASE: tla_vault_ci
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Validate SQL and restricted roles on a disposable database
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$PGHOST" = 127.0.0.1
+          test "$PGDATABASE" = tla_vault_ci
+          psql -X -v ON_ERROR_STOP=1 -c "create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;"
+          # Reproduce legacy Supabase default grants before applying explicit revocation.
+          psql -X -v ON_ERROR_STOP=1 -c "alter default privileges in schema public grant all on tables to anon,authenticated,service_role;"
+          psql -X -v ON_ERROR_STOP=1 -f docs/backup-vault/external-confirmation.sql
+          psql -X -v ON_ERROR_STOP=1 -f tests/tla-v5715-attestation.sql
