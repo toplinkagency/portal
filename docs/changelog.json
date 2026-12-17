@@ -29,8 +29,15 @@
           "text": "Transição protegida: mantém cópias públicas em área secundária até validar o agendamento privado, redundância e orçamento."
         }
       ],
-      "prs": [],
-      "commits": [],
+      "prs": [
+        95
+      ],
+      "commits": [
+        "be27d25ad9bdedc8cf6d15fc5149a9fb8e5bc22a",
+        "dd4419fce0eff0adbcd324a6c74af3c04ccce06c",
+        "4c24bd0a7cc0ce020a9c4f18b495cb5269594be6",
+        "e218bf42af2d3941edd2d2970ab4ea93ccd7f936"
+      ],
       "integrated": null,
       "publication": null,
       "organizerSummary": "Reorganização da Central de Backup e Recuperação."
