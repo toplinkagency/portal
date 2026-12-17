@@ -56,7 +56,7 @@
   finally{if(token===generation)button.disabled=false;}
  }
  function start(client,user,isSuper){stop();if(!isSuper)return;db=client;owner=user;for(const id of ["v590-maintenance","v590-quick"]){const n=$(id);n.hidden=false;}void refresh();}
- function init(){if(!$("v590-maintenance"))return;$("v590-refresh").onclick=()=>void refresh();$("v590-open").onclick=()=>{if(!allowed())return;const panel=$("v590-maintenance");panel.open=true;panel.scrollIntoView({block:"start"});panel.querySelector("summary").focus();};new MutationObserver(()=>{if($("admin-panel").hidden)stop();}).observe($("admin-panel"),{attributes:true,attributeFilter:["hidden"]});}
+ function init(){if(!$("v590-maintenance"))return;$("v590-refresh").onclick=()=>void refresh();$("v590-open").onclick=()=>{if(!allowed())return;const panel=$("v590-maintenance");document.querySelector('#v5-nav [data-view="management"]')?.click();panel.open=true;panel.scrollIntoView({block:"start"});panel.querySelector("summary").focus();};new MutationObserver(()=>{if($("admin-panel").hidden)stop();}).observe($("admin-panel"),{attributes:true,attributeFilter:["hidden"]});}
  window.TLA_MAINTENANCE=Object.freeze({start,stop});
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
 })();

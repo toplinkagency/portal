@@ -1,0 +1,57 @@
+name: TLA V5.9.0 — Maintenance control candidate QA
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "supabase/operations/v590-maintenance-candidate.sql"
+      - "events/tla-v590-*"
+      - "tests/*v590*"
+      - "tests/fixtures/v590-*"
+      - ".github/workflows/tla-v590-maintenance-qa.yml"
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_DB: tla_maintenance_fixture
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: local_fixture_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d tla_maintenance_fixture"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: local_fixture_only
+      PGDATABASE: tla_maintenance_fixture
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: "24"
+      - name: Validate frontend syntax and production build
+        run: |
+          node --check events/tla-v590-maintenance.js
+          node --check events/tla-v590-public-status.js
+          node --check events/tla-v411-recovery.js
+          node tools/build-events.cjs
+      - name: Verify authorization, isolation, scheduling and emergency controls
+        run: |
+          set -euo pipefail
+          test "$PGHOST" = 127.0.0.1
+          test "$PGDATABASE" = tla_maintenance_fixture
+          psql -X -v ON_ERROR_STOP=1 -f tests/fixtures/v590-maintenance.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/operations/v590-maintenance-candidate.sql
+          psql -X -v ON_ERROR_STOP=1 -f tests/v590-maintenance.test.sql

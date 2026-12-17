@@ -127,17 +127,19 @@ grant execute on function public.tla_operational_change(text,text,text,text,time
 -- public/admin gateways have been audited; this is a release blocker, not independent operation.
 create function tla_operations.guard_write()
 returns trigger language plpgsql security definer set search_path='' as $$
-declare scopes text[]; state_row tla_operations.module_state; mode_value text;
+declare scopes text[]; state_row tla_operations.module_state; mode_value text; checked_count integer:=0;
 begin
  scopes:=case when TG_ARGV[0]='events_shared' then array['events_admin','events_public'] else array[TG_ARGV[0]] end;
  select * into state_row from tla_operations.module_state where module='global' for share;
  if not found or tla_operations.effective(state_row,clock_timestamp())='emergency' then raise exception using errcode='PT503',message='TLA_MAINTENANCE'; end if;
  for state_row in select * from tla_operations.module_state where module=any(scopes) order by module for share loop
+  checked_count:=checked_count+1;
   mode_value:=tla_operations.effective(state_row,clock_timestamp());
   if mode_value in ('read_only','maintenance','emergency') then raise exception using errcode='PT503',message='TLA_MAINTENANCE'; end if;
  end loop;
+ if checked_count<>cardinality(scopes) then raise exception using errcode='PT503',message='TLA_MAINTENANCE'; end if;
  return null;
-end $$;
+end $;
 revoke all on function tla_operations.guard_write() from public,anon,authenticated,service_role;
 create trigger tla_v590_maintenance_write before insert or update or delete or truncate on tla_finance.beneficiaries for each statement execute function tla_operations.guard_write('financeiro');
 create trigger tla_v590_maintenance_write before insert or update or delete or truncate on tla_finance.beneficiary_categories for each statement execute function tla_operations.guard_write('financeiro');

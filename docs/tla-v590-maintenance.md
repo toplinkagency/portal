@@ -16,3 +16,7 @@ Release blockers:
 5. Preserve rollback through authenticated emergency controls and offline owner SQL procedure. Rollback must not delete existing data or history. Test the actual iOS and Android access flows and native evidence.
 
 No new paid services. No global authentication bypass. Do not merge this draft until release blockers are closed.
+
+## Isolated candidate checks
+
+The new PR workflow runs SQL in a disposable PostgreSQL fixture with no production credentials. Stubbed authentication and proof fixtures validate the candidate contract, not production identity integration; exact-schema rehearsal remains required. No test result may be represented as operational proof before CI completes.
