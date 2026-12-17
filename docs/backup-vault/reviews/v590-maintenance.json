@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "operation_id": "tla-v590-maintenance",
+  "base_sha": "15eb4358268417d6a4e3b1af44c0deb4c70fe763",
+  "migration": {
+    "path": "docs/backup-vault/reviews/v590-maintenance.sql",
+    "blob_sha": "57df5513082318b4a2f9329d59255fd6bb64f16f"
+  },
+  "pre_gate": {
+    "path": "docs/backup-vault/reviews/v590-pre-gate.sql",
+    "blob_sha": "19661408a6537069156a6d37dd905f6364265a4d"
+  },
+  "post_gate": {
+    "path": "docs/backup-vault/reviews/v590-post-gate.sql",
+    "blob_sha": "beaa66eb54f32b1799c71d45076237ede0ea9e51"
+  },
+  "fingerprint": {
+    "path": "docs/backup-vault/reviews/v590-protected-fingerprint.sql",
+    "blob_sha": "b5258e43dbcd7058bac5dfba1b250047d17cc27e"
+  }
+}
