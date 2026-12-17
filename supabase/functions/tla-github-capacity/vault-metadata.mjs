@@ -20,8 +20,8 @@ export async function readVaultStatus(token,{request=fetch,now=Date.now()}={}){
   const runs=page.workflow_runs.filter(r=>safeId(r?.id)&&r.head_branch==="main"&&r.path===PATH&&["schedule","workflow_dispatch"].includes(r.event)&&Number.isFinite(time(r.created_at))).sort((a,b)=>time(b.created_at)-time(a.created_at));
   const recent=runs.find(r=>r.status==="completed")||null;
   const history=runs.slice(0,10).map(r=>({id:r.id,created_at:r.created_at,status:String(r.status||"unknown"),conclusion:r.status==="completed"?String(r.conclusion||"unknown"):null}));
-  for(const run of runs){
-   if(run.status!=="completed"||run.conclusion!=="success")continue;
+  const successful=runs.filter(run=>run.status==="completed"&&run.conclusion==="success");
+  for(const run of successful.slice(0,5)){
    const page=await get("/actions/runs/"+run.id+"/artifacts?per_page=100");
    if(!Array.isArray(page.artifacts))throw Error("Invalid artifacts list");
    const artifact=page.artifacts.find(a=>safeId(a?.id)&&a.name==="tla-disaster-backup-"+run.id&&a.expired===false&&Number.isSafeInteger(a.size_in_bytes)&&a.size_in_bytes>0&&Number.isFinite(time(a.created_at))&&time(a.created_at)<=now&&Number.isFinite(time(a.expires_at))&&time(a.expires_at)>now&&(!a.workflow_run||a.workflow_run.id===run.id));
@@ -30,7 +30,7 @@ export async function readVaultStatus(token,{request=fetch,now=Date.now()}={}){
    const expiresSoon=time(artifact.expires_at)-now<day*2;
    return {status:age>30*3600000?"stale":recent&&recent.id!==run.id&&recent.conclusion!=="success"?"latest_failed":"available",repository:VAULT_REPO,checked_at:new Date(now).toISOString(),history,expires_soon:expiresSoon,artifact:{id:artifact.id,run_id:run.id,created_at:artifact.created_at,expires_at:artifact.expires_at,size_in_bytes:artifact.size_in_bytes,zip_digest:/^sha256:[a-f0-9]{64}$/i.test(artifact.digest||"")?artifact.digest.toLowerCase():null}};
   }
-  return {status:"no_recent_artifact",repository:VAULT_REPO,checked_at:new Date(now).toISOString(),history,artifact:null};
+  return {status:successful.length>5?"unavailable":"no_recent_artifact",repository:VAULT_REPO,checked_at:new Date(now).toISOString(),history,artifact:null};
  }catch{
   return {status:"unavailable",repository:VAULT_REPO,artifact:null};
  }

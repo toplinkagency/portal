@@ -42,7 +42,7 @@
    if(!status||!link||!button)return;
    privateArtifact=null;link.hidden=true;link.removeAttribute("href");button.disabled=true;
    status.textContent="A consultar cofre privado...";
-   privateRequest=(async()=>{
+   privateRequest=Promise.resolve().then(async()=>{
     try{
      if(!api?.functions?.invoke)throw Error("backend unavailable");
      const {data,error}=await api.functions.invoke("tla-github-capacity",{body:{action:"backup_vault"}});
@@ -64,7 +64,7 @@
     }catch{
      if(allowed()&&generation===privateGeneration){status.textContent="Monitorização privada indisponível. A cópia pública não confirma a privada.";renderPrivateConfirmation(null);}
     }finally{if(generation===privateGeneration)privateRequest=null;}
-   })();
+   });
    await privateRequest;
  }
  async function confirmPrivateExternal(){
