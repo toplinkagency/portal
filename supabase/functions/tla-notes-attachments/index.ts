@@ -1,5 +1,5 @@
 import {createClient} from "npm:@supabase/supabase-js@2.95.0";
-import {caller} from "../_shared/admin-session.ts";
+import {caller,operationalStatus} from "../_shared/admin-session.ts";
 import {identifyFile} from "./file-validation.mjs";
 const site="https://toplinkagency.github.io";
 const headers={"Access-Control-Allow-Origin":site,"Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info, x-tla-attachment-id, x-tla-attachment-action, x-tla-export-ticket","Access-Control-Allow-Methods":"POST, OPTIONS","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","Vary":"Origin"};
@@ -20,6 +20,8 @@ Deno.serve(async(req:Request)=>{
  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)||!["upload","download","discard","export-download"].includes(action))return reply({error:"Pedido inválido."},400);
  try{
   const db=caller(authorization);
+  const operational=await operationalStatus(req,"notes",action==="upload"||action==="discard");
+  if(operational!==200)return reply({error:"Anexos temporariamente indisponíveis.",code:"TLA_MAINTENANCE"},operational);
   const exportMode=action==="export-download",ticket=req.headers.get("x-tla-export-ticket")||"";
   if(exportMode&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(ticket))return reply({error:"Pedido inválido."},400);
   const access=()=>exportMode?db.rpc("tla_notes_export_attachment",{p_ticket:ticket,p_id:id}):db.rpc("tla_notes_attachment_access",{p_id:id});
@@ -32,6 +34,7 @@ Deno.serve(async(req:Request)=>{
    if(result.error||!result.data||result.data.size!==record.bytes)return reply({error:"Anexo indisponível."},503);
    const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",await result.data.arrayBuffer())),v=>v.toString(16).padStart(2,"0")).join("");
    if(hash!==record.sha256)return reply({error:"Não foi possível verificar a integridade do anexo."},503);
+   if(await operationalStatus(req,"notes",false)!==200)return reply({error:"Anexos temporariamente indisponíveis.",code:"TLA_MAINTENANCE"},503);
    const fresh=await access();
    if(fresh.error||fresh.data?.status!=="ready"||(!exportMode&&fresh.data?.removed_at))return reply({error:"Anexo indisponível."},403);
    return new Response(result.data,{headers:{...headers,"Content-Type":"application/octet-stream","Content-Disposition":"attachment"}});
@@ -46,6 +49,7 @@ Deno.serve(async(req:Request)=>{
   // Recheck the caller after reading bytes; the service role must never authorize the request itself.
   const current=await db.rpc("tla_notes_attachment_access",{p_id:id});
   if(current.error||!current.data)return reply({error:"Anexo indisponível."},403);
+  if(await operationalStatus(req,"notes",true)!==200)return reply({error:"Anexos temporariamente indisponíveis.",code:"TLA_MAINTENANCE"},503);
   const token=crypto.randomUUID(),args={p_owner:record.owner_id,p_id:id,p_token:token};
   const claim=await service.rpc("tla_notes_attachment_claim",{...args,p_action:action});
   if(claim.error||!claim.data)return reply({error:"Operação indisponível."},409);

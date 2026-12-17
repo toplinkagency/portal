@@ -1,5 +1,5 @@
 
-import { sessionStatus } from "../_shared/admin-session.ts";
+import { sessionStatus, operationalStatus } from "../_shared/admin-session.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const allowedOrigin = "https://toplinkagency.github.io";
@@ -89,6 +89,9 @@ Deno.serve(async (req) => {
       error: "Acesso exclusivo ao Super Administrador",
     }, 403);
   }
+
+  const operational=await operationalStatus(req,"admin_access",true);
+  if(operational!==200)return reply({error:"Gestão de contas temporariamente indisponível."},operational);
 
   let body: Record<string, unknown>;
 

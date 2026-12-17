@@ -9,7 +9,7 @@
  *
  * Reuses existing public.admin_users and public.audit_logs tables.
  */
-import { caller, sessionStatus } from "../_shared/admin-session.ts";
+import { caller, sessionStatus, operationalStatus } from "../_shared/admin-session.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
@@ -142,6 +142,8 @@ Deno.serve(async (req) => {
 
   const permission = await sessionStatus(req);
   if (permission !== 200) return reply({error:"Sessão indisponível."},permission,origin);
+  const operational=await operationalStatus(req,"admin_access",true);
+  if(operational!==200)return reply({error:"Gestão de contas temporariamente indisponível."},operational,origin);
   const { data: actor, error: actorError } = await adminClient
     .from("admin_users")
     .select("user_id, role, is_active, account_status, must_change_password")

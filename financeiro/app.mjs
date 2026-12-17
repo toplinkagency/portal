@@ -46,9 +46,9 @@ export function mount(db){
      if(state?.revision&&!content.hidden){const rev=await api.revision();if(ticket!==generation)return;if(rev===state.revision)return}
      const next=await api.read();if(ticket!==generation)return;
      // Keep an open editor and its expected version; a conflicting save must be rejected.
-     if(dialog.open){state=next;return}
+     if(dialog.open){state=next;if(content.hidden){gate.hidden=true;content.hidden=false;error.textContent='Disponibilidade restabelecida. Confirme os dados antes de salvar.';}return}
      if(!state||JSON.stringify(state)!==JSON.stringify(next)||content.hidden){if(view==='payment-list')payments.reset();show(next)}
-   }catch(e){if(ticket===generation)clear(e.message||'Ligação indisponível. Tente novamente.',isDenied(e))}
+   }catch(e){if(ticket===generation){if(e.code==='PT503'&&dialog.open&&editing){content.hidden=true;gate.hidden=false;q('#gate-message').textContent=e.message;q('#retry').hidden=false;q('#login').hidden=true;error.textContent='Manutenção temporária. Os dados deste formulário foram mantidos nesta sessão. Não feche nem recarregue a página se pretende continuar.';}else clear(e.message||'Ligação indisponível. Tente novamente.',isDenied(e))}}
    finally{refreshing=false;if(pendingRefresh&&!busy)setTimeout(()=>void refresh(),0)}
  }
  function field(name,label,value,options,type='text'){
@@ -127,6 +127,7 @@ export function mount(db){
  }
  function renderChangelog(target){
    const releases=[
+     ['1.1.14','Manutenção operacional',['Mensagens de indisponibilidade e preservação do formulário em edição durante uma manutenção confirmada.']],
      ['1.1.13','Calendário e atualizações independentes',['Calendário com cores de alto contraste, dias liquidados em verde e valores separados por direção.','Identidade independente de publicação para Events, Admin e Financeiro.','Editar e excluir vendas com correção atômica do caixa, motivo e histórico de auditoria.']],
      ['1.1.12','Layout global e pagamentos antecipados',['Grelha adaptativa, cartões expandidos e ações alinhadas em todas as páginas.','Lista WhatsApp inclui lançamentos futuros e por avaliar, com seleção explícita dos adiantamentos.','Ajuda contextual em cada configuração, acessível por teclado e toque.']],
      ['1.1.11','Venda rápida e câmbio automático',['Registo sem preenchimento de câmbio; cotação de referência, taxa fixa e apuramento posterior.','Detalhes financeiros recolhidos; moeda, preço e data em formato português.','Configurações responsivas, títulos legíveis e botões uniformes.']],

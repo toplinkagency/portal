@@ -27,6 +27,7 @@ async function scenario(engine) {
         const file=path.join(root,name);
         try{return await route.fulfill({path:file});}catch{return route.abort();}
       }
+      if(u.pathname==="/rest/v1/rpc/tla_operational_public_status")return route.fulfill({headers:{"access-control-allow-origin":"*","access-control-allow-headers":"apikey, content-type","access-control-allow-methods":"POST, OPTIONS"},...(route.request().method()==="OPTIONS"?{status:204}:{json:{mode:"online"}})});
       const headers={"access-control-allow-origin":"*","access-control-allow-headers":"content-type"};
       if(route.request().method()==="OPTIONS")return route.fulfill({headers,status:204});
       if(u.pathname.endsWith("/tla-public-event"))return route.fulfill({headers,json:event});

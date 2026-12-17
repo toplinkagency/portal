@@ -13,6 +13,7 @@ async function integrated(browser,device,label,admin){
     if(u.origin===origin&&/^[a-zA-Z0-9._-]+$/.test(p)&&fs.existsSync(path.join(root,p))){
       return route.fulfill({path:path.join(root,p),contentType:({".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".svg":"image/svg+xml",".json":"application/json"})[path.extname(p)]});
     }
+    if(u.pathname.endsWith("/rest/v1/rpc/tla_operational_public_status"))return route.fulfill({headers:{"access-control-allow-origin":"*","access-control-allow-headers":"*","access-control-allow-methods":"POST, OPTIONS"},...(route.request().method()==="OPTIONS"?{status:204}:{json:{mode:"online"}})});
     if(u.pathname.endsWith("/t-la-public-catalog"))return route.fulfill({json:{events:[]}});
     return route.abort();
   });

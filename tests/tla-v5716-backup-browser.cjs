@@ -73,7 +73,8 @@ async function run(engine,name,options={}){
   await page.locator("#v411-recovery-refresh").click();
   await page.waitForFunction(()=>document.getElementById("v5717-capacity-badge").textContent==="Dentro da meta"&&!document.getElementById("v411-recovery-refresh").disabled);
 
-  const panes=page.locator("#v5716-backup-tools details");
+  const panes=page.locator("#v5716-backup-tools > details");
+  assert.match(await page.locator("#v590-external-history").textContent(),/Histórico indisponível/);
   assert.equal(await panes.count(),10);
   for(const d of await panes.all()){
    assert.equal(await d.evaluate(n=>n.open),false);
@@ -118,6 +119,7 @@ async function run(engine,name,options={}){
   for(const width of options.widths||[320,390,768,1440,1920]){
    await page.setViewportSize({width,height:940});
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+3),name+" overflow collapsed "+width);
+   if(width>=1050){const box=await page.locator("#v5716-restore").boundingBox(),grid=await page.locator("#v5716-backup-tools").boundingBox();assert.ok(box&&grid&&Math.abs(box.width-grid.width)<3,"Recovery Assistant must span full grid");}
    if([390,1440].includes(width))await panel.screenshot({path:path.join(OUT,"v5716-"+name+"-"+width+".png"),animations:"disabled"});
   }
   await page.evaluate(()=>{window.fixtureVault={success:true,vault:{repository:"toplinkagency/portal-backups",status:"unavailable",artifact:null},confirmation_status:"unavailable"};});

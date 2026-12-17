@@ -1,3 +1,3 @@
 "use strict";
 // Independent release expectation shared by manifest and asset-contract tests.
-module.exports = "5.8.0";
+module.exports = "5.9.0";

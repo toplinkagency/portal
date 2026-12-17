@@ -29,8 +29,9 @@ async function publicFlow(browser,name,width,kind,{mute=false,failure=0,blocked=
  const errors=[];page.on("pageerror",err=>errors.push(err.message));
  await page.route("https://portal.test/**",assets);
  await page.route("https://**.supabase.co/**",async route=>{
-   const u=route.request().url(),headers={"access-control-allow-origin":"*","access-control-allow-headers":"content-type"};
+   const u=route.request().url(),headers={"access-control-allow-origin":"*","access-control-allow-headers":"content-type, apikey","access-control-allow-methods":"GET, POST, OPTIONS"};
    if(route.request().method()==="OPTIONS")return route.fulfill({headers,status:204});
+   if(new URL(u).pathname==="/rest/v1/rpc/tla_operational_public_status")return route.fulfill({headers,json:{mode:"online"}});
    if(u.includes("/tla-public-event")){
      const snapshot={...event,host_name:posts?"Host QA atualizado":event.host_name};
      if(requirement||exempt)snapshot.participation_requirement={id:"80000000-0000-4000-8000-000000000057",audience:["sponsor"],body:"**Requisito do evento**\n\n• Nível de riqueza 10 ou superior.\n• Ou nível de transmissão 6 ou superior."};

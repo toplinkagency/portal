@@ -21,7 +21,7 @@
  function resetIntelligence(){
    pill("v580-health","neutral","Informação insuficiente");
    setText("v580-health-reason","Evidências operacionais não confirmadas.");
-   for(const id of ["v580-sample","v580-success","v580-scheduled","v580-expiry","v580-growth","v580-checked","v580-security-vault","v580-security-external"])setText(id,"Não confirmado");
+   for(const id of ["v580-sample","v580-success","v580-scheduled","v580-expiry","v580-growth","v580-checked","v580-security-vault","v580-security-external","v590-security-redundancy","v590-security-scheduled","v590-security-digest"])setText(id,"Não confirmado");
    setText("v580-recommended","Cópia recomendada: não confirmada.");
  }
  function renderIntelligence(data){
@@ -56,6 +56,9 @@
    pill("v580-health",level,label);setText("v580-health-reason",reasons.join(" "));
    setText("v580-security-vault",known?"Privado segundo consulta autenticada":v?.status==="not_private"?"Rejeitado":"Não confirmado");
    setText("v580-security-external",data?.confirmation_status==="available"?(r?.external_copy_confirmed===true?"Declaração manual recente":"Declaração ausente ou desatualizada"):"Indisponível");
+   if(known&&checked&&Number.isSafeInteger(r?.recent_copies)&&r.recent_copies>=0)setText("v590-security-redundancy",r.recent_copies+" cópias recentes na amostra");
+   if(known&&checked&&typeof r?.scheduled_copy_verified==="boolean")setText("v590-security-scheduled",r.scheduled_copy_verified?"Confirmada na amostra":"Não confirmada na amostra");
+   if(known&&checked&&usable&&confirmedDigest)setText("v590-security-digest","Metadado SHA-256 disponível; comparar localmente após download.");
    if(validDate(v?.checked_at))setText("v580-checked",date(v.checked_at));
    if(Array.isArray(v?.history)){
      const completed=history.filter(x=>x?.status==="completed");
@@ -86,6 +89,7 @@
    resetChecklist();
  }
  function resetPrivateOverview(){
+   renderExternalHistory(null);
    resetIntelligence();
    for(const id of ["v5716-private-date","v5716-private-size","v5716-integrity","v5716-storage-count","v5716-storage-bytes","v5716-storage-projection"])setText(id,"Não confirmado");
    for(const id of ["v5717-capacity-percent","v5717-capacity-headroom","v5717-capacity-reserve"])setText(id,"Não confirmado");
@@ -146,7 +150,37 @@
    if(external)external.textContent="Confirmação centralizada ainda não disponível.";
    if($("v5715-vault-readiness"))$("v5715-vault-readiness").textContent="A consultar redundância...";
  }
+ let historyCursor=null,historyEpoch=0,historyBusy=false;
+ const historySeen=new Set();
+ function renderExternalHistory(result,append=false){
+   const list=$("v590-external-history"),more=$("v590-external-more");if(!list)return;
+   if(!append){historyEpoch++;historyBusy=false;historyCursor=null;historySeen.clear();list.replaceChildren();if(more){more.hidden=true;more.disabled=false;}setText("v590-external-history-status","");}
+   const add=label=>{const li=document.createElement("li");li.textContent=label;list.append(li);};
+   if(result?.confirmation_history_status!=="available"||!Array.isArray(result.confirmation_history)){if(!append)add("Histórico indisponível.");return;}
+   for(const row of result.confirmation_history.slice(0,50)){
+     if(!Number.isSafeInteger(row?.artifact_id)||row.artifact_id<=0||historySeen.has(row.artifact_id)||!Number.isFinite(Date.parse(row.artifact_created_at))||!Number.isFinite(Date.parse(row.confirmed_at)))continue;
+     historySeen.add(row.artifact_id);add("Backup de "+date(row.artifact_created_at)+" · declaração em "+date(row.confirmed_at)+" · arquivo #"+row.artifact_id);
+   }
+   if(!list.childElementCount)add("Nenhuma declaração registada.");
+   const next=result.confirmation_history_next;
+   historyCursor=Number.isSafeInteger(next)&&next>0&&(!append||next<historyCursor)&&historySeen.has(next)?next:null;
+   if(more)more.hidden=historyCursor===null;
+   setText("v590-external-history-status",historySeen.size+" declarações apresentadas.");
+ }
+ async function loadExternalHistory(){
+   if(!allowed()||historyBusy||historyCursor===null)return;
+   const epoch=historyEpoch,before=historyCursor,button=$("v590-external-more");
+   historyBusy=true;button.disabled=true;setText("v590-external-history-status","A consultar...");
+   try{
+    const {data,error}=await window.tlaV4Supabase.functions.invoke("tla-github-capacity",{body:{action:"backup_external_history",before}});
+    if(!allowed()||epoch!==historyEpoch)return;
+    if(error||data?.success!==true||data.confirmation_history_status!=="available"||!Array.isArray(data.confirmation_history)||data.confirmation_history.some(row=>!Number.isSafeInteger(row?.artifact_id)||row.artifact_id>=before))throw Error("Histórico indisponível");
+    renderExternalHistory(data,true);
+   }catch{if(allowed()&&epoch===historyEpoch)setText("v590-external-history-status","Não foi possível carregar mais declarações. Tente novamente.");}
+   finally{if(epoch===historyEpoch){historyBusy=false;button.disabled=false;}}
+ }
  function renderPrivateConfirmation(result){
+   renderExternalHistory(result);
    const el=$("v5715-vault-external");
    if(!el)return;
    const c=result?.confirmation;
@@ -321,6 +355,7 @@
    }
    $("v411-file-verify")?.addEventListener("click",()=>void validateLocal());
    $("v5715-vault-confirm")?.addEventListener("click",()=>void confirmPrivateExternal());
+   $("v590-external-more")?.addEventListener("click",()=>void loadExternalHistory());
    section.addEventListener("toggle",()=>{if(section.open)void refresh();});
    const check=()=>{if(allowed()) {renderLocal();renderNext();updateEstimate();void refresh();}else {clearPrivate();section.open=false;section.querySelectorAll(".tla-backup-disclosure").forEach(d=>{d.open=false;});}};
    new MutationObserver(check).observe($("admin-panel"),{attributes:true,attributeFilter:["hidden"]});
