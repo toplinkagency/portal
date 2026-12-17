@@ -155,3 +155,6 @@
 #admin-panel #v411-recovery-panel .tla-backup-disclosure>summary:not(.tla-ds-sub-summary){display:flex;flex-wrap:wrap;justify-content:space-between}
 #admin-panel #v411-recovery-panel .tla-backup-disclosure>summary:not(.tla-ds-sub-summary)::after{content:'⌄';margin-left:auto}
 #admin-panel #v411-recovery-panel .tla-backup-disclosure[open]>summary:not(.tla-ds-sub-summary)::after{transform:rotate(180deg)}
+
+#v411-recovery-panel #v5717-capacity-progress{display:block;width:100%;height:10px;accent-color:var(--tla-ds-gold,#e6b961);margin:.55rem 0;}
+#v411-recovery-panel #v5717-capacity-progress[hidden]{display:none!important;}

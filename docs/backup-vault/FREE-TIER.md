@@ -1,0 +1,9 @@
+# Free tier policy — V5.7.17
+
+Owner-approved 17 December 2026: GitHub Free, $0 additional Actions budget. New encrypted backups expire after four days. Existing 14-day artifacts retain native expiry; none deleted by installing this policy. Daily schedule 04:00 Lisbon unchanged. All backup, preflight and pilot modes use the same guard.
+
+The cap is deliberately conservative: repository occupancy + exact encrypted files + 1 MB ZIP allowance must be <=450 MB before upload. This is not account-wide billing, which is not visible to the workflow; other usage or delayed metering can still prevent upload. If the limit is reached, fail closed without deleting a copy before upload. Review the external copy, expired/obsolete artifacts and billing manually. There is no guarantee of zero missed backups.
+
+After successful upload and verification, the separate maintenance job (Actions write, no DB credentials) may prune at most two superseded successful encrypted artifacts to target four backups / 350 MB total inventory. It requires a recent central Google Drive attestation (manual declaration, not independent proof), protects current and newest two, latest scheduled backup, two fresh copies with >24h remaining, manual/preflight backups younger than 48h and all backups younger than 24h. Unknown/incomplete inventory, digest, run identity or evidence stops pruning. Schema-rehearsal receipts and unrelated artifacts are not deleted. Native expiration still applies even when pruning is blocked. Existing artifacts are not reconfigured retroactively. A preflight receipt expires with its backup; preserve evidence externally before release. Never delete a protected copy to force another upload. Check actual billing periodically. If capacity guard fails, export/confirm a verified external copy and review surplus manually; do not raise budget without owner approval.
+
+This is redundancy of encrypted backups, not a functional restore test.

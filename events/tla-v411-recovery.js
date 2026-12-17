@@ -8,6 +8,7 @@
  const setText=(id,value)=>{const el=$(id);if(el)el.textContent=value;};
  const pill=(id,level,label)=>{const el=$(id);if(el){el.dataset.level=level;el.textContent=label;}};
  const WEEK=7*24*60*60*1000;
+ const VAULT_REFERENCE=500_000_000,VAULT_UPLOAD_LIMIT=450_000_000,VAULT_TARGET=350_000_000;
  const LOCAL_KEY="tla.v411.last-verified-local-backup";
  function renderNext(){const el=$("v5714-next-backup");if(!el)return;const hour=Number(new Intl.DateTimeFormat("en-GB",{hour:"2-digit",hourCycle:"h23",timeZone:"Europe/Lisbon"}).format(new Date()));el.textContent=(hour<4?"Hoje":"Amanhã")+" · 04:00 (Portugal)";}
  window.TLA_BACKUP_REMINDER=Object.freeze({privateDue:()=>allowed()&&privateDue,privateAlert:()=>allowed()?privateAlert:null});
@@ -19,7 +20,10 @@
  }
  function resetPrivateOverview(){
    for(const id of ["v5716-private-date","v5716-private-size","v5716-integrity","v5716-storage-count","v5716-storage-bytes","v5716-storage-projection"])setText(id,"Não confirmado");
-   for(const id of ["v5716-external-badge","v5716-external-summary","v5716-setup-badge"])pill(id,"neutral","Por verificar");
+   for(const id of ["v5717-capacity-percent","v5717-capacity-headroom","v5717-capacity-reserve"])setText(id,"Não confirmado");
+   setText("v5717-capacity-message","Capacidade não confirmada.");
+   const meter=$("v5717-capacity-progress");if(meter){meter.hidden=true;meter.removeAttribute("value");}
+   for(const id of ["v5716-external-badge","v5716-external-summary","v5716-setup-badge","v5717-capacity-badge"])pill(id,"neutral","Por verificar");
    const list=$("v5716-private-history");if(list){const li=document.createElement("li");li.textContent="Histórico privado indisponível.";list.replaceChildren(li);}
  }
  function renderPrivateHistory(v){
@@ -43,6 +47,23 @@
    const valid=s?.status==="available"&&Number.isSafeInteger(s.count)&&s.count>=0&&Number.isSafeInteger(s.bytes)&&s.bytes>=0;
    setText("v5716-storage-count",valid?String(s.count):"Indisponível");
    setText("v5716-storage-bytes",valid?formatBytes(s.bytes):"Indisponível");
+   const meter=$("v5717-capacity-progress");
+   if(!valid){pill("v5717-capacity-badge","warning","Indisponível");setText("v5717-capacity-message","Não foi possível verificar a capacidade do cofre.");return null;}
+   const percentage=s.bytes/VAULT_REFERENCE*100,rounded=Math.floor(percentage);
+   const severity=percentage>=90?"critical":percentage>=70?"warning":"normal";
+   const label=percentage>=90?"Crítico · 90%+":percentage>=80?"Elevado · 80%+":percentage>=70?"Atenção · 70%+":"Dentro da meta";
+   pill("v5717-capacity-badge",severity,label);
+   setText("v5717-capacity-percent",String(rounded)+"%");
+   setText("v5717-capacity-headroom",formatBytes(Math.max(0,VAULT_UPLOAD_LIMIT-s.bytes)));
+   if(meter){meter.hidden=false;meter.value=Math.min(s.bytes,VAULT_REFERENCE);}
+   const size=v?.artifact?.size_in_bytes;
+   const projected=Number.isSafeInteger(size)&&size>0?s.bytes+size+1_000_000:null;
+   const reserve=projected!==null&&projected<=VAULT_UPLOAD_LIMIT;
+   setText("v5717-capacity-reserve",projected===null?"Não estimada":reserve?"Disponível · "+formatBytes(size+1_000_000)+" estimados":"Insuficiente · rever capacidade");
+   setText("v5717-capacity-message",projected!==null&&!reserve?"A próxima cópia pode ser bloqueada. Preserve uma cópia externa e reveja o espaço.":s.bytes>=VAULT_TARGET?"Ocupação acima da meta operacional. As cópias protegidas são mantidas.":"Capacidade do cofre dentro da meta; não é uma confirmação de faturação.");
+   if(projected!==null&&!reserve)return {level:"critical",title:"Cofre privado · margem insuficiente para próximo backup"};
+   if(severity!=="normal")return {level:severity,title:"Cofre privado · armazenamento "+label};
+   return null;
  }
  function clearPrivate(){
    privateGeneration++;privateRequest=null;privateArtifact=null;privateAlert=null;privateDue=false;privateConfirmBusy=false;privateConfirmAllowed=false;
@@ -83,7 +104,7 @@
      if(v?.repository!=="toplinkagency/portal-backups")throw Error("invalid vault");
      const labels={not_configured:"Cofre privado ainda não configurado.",not_private:"Destino rejeitado: repositório não privado.",unavailable:"Não foi possível confirmar o estado privado.",no_recent_artifact:"Nenhuma cópia privada válida nas execuções consultadas.",available:"Cópia privada disponível",stale:"Cópia privada desatualizada",latest_failed:"Última execução privada falhou"};
      status.textContent=labels[v.status]||"Estado privado desconhecido.";
-     resetPrivateOverview();renderPrivateHistory(v);renderPrivateStorage(v);
+     resetPrivateOverview();renderPrivateHistory(v);const capacityAlert=renderPrivateStorage(v);
      const level=v.status==="available"?"normal":["not_private","no_recent_artifact","latest_failed"].includes(v.status)?"critical":"warning";
      privateSummary(level,labels[v.status]||"Estado privado desconhecido.");
      const a=v.artifact;
@@ -91,7 +112,7 @@
        privateArtifact={id:a.id,run_id:a.run_id};
        setText("v5716-private-date",date(a.created_at));setText("v5716-private-size",formatBytes(a.size_in_bytes));
        setText("v5716-integrity","Workflow validado · relatório no ZIP");
-       setText("v5716-storage-projection","≈ "+formatBytes(a.size_in_bytes*14));
+       setText("v5716-storage-projection","≈ "+formatBytes(a.size_in_bytes*4));
        pill("v5716-setup-badge","normal","Cópia validada");
        status.textContent+=" · "+date(a.created_at)+" · "+formatBytes(a.size_in_bytes)+(v.expires_soon?" · expira em breve.":"");
        link.href="https://github.com/toplinkagency/portal-backups/actions/runs/"+a.run_id+"/artifacts/"+a.id;
@@ -104,6 +125,7 @@
      if(readiness)readiness.textContent=ready?("Cópias recentes: "+Math.min(2,Math.max(0,Number(ready.recent_copies)||0))+"/2 · "+(ready.scheduled_copy_verified?"execução automática confirmada":"execução automática por confirmar")+" · "+(ready.external_copy_confirmed?"cópia externa confirmada":"cópia externa por confirmar")):"Redundância não confirmada.";
      privateAlert=["stale","latest_failed","not_private","no_recent_artifact"].includes(v.status)?{level:v.status==="stale"?"warning":"critical",title:"Cofre privado · "+(labels[v.status]||"Estado desconhecido")}:null;
      if(v.status==="not_configured"||v.status==="unavailable"){privateDue=false;privateAlert={level:"warning",title:"Cofre privado · "+(labels[v.status]||"Estado desconhecido")};}
+     if(!privateAlert&&capacityAlert)privateAlert=capacityAlert;
      window.dispatchEvent(new Event("tla:external-backup-confirmed"));
     }catch{
      if(allowed()&&generation===privateGeneration){status.textContent="Monitorização privada indisponível. Nenhum backup atual foi confirmado.";resetPrivateOverview();privateSummary("warning","Cofre indisponível");renderPrivateConfirmation(null);privateAlert={level:"warning",title:"Cofre privado · monitorização indisponível"};const r=$("v5715-vault-readiness");if(r)r.textContent="Redundância não confirmada.";window.dispatchEvent(new Event("tla:external-backup-confirmed"));}

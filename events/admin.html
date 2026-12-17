@@ -727,7 +727,7 @@
         <div><dt>Última cópia privada</dt><dd id="v5716-private-date">A consultar...</dd></div>
         <div><dt>Próximo backup previsto</dt><dd id="v5714-next-backup">04:00 (Portugal)</dd></div>
         <div><dt>Tamanho da última cópia</dt><dd id="v5716-private-size">A consultar...</dd></div>
-        <div><dt>Retenção</dt><dd>14 dias</dd></div>
+        <div><dt>Retenção de novas cópias</dt><dd>4 dias · Free</dd></div>
         <div><dt>Google Drive</dt><dd id="v5716-external-badge">A consultar...</dd></div>
         <div><dt>Verificação de integridade</dt><dd id="v5716-integrity">A consultar...</dd></div>
       </dl>
@@ -786,15 +786,21 @@
         </div>
       </details>
       <details id="v5716-storage" class="v415-backup-help tla-backup-disclosure" data-section-icon="database">
-        <summary>Armazenamento e capacidade</summary>
+        <summary><span>Armazenamento e capacidade</span><span id="v5717-capacity-badge" data-backup-summary-state data-level="neutral">A consultar...</span></summary>
         <div class="tla-backup-content">
           <dl class="v411-recovery-facts">
             <div><dt>Artifacts privados disponíveis</dt><dd id="v5716-storage-count">A consultar...</dd></div>
             <div><dt>Espaço ocupado no cofre</dt><dd id="v5716-storage-bytes">A consultar...</dd></div>
-            <div><dt>Projeção · 14 cópias</dt><dd id="v5716-storage-projection">A consultar...</dd></div>
+            <div><dt>Projeção · 4 cópias</dt><dd id="v5716-storage-projection">A consultar...</dd></div>
+            <div><dt>Utilização do limite de referência</dt><dd id="v5717-capacity-percent">A consultar...</dd></div>
+            <div><dt>Margem até ao limite de upload</dt><dd id="v5717-capacity-headroom">A consultar...</dd></div>
+            <div><dt>Reserva para próxima cópia</dt><dd id="v5717-capacity-reserve">A consultar...</dd></div>
             <div><dt>Estimativa antes de compressão</dt><dd id="v411-size-estimate">A calcular...</dd></div>
           </dl>
-          <p>Referência GitHub Free: 500 MB de armazenamento incluído por conta. Espaço ocupado não equivale a consumo faturável mensal. O painel não tem acesso à faturação da conta.</p>
+          <progress id="v5717-capacity-progress" aria-label="Ocupação do cofre face à referência de 500 MB" max="500000000" hidden></progress>
+          <p id="v5717-capacity-message" role="status" aria-live="polite">A consultar a capacidade privada...</p>
+          <p>GitHub Free · referência de 500 MB por conta. Meta operacional 350 MB; novos uploads bloqueados se a projeção superar 450 MB. As cópias antigas conservam a expiração original. A ocupação deste cofre não é o consumo faturável da conta; outros repositórios e Packages podem consumir a mesma franquia.</p>
+          <p>A limpeza só ocorre após upload válido e confirmação externa recente, preservando as cópias protegidas. A expiração nativa continua a aplicar-se. Se não existir margem, o backup pode falhar sem eliminar uma cópia antes do upload.</p>
           <a href="https://github.com/settings/billing" target="_blank" rel="noopener noreferrer">Consultar faturação e orçamento no GitHub</a>
         </div>
       </details>
