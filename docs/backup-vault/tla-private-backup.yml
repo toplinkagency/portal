@@ -40,8 +40,73 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  encrypted-backup:
+  reservation-check:
     if: github.repository == 'toplinkagency/portal-backups' && github.ref == 'refs/heads/main' && github.event.repository.private == true && (github.event_name == 'workflow_dispatch' || vars.TLA_VAULT_ENABLED == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      needed: ${{ steps.estimate.outputs.needed }}
+      external_confirmed: ${{ steps.external.outputs.confirmed }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: "24"
+      - name: Estimate reservation without deletion
+        id: estimate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node capacity.cjs estimate
+      - name: Check backup configuration and external attestation (read only)
+        id: external
+        if: steps.estimate.outputs.needed == 'true'
+        env:
+          TLA_BACKUP_DB_URL: ${{ secrets.TLA_BACKUP_DB_URL }}
+          TLA_BACKUP_SUPABASE_URL: ${{ secrets.TLA_BACKUP_SUPABASE_URL }}
+          TLA_BACKUP_SERVICE_ROLE_KEY: ${{ secrets.TLA_BACKUP_SERVICE_ROLE_KEY }}
+          TLA_BACKUP_PASSPHRASE: ${{ secrets.TLA_BACKUP_PASSPHRASE }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          confirmed=false
+          if [[ -n "$TLA_BACKUP_DB_URL" && -n "$TLA_BACKUP_SUPABASE_URL" && -n "$TLA_BACKUP_SERVICE_ROLE_KEY" && ${#TLA_BACKUP_PASSPHRASE} -ge 20 ]]; then
+            if value="$(PGOPTIONS='-c default_transaction_read_only=on -c statement_timeout=15000' psql -XqAt -v ON_ERROR_STOP=1 "$TLA_BACKUP_DB_URL" -c "select exists(select 1 from public.tla_backup_external_copies where repository='toplinkagency/portal-backups' and artifact_created_at <= now() and artifact_created_at > now()-interval '7 days' and confirmed_at <= now() and confirmed_at >= artifact_created_at and zip_digest ~ '^sha256:[a-f0-9]{64}$')" 2>/dev/null)" && [[ "$value" == t ]]; then
+              confirmed=true
+            fi
+          fi
+          echo "confirmed=$confirmed" >> "$GITHUB_OUTPUT"
+
+  reservation-maintenance:
+    needs: reservation-check
+    if: needs.reservation-check.outputs.needed == 'true' && needs.reservation-check.outputs.external_confirmed == 'true' && github.repository == 'toplinkagency/portal-backups' && github.ref == 'refs/heads/main' && github.event.repository.private == true && (github.event_name == 'workflow_dispatch' || vars.TLA_VAULT_ENABLED == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: "24"
+      - name: Reserve only safely reclaimable capacity (no database credentials)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TLA_EXTERNAL_CONFIRMED: ${{ needs.reservation-check.outputs.external_confirmed }}
+        run: node capacity.cjs reserve
+
+  encrypted-backup:
+    needs: [reservation-check, reservation-maintenance]
+    if: always() && !cancelled() && needs.reservation-check.result == 'success' && (needs.reservation-maintenance.result == 'success' || needs.reservation-maintenance.result == 'skipped') && github.repository == 'toplinkagency/portal-backups' && github.ref == 'refs/heads/main' && github.event.repository.private == true && (github.event_name == 'workflow_dispatch' || vars.TLA_VAULT_ENABLED == 'true')
     name: Generate and verify encrypted disaster backup
     runs-on: ubuntu-latest
     timeout-minutes: 50

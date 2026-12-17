@@ -100,6 +100,7 @@ for(const [page,key,kind] of [['index.html','eventsBuildId','events'],['admin.ht
  fs.writeFileSync(file,html.replace(/(<meta\s+name="tla-build-id"\s+content="[^"]+"\s*>)/i,'$1\n  <meta name="tla-module-build-id" content="'+id+'">'));
 }
 fs.writeFileSync(path.join(eventsTarget,"version.json"),JSON.stringify(manifest,null,2)+"\n");
+require("./disaster-recovery/build-kit.cjs").buildKit(path.join(target,"tla-recovery-kit.tar.gz"));
 // Published-site total, NOT repository size. A fixed-width string gives this
 // file a stable byte length so the report includes its own exact byte count.
 // Only public build metadata is published; no API tokens or account billing.
