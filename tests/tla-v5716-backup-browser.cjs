@@ -46,6 +46,7 @@ async function run(engine,name,options={}){
   await panel.locator(":scope > summary").click();
   await page.waitForFunction(()=>document.querySelector("#v5716-vault-badge")?.dataset.level==="normal");
   assert.match(await page.locator("#v411-recovery-state").textContent(),/Cópia privada disponível/);
+  await page.waitForFunction(()=>document.querySelector("#v5716-public-state")?.textContent==="Sem backup válido");
   assert.match(await page.locator("#v5716-public-state").textContent(),/Sem backup válido/);
   assert.equal(await page.locator("#v5715-vault-download").getAttribute("href"),"https://github.com/toplinkagency/portal-backups/actions/runs/5678/artifacts/1234");
   assert.equal(await page.locator("#v5716-external-badge").textContent(),"Confirmado");

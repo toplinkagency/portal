@@ -150,3 +150,8 @@
  #v411-recovery-panel .tla-backup-disclosure>summary>[data-backup-summary-state]{grid-column:2;grid-row:2;text-align:left}
  #v411-recovery-panel .tla-backup-content button{max-width:100%;white-space:normal}
 }
+
+/* Keep the native summary usable before the shared icon system initializes. */
+#admin-panel #v411-recovery-panel .tla-backup-disclosure>summary:not(.tla-ds-sub-summary){display:flex;flex-wrap:wrap;justify-content:space-between}
+#admin-panel #v411-recovery-panel .tla-backup-disclosure>summary:not(.tla-ds-sub-summary)::after{content:'⌄';margin-left:auto}
+#admin-panel #v411-recovery-panel .tla-backup-disclosure[open]>summary:not(.tla-ds-sub-summary)::after{transform:rotate(180deg)}

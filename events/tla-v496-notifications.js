@@ -51,7 +51,7 @@ function pendingNotices(rows){
     };
   });
 }
-function externalBackupNotices(){if(role!=="super")return [];const result=[];const alert=window.TLA_BACKUP_REMINDER?.alert();if(alert)result.push({id:"backup:status",kind:"backup_status",title:alert.title,read_at:null,created_at:null});if(window.TLA_BACKUP_REMINDER?.due())result.push({id:"backup:external",kind:"backup_external",read_at:null,created_at:null});const privateAlert=window.TLA_BACKUP_REMINDER?.privateAlert();if(privateAlert)result.push({id:"backup:private-status",kind:"backup_status",title:privateAlert.title,read_at:null,created_at:null});if(window.TLA_BACKUP_REMINDER?.privateDue())result.push({id:"backup:private-external",kind:"backup_external",private_copy:true,read_at:null,created_at:null});return result;}
+function externalBackupNotices(){if(role!=="super")return [];const result=[];const alert=window.TLA_BACKUP_REMINDER?.alert();if(alert)result.push({id:"backup:status",kind:"backup_status",title:alert.title,read_at:null,created_at:null});if(!window.TLA_BACKUP_REMINDER?.privateManaged?.()&&window.TLA_BACKUP_REMINDER?.due())result.push({id:"backup:external",kind:"backup_external",read_at:null,created_at:null});const privateAlert=window.TLA_BACKUP_REMINDER?.privateAlert();if(privateAlert)result.push({id:"backup:private-status",kind:"backup_status",title:privateAlert.title,read_at:null,created_at:null});if(window.TLA_BACKUP_REMINDER?.privateDue())result.push({id:"backup:private-external",kind:"backup_external",private_copy:true,read_at:null,created_at:null});return result;}
 function display(n){
   if(n.kind==="backup_status")return {title:"Backup · "+n.title,detail:"Consulte a última execução e a última cópia disponível na Central de Backup.",icon:"alert-circle"};
   if(n.kind==="backup_external")return {title:"Guardar backup no Google Drive",detail:n.private_copy?"Confirme a cópia privada semanal na Central de Backup. O lembrete usa o registo centralizado.":"Confirme a cópia externa semanal na Central de Backup. O lembrete é local a este dispositivo.",icon:"database"};
@@ -221,7 +221,7 @@ function findEvent(id){
 async function navigateTo(notice){
   if(!active()||actionBusy)return;
   if(notice.automation){await window.TLA_AUTOMATION.manager(notice.event_id,notice.event_name,notice.operation_id);return;}
-  if(["backup_external","backup_status"].includes(notice.kind)){if(role!=="super")return;const dest=$("v411-recovery-panel");if(dest&&!dest.hidden){dest.open=true;dest.scrollIntoView({block:"start"});}return;}
+  if(["backup_external","backup_status"].includes(notice.kind)){if(role!=="super")return;const dest=$("v411-recovery-panel");if(dest&&!dest.hidden){dest.open=true;const target=notice.kind==="backup_external"?document.getElementById(notice.private_copy?"v5716-external":"v5716-public"):null;if(target){target.open=true;target.scrollIntoView({block:"start"});}else dest.scrollIntoView({block:"start"});}return;}
   if(notice.kind==="github_capacity"){
     if(role!=="super")return;
     const dest=$("v416-github-panel");
