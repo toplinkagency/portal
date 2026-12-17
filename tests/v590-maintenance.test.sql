@@ -69,4 +69,48 @@ update tla_operations.module_state set mode='maintenance',starts_at=null,ends_at
 do $$ begin
  begin insert into public.registrations values(4);raise exception 'shared writes not blocked';exception when sqlstate 'PT503' then null;end;
 end $$;
+-- Exercise actual selected roles and the pre-request hook in the disposable fixture.
+set role service_role;
+select set_config('request.path','/rpc/tla_public_catalog',false);
+do $$ begin
+ begin perform public.tla_session_pre_request();raise exception 'public read allowed';exception when sqlstate 'PT503' then null;end;
+end $$;
+reset role;
+set role authenticated;
+select set_config('request.path','/rpc/tla_admin_list_registrations',false);
+do $$ begin
+ perform public.tla_session_pre_request();
+ insert into public.registrations values(5);
+ if public.tla_operational_module_status('events_admin')->>'mode'<>'online' then raise exception 'admin scope incorrectly blocked';end if;
+end $$;
+reset role;
+update tla_operations.module_state set mode='online' where module='events_public';
+update tla_operations.module_state set mode='maintenance' where module='events_admin';
+set role service_role;
+select set_config('request.path','/rpc/tla_sponsor_register',false);
+select public.tla_session_pre_request();
+insert into public.registrations values(6);
+reset role;
+set role authenticated;
+select set_config('request.path','/rpc/tla_admin_list_registrations',false);
+do $ begin
+ begin perform public.tla_session_pre_request();raise exception 'admin read allowed';exception when sqlstate 'PT503' then null;end;
+end $;
+select set_config('request.path','/rpc/tla_operational_admin_status',false);
+select public.tla_session_pre_request();
+reset role;
+update tla_operations.module_state set mode='maintenance' where module='admin_access';
+set role authenticated;
+select set_config('request.path','/rpc/tla_notes_read',false);
+do $ begin
+ begin perform public.tla_session_pre_request();raise exception 'admin access maintenance bypassed';exception when sqlstate 'PT503' then null;end;
+ if public.tla_operational_module_status('notes')->>'mode'<>'maintenance' then raise exception 'admin access status mismatch';end if;
+end $;
+select set_config('request.path','/rpc/tla_operational_change',false);
+select public.tla_session_pre_request();
+select set_config('tla.fixture_session','invalid',false);
+do $ begin
+ begin perform public.tla_session_pre_request();raise exception 'session bypassed';exception when sqlstate 'PT401' then null;end;
+end $;
+reset role;
 \echo V590_MAINTENANCE_FIXTURE_OK

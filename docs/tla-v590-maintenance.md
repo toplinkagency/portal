@@ -20,3 +20,7 @@ No new paid services. No global authentication bypass. Do not merge this draft u
 ## Isolated candidate checks
 
 The new PR workflow runs SQL in a disposable PostgreSQL fixture with no production credentials. Stubbed authentication and proof fixtures validate the candidate contract, not production identity integration; exact-schema rehearsal remains required. No test result may be represented as operational proof before CI completes.
+
+## Data API integration candidate
+
+The existing PostgREST pre-request hook now preserves session checks and evaluates scoped availability for classified REST/RPC paths. Shared event writes distinguish trusted database roles and classified request paths; unclassified direct/owner paths retain the conservative dual guard. A signed-in minimal module-status RPC and Financeiro maintenance error mapping are included. Fixture tests cover both directions of public/admin separation and preservation of recovery controls. Exact-schema and actual Edge request verification remain required. Live catalog inspection found no tables in the supabase_realtime publication; public banner/mascot assets remain independently public. Storage, signed URLs, service-role orchestration and scheduled jobs must be reviewed separately; the Data API hook alone cannot guarantee coverage. Do not apply to production or publish this candidate.

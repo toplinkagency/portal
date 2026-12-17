@@ -121,15 +121,107 @@ end $$;
 revoke all on function public.tla_operational_change(text,text,text,text,timestamptz,timestamptz,boolean,bigint,text,uuid) from public,anon,authenticated,service_role;
 grant execute on function public.tla_operational_change(text,text,text,text,timestamptz,timestamptz,boolean,bigint,text,uuid) to authenticated;
 
+-- Data API coverage. Classify using the database's selected role and canonical
+-- PostgREST path, never a caller-provided HTTP header or body field.
+create function tla_operations.request_scope(p_role text,p_path text)
+returns text language sql immutable set search_path='' as $$
+ select case
+  when p_role in ('anon','service_role','authenticated') and p_path='/rpc/tla_v493_list_poses' then 'events_public'
+  when p_role='service_role' and p_path in (
+   '/rpc/tla_get_event_snapshot','/rpc/tla_get_public_event_snapshot','/rpc/tla_public_catalog',
+   '/rpc/tla_lookup_registration_internal','/rpc/tla_register_internal','/rpc/tla_sponsor_register',
+   '/rpc/tla_sponsor_register_internal','/rpc/tla_sponsor_waitlist_join','/rpc/tla_submit_requirement',
+   '/rpc/tla_v42_register_with_consent','/rpc/tla_v471_waitlist_join','/rpc/tla_v47_waitlist_join',
+   '/rpc/tla_waitlist_join_contact','/rpc/tla_v576_lookup_withdrawal','/rpc/tla_v576_submit_withdrawal',
+   '/rpc/tla_check_registration_rate_limit','/rpc/tla_lookup_check_rate_limit','/rpc/tla_v576_check_rate_limit',
+   '/rpc/tla_v4_registration_suspicion','/event_waitlist','/events','/registrations','/event_rounds','/event_slots'
+  ) then 'events_public'
+  when p_role in ('authenticated','service_role') and p_path ~ '^/rpc/tla_finance_[a-z0-9_]+$' then 'financeiro'
+  when p_role in ('authenticated','service_role') and p_path ~ '^/rpc/tla_notes_[a-z0-9_]+$' then 'notes'
+  when p_role='authenticated' and (p_path ~ '^/rpc/tla_v5_(automation_[a-z0-9_]+|copy(_source|_destination)?|library|retired_banner|asset_cleanup)$') then 'automation'
+  when p_role='authenticated' and p_path in (
+   '/rpc/tla_admin_account_last_access','/rpc/tla_admin_list_accounts','/rpc/tla_superadmin_set_organizer_active',
+   '/rpc/tla_v42_set_admin_status','/rpc/tla_v44_update_own_name'
+  ) then 'admin_access'
+  when p_role='authenticated' and (p_path in ('/event_permissions','/tla_admin_event_view_prefs','/events','/event_rounds','/event_slots','/event_waitlist','/registrations','/round_category_access')
+   or (p_path ~ '^/rpc/tla_(admin_|v4|v5_dashboard|v576_|sponsor_|requirement_|redistribute_|set_|create_|configure_|archive_|unarchive_|change_|can_manage_|review_|release_|acknowledge_|save_requirement)' and p_path not in ('/rpc/tla_admin_login_state','/rpc/tla_admin_login_state_v2','/rpc/tla_v49_is_super_admin'))) then 'events_admin'
+  else null end
+$$;
+revoke all on function tla_operations.request_scope(text,text) from public,anon,authenticated,service_role;
+
+create function tla_operations.effective_scope(p_module text,p_role text)
+returns tla_operations.module_state language plpgsql stable security invoker set search_path='' as $$
+declare s tla_operations.module_state;
+begin
+ select * into s from tla_operations.module_state where module='global';
+ if not found then raise exception using errcode='PT503',message='TLA_MAINTENANCE';end if;
+ if tla_operations.effective(s,statement_timestamp())='emergency' then return s;end if;
+ if p_role='authenticated' and p_module<>'events_public' then
+  select * into s from tla_operations.module_state where module='admin_access';
+  if not found then raise exception using errcode='PT503',message='TLA_MAINTENANCE';end if;
+  if tla_operations.effective(s,statement_timestamp()) in ('maintenance','emergency') then return s;end if;
+ end if;
+ select * into s from tla_operations.module_state where module=p_module;
+ if not found then raise exception using errcode='PT503',message='TLA_MAINTENANCE';end if;
+ return s;
+end $$;
+revoke all on function tla_operations.effective_scope(text,text) from public,anon,authenticated,service_role;
+
+-- The existing invoker session hook calls this deny-only function. Existing
+-- authorization remains mandatory; no new ability to read business data is granted.
+create function public.tla_operational_api_guard()
+returns void language plpgsql stable security definer set search_path='' as $$
+declare r text:=current_setting('role',true); p text:=current_setting('request.path',true); scope text; s tla_operations.module_state;
+begin
+ scope:=tla_operations.request_scope(r,p);
+ if scope is null then return;end if;
+ s:=tla_operations.effective_scope(scope,r);
+ if tla_operations.effective(s,statement_timestamp()) in ('maintenance','emergency') then
+  raise exception using errcode='PT503',message='TLA_MAINTENANCE';
+ end if;
+end $$;
+revoke all on function public.tla_operational_api_guard() from public,anon,authenticated,service_role;
+grant execute on function public.tla_operational_api_guard() to anon,authenticated,service_role;
+
+-- Preserve the existing hook name and session semantics; no authenticator
+-- configuration change is needed. The guard does not touch the recovery/control APIs.
+create or replace function public.tla_session_pre_request()
+returns void language plpgsql stable security invoker set search_path='' as $$
+begin
+ if current_user='authenticated' then
+  if not public.tla_session_allowed(current_setting('request.path',true) in ('/rpc/tla_admin_login_state_v2','/rpc/tla_session_allowed')) then
+   raise exception using errcode='PT401',message='TLA_SESSION_ENDED',detail=public.tla_session_denial();
+  end if;
+ end if;
+ perform public.tla_operational_api_guard();
+end $$;
+
+-- Minimal signed-in module status; never expose actor, internal reasons or history.
+create function public.tla_operational_module_status(p_module text)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare s tla_operations.module_state;
+begin
+ if auth.uid() is null or not public.tla_session_allowed() then raise insufficient_privilege;end if;
+ if p_module is null or p_module not in ('events_admin','notes','financeiro','automation','admin_access') then raise insufficient_privilege;end if;
+ if not exists(select 1 from public.admin_users where user_id=auth.uid() and is_active and account_status='active' and not must_change_password and role in ('admin','super_admin')) then raise insufficient_privilege;end if;
+ if p_module in ('financeiro','automation') and not public.tla_v49_is_super_admin() then raise insufficient_privilege;end if;
+ s:=tla_operations.effective_scope(p_module,'authenticated');
+ return jsonb_build_object('mode',tla_operations.effective(s,statement_timestamp()),'title',s.title,'message',s.message,'ends_at',s.ends_at,'checked_at',statement_timestamp());
+end $$;
+revoke all on function public.tla_operational_module_status(text) from public,anon,authenticated,service_role;
+grant execute on function public.tla_operational_module_status(text) to authenticated;
+
 -- Statement-level gate covers direct SQL, RLS-authorized mutations and SECURITY DEFINER RPC writes.
 -- It intentionally does not touch session/security, backup, status, audit or recovery tables.
--- Shared event writes are conservatively guarded by BOTH event scopes until origin-specific
--- public/admin gateways have been audited; this is a release blocker, not independent operation.
+-- Shared writes from classified Data API requests use the matching business scope.
+-- Unknown/owner/direct SQL origins retain the conservative dual-scope guard.
 create function tla_operations.guard_write()
 returns trigger language plpgsql security definer set search_path='' as $$
-declare scopes text[]; state_row tla_operations.module_state; mode_value text; checked_count integer:=0;
+declare scopes text[]; state_row tla_operations.module_state; mode_value text; checked_count integer:=0; r text:=current_setting('role',true); origin_scope text;
 begin
- scopes:=case when TG_ARGV[0]='events_shared' then array['events_admin','events_public'] else array[TG_ARGV[0]] end;
+ origin_scope:=tla_operations.request_scope(r,current_setting('request.path',true));
+ scopes:=case when TG_ARGV[0]='events_shared' and origin_scope='events_public' then array['events_public'] when TG_ARGV[0]='events_shared' and origin_scope='events_admin' then array['events_admin'] when TG_ARGV[0]='events_shared' and origin_scope='automation' then array['events_admin','automation'] when TG_ARGV[0]='events_shared' then array['events_admin','events_public'] else array[TG_ARGV[0]] end;
+ if r='authenticated' and not 'admin_access'=any(scopes) then scopes:=array_append(scopes,'admin_access');end if;
  select * into state_row from tla_operations.module_state where module='global' for share;
  if not found or tla_operations.effective(state_row,clock_timestamp())='emergency' then raise exception using errcode='PT503',message='TLA_MAINTENANCE'; end if;
  for state_row in select * from tla_operations.module_state where module=any(scopes) order by module for share loop

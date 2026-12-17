@@ -16,6 +16,7 @@ create table auth.sessions(id uuid,user_id uuid);
 create table public.admin_users(user_id uuid primary key,role text,is_active boolean,account_status text,must_change_password boolean);
 insert into public.admin_users values ('00000000-0000-4000-8000-000000000001','super_admin',true,'active',false),('00000000-0000-4000-8000-000000000002','admin',true,'active',false);
 create function public.tla_session_allowed(p_onboarding boolean default false) returns boolean language sql stable as $$ select coalesce(current_setting('tla.fixture_session',true),'')='valid' $$;
+create function public.tla_session_denial() returns text language sql stable as $$ select 'revoked'::text $$;
 create function public.tla_v49_is_super_admin() returns boolean language sql stable as $$ select exists(select from public.admin_users where user_id=auth.uid() and role='super_admin' and is_active and account_status='active' and not must_change_password) $$;
 create table tla_security.attempts(owner_id uuid primary key,started timestamptz,attempts int);
 create table tla_security.history(owner_id uuid,actor uuid,event text);

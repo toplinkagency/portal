@@ -2,7 +2,7 @@
 export class FinanceError extends Error {
  constructor(code,message){super(message);this.code=code;}
 }
-const messages={'42501':'Acesso exclusivo ao Super Admin.','PT401':'Sessão expirada ou revogada.','40001':'Outro dispositivo alterou este registro. Atualize e tente novamente.','23505':'Já existe um registro com estes dados.','23503':'Registro em uso. Arquive em vez de excluir.','22023':'Dados inválidos ou referência arquivada.','22P02':'Dados inválidos.','P0002':'Registro não encontrado.','P0001':'Confirmação inválida ou expirada. Confirme novamente.','54000':'Consulta demasiado grande. Selecione um período menor ou contacte a administração.'};
+const messages={'PT503':'Módulo temporariamente em manutenção. Alterações indisponíveis; tente novamente mais tarde.','42501':'Acesso exclusivo ao Super Admin.','PT401':'Sessão expirada ou revogada.','40001':'Outro dispositivo alterou este registro. Atualize e tente novamente.','23505':'Já existe um registro com estes dados.','23503':'Registro em uso. Arquive em vez de excluir.','22023':'Dados inválidos ou referência arquivada.','22P02':'Dados inválidos.','P0002':'Registro não encontrado.','P0001':'Confirmação inválida ou expirada. Confirme novamente.','54000':'Consulta demasiado grande. Selecione um período menor ou contacte a administração.'};
 export const isDenied=e=>['42501','PT401','PGRST301','PGRST302','401','403'].includes(e?.code);
 export function createFinanceApi(db,{scoped=false}={}){
  async function raw(name,args){
