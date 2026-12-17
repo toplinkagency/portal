@@ -17,3 +17,7 @@
 @media(max-width:720px){#v590-maintenance .v590-grid{grid-template-columns:minmax(0,1fr)}#v590-maintenance .v590-body{padding:0 10px 10px}#v590-maintenance button{width:100%}#v590-public-status{margin:12px;padding:18px}}
 
 body[data-tla-operational-blocked] :is(.mobile-dock,#fixed-registration,#back-to-top){display:none!important}
+
+body[data-tla-operational-readonly] :is(#registration-form,#registration-confirmation,#v47-waitlist-form,#v576-form,#v411-registration-open,#fixed-registration){display:none!important}
+#v590-quick-emergency[data-active=true]{border-color:#e5a56a;color:#ffe0ba}
+#v590-quick-emergency[data-active=false]{border:1px solid #e58484;color:#ffb6b6;background:#351f2b}

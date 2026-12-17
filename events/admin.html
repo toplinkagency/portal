@@ -629,7 +629,7 @@
     <label>Até<input id="v5-to" type="date" required></label>
     <button type="submit">Aplicar período</button>
   </form>
-  <section id="v590-quick" class="v5-box" hidden><h2>Controlo operacional</h2><p id="v590-quick-state" role="status">Estado não confirmado.</p><button type="button" class="secondary" id="v590-open">Gerir manutenção e emergência</button></section>
+  <section id="v590-quick" class="v5-box" hidden><h2>Controlo operacional</h2><p id="v590-quick-state" role="status">Estado não confirmado.</p><button type="button" class="secondary" id="v590-open">Gerir manutenção e emergência</button> <button type="button" class="secondary" id="v590-quick-emergency" disabled>Emergência global</button></section>
   <p id="v5-status" role="status" aria-live="polite"></p>
   <div id="v5-data" hidden>
     <div id="v5-kpis" class="v5-kpis" aria-label="Indicadores do período"></div>
@@ -785,6 +785,9 @@
           <dl class="v411-recovery-facts">
             <div><dt>Visibilidade do cofre</dt><dd id="v580-security-vault">Não confirmado</dd></div>
             <div><dt>Cópia externa</dt><dd id="v580-security-external">Não confirmado</dd></div>
+            <div><dt>Redundância observada</dt><dd id="v590-security-redundancy">Não confirmado</dd></div>
+            <div><dt>Cópia automática recente</dt><dd id="v590-security-scheduled">Não confirmado</dd></div>
+            <div><dt>Digest ZIP declarado pelo GitHub</dt><dd id="v590-security-digest">Não confirmado</dd></div>
             <div><dt>Secrets públicos / rotação</dt><dd>Remoção declarada pelo proprietário; rotação não verificada.</dd></div>
             <div><dt>Integridade / recuperação</dt><dd>Consultar relatório do arquivo; restauro funcional não comprovado.</dd></div>
             <div><dt>Permissões e sessões</dt><dd>Verificações de autorização existentes; auditoria live independente não disponível nesta vista.</dd></div>

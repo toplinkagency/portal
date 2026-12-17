@@ -2,9 +2,14 @@
 (()=>{
  const root=document.getElementById("v590-public-status"),main=document.querySelector("main");if(!root||!main)return;
  const title=document.getElementById("v590-public-title"),message=document.getElementById("v590-public-message"),until=document.getElementById("v590-public-until"),button=document.getElementById("v590-public-retry");
- let pending=false,generation=0;
+ let pending=false,generation=0,currentMode="unknown";
+ const writeForms=new Set(["registration-form","v47-waitlist-form","v576-form"]);
+ document.addEventListener("submit",event=>{if(currentMode!=="online"&&currentMode!=="notice"&&writeForms.has(event.target?.id)){event.preventDefault();event.stopImmediatePropagation();}},true);
+ document.addEventListener("click",event=>{if(currentMode!=="online"&&currentMode!=="notice"&&event.target?.closest?.("#confirmation-submit,#fixed-registration,#v411-registration-open")){event.preventDefault();event.stopImmediatePropagation();}},true);
  function render(next){
+  currentMode=next.mode;
   const restricted=["maintenance","emergency","unknown"].includes(next.mode);
+  document.body.toggleAttribute("data-tla-operational-readonly",next.mode==="read_only");
   root.hidden=next.mode==="online";main.toggleAttribute("data-tla-maintenance-hidden",restricted);main.inert=restricted;
   document.body.toggleAttribute("data-tla-operational-blocked",restricted);
   if(restricted){const dialog=document.getElementById("public-dialog");if(dialog?.open)dialog.close();}

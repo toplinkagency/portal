@@ -3,7 +3,7 @@
   "operation_id": "tla-v590-maintenance",
   "base_sha": "15eb4358268417d6a4e3b1af44c0deb4c70fe763",
   "migration": {
-    "path": "docs/backup-vault/reviews/v590-maintenance.sql",
+    "path": "supabase/migrations/20261217173000_tla_v590_maintenance.sql",
     "blob_sha": "57df5513082318b4a2f9329d59255fd6bb64f16f"
   },
   "pre_gate": {

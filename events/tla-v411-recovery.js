@@ -21,7 +21,7 @@
  function resetIntelligence(){
    pill("v580-health","neutral","Informação insuficiente");
    setText("v580-health-reason","Evidências operacionais não confirmadas.");
-   for(const id of ["v580-sample","v580-success","v580-scheduled","v580-expiry","v580-growth","v580-checked","v580-security-vault","v580-security-external"])setText(id,"Não confirmado");
+   for(const id of ["v580-sample","v580-success","v580-scheduled","v580-expiry","v580-growth","v580-checked","v580-security-vault","v580-security-external","v590-security-redundancy","v590-security-scheduled","v590-security-digest"])setText(id,"Não confirmado");
    setText("v580-recommended","Cópia recomendada: não confirmada.");
  }
  function renderIntelligence(data){
@@ -56,6 +56,9 @@
    pill("v580-health",level,label);setText("v580-health-reason",reasons.join(" "));
    setText("v580-security-vault",known?"Privado segundo consulta autenticada":v?.status==="not_private"?"Rejeitado":"Não confirmado");
    setText("v580-security-external",data?.confirmation_status==="available"?(r?.external_copy_confirmed===true?"Declaração manual recente":"Declaração ausente ou desatualizada"):"Indisponível");
+   if(known&&checked&&Number.isSafeInteger(r?.recent_copies)&&r.recent_copies>=0)setText("v590-security-redundancy",r.recent_copies+" cópias recentes na amostra");
+   if(known&&checked&&typeof r?.scheduled_copy_verified==="boolean")setText("v590-security-scheduled",r.scheduled_copy_verified?"Confirmada na amostra":"Não confirmada na amostra");
+   if(known&&checked&&usable&&confirmedDigest)setText("v590-security-digest","Metadado SHA-256 disponível; comparar localmente após download.");
    if(validDate(v?.checked_at))setText("v580-checked",date(v.checked_at));
    if(Array.isArray(v?.history)){
      const completed=history.filter(x=>x?.status==="completed");
