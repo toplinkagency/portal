@@ -1,0 +1,204 @@
+name: TLA Private Vault — Disaster Backup (encrypted)
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Cópia diária às 04:00 de Portugal continental.
+    # Europe/Lisbon aplica automaticamente horário de verão/inverno.
+    - cron: "0 4 * * *"
+      timezone: "Europe/Lisbon"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tla-disaster-backup
+  cancel-in-progress: false
+
+jobs:
+  encrypted-backup:
+    if: github.repository == 'toplinkagency/portal-backups' && github.ref == 'refs/heads/main' && github.event.repository.private == true && (github.event_name == 'workflow_dispatch' || vars.TLA_VAULT_ENABLED == 'true')
+    name: Generate and verify encrypted disaster backup
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      TLA_BACKUP_PROJECT_REF: zuhozwndujsnnxkrcopk
+
+    steps:
+      - name: Verify the destination repository is private
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/toplinkagency/portal-backups --jq '.private')" = true
+      - name: Checkout reviewed backup tooling (not moving main)
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          repository: toplinkagency/portal
+          ref: 1eb33d3ca8217046d93c3ca1fd5f9e28eb944216
+          fetch-depth: 1
+
+      - name: Set up Node 24
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "24"
+
+      - name: Initialize isolated runner paths
+        shell: bash
+        run: |
+          echo "TLA_BACKUP_STAGE_DIR=$RUNNER_TEMP/tla-backup-source" >> "$GITHUB_ENV"
+          echo "TLA_BACKUP_OUTPUT_DIR=$RUNNER_TEMP/tla-backup-encrypted" >> "$GITHUB_ENV"
+
+      - name: Verify secret configuration without disclosing values
+        id: preflight
+        env:
+          TLA_BACKUP_DB_URL: ${{ secrets.TLA_BACKUP_DB_URL }}
+          TLA_BACKUP_SUPABASE_URL: ${{ secrets.TLA_BACKUP_SUPABASE_URL }}
+          TLA_BACKUP_SERVICE_ROLE_KEY: ${{ secrets.TLA_BACKUP_SERVICE_ROLE_KEY }}
+          TLA_BACKUP_PASSPHRASE: ${{ secrets.TLA_BACKUP_PASSPHRASE }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          missing=()
+          for name in TLA_BACKUP_DB_URL TLA_BACKUP_SUPABASE_URL TLA_BACKUP_SERVICE_ROLE_KEY TLA_BACKUP_PASSPHRASE; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error title=Backup não configurado::Falta o segredo do cofre ${name} em Settings > Secrets and variables > Actions"
+              missing+=("${name}")
+            fi
+          done
+          if (( ${#missing[@]} > 0 )); then
+            echo "## ❌ Backup NÃO criado — configuração incompleta" >> "$GITHUB_STEP_SUMMARY"
+            echo "Segredos em falta (apenas nomes, nunca valores):" >> "$GITHUB_STEP_SUMMARY"
+            for name in "${missing[@]}"; do echo "- \`${name}\`" >> "$GITHUB_STEP_SUMMARY"; done
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "[Configurar Repository Secrets](https://github.com/toplinkagency/portal-backups/settings/secrets/actions)" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          if [[ ${#TLA_BACKUP_PASSPHRASE} -lt 20 ]]; then
+            echo "::error title=Encriptação inválida::A palavra-passe de backup tem de ter pelo menos 20 caracteres"
+            exit 1
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+          echo "## Configuração mínima presente" >> "$GITHUB_STEP_SUMMARY"
+          echo "A exportação será iniciada. Só existe backup válido após arquivo e verificação." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Set up Supabase CLI
+        if: steps.preflight.outputs.ready == 'true'
+        uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1
+        with:
+          version: '2.81.1'
+
+      - name: Export database and exact repository source
+        if: steps.preflight.outputs.ready == 'true'
+        env:
+          TLA_BACKUP_DB_URL: ${{ secrets.TLA_BACKUP_DB_URL }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$TLA_BACKUP_STAGE_DIR/database" "$TLA_BACKUP_STAGE_DIR/repository" "$TLA_BACKUP_OUTPUT_DIR"
+          psql -XAt -v ON_ERROR_STOP=1 "$TLA_BACKUP_DB_URL" -c "select coalesce(json_agg(json_build_object('schema',schemaname,'table',tablename) order by schemaname,tablename),'[]'::json) from pg_tables where schemaname='public' or left(schemaname,4)='tla_'" > "$TLA_BACKUP_STAGE_DIR/database/inventory-before.json"
+          supabase db dump --db-url "$TLA_BACKUP_DB_URL" -f "$TLA_BACKUP_STAGE_DIR/database/roles.sql" --role-only
+          supabase db dump --db-url "$TLA_BACKUP_DB_URL" -f "$TLA_BACKUP_STAGE_DIR/database/schema.sql"
+          supabase db dump --db-url "$TLA_BACKUP_DB_URL" -f "$TLA_BACKUP_STAGE_DIR/database/data.sql" --use-copy --data-only -x "storage.buckets_vectors" -x "storage.vector_indexes"
+          psql -XAt -v ON_ERROR_STOP=1 "$TLA_BACKUP_DB_URL" -c "select coalesce(json_agg(json_build_object('schema',schemaname,'table',tablename) order by schemaname,tablename),'[]'::json) from pg_tables where schemaname='public' or left(schemaname,4)='tla_'" > "$TLA_BACKUP_STAGE_DIR/database/inventory-after.json"
+          echo "TLA_BACKUP_REQUIRE_INVENTORY=true" >> "$GITHUB_ENV"
+          # Financeiro is optional until its release; fail closed if its live schema is present but omitted.
+          finance_present="$(psql -XAt -v ON_ERROR_STOP=1 "$TLA_BACKUP_DB_URL" -c "select to_regnamespace('tla_finance') is not null")"
+          if [[ "$finance_present" == "t" ]]; then
+            node tools/disaster-recovery/check-finance-coverage.cjs "$TLA_BACKUP_STAGE_DIR/database/schema.sql" "$TLA_BACKUP_STAGE_DIR/database/data.sql"
+          elif [[ "$finance_present" != "f" ]]; then
+            echo "::error::Could not determine Financeiro backup scope"
+            exit 1
+          fi
+          notes_present="$(psql -XAt -v ON_ERROR_STOP=1 "$TLA_BACKUP_DB_URL" -c "select to_regnamespace('tla_notes') is not null")"
+          if [[ "$notes_present" == "t" ]]; then
+            echo "TLA_BACKUP_REQUIRE_NOTES=true" >> "$GITHUB_ENV"
+          elif [[ "$notes_present" != "f" ]]; then
+            echo "::error::Could not determine private notes backup scope"
+            exit 1
+          fi
+          # Snapshot public code as data; never execute code from moving main with secrets.
+          git clone --mirror https://github.com/toplinkagency/portal.git "$RUNNER_TEMP/tla-portal-mirror"
+          source_sha="$(git -C "$RUNNER_TEMP/tla-portal-mirror" rev-parse refs/heads/main)"
+          [[ "$source_sha" =~ ^[a-f0-9]{40}$ ]]
+          echo "TLA_PORTAL_SNAPSHOT_SHA=$source_sha" >> "$GITHUB_ENV"
+          git -C "$RUNNER_TEMP/tla-portal-mirror" archive --format=tar --output="$TLA_BACKUP_STAGE_DIR/repository/source.tar" refs/heads/main
+          git -C "$RUNNER_TEMP/tla-portal-mirror" bundle create "$TLA_BACKUP_STAGE_DIR/repository/full-history.bundle" --all
+          test -s "$TLA_BACKUP_STAGE_DIR/database/schema.sql"
+          test -s "$TLA_BACKUP_STAGE_DIR/database/data.sql"
+          test -s "$TLA_BACKUP_STAGE_DIR/repository/source.tar"
+          test -s "$TLA_BACKUP_STAGE_DIR/repository/full-history.bundle"
+
+      - name: Export all Storage buckets, encrypt and verify
+        if: steps.preflight.outputs.ready == 'true'
+        env:
+          TLA_BACKUP_SUPABASE_URL: ${{ secrets.TLA_BACKUP_SUPABASE_URL }}
+          TLA_BACKUP_SERVICE_ROLE_KEY: ${{ secrets.TLA_BACKUP_SERVICE_ROLE_KEY }}
+          TLA_BACKUP_PASSPHRASE: ${{ secrets.TLA_BACKUP_PASSPHRASE }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          GITHUB_SHA="$TLA_PORTAL_SNAPSHOT_SHA" node tools/disaster-recovery/run.cjs create
+          echo "## Encrypted disaster backup verified" >> "$GITHUB_STEP_SUMMARY"
+          echo "Database, repository snapshot and Supabase Storage were included." >> "$GITHUB_STEP_SUMMARY"
+          echo "This verifies file integrity; it does not prove that a complete restore will succeed." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload encrypted offline backup
+        if: steps.preflight.outputs.ready == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: tla-disaster-backup-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/tla-backup-encrypted/*.tla.enc
+            ${{ runner.temp }}/tla-backup-encrypted/*.sha256
+            ${{ runner.temp }}/tla-backup-encrypted/backup-report.json
+          retention-days: 14
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Confirm produced artifact before completion
+        if: steps.preflight.outputs.ready == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Checks an actual encrypted artifact was produced and uploaded.
+          test -s "$TLA_BACKUP_OUTPUT_DIR/backup-report.json"
+          shopt -s nullglob
+          archives=("$TLA_BACKUP_OUTPUT_DIR"/*.tla.enc)
+          hashes=("$TLA_BACKUP_OUTPUT_DIR"/*.sha256)
+          if (( ${#archives[@]} != 1 || ${#hashes[@]} != 1 )); then
+            echo "::error title=Backup incompleto::Arquivo encriptado ou hash não gerados."
+            exit 1
+          fi
+          test -s "${archives[0]}"
+          test -s "${hashes[0]}"
+          echo "## ✅ Backup criado, validado e enviado" >> "$GITHUB_STEP_SUMMARY"
+          echo "Descarregue o artefacto em **Artifacts** nesta execução. Guarde também a palavra-passe offline." >> "$GITHUB_STEP_SUMMARY"
+
+      # Only the official main schedule/manual backup may renew the existing freshness gate.
+      # Never enable retention, schedule deletion, or change permissions from a backup job.
+      - name: Renew verified Notes backup timestamp
+        if: steps.preflight.outputs.ready == 'true' && github.ref == 'refs/heads/main'
+        env:
+          TLA_BACKUP_DB_URL: ${{ secrets.TLA_BACKUP_DB_URL }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${TLA_BACKUP_REQUIRE_NOTES:-}" != "true" ]]; then exit 0; fi
+          stamp="$(node -e 'const r=JSON.parse(require("node:fs").readFileSync(process.env.TLA_BACKUP_OUTPUT_DIR+"/backup-report.json","utf8"));if(r.git_sha!==process.env.TLA_PORTAL_SNAPSHOT_SHA||r.validation!=="INTEGRITY_OK_NOT_RESTORE_TESTED"||r.notes_coverage?.present!==true||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(r.created_utc)||!Number.isFinite(Date.parse(r.created_utc)))process.exit(1);process.stdout.write(r.created_utc)')"
+          psql -X -v ON_ERROR_STOP=1 "$TLA_BACKUP_DB_URL" -v stamp="$stamp" <<'SQL'
+          update tla_notes.settings
+          set backup_verified_at=:'stamp'::timestamptz
+          where singleton and enabled and release_ready
+            and :'stamp'::timestamptz <= statement_timestamp()
+            and :'stamp'::timestamptz > statement_timestamp()-interval '7 days'
+            and (backup_verified_at is null or backup_verified_at < :'stamp'::timestamptz);
+          SQL
+          echo "Notes backup freshness recorded; retention setting and scheduler unchanged." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove plaintext staging data
+        if: always()
+        shell: bash
+        run: |
+          rm -rf "$TLA_BACKUP_STAGE_DIR" "$TLA_BACKUP_OUTPUT_DIR" "$RUNNER_TEMP/tla-portal-mirror"

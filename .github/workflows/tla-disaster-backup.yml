@@ -21,25 +21,22 @@ concurrency:
 
 jobs:
   encrypted-backup:
+    if: github.repository == 'toplinkagency/portal' && github.ref == 'refs/heads/main'
     name: Generate and verify encrypted disaster backup
     runs-on: ubuntu-latest
     timeout-minutes: 50
     env:
-      TLA_BACKUP_DB_URL: ${{ secrets.TLA_BACKUP_DB_URL }}
-      TLA_BACKUP_SUPABASE_URL: ${{ secrets.TLA_BACKUP_SUPABASE_URL }}
-      TLA_BACKUP_SERVICE_ROLE_KEY: ${{ secrets.TLA_BACKUP_SERVICE_ROLE_KEY }}
-      TLA_BACKUP_PASSPHRASE: ${{ secrets.TLA_BACKUP_PASSPHRASE }}
       TLA_BACKUP_PROJECT_REF: zuhozwndujsnnxkrcopk
 
     steps:
       - name: Checkout application and Supabase migrations
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
           fetch-depth: 0
 
       - name: Set up Node 24
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: "24"
 
@@ -51,6 +48,11 @@ jobs:
 
       - name: Verify secret configuration without disclosing values
         id: preflight
+        env:
+          TLA_BACKUP_DB_URL: ${{ secrets.TLA_BACKUP_DB_URL }}
+          TLA_BACKUP_SUPABASE_URL: ${{ secrets.TLA_BACKUP_SUPABASE_URL }}
+          TLA_BACKUP_SERVICE_ROLE_KEY: ${{ secrets.TLA_BACKUP_SERVICE_ROLE_KEY }}
+          TLA_BACKUP_PASSPHRASE: ${{ secrets.TLA_BACKUP_PASSPHRASE }}
         shell: bash
         run: |
           set -euo pipefail
@@ -79,12 +81,14 @@ jobs:
 
       - name: Set up Supabase CLI
         if: steps.preflight.outputs.ready == 'true'
-        uses: supabase/setup-cli@v1
+        uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1
         with:
           version: '2.81.1'
 
       - name: Export database and exact repository source
         if: steps.preflight.outputs.ready == 'true'
+        env:
+          TLA_BACKUP_DB_URL: ${{ secrets.TLA_BACKUP_DB_URL }}
         shell: bash
         run: |
           set -euo pipefail
@@ -119,6 +123,10 @@ jobs:
 
       - name: Export all Storage buckets, encrypt and verify
         if: steps.preflight.outputs.ready == 'true'
+        env:
+          TLA_BACKUP_SUPABASE_URL: ${{ secrets.TLA_BACKUP_SUPABASE_URL }}
+          TLA_BACKUP_SERVICE_ROLE_KEY: ${{ secrets.TLA_BACKUP_SERVICE_ROLE_KEY }}
+          TLA_BACKUP_PASSPHRASE: ${{ secrets.TLA_BACKUP_PASSPHRASE }}
         shell: bash
         run: |
           set -euo pipefail
@@ -129,7 +137,7 @@ jobs:
 
       - name: Upload encrypted offline backup
         if: steps.preflight.outputs.ready == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: tla-disaster-backup-${{ github.run_id }}
           path: |
@@ -163,6 +171,8 @@ jobs:
       # Never enable retention, schedule deletion, or change permissions from a backup job.
       - name: Renew verified Notes backup timestamp
         if: steps.preflight.outputs.ready == 'true' && github.ref == 'refs/heads/main'
+        env:
+          TLA_BACKUP_DB_URL: ${{ secrets.TLA_BACKUP_DB_URL }}
         shell: bash
         run: |
           set -euo pipefail

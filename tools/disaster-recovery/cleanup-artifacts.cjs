@@ -16,12 +16,18 @@ const sorted=a=>[...a].sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created
 function plan(artifacts,runs,now=Date.now()){
  const active=sorted(artifacts.filter(a=>a.expired===false&&Number.isSafeInteger(a.id)&&a.id>0&&Number.isFinite(Date.parse(a.created_at))));
  const backups=active.filter(a=>BACKUP.test(a.name));
- const latestOfficial=backups.find(a=>{
+ // Protect two distinct successful official runs, not merely two artifact names.
+ const official=backups.filter(a=>{
   const r=runs.get(a.workflow_run?.id);
-  return a.name.startsWith("tla-disaster-backup-")&&r?.head_branch==="main"&&r?.status==="completed"&&r?.conclusion==="success"&&r?.path===".github/workflows/tla-disaster-backup.yml"&&now-Date.parse(a.created_at)<30*3600000&&a.size_in_bytes>0;
+  const age=now-Date.parse(a.created_at);
+  return a.name==="tla-disaster-backup-"+a.workflow_run?.id&&r?.head_branch==="main"&&r?.status==="completed"&&r?.conclusion==="success"&&r?.path===".github/workflows/tla-disaster-backup.yml"&&age>=0&&a.size_in_bytes>0&&Number.isFinite(Date.parse(a.expires_at))&&Date.parse(a.expires_at)>now;
  });
- const keep=new Set(backups.slice(0,2).map(a=>a.id));
- if(latestOfficial)keep.add(latestOfficial.id);
+ const distinct=[...new Map([...official].reverse().map(a=>[a.workflow_run.id,a])).values()].sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at));
+ const latestOfficial=distinct[0];
+ const canDeleteBackup=Boolean(latestOfficial&&now-Date.parse(latestOfficial.created_at)<30*3600000&&distinct[1]&&now-Date.parse(distinct[1].created_at)<72*3600000&&distinct.slice(0,2).every(a=>Date.parse(a.expires_at)-now>48*3600000));
+ const keep=new Set([...backups.slice(0,2),...distinct.slice(0,2)].map(a=>a.id));
+ // Limit only backup deletion; unrelated QA cleanup retains its existing policy.
+ const deleteBackupIds=new Set(canDeleteBackup?backups.filter(a=>!keep.has(a.id)&&now-Date.parse(a.created_at)>14*DAY).slice(-3).map(a=>a.id):[]);
  const keepMain=new Set();
  const seen=new Set();
  for(const a of active){
@@ -32,7 +38,7 @@ function plan(artifacts,runs,now=Date.now()){
  }
  return active.flatMap(a=>{
   const age=now-Date.parse(a.created_at);
-  if(BACKUP.test(a.name))return latestOfficial&&!keep.has(a.id)&&age>14*DAY?[a]:[];
+  if(BACKUP.test(a.name))return deleteBackupIds.has(a.id)?[a]:[];
   if(!QA.has(a.name))return [];
   const run=runs.get(a.workflow_run?.id);
   if(!run||run.status!=="completed")return [];
