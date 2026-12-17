@@ -10,6 +10,7 @@ instrument = """<script>
   window.fetch=(input,init)=>{
     const url=new URL(typeof input==="string"||input instanceof URL?input:input.url,location.href);
     if(url.origin===location.origin)return original(input,init);
+    if(url.pathname.endsWith("/rest/v1/rpc/tla_operational_public_status"))return Promise.resolve(new Response(JSON.stringify({mode:"online"}),{headers:{"Content-Type":"application/json"}}));
     if(url.pathname.endsWith("/t-la-public-catalog"))return Promise.resolve(new Response(JSON.stringify({events:FIXTURE}),{headers:{"Content-Type":"application/json"}}));
     if(url.pathname.endsWith("/tla_v493_list_poses"))return Promise.resolve(new Response("[]",{headers:{"Content-Type":"application/json"}}));
     return Promise.reject(new Error("Blocked external QA request"));

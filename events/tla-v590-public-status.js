@@ -6,6 +6,8 @@
  function render(next){
   const restricted=["maintenance","emergency","unknown"].includes(next.mode);
   root.hidden=next.mode==="online";main.toggleAttribute("data-tla-maintenance-hidden",restricted);main.inert=restricted;
+  document.body.toggleAttribute("data-tla-operational-blocked",restricted);
+  if(restricted){const dialog=document.getElementById("public-dialog");if(dialog?.open)dialog.close();}
   title.textContent=next.mode==="unknown"?"Disponibilidade não confirmada":next.title||"Aviso da plataforma";
   message.textContent=next.message||"Tente novamente mais tarde.";
   until.textContent=next.ends_at&&Number.isFinite(Date.parse(next.ends_at))?"Previsão: "+new Intl.DateTimeFormat("pt-BR",{dateStyle:"short",timeStyle:"short",timeZone:"America/Sao_Paulo"}).format(new Date(next.ends_at))+" (Brasília)":"";

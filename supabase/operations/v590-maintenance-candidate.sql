@@ -139,7 +139,7 @@ begin
  end loop;
  if checked_count<>cardinality(scopes) then raise exception using errcode='PT503',message='TLA_MAINTENANCE'; end if;
  return null;
-end $;
+end $$;
 revoke all on function tla_operations.guard_write() from public,anon,authenticated,service_role;
 create trigger tla_v590_maintenance_write before insert or update or delete or truncate on tla_finance.beneficiaries for each statement execute function tla_operations.guard_write('financeiro');
 create trigger tla_v590_maintenance_write before insert or update or delete or truncate on tla_finance.beneficiary_categories for each statement execute function tla_operations.guard_write('financeiro');

@@ -25,6 +25,7 @@ async function fixture(context){
  const counts={catalog:0,details:0,writes:0};
  await context.route("**/*",route=>{
    const url=new URL(route.request().url()),resource=url.pathname;
+    if(url.pathname.endsWith("/rest/v1/rpc/tla_operational_public_status"))return route.fulfill({headers:{"access-control-allow-origin":"*","access-control-allow-headers":"*","access-control-allow-methods":"POST, OPTIONS"},...(route.request().method()==="OPTIONS"?{status:204}:{json:{mode:"online"}})});
    if(["127.0.0.1","localhost"].includes(url.hostname))return route.continue();
    const headers={"access-control-allow-origin":"*"};
    if(resource.endsWith("/t-la-public-catalog")){counts.catalog++;return route.fulfill({headers,json:{events}});}
@@ -73,6 +74,17 @@ async function testEngine(engine,name){
    page.on("pageerror",error=>errors.push(error.message));page.setDefaultTimeout(7500);
    await page.goto(origin+"/");await page.locator(".catalog-card").first().waitFor();
    assert.equal(await page.locator(".catalog-card").count(),3);
+   let operationalMode="maintenance";
+   await page.route("**/rpc/tla_operational_public_status",route=>route.fulfill({headers:{"access-control-allow-origin":"*","access-control-allow-headers":"*","access-control-allow-methods":"POST, OPTIONS"},...(route.request().method()==="OPTIONS"?{status:204}:{json:{mode:operationalMode,title:"Manutenção QA",message:"Aviso de teste"}})}));
+   await page.evaluate(()=>window.dispatchEvent(new Event("online")));
+   await page.locator("#v590-public-status").getByText("Manutenção QA").waitFor();
+   assert.equal(await page.locator(".catalog-card").first().isVisible(),false);
+   assert.equal(await page.locator("main").evaluate(n=>n.inert),true);
+   operationalMode="online";
+   await page.locator("#v590-public-retry").click();
+   await page.locator(".catalog-card").first().waitFor();
+   assert.equal(await page.locator("main").evaluate(n=>n.inert),false);
+   await page.unroute("**/rpc/tla_operational_public_status");
    const initial=counters.catalog;
    await page.locator("#event-search").fill("MUSICA");
    assert.equal(await page.locator(".catalog-card").count(),1);assert.equal(counters.catalog,initial);
@@ -156,10 +168,10 @@ async function testEngine(engine,name){
    await page.locator("#fixed-registration").click();await page.locator("#registration-name").fill("Nome fictício");
    await page.locator("#v411-registration-close").click();await page.locator("#v411-registration-open").click();
    assert.equal(await page.locator("#registration-name").inputValue(),"Nome fictício");
-   await ctx.setOffline(true);await page.locator("#public-network").waitFor();assert.equal(await page.locator("#fixed-registration").isVisible(),false);
+   await ctx.setOffline(true);await page.locator("#v590-public-status").waitFor();assert.equal(await page.locator("#fixed-registration").isVisible(),false);
    assert.equal(await page.locator("#registration-name").inputValue(),"Nome fictício");
    assert.equal(counters.writes,0);assert.deepEqual(errors,[]);
-   await ctx.setOffline(false);
+   await ctx.setOffline(false);await page.locator("#v590-public-status").waitFor({state:"hidden"});
    let catalogAttempts=0,unavailable=false;
    await page.route("**/t-la-public-catalog",route=>{
      catalogAttempts++;

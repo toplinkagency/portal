@@ -30,6 +30,7 @@ async function checkMobile(engine, device) {
     let navigations = 0;
     await context.route("**/*", async route => {
       const url = new URL(route.request().url());
+    if(url.pathname.endsWith("/rest/v1/rpc/tla_operational_public_status"))return route.fulfill({headers:{"access-control-allow-origin":"*","access-control-allow-headers":"*","access-control-allow-methods":"POST, OPTIONS"},...(route.request().method()==="OPTIONS"?{status:204}:{json:{mode:"online"}})});
       if (url.origin !== origin) {
         if (url.pathname === "/functions/v1/tla-public-event" && route.request().method() === "GET") {
           return route.fulfill({ json: event, headers: { "access-control-allow-origin": "*" } });

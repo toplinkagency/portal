@@ -15,3 +15,5 @@
 #v590-maintenance[hidden],#v590-quick[hidden],#v590-public-status[hidden],main[data-tla-maintenance-hidden]{display:none!important}
 #v590-maintenance :is(button,input,select,textarea):focus-visible,#v590-public-status button:focus-visible,#v590-quick button:focus-visible{outline:3px solid #e6bd77;outline-offset:3px}
 @media(max-width:720px){#v590-maintenance .v590-grid{grid-template-columns:minmax(0,1fr)}#v590-maintenance .v590-body{padding:0 10px 10px}#v590-maintenance button{width:100%}#v590-public-status{margin:12px;padding:18px}}
+
+body[data-tla-operational-blocked] :is(.mobile-dock,#fixed-registration,#back-to-top){display:none!important}

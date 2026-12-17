@@ -29,6 +29,7 @@ const events=cats.map((freeBy,i)=>({
   const errors=[];page.on("pageerror",error=>errors.push(error.message));
   await page.route("**/*",route=>{
     const url=new URL(route.request().url());
+    if(url.pathname.endsWith("/rest/v1/rpc/tla_operational_public_status"))return route.fulfill({headers:{"access-control-allow-origin":"*","access-control-allow-headers":"*","access-control-allow-methods":"POST, OPTIONS"},...(route.request().method()==="OPTIONS"?{status:204}:{json:{mode:"online"}})});
     if(url.hostname==="127.0.0.1")return route.continue();
     if(url.pathname.endsWith("/functions/v1/t-la-public-catalog"))
       return route.fulfill({status:200,contentType:"application/json",

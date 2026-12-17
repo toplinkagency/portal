@@ -85,6 +85,7 @@ async function runCase(context,port,name,{inventory="valid",withBanner=true,base
  const event={slug:"tla-native-qa",name:"TLA · Teste de layout",description:"Catálogo isolado de validação",event_date:new Date(Date.now()+86400000).toISOString().slice(0,10),status:"open",registration_enabled:true,open_free:5,free_total:5,rounds_count:1,banner_path:withBanner?banner:null,waitlist_enabled:false};
  await page.route("**/*",route=>{
    const url=new URL(route.request().url()),resource=url.pathname;
+    if(url.pathname.endsWith("/rest/v1/rpc/tla_operational_public_status"))return route.fulfill({headers:{"access-control-allow-origin":"*","access-control-allow-headers":"*","access-control-allow-methods":"POST, OPTIONS"},...(route.request().method()==="OPTIONS"?{status:204}:{json:{mode:"online"}})});
    if(url.hostname==="127.0.0.1")return route.continue();
    if(route.request().method()==="OPTIONS")return route.fulfill({status:204,headers});
    if(resource.endsWith("/t-la-public-catalog"))return route.fulfill({headers,json:{events:[event]}});
