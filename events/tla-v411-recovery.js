@@ -66,10 +66,10 @@
      const readiness=$("v5715-vault-readiness");
      if(readiness)readiness.textContent=ready?.verified_operational?"Condições operacionais verificadas: duas cópias, agendamento e confirmação externa. A comutação requer validação administrativa.":("Transição: "+(ready?.recent_copies??0)+"/2 cópias recentes · "+(ready?.scheduled_copy_verified?"agenda verificada":"agenda não verificada")+" · "+(ready?.external_copy_confirmed?"cópia externa confirmada":"cópia externa por confirmar"));
      privateAlert=["stale","latest_failed","not_private","no_recent_artifact"].includes(v.status)?{level:v.status==="stale"?"warning":"critical",title:"Cofre privado · "+(labels[v.status]||"Estado desconhecido")}:null;
-     if(v.status==="not_configured"||v.status==="unavailable")privateDue=false;
+     if(v.status==="not_configured"||v.status==="unavailable"){privateDue=false;privateAlert={level:"warning",title:"Cofre privado · "+(labels[v.status]||"Estado desconhecido")};}
      window.dispatchEvent(new Event("tla:external-backup-confirmed"));
     }catch{
-     if(allowed()&&generation===privateGeneration){status.textContent="Monitorização privada indisponível. A cópia pública não confirma a privada.";renderPrivateConfirmation(null);privateAlert=null;const r=$("v5715-vault-readiness");if(r)r.textContent="Condições de transição desconhecidas.";window.dispatchEvent(new Event("tla:external-backup-confirmed"));}
+     if(allowed()&&generation===privateGeneration){status.textContent="Monitorização privada indisponível. A cópia pública não confirma a privada.";renderPrivateConfirmation(null);privateAlert={level:"warning",title:"Cofre privado · monitorização indisponível"};const r=$("v5715-vault-readiness");if(r)r.textContent="Condições de transição desconhecidas.";window.dispatchEvent(new Event("tla:external-backup-confirmed"));}
     }finally{if(generation===privateGeneration)privateRequest=null;}
    });
    await privateRequest;
