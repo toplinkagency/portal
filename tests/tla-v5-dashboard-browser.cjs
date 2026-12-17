@@ -16,7 +16,7 @@ async function scenario(browser, width, superAdmin) {
     events:[ev],operations:[{...ev,kind:"pending"}],agenda:[ev],trend:{current:37,previous:27}};
   await page.addInitScript(({superAdmin,result}) => {
     const uid = superAdmin ? "super-qa" : "organizer-qa";
-    window.qaCalls = []; window.qaMode = "ok";window.qaManual=[];
+    window.qaCalls = []; window.qaMode = "ok";window.qaManual=[];window.qaOperationalCalls=[];
     window.qaClient = {
       auth:{getUser:async()=>({data:{user:{id:uid}}}),onAuthStateChange:()=>({data:{subscription:{}}}),
         getSession:async()=>({data:{session:null}}),signOut:async()=>({})},
@@ -24,7 +24,7 @@ async function scenario(browser, width, superAdmin) {
       functions:{invoke:async()=>({data:null,error:{message:"Indisponível"}})},
       rpc:async(name,args)=>{
         if (name==="tla_admin_login_state_v2") return {data:[{role:superAdmin?"super_admin":"organizer",is_active:true,account_status:"active",must_change_password:false}]};
-        if(name==="tla_operational_admin_status")return {data:{states:["global","events_public","events_admin","financeiro","notes","automation","admin_access"].map(module=>({module,mode:"online",effective:"online",revision:1,title:"Manutenção temporária",message:"Tente novamente mais tarde.",starts_at:null,ends_at:null,auto_resume:false})),history:[]}};
+        if(name==="tla_operational_admin_status"){window.qaOperationalCalls.push(name);return {data:{states:["global","events_public","events_admin","financeiro","notes","automation","admin_access"].map(module=>({module,mode:"online",effective:"online",revision:1,title:"Manutenção temporária",message:"Tente novamente mais tarde.",starts_at:null,ends_at:null,auto_resume:false})),history:[]}};}
         if(name==="tla_v576_dashboard_metrics")return {data:{pending:1,approved:2,recovered_seats:1,withdrawal_rate:10},error:null};
         if (name==="tla_v5_dashboard") {
           window.qaCalls.push(args);
@@ -55,6 +55,12 @@ async function scenario(browser, width, superAdmin) {
   assert.equal(await page.locator("#v5-infra").isVisible(),superAdmin);
   assert.equal(await page.locator("#v5-overview #v590-quick").count(),0);
   assert.equal(await page.locator("#v590-maintenance").isVisible(),false);
+  if(superAdmin){
+   await page.waitForFunction(()=>window.qaOperationalCalls.length>0&&document.getElementById("v590-maintenance").hidden===false);
+  }else{
+   assert.equal(await page.locator("#v590-maintenance").getAttribute("hidden"),"");
+   assert.equal(await page.evaluate(()=>window.qaOperationalCalls.length),0);
+  }
   assert.equal(await page.locator("#events-section").isVisible(),false);
   assert.equal(await page.locator("#v5-kpis").evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(" ").length),width<=760?2:4);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1));
@@ -74,6 +80,9 @@ async function scenario(browser, width, superAdmin) {
    await operational.locator(":scope > summary").click();
    await operational.locator("#v590-quick-emergency").waitFor({state:"visible"});
    await page.waitForFunction(()=>document.getElementById("v590-quick-state").textContent==="Operacional");
+   await operational.locator("#v590-quick-emergency").click();
+   assert.equal(await operational.locator('form[data-module="global"] select[name="mode"]').inputValue(),"emergency");
+   assert.equal(await operational.locator('form[data-module="global"] textarea[name="reason"]').inputValue(),"");
    await operational.locator(":scope > summary").click();
    assert.equal(await operational.locator("#v590-quick-emergency").isVisible(),false);
   }else assert.equal(await page.locator("#v590-maintenance").isVisible(),false);
