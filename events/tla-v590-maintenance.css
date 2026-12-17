@@ -1,0 +1,17 @@
+/* V5.9.0 — operational controls, independent of recovery tools. */
+#v590-maintenance{margin:0 0 12px;border:1px solid #685376;border-radius:12px;background:#151426;padding:0;min-width:0}
+#v590-maintenance>summary{padding:14px;color:#efd9a5;cursor:pointer;font-weight:800}
+#v590-maintenance .v590-body{padding:0 14px 14px}
+#v590-maintenance .v590-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#v590-maintenance .v590-card{padding:12px;border:1px solid #574868;border-radius:9px;min-width:0}
+#v590-maintenance label{display:block;margin:8px 0;color:#e5d8ed;font-size:13px}
+#v590-maintenance input:not([type=checkbox]),#v590-maintenance select,#v590-maintenance textarea{display:block;width:100%;box-sizing:border-box;min-height:44px;margin-top:4px}
+#v590-maintenance button,#v590-quick button,#v590-public-status button{min-height:44px}
+#v590-maintenance [data-mode=emergency],#v590-quick [data-mode=emergency]{color:#ffaaaa}
+#v590-maintenance .v590-warning{border-left:3px solid #faac7e;padding-left:9px}
+#v590-maintenance .v590-history{overflow-wrap:anywhere;padding-left:18px}
+#v590-public-status{margin:18px auto;padding:24px;max-width:620px;box-sizing:border-box;border-radius:14px;border:1px solid #685376;background:#20182e;color:#f5e4ff}
+#v590-public-status h2{color:#efd9a5}
+#v590-maintenance[hidden],#v590-quick[hidden],#v590-public-status[hidden],main[data-tla-maintenance-hidden]{display:none!important}
+#v590-maintenance :is(button,input,select,textarea):focus-visible,#v590-public-status button:focus-visible,#v590-quick button:focus-visible{outline:3px solid #e6bd77;outline-offset:3px}
+@media(max-width:720px){#v590-maintenance .v590-grid{grid-template-columns:minmax(0,1fr)}#v590-maintenance .v590-body{padding:0 10px 10px}#v590-maintenance button{width:100%}#v590-public-status{margin:12px;padding:18px}}

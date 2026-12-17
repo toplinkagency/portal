@@ -380,6 +380,7 @@
   <link rel="stylesheet" href="./tla-v410-admin-layout.css?v=5.8.0">
   <link rel="stylesheet" href="./tla-v412-guide-date.css?v=5.8.0">
   <link rel="stylesheet" href="./tla-v411-recovery.css?v=5.8.0">
+  <link rel="stylesheet" href="./tla-v590-maintenance.css?v=5.8.0">
   <link rel="stylesheet" href="./tla-v414-ux.css?v=5.8.0">
   <link rel="stylesheet" href="./tla-v415-admin-design.css?v=5.8.0">
   <link rel="stylesheet" href="./tla-v416-github.css?v=5.8.0">
@@ -628,6 +629,7 @@
     <label>Até<input id="v5-to" type="date" required></label>
     <button type="submit">Aplicar período</button>
   </form>
+  <section id="v590-quick" class="v5-box" hidden><h2>Controlo operacional</h2><p id="v590-quick-state" role="status">Estado não confirmado.</p><button type="button" class="secondary" id="v590-open">Gerir manutenção e emergência</button></section>
   <p id="v5-status" role="status" aria-live="polite"></p>
   <div id="v5-data" hidden>
     <div id="v5-kpis" class="v5-kpis" aria-label="Indicadores do período"></div>
@@ -644,6 +646,16 @@
     </div>
   </div>
 </section>
+<details id="v590-maintenance" hidden>
+  <summary>Controlo operacional e manutenção</summary>
+  <div class="v590-body">
+    <p id="v590-feedback" role="status" aria-live="polite">A consultar estado...</p>
+    <p class="v590-warning">Emergência global suspende alterações abrangidas, mas preserva autenticação, controlo e backups. A versão candidata ainda não foi validada em todos os gateways.</p>
+    <button id="v590-refresh" class="secondary" type="button">Atualizar estado</button>
+    <div id="v590-cards" class="v590-grid"></div>
+    <details><summary>Histórico de alterações · últimas 50</summary><ol id="v590-history" class="v590-history"></ol></details>
+  </div>
+</details>
 <details id="v410-capacity-panel" class="v410-capacity-panel" hidden>
   <summary>
     <span>Capacidade Supabase</span>
@@ -793,6 +805,7 @@
         <summary><span>Cópia externa · Google Drive</span><span id="v5716-external-summary" data-backup-summary-state data-level="neutral">A consultar...</span></summary>
         <div class="tla-backup-content">
           <p id="v5715-vault-external" role="status" aria-live="polite">Confirmação centralizada ainda não disponível.</p>
+          <details><summary>Histórico das últimas 50 declarações externas</summary><ul id="v590-external-history" class="tla-backup-history"><li>Não confirmado.</li></ul></details>
           <p>Guarde o ficheiro privado cifrado e o checksum numa pasta privada. Confirme apenas depois de os copiar; a confirmação é uma declaração manual, não uma verificação do Drive.</p>
           <button id="v5715-vault-confirm" type="button" class="secondary" data-backup-icon="check-circle" disabled>Confirmar cópia privada no Google Drive</button>
         </div>
@@ -1472,6 +1485,7 @@ function showAdmin(user, admin) {
 
   $("login-panel").hidden = true;
   $("admin-panel").hidden = false;
+  window.TLA_MAINTENANCE?.start(supabase,user.id,isSuperAdmin);
 
   if (isSuperAdmin) clearResetCredentials();
   window.TLA_V414_ADMIN_VIEWS?.initialize(user);
@@ -4167,6 +4181,7 @@ initialize();
 <script src="./tla-v410-admin-layout.js?v=5.8.0" defer></script>
 <script src="./tla-v410-capacity.js?v=5.8.0" defer></script>
 <script src="./tla-v411-recovery.js?v=5.8.0" defer></script>
+<script src="./tla-v590-maintenance.js?v=5.8.0" defer></script>
 <script src="./tla-v414-admin-views.js?v=5.8.0" defer></script>
 <script src="./tla-v494-update.js?v=5.8.0" defer></script>
 <script src="./tla-v415-admin-design.js?v=5.8.0" defer></script>

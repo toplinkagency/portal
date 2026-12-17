@@ -165,3 +165,6 @@
 #v411-recovery-panel .v580-checklist select:focus-visible{outline:3px solid #e6bd77;outline-offset:3px}
 #v411-recovery-panel .v580-checklist label:has(input){display:flex;align-items:flex-start;gap:10px;min-height:44px;box-sizing:border-box;cursor:pointer;line-height:1.55}
 #v411-recovery-panel .v580-checklist input[type=checkbox]{flex:none;width:20px;height:20px;accent-color:#e6bd77;margin:2px 0 0;padding:0}
+
+/* Issue #99: the long Recovery Assistant fills the final desktop row. */
+@media(min-width:1050px){#v411-recovery-panel #v5716-restore{grid-column:1/-1}}

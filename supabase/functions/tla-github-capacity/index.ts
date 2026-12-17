@@ -247,6 +247,10 @@ async function externalConfirmation(){
  if(error)return {confirmation_status:"unavailable",confirmation:null};
  return {confirmation_status:"available",confirmation:data||null};
 }
+async function externalHistory(){
+ const {data,error}=await client.from("tla_backup_external_copies").select("artifact_id,run_id,artifact_created_at,confirmed_at").eq("repository",VAULT_REPO).order("confirmed_at",{ascending:false}).order("artifact_id",{ascending:false}).limit(50);
+ return {confirmation_history_status:error?"unavailable":"available",confirmation_history:error?[]:data||[]};
+}
 async function confirmExternal(identity,payload){
  const vault=await readVaultStatus(VAULT_TOKEN);
  const a=vault.artifact;
@@ -278,12 +282,12 @@ Deno.serve(async req=>{
  if(identity.cron&&action!=="refresh")return json({error:"Ação não autorizada."},403,origin);
  try{
   if(action==="backup_vault"){
-   const [vault,confirmation]=await Promise.all([readVaultStatus(VAULT_TOKEN),externalConfirmation()]);
+   const [vault,confirmation,history]=await Promise.all([readVaultStatus(VAULT_TOKEN),externalConfirmation(),externalHistory()]);
    const copy=confirmation.confirmation;
    const externalCurrent=confirmation.confirmation_status==="available"&&Boolean(copy)&&Date.now()-Date.parse(copy.artifact_created_at)>=0&&Date.now()-Date.parse(copy.artifact_created_at)<7*86400000;
    const readiness={recent_copies:vault.checks?.recent_copies??0,scheduled_copy_verified:vault.checks?.scheduled_copy_verified===true,external_copy_confirmed:externalCurrent,
     verified_operational:vault.status==="available"&&(vault.checks?.recent_copies??0)>=2&&vault.checks?.scheduled_copy_verified===true&&externalCurrent};
-   return json({success:true,vault,...confirmation,readiness},200,origin);
+   return json({success:true,vault,...confirmation,...history,readiness},200,origin);
   }
   if(action==="backup_external_confirm"){
    const result=await confirmExternal(identity,payload);
