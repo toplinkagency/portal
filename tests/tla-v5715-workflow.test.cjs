@@ -27,3 +27,20 @@ test("V5.7.15: private workflow must run in a private main repository and cannot
  assert.match(s,/git clone --mirror https:\/\/github\.com\/toplinkagency\/portal\.git/);
  assert.match(s,/GITHUB_SHA="\$TLA_PORTAL_SNAPSHOT_SHA" node tools\/disaster-recovery\/run\.cjs create/);
 });
+
+test("V5.7.15: private endpoint is guarded by live account role/session and keeps tokens off Pages",()=>{
+ const edge=read("supabase/functions/tla-github-capacity/index.ts");
+ const ui=read("events/tla-v411-recovery.js");
+ const sql=read("docs/backup-vault/external-confirmation.sql");
+ assert.ok(edge.indexOf("const identity=await authenticate(req)")<edge.indexOf('if(action==="backup_vault")'));
+ assert.match(edge,/identity\.cron&&action!=="refresh"/);
+ assert.match(edge,/actor\.role!=="super_admin"/);
+ assert.match(edge,/sessionStatus\(req\)/);
+ assert.match(edge,/payload\.artifact_id!==a\.id\|\|payload\.run_id!==a\.run_id/);
+ assert.match(edge,/ignoreDuplicates:true/);
+ assert.match(sql,/enable row level security/i);
+ assert.match(sql,/revoke all on table public\.tla_backup_external_copies from public,anon,authenticated,service_role/i);
+ assert.match(sql,/grant select,insert on table public\.tla_backup_external_copies to service_role/i);
+ assert.doesNotMatch(ui,/TLA_BACKUP_VAULT_READ_TOKEN|github_pat_|ghp_/);
+ assert.match(ui,/functions\.invoke\("tla-github-capacity"/);
+});

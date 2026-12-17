@@ -1,6 +1,6 @@
 # TLA Private Vault — preparação V5.7.15
 
-**Estado: preparação; não ativar a transferência nem eliminar cópias existentes antes de validar o cofre.** O portal público e os backups diários V5.7.14 continuam ativos. O destino previsto é `toplinkagency/portal-backups`, privado, separado de Pages. O piloto não é um ensaio funcional de restauro.
+**Estado: primeiro backup privado verificado em 17/12/2026; transição ainda pendente.** Não desativar os backups públicos nem eliminar cópias existentes antes de validar o cofre. O portal público e os backups diários V5.7.14 continuam ativos. O destino previsto é `toplinkagency/portal-backups`, privado, separado de Pages. O piloto não é um ensaio funcional de restauro.
 
 ## 1. Proprietário: criar o cofre
 Criar um repositório novo (não um fork) chamado `portal-backups` na conta `toplinkagency`, com visibilidade **Private**, README inicial, branch main. Autorizar a integração GitHub usada na gestão do portal a aceder a esse repositório. Não ativar Pages no cofre. Confirmar MFA/passkey, recovery codes offline e acesso de colaboradores mínimo. Não enviar credenciais por chat.
@@ -32,3 +32,8 @@ Publicar Edge Function apenas após a migração e validação de autorização 
 
 ## 5. Segurança adicional
 O workflow público oficial fica restrito a main e as Actions do backup/limpeza fixadas por SHA, com segredos limitados às etapas necessárias. Isto não revoga segredos disponíveis a outros workflows legados. A limpeza de backups exige duas execuções oficiais distintas e recentes com margem de expiração >48 horas, e elimina no máximo três backups antigos por execução. Limpeza QA mantém regras anteriores. Proteção real contra comprometimento da conta exige cópia externa independente e chave guardada separadamente.
+
+## Evidência do piloto (17/12/2026)
+O workflow privado #4 terminou com êxito; 87/87 tabelas aplicacionais, 20 objetos Storage e SHA-256 verificados. O artifact ZIP tem 85.640.030 bytes, retenção 14 dias. A contagem Storage é relativa ao snapshot; o relatório não prova que cada objeto histórico ainda exista. Nenhum ensaio de restauro foi realizado.
+
+A V5.7.15 adiciona uma validação SQL em PostgreSQL descartável no CI, sem ligação ao Supabase de produção. A verificação testa RLS, ACL, inserção idempotente e rejeição de UPDATE/DELETE e de referências a artifacts públicos. As condições operacionais do painel exigem duas cópias recentes distintas, uma execução agendada com artifact válido e uma confirmação externa recente. Não substituem a confirmação de faturação nem acionam a comutação automaticamente.
