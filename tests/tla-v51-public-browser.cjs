@@ -231,6 +231,7 @@ async function deployment(){
  const server=http.createServer((req,res)=>{
    const u=new URL(req.url,"http://127.0.0.1"),p=u.pathname;
    const json=data=>{res.setHeader("Content-Type","application/json");res.end(JSON.stringify(data));};
+   if(p==="/rest/v1/rpc/tla_operational_public_status"){if(req.method!=="POST"){res.statusCode=405;return res.end();}return json({mode:"online"});}
    if(p==="/functions/v1/t-la-public-catalog")return json({events});
     if(p==="/functions/v1/tla-public-event")return json(detail);
    if(p.endsWith("/tla_v493_list_poses"))return json([]);
@@ -347,7 +348,7 @@ async function installedApp(){
      for(let i=0;i<60&&!point;i++){
        const result=await client.call("Runtime.evaluate",{expression:`(()=>{
          const field=document.querySelector("#registration-name"),link=document.querySelector("#back-catalog");
-         if(!field||!link||document.querySelector("#content").hidden)return null;
+         if(!field||!link||document.querySelector("#content").hidden||!link.getClientRects().length||document.querySelector("main")?.inert)return null;
          field.value="Teste";link.scrollIntoView({block:"center"});const r=link.getBoundingClientRect();
          return {x:r.x+r.width/2,y:r.y+r.height/2};
        })()`,returnByValue:true});
