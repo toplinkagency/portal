@@ -4,7 +4,7 @@ const assert=require("node:assert/strict");
 const fs=require("node:fs"),path=require("node:path");
 const read=p=>fs.readFileSync(path.resolve(__dirname,"..",p),"utf8");
 test("V5.7.15: backup credentials are scoped to individual steps and dependencies are pinned",()=>{
- for(const file of [".github/workflows/tla-disaster-backup.yml","docs/backup-vault/tla-private-backup.yml"]){
+ for(const file of ["docs/backup-vault/legacy-workflows/tla-disaster-backup.yml","docs/backup-vault/tla-private-backup.yml"]){
   const s=read(file);
   assert.doesNotMatch(s,/^      TLA_BACKUP_(?:DB_URL|SUPABASE_URL|SERVICE_ROLE_KEY|PASSPHRASE):/m);
   const uses=[...s.matchAll(/uses: [^@\s]+@([^\s]+)/g)];
@@ -118,4 +118,25 @@ test("private preflight receipt fails closed on wrong base, attempt, coverage, c
     assert.equal(fs.existsSync(path.join(out,"preflight-receipt.json")),false);
   }
  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
+});
+
+test("V5.7.17: active public workflows cannot generate privileged backups; ten originals are archived",()=>{
+ const workflows=path.resolve(__dirname,"../.github/workflows");
+ const files=fs.readdirSync(workflows).filter(f=>/\.ya?ml$/.test(f));
+ assert.ok(files.length>=11);
+ for(const file of files){
+  const s=fs.readFileSync(path.join(workflows,file),"utf8");
+  assert.doesNotMatch(s,/secrets\s*\.\s*TLA_BACKUP_|secrets\s*\[\s*['"]TLA_BACKUP_/);
+  assert.doesNotMatch(s,/node tools\/disaster-recovery\/run\.cjs create/);
+ }
+ const archived=["tla-disaster-backup","tla-finance-production-backup-check","tla-finance-production-preflight","tla-finance-v110-preflight","tla-v1110-preflight","tla-v1111-preflight","tla-v112-preflight","tla-v116-preflight","tla-v117-preflight","tla-v119-preflight"];
+ for(const name of archived){
+  assert.ok(!fs.existsSync(path.join(workflows,name+".yml")));
+  assert.match(read("docs/backup-vault/legacy-workflows/"+name+".yml"),/TLA_BACKUP_DB_URL/);
+ }
+ const ui=read("events/tla-v411-recovery.js"),notices=read("events/tla-v496-notifications.js");
+ assert.doesNotMatch(ui,/api\.github\.com|v5714-external-confirm|setLatestDownload/);
+ assert.doesNotMatch(notices,/id:"backup:(?:status|external)"/);
+ assert.match(notices,/id:"backup:private-status"/);
+ assert.match(notices,/id:"backup:private-external"/);
 });
