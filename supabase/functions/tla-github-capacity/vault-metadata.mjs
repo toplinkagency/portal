@@ -19,7 +19,20 @@ export async function readVaultStatus(token,{request=fetch,now=Date.now()}={}){
   if(!Array.isArray(page.workflow_runs))throw Error("Invalid workflow list");
   const runs=page.workflow_runs.filter(r=>safeId(r?.id)&&r.head_branch==="main"&&r.path===PATH&&["schedule","workflow_dispatch"].includes(r.event)&&Number.isFinite(time(r.created_at))).sort((a,b)=>time(b.created_at)-time(a.created_at));
   const recent=runs.find(r=>r.status==="completed")||null;
-  const history=runs.slice(0,10).map(r=>({id:r.id,created_at:r.created_at,status:String(r.status||"unknown"),conclusion:r.status==="completed"?String(r.conclusion||"unknown"):null}));
+  // Repository occupancy is independent of the bounded readiness scan and billing.
+  let storage={status:"unavailable"},listed=null;
+  try{
+   const inventory=await get("/actions/artifacts?per_page=100&page=1");
+   if(Array.isArray(inventory.artifacts)&&Number.isSafeInteger(inventory.total_count)&&inventory.total_count===inventory.artifacts.length&&inventory.artifacts.every(a=>safeId(a?.id)&&typeof a.expired==="boolean"&&Number.isSafeInteger(a.size_in_bytes)&&a.size_in_bytes>=0&&Number.isFinite(time(a.expires_at)))&&new Set(inventory.artifacts.map(a=>a.id)).size===inventory.artifacts.length){
+    listed=inventory.artifacts.filter(a=>!a.expired&&time(a.expires_at)>now);
+    const bytes=listed.reduce((sum,a)=>sum+a.size_in_bytes,0);
+    if(Number.isSafeInteger(bytes))storage={status:"available",count:listed.length,bytes};
+   }
+  }catch{ /* A capacity lookup failure must not invalidate an otherwise available backup. */ }
+  const history=runs.slice(0,10).map(r=>{
+   const a=listed?.find(a=>a.name==="tla-disaster-backup-"+r.id&&(!a.workflow_run||a.workflow_run.id===r.id)&&a.size_in_bytes>0);
+   return {id:r.id,event:r.event,created_at:r.created_at,status:String(r.status||"unknown"),conclusion:r.status==="completed"?String(r.conclusion||"unknown"):null,artifact_state:listed===null?"unknown":a?"available":"unavailable",size_in_bytes:a?.size_in_bytes??null,expires_at:a?.expires_at??null};
+  });
   const successful=runs.filter(run=>run.status==="completed"&&run.conclusion==="success");
   const copies=[];
   for(const run of successful.slice(0,5)){
@@ -37,9 +50,9 @@ export async function readVaultStatus(token,{request=fetch,now=Date.now()}={}){
   if(artifact){
    const age=now-time(artifact.created_at);
    const expiresSoon=time(artifact.expires_at)-now<day*2;
-   return {status:age>30*3600000?"stale":recent&&recent.id!==artifact.run_id&&recent.conclusion!=="success"?"latest_failed":"available",repository:VAULT_REPO,checked_at:new Date(now).toISOString(),history,expires_soon:expiresSoon,checks,artifact};
+   return {status:age>30*3600000?"stale":recent&&recent.id!==artifact.run_id&&recent.conclusion!=="success"?"latest_failed":"available",repository:VAULT_REPO,checked_at:new Date(now).toISOString(),history,storage,expires_soon:expiresSoon,checks,artifact};
   }
-  return {status:successful.length>5?"unavailable":"no_recent_artifact",repository:VAULT_REPO,checked_at:new Date(now).toISOString(),history,checks,artifact:null};
+  return {status:successful.length>5?"unavailable":"no_recent_artifact",repository:VAULT_REPO,checked_at:new Date(now).toISOString(),history,storage,checks,artifact:null};
  }catch{
   return {status:"unavailable",repository:VAULT_REPO,artifact:null};
  }
