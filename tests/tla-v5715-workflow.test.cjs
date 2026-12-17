@@ -140,3 +140,54 @@ test("V5.7.17: active public workflows cannot generate privileged backups; ten o
  assert.match(notices,/id:"backup:private-status"/);
  assert.match(notices,/id:"backup:private-external"/);
 });
+
+test("V5.7.17 private schema rehearsal isolates live secrets and binds an exact candidate manifest",()=>{
+ const os=require("node:os"),cp=require("node:child_process");
+ const dir=path.resolve(__dirname,"../docs/backup-vault/schema-rehearsal");
+ const workflow=fs.readFileSync(path.join(dir,"tla-schema-rehearsal.yml"),"utf8");
+ const local=fs.readFileSync(path.join(dir,"run-local.sh"),"utf8");
+ assert.match(workflow,/github\.event\.repository\.private == true/);
+ assert.match(workflow,/github\.ref == 'refs\/heads\/main'/);
+ assert.doesNotMatch(workflow,/^  (?:push|pull_request|pull_request_target|schedule):/m);
+ assert.equal([...workflow.matchAll(/secrets\.TLA_BACKUP_DB_URL/g)].length,1);
+ assert.match(workflow,/default_transaction_read_only=on/);
+ assert.match(workflow,/supabase db dump --db-url "\$TLA_BACKUP_DB_URL" -f "\$stage\/schema.sql"/);
+ assert.doesNotMatch(workflow,/--data-only|--role-only/);
+ assert.match(workflow,/path: \$\{\{ runner.temp \}\}\/tla-schema-rehearsal\/receipt.json/);
+ assert.match(local,/test -z "\$\{TLA_BACKUP_DB_URL:-\}"/);
+ assert.match(local,/\["localhost","127\.0\.0\.1","\[::1\]"\]/);
+ assert.match(local,/cmp -s "\$stage\/live-effective-acl.json" "\$stage\/clone-effective-acl.json"/);
+ assert.match(local,/cmp -s "\$stage\/before.json" "\$stage\/after.json"/);
+ assert.match(local,/production_migration_applied:false,release_authorized:false/);
+ const tmp=fs.mkdtempSync(path.join(os.tmpdir(),"tla-schema-candidate-"));
+ try{
+  const repo=path.join(tmp,"repo"),stage=path.join(tmp,"tla-schema-rehearsal");fs.mkdirSync(repo);fs.mkdirSync(stage);
+  const git=(...args)=>cp.execFileSync("git",args,{cwd:repo,encoding:"utf8",stdio:["ignore","pipe","pipe"]}).trim();
+  git("init","-b","main");git("config","user.name","TLA fixture");git("config","user.email","fixture@example.invalid");
+  fs.writeFileSync(path.join(repo,"README.md"),"fixture");git("add",".");git("commit","-m","base");
+  const base=git("rev-parse","HEAD");git("checkout","-b","candidate");
+  const review="docs/backup-vault/reviews/";
+  fs.mkdirSync(path.join(repo,review),{recursive:true});
+  const m={format:1,base_sha:base,operation_id:"candidate-fixture-001"};
+  for(const key of ["migration","pre_gate","post_gate","fingerprint"]){
+   const file=review+key+".sql";
+   fs.writeFileSync(path.join(repo,file),"select '"+key+"';\n");
+   m[key]={path:file,blob_sha:git("hash-object",file)};
+  }
+  const manifest=review+"request.json";
+  fs.writeFileSync(path.join(repo,manifest),JSON.stringify(m));
+  git("add",".");git("commit","-m","candidate");
+  const candidate=git("rev-parse","HEAD"),blob=git("rev-parse","HEAD:"+manifest);
+  git("clone","--mirror",repo,path.join(stage,"portal.git"));
+  const env={...process.env,RUNNER_TEMP:tmp,TLA_MODE:"candidate",TLA_OPERATION:m.operation_id,TLA_CANDIDATE:candidate,TLA_MANIFEST_PATH:manifest,TLA_MANIFEST_BLOB:blob,GITHUB_RUN_ID:"100",GITHUB_RUN_ATTEMPT:"1"};
+  const run=override=>cp.spawnSync(process.execPath,[path.join(dir,"resolve.cjs")],{env:{...env,...override},encoding:"utf8"});
+  const result=run({});assert.equal(result.status,0,result.stderr);
+  const q=JSON.parse(fs.readFileSync(path.join(stage,"request.json"),"utf8"));
+  assert.equal(q.base_sha,base);assert.equal(q.candidate_sha,candidate);assert.equal(q.migration.blob_sha,m.migration.blob_sha);
+  assert.equal(q.manifest.blob_sha,blob);
+  assert.notEqual(run({TLA_MANIFEST_BLOB:"a".repeat(40)}).status,0);
+  assert.notEqual(run({TLA_OPERATION:"different-operation"}).status,0);
+  assert.notEqual(run({TLA_MANIFEST_PATH:"../request.json"}).status,0);
+  assert.notEqual(run({TLA_MODE:"pilot"}).status,0);
+ }finally{fs.rmSync(tmp,{recursive:true,force:true});}
+});
