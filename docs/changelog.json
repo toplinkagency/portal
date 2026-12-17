@@ -9,6 +9,31 @@
   },
   "releases": [
     {
+      "version": "5.9.1",
+      "title": "Admin UI consistency & backup capacity clarity",
+      "changes": [
+        {
+          "type": "design",
+          "text": "Controlo operacional integrado no grupo Sistema e infraestrutura, com o mesmo ícone, indicador e expansão das restantes secções; retirado da visão geral."
+        },
+        {
+          "type": "improvement",
+          "text": "Avisos de capacidade indicam espaço ocupado, livre e estimado para a próxima cópia, sem confundir armazenamento com perda de dados."
+        },
+        {
+          "type": "fix",
+          "text": "Verificação pós-publicação do Financeiro usa a versão definida no build, sem alterar os testes de autorização."
+        }
+      ],
+      "prs": [],
+      "commits": [
+        "1fd72394a62c994e0aaf6e066f80f633ad45e287"
+      ],
+      "integrated": null,
+      "publication": null,
+      "organizerSummary": "Uniformização da interface administrativa e melhoria da clareza das mensagens."
+    },
+    {
       "version": "5.9.0",
       "title": "Maintenance & Emergency Control Center",
       "changes": [

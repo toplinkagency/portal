@@ -47,7 +47,8 @@
      if(!r.scheduled_copy_verified)reasons.push("Cópia automática recente não confirmada.");
      if(!r.external_copy_confirmed)reasons.push("Cópia externa por renovar.");
      if(v.expires_soon||Date.parse(a.expires_at)-Date.now()<48*3600000)reasons.push("Cópia recomendada expira em menos de 48 horas.");
-     if(reservation===null||v.storage.bytes+reservation>VAULT_UPLOAD_LIMIT)reasons.push("Margem estimada para novo upload insuficiente ou desconhecida.");
+     if(reservation===null)reasons.push("Não foi possível estimar o espaço necessário para o próximo backup.");
+     else if(v.storage.bytes+reservation>VAULT_UPLOAD_LIMIT)reasons.push(capacityExplanation(v.storage.bytes,reservation));
      else if(v.storage.bytes>=VAULT_TARGET)reasons.push("Ocupação acima da meta operacional.");
      if(v.status==="stale"||v.status==="latest_failed"||r.recent_copies<2||!r.scheduled_copy_verified){label="Degradado";level="warning";}
      else if(reasons.length){label="Atenção";level="warning";}
@@ -114,6 +115,9 @@
    }
    if(!list.childElementCount){const li=document.createElement("li");li.textContent=Array.isArray(v?.history)?"Nenhuma execução privada encontrada.":"Histórico privado indisponível.";list.append(li);}
  }
+ function capacityExplanation(used,estimate){
+   return "O próximo backup pode não caber: "+formatBytes(used)+" ocupados de "+formatBytes(VAULT_UPLOAD_LIMIT)+" do limite operacional; "+formatBytes(Math.max(0,VAULT_UPLOAD_LIMIT-used))+" livres e cerca de "+formatBytes(estimate)+" necessários. As cópias existentes não estão em causa. A retenção automática só liberta espaço se cumprir as condições de segurança.";
+ }
  function renderPrivateStorage(v){
    const s=v?.storage;
    const valid=s?.status==="available"&&Number.isSafeInteger(s.count)&&s.count>=0&&Number.isSafeInteger(s.bytes)&&s.bytes>=0;
@@ -133,8 +137,8 @@
    const projected=estimate===null?null:s.bytes+estimate;
    const reserve=projected!==null&&projected<=VAULT_UPLOAD_LIMIT;
    setText("v5717-capacity-reserve",projected===null?"Não estimada":reserve?"Disponível · "+formatBytes(estimate)+" estimados":"Insuficiente · rever capacidade");
-   setText("v5717-capacity-message",projected!==null&&!reserve?"A próxima cópia pode ser bloqueada. Preserve uma cópia externa e reveja o espaço.":s.bytes>=VAULT_TARGET?"Ocupação acima da meta operacional. As cópias protegidas são mantidas.":"Capacidade do cofre dentro da meta; não é uma confirmação de faturação.");
-   if(projected!==null&&!reserve)return {level:"critical",title:"Cofre privado · margem insuficiente para próximo backup"};
+   setText("v5717-capacity-message",projected!==null&&!reserve?capacityExplanation(s.bytes,estimate):s.bytes>=VAULT_TARGET?"Ocupação acima da meta operacional. As cópias protegidas são mantidas.":"Capacidade do cofre dentro da meta; não é uma confirmação de faturação.");
+   if(projected!==null&&!reserve)return {level:"critical",title:"Próximo backup pode ficar sem espaço",detail:capacityExplanation(s.bytes,estimate)};
    if(severity!=="normal")return {level:severity,title:"Cofre privado · armazenamento "+label};
    return null;
  }

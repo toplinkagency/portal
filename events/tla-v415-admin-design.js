@@ -111,6 +111,7 @@ const SECTIONS=[
  {id:"accounts-panel",title:"Gestão de administradores",icon:"users-round",area:"operational"},
  {id:"archive-section",title:"Arquivo",icon:"archive",area:"operational"},
  {selector:".v492-design-panel",title:"Aparência do portal",icon:"palette",area:"personalization"},
+ {id:"v590-maintenance",title:"Controlo operacional e manutenção",icon:"sliders",area:"infrastructure"},
  {id:"v410-capacity-panel",title:"Capacidade Supabase",icon:"database",area:"infrastructure"},
  {id:"v416-github-panel",title:"Capacidade GitHub",icon:"github",area:"infrastructure"},
  {id:"v411-recovery-panel",title:"Backup e recuperação",icon:"shield-check",area:"infrastructure"},
@@ -146,7 +147,7 @@ function decorate(entry,node){
  if(sum.dataset.tlaDsReady==="true")return;
  // Existing IDs are moved, never cloned, so JS notification/capacity updates
  // continue to own the exact same elements.
- const stats=[...sum.querySelectorAll("#v496-notifications-badge, #v496-notifications-zero, #archive-count, #v410-capacity-summary-state, #v416-github-summary, #v411-recovery-state, #history-version, #tla-notes-capacity-state, #tla-notes-unread")];
+ const stats=[...sum.querySelectorAll("#v496-notifications-badge, #v496-notifications-zero, #archive-count, #v410-capacity-summary-state, #v416-github-summary, #v411-recovery-state, #v590-quick-state, #history-version, #tla-notes-capacity-state, #tla-notes-unread")];
  let heading;
  if(entry.id==="events-section"){
    const previous=sum.textContent?.match(/\((\d+)\)/);

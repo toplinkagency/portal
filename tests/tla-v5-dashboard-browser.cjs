@@ -24,6 +24,7 @@ async function scenario(browser, width, superAdmin) {
       functions:{invoke:async()=>({data:null,error:{message:"Indisponível"}})},
       rpc:async(name,args)=>{
         if (name==="tla_admin_login_state_v2") return {data:[{role:superAdmin?"super_admin":"organizer",is_active:true,account_status:"active",must_change_password:false}]};
+        if(name==="tla_operational_admin_status")return {data:{states:["global","events_public","events_admin","financeiro","notes","automation","admin_access"].map(module=>({module,mode:"online",effective:"online",revision:1,title:"Manutenção temporária",message:"Tente novamente mais tarde.",starts_at:null,ends_at:null,auto_resume:false})),history:[]}};
         if(name==="tla_v576_dashboard_metrics")return {data:{pending:1,approved:2,recovered_seats:1,withdrawal_rate:10},error:null};
         if (name==="tla_v5_dashboard") {
           window.qaCalls.push(args);
@@ -52,6 +53,8 @@ async function scenario(browser, width, superAdmin) {
   await page.locator("#v5-data").waitFor();
   assert.equal(await page.locator("#v5-kpis strong").allTextContents().then(x=>x.join("|")),"1|37|64,1%|4");
   assert.equal(await page.locator("#v5-infra").isVisible(),superAdmin);
+  assert.equal(await page.locator("#v5-overview #v590-quick").count(),0);
+  assert.equal(await page.locator("#v590-maintenance").isVisible(),false);
   assert.equal(await page.locator("#events-section").isVisible(),false);
   assert.equal(await page.locator("#v5-kpis").evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(" ").length),width<=760?2:4);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1));
@@ -62,6 +65,18 @@ async function scenario(browser, width, superAdmin) {
   await page.locator("#v5-agenda button").first().click();
   await page.waitForFunction(()=>document.querySelector("#events-section")?.open);
   assert.equal(await page.locator("#v5-data").isVisible(),false);
+  if(superAdmin){
+   const operational=page.locator('[data-area="infrastructure"] > #v590-maintenance');
+   await operational.waitFor({state:"visible"});
+   assert.equal(await operational.locator(":scope > summary svg.tla-ds-icon").count(),1);
+   assert.equal(await operational.locator(":scope > summary svg.tla-ds-chevron").count(),1);
+   assert.equal(await operational.evaluate(n=>n.open),false);
+   await operational.locator(":scope > summary").click();
+   await operational.locator("#v590-quick-emergency").waitFor({state:"visible"});
+   await page.waitForFunction(()=>document.getElementById("v590-quick-state").textContent==="Operacional");
+   await operational.locator(":scope > summary").click();
+   assert.equal(await operational.locator("#v590-quick-emergency").isVisible(),false);
+  }else assert.equal(await page.locator("#v590-maintenance").isVisible(),false);
   const card=page.locator("#admin-events .event-card").first();
   const toggle=card.locator(".v481-event-toggle");
   if(await toggle.getAttribute("aria-expanded")==="false")await toggle.click();

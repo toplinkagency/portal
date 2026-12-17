@@ -65,6 +65,8 @@ async function run(engine,name,options={}){
    assert.ok(await page.evaluate(()=>Boolean(window.TLA_BACKUP_REMINDER.privateAlert())));
   }
   assert.match(await page.locator("#v5717-capacity-reserve").textContent(),/Insuficiente/);
+  assert.match(await page.locator("#v5717-capacity-message").textContent(),/450 MB ocupados de 450 MB.*0 MB livres.*necessários/);
+  assert.match(await page.evaluate(()=>window.TLA_BACKUP_REMINDER.privateAlert().detail),/As cópias existentes não estão em causa/);
   await page.evaluate(()=>{window.fixtureVault.vault.storage={status:"unavailable"};});
   await page.locator("#v411-recovery-refresh").click();
   await page.waitForFunction(()=>document.getElementById("v5717-capacity-badge").textContent==="Indisponível");
