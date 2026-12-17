@@ -74,7 +74,7 @@ async function run(engine,name,options={}){
   await page.waitForFunction(()=>document.getElementById("v5717-capacity-badge").textContent==="Dentro da meta"&&!document.getElementById("v411-recovery-refresh").disabled);
 
   const panes=page.locator("#v5716-backup-tools details");
-  assert.equal(await panes.count(),7);
+  assert.equal(await panes.count(),10);
   for(const d of await panes.all()){
    assert.equal(await d.evaluate(n=>n.open),false);
    assert.equal(await d.locator(":scope > summary .tla-ds-icon").count(),1);
@@ -96,6 +96,14 @@ async function run(engine,name,options={}){
   assert.equal(await panes.evaluateAll(ns=>ns.every(n=>n.open)),true);
   assert.match(await page.locator("#v5716-private-history").textContent(),/Manual.*Concluído/);
   assert.match(await page.locator("#v5716-private-history").textContent(),/Automático.*Falhou/);
+  assert.match(await page.locator("#v580-health").textContent(),/Informação insuficiente/);
+  assert.equal(await page.locator("#v580-sample").textContent(),"2 (amostra)");
+  await page.locator("#v580-incident").selectOption("migration");
+  assert.match(await page.locator("#v580-incident-guidance").textContent(),/Não repita/);
+  await page.locator(".v580-checklist input").first().check();
+  assert.match(await page.locator("#v580-check-progress").textContent(),/1\/8/);
+  await page.locator("#v580-check-reset").click();
+  assert.match(await page.locator("#v580-check-progress").textContent(),/0\/8/);
   const buf=Buffer.from("isolated synthetic checksum fixture");
   await page.locator("#v411-encrypted-file").setInputFiles({name:"fixture.tla.enc",mimeType:"application/octet-stream",buffer:buf});
   await page.locator("#v411-checksum-file").setInputFiles({name:"fixture.tla.enc.sha256",mimeType:"text/plain",buffer:Buffer.from(crypto.createHash("sha256").update(buf).digest("hex")+"  fixture.tla.enc\n")});

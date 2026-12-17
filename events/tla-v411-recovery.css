@@ -158,3 +158,10 @@
 
 #v411-recovery-panel #v5717-capacity-progress{display:block;width:100%;height:10px;accent-color:var(--tla-ds-gold,#e6b961);margin:.55rem 0;}
 #v411-recovery-panel #v5717-capacity-progress[hidden]{display:none!important;}
+
+/* V5.8.0: accessible checklist, no fixed widths or focus-on-expand. */
+#v411-recovery-panel .v580-checklist{min-width:0}
+#v411-recovery-panel .v580-checklist select{max-width:100%;width:100%;min-height:44px;box-sizing:border-box}
+#v411-recovery-panel .v580-checklist select:focus-visible{outline:3px solid #e6bd77;outline-offset:3px}
+#v411-recovery-panel .v580-checklist label:has(input){display:flex;align-items:flex-start;gap:10px;min-height:44px;box-sizing:border-box;cursor:pointer;line-height:1.55}
+#v411-recovery-panel .v580-checklist input[type=checkbox]{flex:none;width:20px;height:20px;accent-color:#e6bd77;margin:2px 0 0;padding:0}

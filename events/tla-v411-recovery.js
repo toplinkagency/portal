@@ -18,7 +18,74 @@
    pill("v5716-vault-badge",level,label);
    pill("v411-recovery-state",level,label);
  }
+ function resetIntelligence(){
+   pill("v580-health","neutral","Informação insuficiente");
+   setText("v580-health-reason","Evidências operacionais não confirmadas.");
+   for(const id of ["v580-sample","v580-success","v580-scheduled","v580-expiry","v580-growth","v580-checked","v580-security-vault","v580-security-external"])setText(id,"Não confirmado");
+   setText("v580-recommended","Cópia recomendada: não confirmada.");
+ }
+ function renderIntelligence(data){
+   resetIntelligence();
+   const v=data?.vault,r=data?.readiness,a=v?.artifact,history=Array.isArray(v?.history)?v.history:[];
+   const validDate=x=>typeof x==="string"&&Number.isFinite(Date.parse(x));
+   const usable=Number.isSafeInteger(a?.id)&&a.id>0&&validDate(a.created_at)&&validDate(a.expires_at)&&Date.parse(a.created_at)<=Date.now()&&Date.parse(a.expires_at)>Date.now();
+   const known=["available","stale","latest_failed","no_recent_artifact"].includes(v?.status);
+   const capacityKnown=v?.storage?.status==="available"&&Number.isSafeInteger(v.storage.bytes)&&v.storage.bytes>=0;
+   const complete=known&&capacityKnown&&Number.isSafeInteger(r?.recent_copies)&&r.recent_copies>=0&&typeof r.scheduled_copy_verified==="boolean"&&data.confirmation_status==="available"&&typeof r.external_copy_confirmed==="boolean";
+   const confirmedDigest=typeof a?.zip_digest==="string"&&/^sha256:[a-f0-9]{64}$/i.test(a.zip_digest);
+   const reasons=[];
+   let label="Informação insuficiente",level="warning";
+   if(v?.status==="not_private"){label="Crítico";level="critical";reasons.push("Cofre rejeitado: visibilidade não privada.");}
+   else if(v?.status==="no_recent_artifact"){label="Crítico";level="critical";reasons.push("Nenhum arquivo disponível nas execuções consultadas.");}
+   else if(!complete||!usable||!confirmedDigest){reasons.push("Inventário, redundância, digest ZIP ou confirmação externa não verificados.");}
+   else{
+     const size=a.size_in_bytes,reservation=Number.isSafeInteger(size)&&size>0?size+Math.max(1_000_000,Math.ceil(size/10)):null;
+     if(v.status==="stale")reasons.push("Última cópia desatualizada.");
+     if(v.status==="latest_failed")reasons.push("Última execução não concluída com sucesso.");
+     if(r.recent_copies<2)reasons.push("Menos de duas cópias recentes confirmadas na amostra.");
+     if(!r.scheduled_copy_verified)reasons.push("Cópia automática recente não confirmada.");
+     if(!r.external_copy_confirmed)reasons.push("Cópia externa por renovar.");
+     if(v.expires_soon||Date.parse(a.expires_at)-Date.now()<48*3600000)reasons.push("Cópia recomendada expira em menos de 48 horas.");
+     if(reservation===null||v.storage.bytes+reservation>VAULT_UPLOAD_LIMIT)reasons.push("Margem estimada para novo upload insuficiente ou desconhecida.");
+     else if(v.storage.bytes>=VAULT_TARGET)reasons.push("Ocupação acima da meta operacional.");
+     if(v.status==="stale"||v.status==="latest_failed"||r.recent_copies<2||!r.scheduled_copy_verified){label="Degradado";level="warning";}
+     else if(reasons.length){label="Atenção";level="warning";}
+     else{label="Protegido";level="normal";reasons.push("Condições operacionais observadas cumpridas; restauro não comprovado.");}
+   }
+   pill("v580-health",level,label);setText("v580-health-reason",reasons.join(" "));
+   setText("v580-security-vault",known?"Privado segundo consulta autenticada":v?.status==="not_private"?"Rejeitado":"Não confirmado");
+   setText("v580-security-external",data?.confirmation_status==="available"?(r?.external_copy_confirmed===true?"Declaração manual recente":"Declaração ausente ou desatualizada"):"Indisponível");
+   if(validDate(v?.checked_at))setText("v580-checked",date(v.checked_at));
+   if(Array.isArray(v?.history)){
+     const completed=history.filter(x=>x?.status==="completed");
+     const decided=completed.filter(x=>typeof x.conclusion==="string"&&x.conclusion!=="unknown");
+     setText("v580-sample",String(history.length)+" (amostra)");
+     setText("v580-success",decided.length?decided.filter(x=>x.conclusion==="success").length+"/"+decided.length+" com resultado conhecido":"Sem resultado conhecido");
+     const scheduled=history.find(x=>x.event==="schedule"&&validDate(x.created_at));
+     if(scheduled)setText("v580-scheduled",date(scheduled.created_at)+" · "+(scheduled.conclusion==="success"?"Concluída":scheduled.status==="completed"?"Não concluída com sucesso":"Em curso ou desconhecida"));
+     const sizes=history.filter(x=>x.artifact_state==="available"&&Number.isSafeInteger(x.size_in_bytes)&&x.size_in_bytes>0&&validDate(x.created_at)).sort((x,y)=>Date.parse(y.created_at)-Date.parse(x.created_at));
+     if(sizes.length>=2){const delta=sizes[0].size_in_bytes-sizes[sizes.length-1].size_in_bytes;setText("v580-growth",(delta>=0?"+":"−")+formatBytes(Math.abs(delta))+" em "+sizes.length+" cópias");}
+   }
+   if(usable){setText("v580-expiry",date(a.expires_at));setText("v580-recommended","Cópia recente disponível: "+date(a.created_at)+" · expira "+date(a.expires_at)+". Para corrupção ou ataque, selecione uma cópia anterior ao incidente.");}
+   return level==="normal"?null:{level,title:"Proteção do cofre · "+label};
+ }
+ function resetChecklist(){
+   const select=$("v580-incident");if(select)select.value="";
+   document.querySelectorAll(".v580-checklist input[type=checkbox]").forEach(el=>{el.checked=false;});
+   setText("v580-incident-guidance","Selecione a situação antes de iniciar. Nenhum restauro é executado aqui.");
+   setText("v580-check-progress","0/8 etapas declaradas. Não é uma validação técnica.");
+ }
+ function initChecklist(){
+   const select=$("v580-incident");
+   const instructions={data:"Preserve a origem e escolha uma cópia anterior à perda de dados.",migration:"Não repita a migração; preserve o backup pré-migração e a evidência privada.",security:"Preserve evidências, contenha o incidente e trate a rotação de credenciais separadamente.",outage:"Consulte o estado dos fornecedores antes de reconstruir. Use o Recovery Kit offline.",access:"Utilize os mecanismos oficiais de recuperação de conta GitHub/Supabase; não existe bypass.",rebuild:"Prepare um projeto vazio e uma cópia independente do código, sem alterar a produção."};
+   select?.addEventListener("change",()=>{if(!allowed())return;setText("v580-incident-guidance",instructions[select.value]||"Selecione a situação antes de iniciar.");});
+   const boxes=Array.from(document.querySelectorAll(".v580-checklist input[type=checkbox]"));
+   for(const box of boxes)box.addEventListener("change",()=>{if(!allowed()){resetChecklist();return;}setText("v580-check-progress",boxes.filter(el=>el.checked).length+"/"+boxes.length+" etapas declaradas. Não é uma validação técnica.");});
+   $("v580-check-reset")?.addEventListener("click",()=>{if(allowed())resetChecklist();});
+   resetChecklist();
+ }
  function resetPrivateOverview(){
+   resetIntelligence();
    for(const id of ["v5716-private-date","v5716-private-size","v5716-integrity","v5716-storage-count","v5716-storage-bytes","v5716-storage-projection"])setText(id,"Não confirmado");
    for(const id of ["v5717-capacity-percent","v5717-capacity-headroom","v5717-capacity-reserve"])setText(id,"Não confirmado");
    setText("v5717-capacity-message","Capacidade não confirmada.");
@@ -68,7 +135,7 @@
  function clearPrivate(){
    privateGeneration++;privateRequest=null;privateArtifact=null;privateAlert=null;privateDue=false;privateConfirmBusy=false;privateConfirmAllowed=false;
    lastRefresh=0;const refreshButton=$("v411-recovery-refresh");if(refreshButton)refreshButton.disabled=false;
-   resetPrivateOverview();privateSummary("neutral","A consultar cofre...");
+   resetPrivateOverview();resetChecklist();privateSummary("neutral","A consultar cofre...");
    const link=$("v5715-vault-download"),confirm=$("v5715-vault-confirm");
    if(link){link.hidden=true;link.removeAttribute("href");}
    if(confirm)confirm.disabled=true;
@@ -111,7 +178,7 @@
      if(["available","stale","latest_failed"].includes(v.status)&&Number.isSafeInteger(a?.id)&&a.id>0&&Number.isSafeInteger(a?.run_id)&&a.run_id>0&&Number.isSafeInteger(a.size_in_bytes)&&a.size_in_bytes>0&&Number.isFinite(Date.parse(a.created_at))&&Date.parse(a.expires_at)>Date.now()){
        privateArtifact={id:a.id,run_id:a.run_id};
        setText("v5716-private-date",date(a.created_at));setText("v5716-private-size",formatBytes(a.size_in_bytes));
-       setText("v5716-integrity","Workflow validado · relatório no ZIP");
+       setText("v5716-integrity","Execução concluída · validar relatório no ZIP");
        setText("v5716-storage-projection","≈ "+formatBytes(a.size_in_bytes*4));
        pill("v5716-setup-badge","normal","Cópia validada");
        status.textContent+=" · "+date(a.created_at)+" · "+formatBytes(a.size_in_bytes)+(v.expires_soon?" · expira em breve.":"");
@@ -126,6 +193,7 @@
      privateAlert=["stale","latest_failed","not_private","no_recent_artifact"].includes(v.status)?{level:v.status==="stale"?"warning":"critical",title:"Cofre privado · "+(labels[v.status]||"Estado desconhecido")}:null;
      if(v.status==="not_configured"||v.status==="unavailable"){privateDue=false;privateAlert={level:"warning",title:"Cofre privado · "+(labels[v.status]||"Estado desconhecido")};}
      if(!privateAlert&&capacityAlert)privateAlert=capacityAlert;
+     const intelligenceAlert=renderIntelligence(data);if(!privateAlert&&intelligenceAlert)privateAlert=intelligenceAlert;
      window.dispatchEvent(new Event("tla:external-backup-confirmed"));
     }catch{
      if(allowed()&&generation===privateGeneration){status.textContent="Monitorização privada indisponível. Nenhum backup atual foi confirmado.";resetPrivateOverview();privateSummary("warning","Cofre indisponível");renderPrivateConfirmation(null);privateAlert={level:"warning",title:"Cofre privado · monitorização indisponível"};const r=$("v5715-vault-readiness");if(r)r.textContent="Redundância não confirmada.";window.dispatchEvent(new Event("tla:external-backup-confirmed"));}
@@ -230,6 +298,7 @@
  function init(){
    const section=$("v411-recovery-panel");
    if(!section)return;
+   initChecklist();
    $("v411-recovery-refresh")?.addEventListener("click",()=>void refresh(true));
    const tools=$("v5716-backup-tools");
    if(tools){

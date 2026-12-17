@@ -379,7 +379,7 @@
   <link rel="stylesheet" href="./tla-v498-layout.css?v=5.7.17">
   <link rel="stylesheet" href="./tla-v410-admin-layout.css?v=5.7.17">
   <link rel="stylesheet" href="./tla-v412-guide-date.css?v=5.7.17">
-  <link rel="stylesheet" href="./tla-v411-recovery.css?v=5.7.17">
+  <link rel="stylesheet" href="./tla-v411-recovery.css?v=5.8.0">
   <link rel="stylesheet" href="./tla-v414-ux.css?v=5.7.17">
   <link rel="stylesheet" href="./tla-v415-admin-design.css?v=5.7.17">
   <link rel="stylesheet" href="./tla-v416-github.css?v=5.7.17">
@@ -713,7 +713,7 @@
 <!-- V4.11 — BACKUP E RECUPERAÇÃO: exclusivo Super Administrador -->
 <details id="v411-recovery-panel" hidden>
   <summary>
-    <span>Backup e recuperação</span>
+    <span>Segurança e recuperação</span>
     <span id="v411-recovery-state" data-level="neutral">A consultar cofre...</span>
   </summary>
   <div class="v411-recovery-body tla-backup-center">
@@ -739,7 +739,8 @@
       </div>
       <p class="v416-download-note">Descarregar abre o ficheiro existente no GitHub. Criar abre o workflow para executar em main. Pode exigir sessão GitHub.</p>
       <div class="tla-backup-transition">
-        <strong data-backup-icon="info">Estado da proteção</strong>
+        <strong data-backup-icon="info">Estado da proteção</strong> <span id="v580-health" class="tla-backup-pill" data-level="neutral" role="status">Informação insuficiente</span>
+        <p id="v580-health-reason">A consultar evidências operacionais.</p>
         <p id="v5715-vault-readiness" role="status" aria-live="polite">A consultar redundância...</p>
         <p>O cofre privado é a única origem operacional. A integridade dos arquivos não comprova o restauro funcional.</p>
       </div>
@@ -752,6 +753,42 @@
       </div>
     </div>
     <div id="v5716-backup-tools" class="tla-backup-tools">
+      <details id="v580-intelligence" class="v415-backup-help tla-backup-disclosure" data-section-icon="info">
+        <summary>Backup Intelligence e Analytics</summary>
+        <div class="tla-backup-content">
+          <dl class="v411-recovery-facts">
+            <div><dt>Execuções na amostra</dt><dd id="v580-sample">Não confirmado</dd></div>
+            <div><dt>Sucesso na amostra concluída</dt><dd id="v580-success">Não confirmado</dd></div>
+            <div><dt>Última execução automática</dt><dd id="v580-scheduled">Não confirmado</dd></div>
+            <div><dt>Expiração da cópia recomendada</dt><dd id="v580-expiry">Não confirmado</dd></div>
+            <div><dt>Variação de tamanho na amostra</dt><dd id="v580-growth">Não confirmado</dd></div>
+            <div><dt>Dados consultados em</dt><dd id="v580-checked">Não confirmado</dd></div>
+          </dl>
+          <p>As métricas representam apenas a amostra disponível. Não são um histórico integral, previsão garantida ou prova de restauro. A cobertura e o checksum do arquivo cifrado devem ser consultados no relatório dentro do ZIP.</p>
+        </div>
+      </details>
+      <details id="v580-security" class="v415-backup-help tla-backup-disclosure" data-section-icon="shield-check">
+        <summary>Security Center</summary>
+        <div class="tla-backup-content">
+          <dl class="v411-recovery-facts">
+            <div><dt>Visibilidade do cofre</dt><dd id="v580-security-vault">Não confirmado</dd></div>
+            <div><dt>Cópia externa</dt><dd id="v580-security-external">Não confirmado</dd></div>
+            <div><dt>Secrets públicos / rotação</dt><dd>Remoção declarada pelo proprietário; rotação não verificada.</dd></div>
+            <div><dt>Integridade / recuperação</dt><dd>Consultar relatório do arquivo; restauro funcional não comprovado.</dd></div>
+            <div><dt>Permissões e sessões</dt><dd>Verificações de autorização existentes; auditoria live independente não disponível nesta vista.</dd></div>
+            <div><dt>Restauro pela interface</dt><dd>Não permitido. Apenas procedimento offline num destino novo.</dd></div>
+          </dl>
+          <p>Uma declaração manual nunca equivale a uma verificação automática. Não são apresentados valores de credenciais.</p>
+        </div>
+      </details>
+      <details id="v580-kit" class="v415-backup-help tla-backup-disclosure" data-section-icon="archive">
+        <summary>Recovery Kit · Emergency Access</summary>
+        <div class="tla-backup-content">
+          <p>Guarde este pacote e o último backup cifrado em locais independentes. Inclui guia de emergência, scripts existentes e manifesto SHA-256; não inclui dados ou credenciais.</p>
+          <div class="v411-recovery-actions"><a class="v5715-vault-link" data-backup-icon="download" href="../tla-recovery-kit.tar.gz" download>Descarregar Recovery Kit</a><a class="v5715-vault-link" href="https://github.com/toplinkagency/portal/blob/main/docs/backup-vault/recovery-kit.md" target="_blank" rel="noopener noreferrer">Guia independente no GitHub</a></div>
+          <p>Se o portal estiver indisponível, utilize a cópia offline, o GitHub ou o painel Supabase diretamente. Não existe acesso administrativo alternativo que contorne autenticação.</p>
+        </div>
+      </details>
       <details id="v5716-external" class="v415-backup-help tla-backup-disclosure" data-section-icon="cloud">
         <summary><span>Cópia externa · Google Drive</span><span id="v5716-external-summary" data-backup-summary-state data-level="neutral">A consultar...</span></summary>
         <div class="tla-backup-content">
@@ -819,9 +856,34 @@
         </div>
       </details>
       <details id="v5716-restore" class="v411-restore tla-backup-disclosure" data-section-icon="shield-check">
-        <summary>Restaurar sistema · recuperação protegida</summary>
+        <summary>Recovery Assistant · recuperação protegida</summary>
         <div class="tla-backup-content">
           <p class="v411-recovery-warning">Recuperação disponível por operador num novo projeto Supabase, sem sobrescrever a base ativa. Não exige um ensaio prévio. Restauro funcional ainda não validado. A comutação do portal é feita após validação do destino.</p>
+          <fieldset class="v411-file-check v580-checklist">
+            <legend>Checklist de emergência · confirmação manual</legend>
+            <label for="v580-incident">Situação de emergência</label>
+            <select id="v580-incident" autocomplete="off">
+              <option value="">Selecionar situação</option>
+              <option value="data">Perda, corrupção ou eliminação de dados</option>
+              <option value="migration">Falha de migração</option>
+              <option value="security">Comprometimento de segurança</option>
+              <option value="outage">Indisponibilidade de portal, GitHub ou Supabase</option>
+              <option value="access">Perda de acesso administrativo ou ao repositório</option>
+              <option value="rebuild">Reconstrução num novo ambiente</option>
+            </select>
+            <p id="v580-incident-guidance" role="status">Selecione a situação antes de iniciar. Nenhum restauro é executado aqui.</p>
+            <p id="v580-recommended">Cópia recomendada: não confirmada.</p>
+            <label><input type="checkbox" autocomplete="off"> Identificar o incidente, preservar evidências e selecionar uma cópia anterior adequada.</label>
+            <label><input type="checkbox" autocomplete="off"> Descarregar arquivo e checksum; confirmar SHA-256 e chave offline.</label>
+            <label><input type="checkbox" autocomplete="off"> Validar integralmente o arquivo cifrado com o verificador local.</label>
+            <label><input type="checkbox" autocomplete="off"> Preparar projeto novo e vazio, confirmar destino diferente de produção.</label>
+            <label><input type="checkbox" autocomplete="off"> Restaurar SQL e Storage através dos scripts offline; não repetir SQL após falha parcial de Storage.</label>
+            <label><input type="checkbox" autocomplete="off"> Reconstruir Git, Auth, Edge Functions, configurações e serviços externos.</label>
+            <label><input type="checkbox" autocomplete="off"> Validar dados, acessos, módulos e permissões no destino.</label>
+            <label><input type="checkbox" autocomplete="off"> Obter autorização para comutação e preparar reversão; confirmar validação posterior.</label>
+            <p id="v580-check-progress" role="status">0/8 etapas declaradas. Não é uma validação técnica.</p>
+            <button type="button" class="secondary" id="v580-check-reset">Limpar checklist</button>
+          </fieldset>
           <a href="https://github.com/toplinkagency/portal/blob/main/docs/tla-disaster-recovery.md" target="_blank" rel="noopener noreferrer">Abrir procedimento de recuperação real</a>
         </div>
       </details>
@@ -4104,7 +4166,7 @@ initialize();
 <script src="./tla-v498-layout.js?v=5.7.17" defer></script>
 <script src="./tla-v410-admin-layout.js?v=5.7.17" defer></script>
 <script src="./tla-v410-capacity.js?v=5.7.17" defer></script>
-<script src="./tla-v411-recovery.js?v=5.7.17" defer></script>
+<script src="./tla-v411-recovery.js?v=5.8.0" defer></script>
 <script src="./tla-v414-admin-views.js?v=5.7.17" defer></script>
 <script src="./tla-v494-update.js?v=5.7.17" defer></script>
 <script src="./tla-v415-admin-design.js?v=5.7.17" defer></script>
