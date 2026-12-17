@@ -86,3 +86,7 @@
   .v411-recovery-actions>*{width:100%}
   #v411-recovery-panel>summary{font-size:13px;gap:6px}
 }
+
+#v411-recovery-panel .v5715-vault-link{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 13px;border:1px solid #735b80;border-radius:8px;color:#edd7a8;background:#30243f;text-decoration:none;font-size:12px;font-weight:800;overflow-wrap:anywhere}
+#v411-recovery-panel .v5715-vault-link[hidden]{display:none!important}
+#v5715-vault-status,#v5715-vault-external{overflow-wrap:anywhere}

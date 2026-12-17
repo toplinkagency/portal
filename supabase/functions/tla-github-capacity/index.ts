@@ -5,7 +5,7 @@
  * in backend secret TLA_GITHUB_MONITOR_TOKEN permits richer official metrics.
  */
 import { sessionStatus } from "../_shared/admin-session.ts";
-import {readVaultStatus} from "./vault-metadata.mjs";
+import {readVaultStatus,VAULT_REPO} from "./vault-metadata.mjs";
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
 import {
   GITHUB_REPO,GITHUB_OWNER,GITHUB_API,PAGES_ORIGIN,LIMITS,REFERENCE_VERIFIED_AT,
@@ -242,6 +242,25 @@ async function markAlerts(user,id){
  if(error)throw new Error("Falha ao atualizar notificações.");
  return {success:true};
 }
+async function externalConfirmation(){
+ const {data,error}=await client.from("tla_backup_external_copies").select("repository,artifact_id,run_id,artifact_created_at,confirmed_at").eq("repository",VAULT_REPO).order("artifact_created_at",{ascending:false}).limit(1).maybeSingle();
+ if(error)return {confirmation_status:"unavailable",confirmation:null};
+ return {confirmation_status:"available",confirmation:data||null};
+}
+async function confirmExternal(identity,payload){
+ const vault=await readVaultStatus(VAULT_TOKEN);
+ const a=vault.artifact;
+ if(!a||payload.artifact_id!==a.id||payload.run_id!==a.run_id)return {status:409,body:{success:false,error:"A cópia já não corresponde à última disponível. Atualize o estado."}};
+ const {error}=await client.from("tla_backup_external_copies").upsert({
+   repository:VAULT_REPO,artifact_id:a.id,run_id:a.run_id,
+   artifact_created_at:a.created_at,artifact_expires_at:a.expires_at,zip_digest:a.zip_digest,
+   confirmed_by:identity.actor
+ },{onConflict:"repository,artifact_id",ignoreDuplicates:true});
+ if(error)return {status:503,body:{success:false,error:"Não foi possível guardar a confirmação."}};
+ const confirmation=await externalConfirmation();
+ if(confirmation.confirmation_status!=="available")return {status:503,body:{success:false,error:"Confirmação não verificável."}};
+ return {status:200,body:{success:true,...confirmation}};
+}
 Deno.serve(async req=>{
  const origin=req.headers.get("Origin")||"";
  if(req.method==="OPTIONS")return new Response(null,{status:origin&&!allowedOrigins.has(origin)?403:204,headers:cors(origin)});
@@ -255,10 +274,17 @@ Deno.serve(async req=>{
  if(!payload||typeof payload!=="object"||Array.isArray(payload))
   return json({error:"Pedido inválido."},400,origin);
  const action=payload.action;
- if(!["get","refresh","alerts","mark_read","backup_vault"].includes(action))return json({error:"Ação inválida."},400,origin);
+ if(!["get","refresh","alerts","mark_read","backup_vault","backup_external_confirm"].includes(action))return json({error:"Ação inválida."},400,origin);
  if(identity.cron&&action!=="refresh")return json({error:"Ação não autorizada."},403,origin);
  try{
-  if(action==="backup_vault")return json({success:true,vault:await readVaultStatus(VAULT_TOKEN)},200,origin);
+  if(action==="backup_vault"){
+   const [vault,confirmation]=await Promise.all([readVaultStatus(VAULT_TOKEN),externalConfirmation()]);
+   return json({success:true,vault,...confirmation},200,origin);
+  }
+  if(action==="backup_external_confirm"){
+   const result=await confirmExternal(identity,payload);
+   return json(result.body,result.status,origin);
+  }
   if(action==="alerts")return json({success:true,...await alerts(identity.actor)},200,origin);
   if(action==="mark_read")return json(await markAlerts(identity.actor,payload.id??null),200,origin);
   const force=action==="refresh"&&!identity.cron;
