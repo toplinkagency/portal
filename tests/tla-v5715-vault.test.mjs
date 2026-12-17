@@ -38,3 +38,17 @@ test("cutover readiness counts distinct recent runs and requires an actual sched
  const only=await readVaultStatus("read-only-test-token",{request:mock({runs:[{...run,event:"workflow_dispatch"}]}),now});
  assert.equal(only.checks.recent_copies,1);assert.equal(only.checks.scheduled_copy_verified,false);
 });
+
+test("V5.7.16 occupancy uses a complete inventory, not monthly billing or readiness sample",async()=>{
+ const expired={...artifact,id:235,expired:true,size_in_bytes:400};
+ const other={...artifact,id:236,name:"other-artifact",size_in_bytes:20};
+ const request=async url=>({ok:true,json:async()=>url.endsWith(VAULT_REPO)?{full_name:VAULT_REPO,private:true}:url.includes("/actions/artifacts?")?{total_count:3,artifacts:[artifact,expired,other]}:url.includes("/runs/123/artifacts")?{artifacts:[artifact]}:{workflow_runs:[run]}});
+ const result=await readVaultStatus("test-token",{request,now});
+ assert.deepEqual(result.storage,{status:"available",count:2,bytes:120});
+ assert.equal(result.history[0].event,"schedule");
+ assert.equal(result.history[0].size_in_bytes,100);
+ assert.equal(result.history[0].artifact_state,"available");
+ const incomplete=async url=>url.includes("/actions/artifacts?")?{ok:true,json:async()=>({total_count:3,artifacts:[artifact]})}:request(url);
+ const partial=await readVaultStatus("test-token",{request:incomplete,now});
+ assert.equal(partial.storage.status,"unavailable");assert.equal(partial.status,"available");assert.equal(partial.history[0].artifact_state,"unknown");
+});

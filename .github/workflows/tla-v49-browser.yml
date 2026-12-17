@@ -107,6 +107,9 @@ jobs:
       - name: V4.16 GitHub capacity Super Admin, 320–1920px Chromium/Firefox/WebKit QA
         run: node tests/tla-v416-browser.cjs
 
+      - name: V5.7.16 private-first backup center and collapsed tools (desktop and mobile profiles)
+        run: node tests/tla-v5716-backup-browser.cjs
+
       - name: V4.15 unified ADMIN design system, backup states and responsive QA
         run: node tests/tla-v415-browser.cjs
 
@@ -181,6 +184,7 @@ jobs:
             test-results/v414*.png
             test-results/v415*.png
             test-results/v416*.png
+            test-results/v5716-*.png
           retention-days: ${{ job.status == 'success' && 2 || 7 }}
           if-no-files-found: ignore
 
@@ -213,6 +217,8 @@ jobs:
               if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
               node tests/event-management-browser.cjs
               if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+              node tests/tla-v5716-backup-browser.cjs
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             }
             exit 0
           } finally { Stop-Process -Id $httpServer.Id -ErrorAction SilentlyContinue }
@@ -237,4 +243,5 @@ jobs:
             test-results/v51-*.png
             test-results/v54-*.png
             test-results/v55-*.png
+            test-results/v5716-*.png
           retention-days: ${{ job.status == 'success' && 2 || 7 }}

@@ -47,7 +47,8 @@ const markup='<!doctype html><html lang="pt-PT"><head><meta name="viewport" cont
     return n.compareDocumentPosition(cap)&Node.DOCUMENT_POSITION_PRECEDING;
   }));
   await section.locator(":scope > summary").click();
-  await page.waitForFunction(()=>document.querySelector("#v411-recovery-state")?.textContent.includes("Sem backup válido"),
+  await page.locator("#v5716-public > summary").click();
+  await page.waitForFunction(()=>document.querySelector("#v5716-public-state")?.textContent.includes("Sem backup válido"),
     null,{timeout:5000});
   assert.match(await page.locator("#v411-last-backup").textContent(),/Nenhum arquivo (?:encriptado )?confirmado/);
   assert.match(await page.locator("#v411-size-estimate").textContent(),/MB/);
