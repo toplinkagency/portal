@@ -9,6 +9,41 @@
   },
   "releases": [
     {
+      "version": "5.9.0",
+      "title": "Maintenance & Emergency Control Center",
+      "changes": [
+        {
+          "type": "feature",
+          "text": "Controlo operacional por módulo, avisos, manutenção programada, modo somente leitura e emergência global."
+        },
+        {
+          "type": "security",
+          "text": "Controlos de disponibilidade na base de dados e nas interfaces abrangidas, mantendo os mecanismos de recuperação e autenticação."
+        },
+        {
+          "type": "improvement",
+          "text": "Suspensão e retoma controlada dos trabalhos programados abrangidos."
+        },
+        {
+          "type": "improvement",
+          "text": "Histórico paginado de declarações externas e indicadores adicionais de proteção."
+        },
+        {
+          "type": "fix",
+          "text": "Alinhamento do Recovery Assistant na grelha de desktop."
+        }
+      ],
+      "prs": [
+        100
+      ],
+      "commits": [
+        "63c0b69c7ad4c5067f4132b222b2171efd342663"
+      ],
+      "integrated": null,
+      "publication": null,
+      "organizerSummary": "Novos avisos e controlos de manutenção, com proteção das operações e melhoria dos procedimentos de recuperação."
+    },
+    {
       "version": "5.8.0",
       "title": "Advanced Disaster Recovery & Security Center",
       "changes": [

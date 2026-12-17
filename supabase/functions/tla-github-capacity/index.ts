@@ -247,9 +247,12 @@ async function externalConfirmation(){
  if(error)return {confirmation_status:"unavailable",confirmation:null};
  return {confirmation_status:"available",confirmation:data||null};
 }
-async function externalHistory(){
- const {data,error}=await client.from("tla_backup_external_copies").select("artifact_id,run_id,artifact_created_at,confirmed_at").eq("repository",VAULT_REPO).order("confirmed_at",{ascending:false}).order("artifact_id",{ascending:false}).limit(50);
- return {confirmation_history_status:error?"unavailable":"available",confirmation_history:error?[]:data||[]};
+async function externalHistory(before:number|null=null){
+ let query=client.from("tla_backup_external_copies").select("artifact_id,run_id,artifact_created_at,confirmed_at").eq("repository",VAULT_REPO).order("artifact_id",{ascending:false}).limit(51);
+ if(before!==null)query=query.lt("artifact_id",before);
+ const {data,error}=await query;
+ const rows=error?[]:data||[];
+ return {confirmation_history_status:error?"unavailable":"available",confirmation_history:rows.slice(0,50),confirmation_history_next:rows.length>50?rows[49].artifact_id:null};
 }
 async function confirmExternal(identity,payload){
  const vault=await readVaultStatus(VAULT_TOKEN);
@@ -278,7 +281,7 @@ Deno.serve(async req=>{
  if(!payload||typeof payload!=="object"||Array.isArray(payload))
   return json({error:"Pedido inválido."},400,origin);
  const action=payload.action;
- if(!["get","refresh","alerts","mark_read","backup_vault","backup_external_confirm"].includes(action))return json({error:"Ação inválida."},400,origin);
+ if(!["get","refresh","alerts","mark_read","backup_vault","backup_external_confirm","backup_external_history"].includes(action))return json({error:"Ação inválida."},400,origin);
  if(identity.cron&&action!=="refresh")return json({error:"Ação não autorizada."},403,origin);
  try{
   if(action==="backup_vault"){
@@ -288,6 +291,12 @@ Deno.serve(async req=>{
    const readiness={recent_copies:vault.checks?.recent_copies??0,scheduled_copy_verified:vault.checks?.scheduled_copy_verified===true,external_copy_confirmed:externalCurrent,
     verified_operational:vault.status==="available"&&(vault.checks?.recent_copies??0)>=2&&vault.checks?.scheduled_copy_verified===true&&externalCurrent};
    return json({success:true,vault,...confirmation,...history,readiness},200,origin);
+  }
+  if(action==="backup_external_history"){
+   const before=payload.before;
+   if(!Number.isSafeInteger(before)||before<=0)return json({error:"Cursor inválido."},400,origin);
+   const result=await externalHistory(before);
+   return json({success:result.confirmation_history_status==="available",...result},result.confirmation_history_status==="available"?200:503,origin);
   }
   if(action==="backup_external_confirm"){
    const result=await confirmExternal(identity,payload);
