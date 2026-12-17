@@ -7,6 +7,8 @@ on:
     paths:
       - "events/**"
       - "docs/changelog*.json"
+      - "docs/backup-vault/**"
+      - "tests/tla-v5715-workflow.test.cjs"
       - "tools/validate-changelog.cjs"
       - "tests/tla-v413-edge-smoke*.cjs"
       - "tools/validate-install-evidence.cjs"
@@ -18,6 +20,8 @@ on:
     paths:
       - "events/**"
       - "docs/changelog*.json"
+      - "docs/backup-vault/**"
+      - "tests/tla-v5715-workflow.test.cjs"
       - "tools/validate-changelog.cjs"
       - "tests/tla-v413-edge-smoke*.cjs"
       - "tools/validate-install-evidence.cjs"
