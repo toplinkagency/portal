@@ -28,8 +28,8 @@ function plan(page,runs,{now,current,external}){
  if(!copies.some(a=>a.id===current.artifactId)||copies.length<3||new Set(copies.map(a=>a.workflow_run.id)).size!==copies.length)return {ids:[],reason:"Insufficient distinct verified backups"};
  const keep=new Set([current.artifactId,...copies.slice(0,2).map(a=>a.id)]);
  const scheduled=copies.find(a=>runs.get(a.workflow_run.id)?.event==="schedule");if(scheduled)keep.add(scheduled.id);
- // Manual backups can be migration evidence. Do not prune within 48h.
- for(const a of copies)if(runs.get(a.workflow_run.id)?.event==="workflow_dispatch"&&now-time(a.created_at)<2*DAY)keep.add(a.id);
+ // Dispatch inputs are not proven by run metadata. All manual/preflight/pilot archives remain protected until native expiry.
+ for(const a of copies)if(runs.get(a.workflow_run.id)?.event==="workflow_dispatch")keep.add(a.id);
  // Preserve at least two fresh copies with expiry margin, independently of the count.
  const resilient=copies.filter(a=>now-time(a.created_at)<3*DAY&&time(a.expires_at)-now>DAY).slice(0,2);
  if(resilient.length!==2)return {ids:[],reason:"Insufficient fresh copies with expiry margin"};
@@ -43,6 +43,46 @@ function plan(page,runs,{now,current,external}){
   ids.push(a.id);count--;bytes-=a.size_in_bytes;
  }
  return {ids,remainingBytes:bytes,remainingCopies:count,reason:count>MAX_COPIES||bytes>TARGET?"Capacity still above target; protected copies retained":"Policy target satisfied"};
+}
+// Estimate only: final upload always checks actual encrypted bytes plus overhead.
+function estimateReservation(page,now){
+ const inv=inventory(page,now);
+ const sizes=inv.active.filter(a=>backupName.test(a.name)&&a.size_in_bytes>0).map(a=>a.size_in_bytes);
+ if(!sizes.length)return null;
+ const largest=Math.max(...sizes);
+ const estimate=largest+Math.max(1_000_000,Math.ceil(largest/10));
+ if(!Number.isSafeInteger(estimate))throw Error("Invalid reservation");
+ return estimate;
+}
+function planBeforeUpload(page,runs,{now,external,reservation}){
+ const inv=inventory(page,now);
+ const blocked=reason=>({ids:[],reason,remainingBytes:inv.bytes});
+ if(!Number.isSafeInteger(reservation)||reservation<=0||reservation>HARD)return blocked("Reservation unavailable or exceeds ceiling");
+ if(inv.bytes+reservation<=HARD)return blocked("Reservation fits; no deletion needed");
+ if(external!==true)return blocked("Recent external attestation required");
+ const copies=inv.active.filter(a=>verified(a,runs.get(a.workflow_run?.id),now,null)).sort((a,b)=>time(b.created_at)-time(a.created_at)||b.id-a.id);
+ if(new Set(copies.map(a=>a.workflow_run.id)).size!==copies.length)return blocked("Duplicate run evidence");
+ // Do not mistake a pending upload for redundancy. Protect newest two, newest scheduled, all dispatches and ambiguous artifacts.
+ const keep=new Set(copies.slice(0,2).map(a=>a.id));
+ const scheduled=copies.find(a=>runs.get(a.workflow_run.id)?.event==="schedule");
+ if(!scheduled)return blocked("No verified automatic copy");
+ keep.add(scheduled.id);
+ for(const a of copies)if(runs.get(a.workflow_run.id)?.event!=="schedule")keep.add(a.id);
+ const fresh=copies.filter(a=>now-time(a.created_at)<3*DAY&&time(a.expires_at)-now>DAY).slice(0,2);
+ if(fresh.length!==2)return blocked("Two fresh surviving copies required");
+ for(const a of fresh)keep.add(a.id);
+ let remaining=inv.bytes;const ids=[];
+ for(const a of [...copies].reverse()){
+  if(remaining+reservation<=HARD)break;
+  if(ids.length>=2)break;
+  if(keep.has(a.id)||now-time(a.created_at)<DAY)continue;
+  ids.push(a.id);remaining-=a.size_in_bytes;
+ }
+ if(remaining+reservation>HARD)return blocked("No complete safe reservation plan; existing copies protected");
+ return {ids,remainingBytes:remaining,reason:"Safe bounded pre-upload reservation"};
+}
+function signature(page,now){
+ return JSON.stringify(inventory(page,now).active.map(a=>[a.id,a.name,a.size_in_bytes,a.created_at,a.expires_at,a.digest,a.workflow_run?.id]).sort((a,b)=>a[0]-b[0]));
 }
 function estimatedUpload(dir){
  const names=fs.readdirSync(dir).filter(n=>n.endsWith(".tla.enc")||n.endsWith(".sha256")||["backup-report.json","preflight-receipt.json"].includes(n));
@@ -65,7 +105,38 @@ async function main(){
  const dest=await api("");if(dest.full_name!==REPO||dest.private!==true)throw Error("Private repository guard");
  const list=()=>api("/actions/artifacts?per_page=100&page=1");
  const report=s=>{console.log(s);if(env.GITHUB_STEP_SUMMARY)fs.appendFileSync(env.GITHUB_STEP_SUMMARY,s+"\n");};
- if(mode==="check"){
+ if(mode==="estimate"){
+  const now=Date.now(),page=await list(),estimate=estimateReservation(page,now);
+  const needed=estimate!==null&&!capacity(page,estimate,now).allowed;
+  if(!env.GITHUB_OUTPUT)throw Error("Missing workflow output");
+  fs.appendFileSync(env.GITHUB_OUTPUT,"needed="+needed+"\n");
+  report("Pre-upload reservation estimate: "+(estimate===null?"unknown":estimate+" bytes")+"; maintenance needed: "+needed);
+ }else if(mode==="reserve"){
+  if(env.TLA_EXTERNAL_CONFIRMED!=="true")throw Error("External attestation unavailable");
+  async function evidence(){
+   const page=await list(),now=Date.now(),inv=inventory(page,now),runs=new Map();
+   for(const a of inv.active.filter(a=>backupName.test(a.name))){
+    const id=a.workflow_run?.id;if(safeId(id)&&!runs.has(id))runs.set(id,await api("/actions/runs/"+id));
+   }
+   return {page,now,runs};
+  }
+  let e=await evidence(),reservation=estimateReservation(e.page,e.now);
+  let decision=planBeforeUpload(e.page,e.runs,{now:e.now,external:true,reservation});
+  report("Reservation: "+decision.reason+"; planned deletions: "+decision.ids.length);
+  const initial=decision.ids.slice();
+  let expected=signature(e.page,e.now);
+  for(const id of initial){
+   e=await evidence();
+   if(signature(e.page,e.now)!==expected)throw Error("Inventory changed; no further deletion");
+   decision=planBeforeUpload(e.page,e.runs,{now:e.now,external:true,reservation});
+   if(!decision.ids.includes(id))throw Error("Reservation guard changed; no further deletion");
+   await api("/actions/artifacts/"+id,"DELETE");
+   expected=JSON.stringify(JSON.parse(expected).filter(row=>row[0]!==id));
+   report("Reserved capacity by removing superseded scheduled artifact #"+id+".");
+  }
+  const final=await list();
+  report("Vault occupancy after reservation: "+inventory(final,Date.now()).bytes+" bytes; actual upload must pass final guard.");
+ }else if(mode==="check"){
   const result=capacity(await list(),estimatedUpload(env.TLA_BACKUP_OUTPUT_DIR),Date.now());
   report("Vault occupancy: "+result.bytes+" bytes; conservative next upload: "+result.projected+" / "+HARD+" bytes.");
   if(!result.allowed)throw Error("Capacity guard: backup not uploaded; existing copies preserved. Review external copy and storage.");
@@ -92,4 +163,4 @@ async function main(){
  }else throw Error("Invalid mode");
 }
 if(require.main===module)main().catch(e=>{console.error(e.message);process.exitCode=1;});
-module.exports={inventory,capacity,plan,estimatedUpload};
+module.exports={inventory,capacity,plan,estimatedUpload,estimateReservation,planBeforeUpload,signature};

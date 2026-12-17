@@ -9,6 +9,37 @@
   },
   "releases": [
     {
+      "version": "5.8.0",
+      "title": "Advanced Disaster Recovery & Security Center",
+      "changes": [
+        {
+          "type": "security",
+          "text": "Reserva de capacidade protegida antes do upload, preservando cópias manuais e pré-migração e mantendo o limite final de 450 MB."
+        },
+        {
+          "type": "feature",
+          "text": "Indicador de proteção com motivos explícitos, análise das execuções disponíveis e distinção entre declarações e evidências."
+        },
+        {
+          "type": "feature",
+          "text": "Assistente de recuperação por operador e pacote offline com scripts e manifesto de integridade."
+        },
+        {
+          "type": "design",
+          "text": "Central de segurança e recuperação organizada em secções recolhíveis, com checklist acessível."
+        }
+      ],
+      "prs": [
+        98
+      ],
+      "commits": [
+        "3f7888ba66fc36de7c4efce4066ebe1398e4bf26"
+      ],
+      "integrated": null,
+      "publication": null,
+      "organizerSummary": "Melhoria da proteção operacional e dos procedimentos de recuperação."
+    },
+    {
       "version": "5.7.17",
       "title": "Private Vault Final Security Cutover",
       "changes": [

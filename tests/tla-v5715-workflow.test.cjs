@@ -210,7 +210,8 @@ test("Free tier: capacity guard and post-success retention protect redundancy an
  const item=(id,age,event="schedule",size=86e6)=>({a:{id:id+100,name:"tla-disaster-backup-"+id,size_in_bytes:size,created_at:new Date(now-age*day).toISOString(),expires_at:new Date(now+3*day).toISOString(),expired:false,digest:"sha256:"+digest,workflow_run:{id}},r:{id,head_branch:"main",path:".github/workflows/tla-disaster-backup.yml",event,status:id===5?"in_progress":"completed",conclusion:id===5?null:"success"}});
  const list=[item(1,4,"workflow_dispatch"),item(2,3),item(3,2),item(4,1),item(5,0)];
  const page={total_count:list.length,artifacts:list.map(x=>x.a)},runs=new Map(list.map(x=>[x.r.id,x.r])),opts={now,current:{runId:5,artifactId:105,digest},external:true};
- assert.deepEqual(plan(page,runs,opts).ids,[101]);
+ assert.deepEqual(plan(page,runs,opts).ids,[102]);
+ assert.ok(!plan(page,runs,opts).ids.includes(101),"All dispatch backups are protected until native expiry");
  assert.equal(plan(page,runs,opts).remainingCopies,4);
  assert.equal(plan(page,runs,opts).remainingBytes,344e6);
  assert.deepEqual(plan(page,runs,{...opts,external:false}).ids,[]);
@@ -235,6 +236,10 @@ test("Free tier: capacity guard and post-success retention protect redundancy an
  assert.match(wf,/actions: read/);
  assert.match(wf,/actions: write/);
  assert.ok(wf.indexOf("node vault-policy/capacity.cjs check")<wf.indexOf("Upload encrypted offline backup"));
+ const reservation=wf.slice(wf.indexOf("  reservation-maintenance:"),wf.indexOf("  encrypted-backup:"));
+ assert.match(reservation,/actions: write/);
+ assert.doesNotMatch(reservation,/secrets\.|TLA_BACKUP_DB_URL|TLA_BACKUP_SERVICE_ROLE_KEY/);
+ assert.match(reservation,/node capacity.cjs reserve/);
  const maintenance=wf.slice(wf.indexOf("  capacity-maintenance:"));
  assert.match(maintenance,/needs.encrypted-backup.result == 'success'/);
  assert.match(maintenance,/needs.encrypted-backup.outputs.external_confirmed == 'true'/);

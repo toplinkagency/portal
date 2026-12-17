@@ -31,7 +31,8 @@
    const usable=Number.isSafeInteger(a?.id)&&a.id>0&&validDate(a.created_at)&&validDate(a.expires_at)&&Date.parse(a.created_at)<=Date.now()&&Date.parse(a.expires_at)>Date.now();
    const known=["available","stale","latest_failed","no_recent_artifact"].includes(v?.status);
    const capacityKnown=v?.storage?.status==="available"&&Number.isSafeInteger(v.storage.bytes)&&v.storage.bytes>=0;
-   const complete=known&&capacityKnown&&Number.isSafeInteger(r?.recent_copies)&&r.recent_copies>=0&&typeof r.scheduled_copy_verified==="boolean"&&data.confirmation_status==="available"&&typeof r.external_copy_confirmed==="boolean";
+   const checked=validDate(v?.checked_at)&&Date.now()-Date.parse(v.checked_at)>=0&&Date.now()-Date.parse(v.checked_at)<30*60000;
+   const complete=known&&checked&&capacityKnown&&Number.isSafeInteger(r?.recent_copies)&&r.recent_copies>=0&&typeof r.scheduled_copy_verified==="boolean"&&data.confirmation_status==="available"&&typeof r.external_copy_confirmed==="boolean";
    const confirmedDigest=typeof a?.zip_digest==="string"&&/^sha256:[a-f0-9]{64}$/i.test(a.zip_digest);
    const reasons=[];
    let label="Informação insuficiente",level="warning";
@@ -124,9 +125,10 @@
    setText("v5717-capacity-headroom",formatBytes(Math.max(0,VAULT_UPLOAD_LIMIT-s.bytes)));
    if(meter){meter.hidden=false;meter.value=Math.min(s.bytes,VAULT_REFERENCE);}
    const size=v?.artifact?.size_in_bytes;
-   const projected=Number.isSafeInteger(size)&&size>0?s.bytes+size+1_000_000:null;
+   const estimate=Number.isSafeInteger(size)&&size>0?size+Math.max(1_000_000,Math.ceil(size/10)):null;
+   const projected=estimate===null?null:s.bytes+estimate;
    const reserve=projected!==null&&projected<=VAULT_UPLOAD_LIMIT;
-   setText("v5717-capacity-reserve",projected===null?"Não estimada":reserve?"Disponível · "+formatBytes(size+1_000_000)+" estimados":"Insuficiente · rever capacidade");
+   setText("v5717-capacity-reserve",projected===null?"Não estimada":reserve?"Disponível · "+formatBytes(estimate)+" estimados":"Insuficiente · rever capacidade");
    setText("v5717-capacity-message",projected!==null&&!reserve?"A próxima cópia pode ser bloqueada. Preserve uma cópia externa e reveja o espaço.":s.bytes>=VAULT_TARGET?"Ocupação acima da meta operacional. As cópias protegidas são mantidas.":"Capacidade do cofre dentro da meta; não é uma confirmação de faturação.");
    if(projected!==null&&!reserve)return {level:"critical",title:"Cofre privado · margem insuficiente para próximo backup"};
    if(severity!=="normal")return {level:severity,title:"Cofre privado · armazenamento "+label};
@@ -241,6 +243,7 @@
  }
  async function refresh(force=false){
    if(!allowed()||privateRequest||(!force&&Date.now()-lastRefresh<15*60*1000))return;
+   if(navigator.onLine===false){clearPrivate();privateSummary("warning","Sem ligação");setText("v580-health-reason","Sem ligação à rede; dados não confirmados.");return;}
    const generation=privateGeneration,button=$("v411-recovery-refresh");
    lastRefresh=Date.now();
    if(button)button.disabled=true;
@@ -299,6 +302,9 @@
    const section=$("v411-recovery-panel");
    if(!section)return;
    initChecklist();
+   window.addEventListener("offline",()=>{if(allowed()){clearPrivate();privateSummary("warning","Sem ligação");setText("v580-health-reason","Sem ligação à rede; dados não confirmados.");}});
+   window.addEventListener("online",()=>{if(allowed())void refresh(true);});
+   document.addEventListener("visibilitychange",()=>{if(!document.hidden&&allowed())void refresh();});
    $("v411-recovery-refresh")?.addEventListener("click",()=>void refresh(true));
    const tools=$("v5716-backup-tools");
    if(tools){
