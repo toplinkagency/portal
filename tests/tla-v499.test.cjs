@@ -15,15 +15,16 @@ test("V4.9.9: source-branch HTML and manifest identify the same release",()=>{
  assert.equal(source.buildId,"source-"+app);
  for(const name of ["index.html","admin.html","reset-password.html"]){
   const html=read("events/"+name);
+  const pageVersion=name==="admin.html"?app:name==="index.html"?source.eventsVersion:source.resetVersion;
   assert.ok(html.includes('<meta name="tla-build-id" content="'+source.buildId+'">'));
-  assert.ok(html.includes('<meta name="tla-app-version" content="'+app+'">'));
+  assert.ok(html.includes('<meta name="tla-app-version" content="'+pageVersion+'">'));
   assert.doesNotMatch(html,/__TLA_(?:BUILD_ID|APP_VERSION)__/);
  }
 });
 test("V4.9.9: compiled build replaces prefilled source metadata",()=>{
  const build=read("tools/build-events.cjs");
  assert.ok(build.includes('["tla-build-id",buildId]'));
- assert.ok(build.includes('["tla-app-version",meta.appVersion]'));
+ assert.ok(build.includes('["tla-app-version",pageVersion]'));
  assert.ok(build.includes('html=html.replace(pattern'));
 });
 test("V4.9.9: version control sits outside the account dropdown",()=>{
@@ -51,14 +52,15 @@ test("V4.9.9: the event title and metadata do not carry a hidden button overlay"
 });
 
 test("V4.9.9: raw Pages asset URLs bust browser cache on each source release",()=>{
- const app=JSON.parse(read("events/app-version.json")).appVersion;
+ const config=JSON.parse(read("events/app-version.json"));
  for(const page of ["admin.html","index.html","reset-password.html"]){
   const html=read("events/"+page);
+  const pageVersion=page==="admin.html"?config.appVersion:page==="index.html"?config.eventsVersion:config.resetVersion;
   const links=[...html.matchAll(/<(?:script|link)\b[^>]*?\b(?:src|href)="(\.\/[A-Za-z0-9._-]+\.(?:js|css)(?:\?[^"]*)?)"/gi)]
     .map(match=>match[1]);
   assert.ok(links.length>0,"No script/style links in "+page);
   for(const url of links){
-   assert.ok(url.endsWith("?v="+app),"Unversioned source asset: "+page+" "+url);
+   assert.ok(url.endsWith("?v="+pageVersion),"Unversioned source asset: "+page+" "+url);
   }
  }
 });

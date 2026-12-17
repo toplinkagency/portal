@@ -71,7 +71,7 @@ async function listFiles(bucket) {
         } else if (!item.id) {
           queue.push(fullName);
         } else {
-          throw new Error("Metadados de objeto em falta: " + fullName);
+          throw new Error("Metadados de objeto Storage em falta.");
         }
       }
       if (items.length < 1000) break;
@@ -105,7 +105,7 @@ async function snapshotStorage(root) {
       if (Number.isFinite(item.size) && item.size >= 0 && item.size !== size) {
         throw new Error("Objeto descarregado com tamanho diferente: " + item.bucket);
       }
-      objects.push({ bucket: item.bucket, key: item.key, file: destination, bytes: size, sha256: await sha256(full) });
+      objects.push({ bucket: item.bucket, key: item.key, file: destination, bytes: size, content_type: (res.headers.get("content-type")||"application/octet-stream").split(";")[0], sha256: await sha256(full) });
     }
   }
   const bucketMetadata = buckets.map(({ id, name, public: publicBucket, file_size_limit, allowed_mime_types }) =>

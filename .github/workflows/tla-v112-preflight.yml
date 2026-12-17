@@ -132,7 +132,7 @@ jobs:
             ${{ runner.temp }}/tla-backup-encrypted/*.tla.enc
             ${{ runner.temp }}/tla-backup-encrypted/*.sha256
             ${{ runner.temp }}/tla-backup-encrypted/backup-report.json
-          retention-days: 90
+          retention-days: 14
           if-no-files-found: error
           compression-level: 0
 

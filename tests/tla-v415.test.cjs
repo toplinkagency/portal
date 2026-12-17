@@ -7,10 +7,10 @@ const path=require("node:path");
 const vm=require("node:vm");
 const read=file=>fs.readFileSync(path.resolve(__dirname,"..",file),"utf8");
 
-test("V4.15: backup fails visibly without secrets and runs four Lisbon mornings",()=>{
+test("V4.15: backup fails visibly without secrets and runs daily at 04:00 Lisbon with fourteen-day retention",()=>{
  const workflow=read(".github/workflows/tla-disaster-backup.yml");
  assert.match(workflow,/workflow_dispatch:/);
- assert.match(workflow,/cron:\s*["']0 4 \* \* 0,1,3,5["']/);
+ assert.match(workflow,/cron:\s*["']0 4 \* \* \*["']/);
  assert.match(workflow,/timezone:\s*["']Europe\/Lisbon["']/);
  assert.match(workflow,/missing=\(\)/);
  assert.match(workflow,/exit 1/);
@@ -19,7 +19,8 @@ test("V4.15: backup fails visibly without secrets and runs four Lisbon mornings"
  assert.match(workflow,/Confirm produced artifact before completion/);
  assert.match(workflow,/Upload encrypted offline backup/);
  assert.match(workflow,/if-no-files-found: error/);
- assert.match(workflow,/retention-days: 90/);
+ assert.match(workflow,/retention-days:\s*14\b/);
+ assert.doesNotMatch(workflow,/retention-days:\s*90\b/);
  assert.match(workflow,/TLA_BACKUP_PASSPHRASE/);
  assert.doesNotMatch(workflow,/ready=false[\s\S]*exit 0/);
 });

@@ -1,4 +1,7 @@
 {
-  "appVersion": "5.7.13",
-  "buildId": "source-5.7.13"
+  "appVersion": "5.7.14",
+  "buildId": "source-5.7.14",
+  "adminVersion": "5.7.14",
+  "eventsVersion": "5.7.13",
+  "resetVersion": "5.7.13"
 }

@@ -2,14 +2,14 @@ name: TLA Events — Disaster Backup (encrypted)
 
 on:
   workflow_dispatch:
-  # One release-specific, read-only backup run from the trusted repository branch.
+  # Generate a fresh backup after release of this backup policy.
   push:
-    branches: ['dev/v5712-notes-trash-readiness']
+    branches: [main]
     paths: ['.github/workflows/tla-disaster-backup.yml']
   schedule:
-    # Quatro cópias por semana às 04:00 de Portugal continental.
+    # Cópia diária às 04:00 de Portugal continental.
     # Europe/Lisbon aplica automaticamente horário de verão/inverno.
-    - cron: "0 4 * * 0,1,3,5"
+    - cron: "0 4 * * *"
       timezone: "Europe/Lisbon"
 
 permissions:
@@ -89,9 +89,12 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$TLA_BACKUP_STAGE_DIR/database" "$TLA_BACKUP_STAGE_DIR/repository" "$TLA_BACKUP_OUTPUT_DIR"
+          psql -XAt -v ON_ERROR_STOP=1 "$TLA_BACKUP_DB_URL" -c "select coalesce(json_agg(json_build_object('schema',schemaname,'table',tablename) order by schemaname,tablename),'[]'::json) from pg_tables where schemaname='public' or left(schemaname,4)='tla_'" > "$TLA_BACKUP_STAGE_DIR/database/inventory-before.json"
           supabase db dump --db-url "$TLA_BACKUP_DB_URL" -f "$TLA_BACKUP_STAGE_DIR/database/roles.sql" --role-only
           supabase db dump --db-url "$TLA_BACKUP_DB_URL" -f "$TLA_BACKUP_STAGE_DIR/database/schema.sql"
           supabase db dump --db-url "$TLA_BACKUP_DB_URL" -f "$TLA_BACKUP_STAGE_DIR/database/data.sql" --use-copy --data-only -x "storage.buckets_vectors" -x "storage.vector_indexes"
+          psql -XAt -v ON_ERROR_STOP=1 "$TLA_BACKUP_DB_URL" -c "select coalesce(json_agg(json_build_object('schema',schemaname,'table',tablename) order by schemaname,tablename),'[]'::json) from pg_tables where schemaname='public' or left(schemaname,4)='tla_'" > "$TLA_BACKUP_STAGE_DIR/database/inventory-after.json"
+          echo "TLA_BACKUP_REQUIRE_INVENTORY=true" >> "$GITHUB_ENV"
           # Financeiro is optional until its release; fail closed if its live schema is present but omitted.
           finance_present="$(psql -XAt -v ON_ERROR_STOP=1 "$TLA_BACKUP_DB_URL" -c "select to_regnamespace('tla_finance') is not null")"
           if [[ "$finance_present" == "t" ]]; then
@@ -133,7 +136,7 @@ jobs:
             ${{ runner.temp }}/tla-backup-encrypted/*.tla.enc
             ${{ runner.temp }}/tla-backup-encrypted/*.sha256
             ${{ runner.temp }}/tla-backup-encrypted/backup-report.json
-          retention-days: 90
+          retention-days: 14
           if-no-files-found: error
           compression-level: 0
 

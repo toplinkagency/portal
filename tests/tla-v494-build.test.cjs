@@ -25,7 +25,12 @@ test("compiled pages reference only content-addressed CSS/JS and preserve deep l
   const manifest=JSON.parse(read("version.json"));
   assert.ok(content.includes('<meta name="tla-build-id" content="'+manifest.buildId+'">'),
     "Compiled page must identify the deployment rather than the source branch");
-  assert.ok(content.includes('<meta name="tla-app-version" content="'+manifest.appVersion+'">'));
+  const versionKey=page==='admin.html'?'adminVersion':page==='reset-password.html'?'resetVersion':'eventsVersion';
+  assert.ok(content.includes('<meta name="tla-app-version" content="'+manifest[versionKey]+'">'));
+  const moduleKey=page==="admin.html"?"adminBuildId":page==="reset-password.html"?"resetBuildId":"eventsBuildId";
+  assert.ok(content.includes('<meta name="tla-module-build-id" content="'+manifest[moduleKey]+'">'));
+  assert.equal((content.match(/name="tla-module-build-id"/g)||[]).length,1);
+  if(page==='admin.html')assert.equal(manifest[versionKey],manifest.appVersion);
   assert.doesNotMatch(content,/__TLA_BUILD_ID__/);
   assert.match(content,/tla-v494-update\.[a-f0-9]{14}\.js/);
   for(const name of ["tla-v494-update.js","tla-v494-update.css"]){
@@ -69,4 +74,16 @@ test("per-module identities respond to owned and shared content, not global CI m
  write("public.js","updated public");const b=ids();assert.notEqual(b[0],a[0]);assert.equal(b[1],a[1]);
  write("shared.js","updated shared");const c=ids();assert.notEqual(c[0],b[0]);assert.notEqual(c[1],b[1]);
  }finally{fs.rmSync(dir,{recursive:true,force:true})}
+});
+
+test("V5.7.14: Admin release preserves independent public and reset versions",()=>{
+ const config=JSON.parse(fs.readFileSync(path.join(root,"events/app-version.json")));
+ const source=JSON.parse(fs.readFileSync(path.join(root,"events/version.json")));
+ const manifest=JSON.parse(read("version.json"));
+ assert.equal(config.appVersion,"5.7.14");
+ assert.equal(config.eventsVersion,"5.7.13");
+ assert.equal(config.resetVersion,"5.7.13");
+ for(const key of ["eventsVersion","resetVersion"]){assert.equal(source[key],config[key]);assert.equal(manifest[key],config[key]);}
+ assert.equal(source.adminVersion,config.appVersion);
+ assert.equal(manifest.adminVersion,config.appVersion);
 });

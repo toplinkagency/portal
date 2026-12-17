@@ -20,7 +20,9 @@ const attempt=(process.env.GITHUB_RUN_ATTEMPT||"1").trim();
 const buildId=[sha.slice(0,12),run,attempt].join("-");
 const builtAt=new Date().toISOString();
 if(!/^[a-zA-Z0-9._-]+$/.test(buildId))throw Error("Unsafe build identifier");
-const manifest={appVersion:meta.appVersion,buildId,gitSha:sha,builtAt};
+const moduleVersions={adminVersion:meta.appVersion,eventsVersion:meta.eventsVersion||meta.appVersion,resetVersion:meta.resetVersion||meta.appVersion};
+for(const v of Object.values(moduleVersions))if(!/^\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?$/.test(v))throw Error('Invalid module version');
+const manifest={appVersion:meta.appVersion,...moduleVersions,buildId,gitSha:sha,builtAt};
 fs.rmSync(target,{force:true,recursive:true});
 fs.mkdirSync(eventsTarget,{recursive:true});
 fs.writeFileSync(path.join(target,".nojekyll"),"");
@@ -63,18 +65,19 @@ for (const name of files.filter(file => file.endsWith(".webmanifest"))) {
 }
 for(const name of files.filter(x=>x.endsWith(".html"))){
  let html=rewrite(sources.get(name).toString("utf8"));
+ const pageVersion=name==="admin.html"?moduleVersions.adminVersion:name==="reset-password.html"?moduleVersions.resetVersion:moduleVersions.eventsVersion;
  // Source HTML also works with Pages branch publishing. The Actions build
  // replaces those concrete source metadata values with this deployment's ID.
  for(const [field,value] of [
    ["tla-build-id",buildId],
-   ["tla-app-version",meta.appVersion]
+   ["tla-app-version",pageVersion]
  ]){
    const pattern=new RegExp('(<meta\\s+name="'+field+'"\\s+content=")[^"]*(")',"i");
    if(!pattern.test(html))throw Error("Missing "+field+" meta on "+name);
    html=html.replace(pattern,(_,prefix,suffix)=>prefix+value+suffix);
  }
  html=html.replace(/__TLA_BUILD_ID__/g,buildId)
-   .replace(/__TLA_APP_VERSION__/g,meta.appVersion);
+   .replace(/__TLA_APP_VERSION__/g,pageVersion);
  fs.writeFileSync(path.join(eventsTarget,name),html);
 }
 

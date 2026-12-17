@@ -1,6 +1,6 @@
-# TLA Events — Recuperação de desastre V4.11 (proposta)
+# TLA Portal — Backup e recuperação V5.7.14
 
-**Estado:** implementação em branch de desenvolvimento. **Não está ativada em produção** até os segredos, o workflow real, o restauro isolado e o CI serem validados.
+**Estado:** mecanismo de recuperação por operador disponível; ensaio funcional completo não realizado. Não confundir integridade criptográfica com restauro validado.
 
 ## Política de segurança
 
@@ -21,11 +21,11 @@ Configurar em **GitHub > Repository > Settings > Secrets and variables > Actions
 | `TLA_BACKUP_SERVICE_ROLE_KEY` | Chave privilegiada Supabase. **Nunca** na aplicação web |
 | `TLA_BACKUP_PASSPHRASE` | Palavra-passe forte, aleatória, com pelo menos 20 caracteres, guardada em gestor de palavras-passe e em segunda cópia offline |
 
-O workflow [TLA Disaster Backup](https://github.com/toplinkagency/portal/actions/workflows/tla-disaster-backup.yml) pode ser acionado manualmente por um responsável com permissões GitHub. Está também agendado para **domingo, 08:00 UTC**, e valida o próprio arquivo produzido.
+O workflow [TLA Disaster Backup](https://github.com/toplinkagency/portal/actions/workflows/tla-disaster-backup.yml) pode ser acionado manualmente por um responsável com permissões GitHub. Está também agendado para **todos os dias às 04:00 Europe/Lisbon**, e valida o próprio arquivo produzido.
 
 **Falha segura:** quando faltam Secrets, o workflow publica um aviso de configuração e **não anuncia um backup concluído**. O painel considera válidos apenas arquivos de backup efetivamente publicados e não expirados.
 
-**Atenção:** com snapshots semanais, o RPO (dados potencialmente perdidos) pode chegar a sete dias. Para inscrições críticas, considere cópias diárias, armazenamento externo com retenção superior e, quando aplicável, PITR. A política de retenção do GitHub Actions não substitui a cópia local.
+**Atenção:** com snapshots diários, a janela planeada entre cópias é de 24 horas; falhas podem prolongá-la. Para inscrições críticas, considere cópias diárias, armazenamento externo com retenção superior e, quando aplicável, PITR. A política de retenção do GitHub Actions não substitui a cópia local.
 
 ## 2. Conteúdo do arquivo
 
@@ -37,13 +37,13 @@ Após execução e verificação:
 - `storage/buckets.json` e `storage/files/*`: metadados dos buckets e cópia byte a byte de cada objeto descarregado.
 - `manifest.json`: versão, data UTC, hash Git, inventário, byte count e SHA-256 de cada componente.
 
-O resultado é `TLA-Events-<data>.tla.enc` cifrado com **AES-256-GCM**, derivação scrypt e IV aleatório. O workflow publica também `.sha256` e um pequeno relatório não sensível `backup-report.json`. O GitHub Actions mantém o artefacto durante **90 dias**, sujeito às políticas do serviço. As cópias devem ser descarregadas semanalmente e guardadas, de preferência, em dois locais separados.
+O resultado é `TLA-Events-<data>.tla.enc` cifrado com **AES-256-GCM**, derivação scrypt e IV aleatório. O workflow publica também `.sha256` e um pequeno relatório não sensível `backup-report.json`. O GitHub Actions mantém o artefacto durante **14 dias para novos artifacts**, sujeito às políticas do serviço. As cópias devem ser descarregadas semanalmente e guardadas, de preferência, em dois locais separados.
 
 **Nunca exportados automaticamente:** API secrets, palavras-passe dos serviços externos, DNS, regras Cloudflare, contas de e-mail e dados não representados pelo dump SQL/Storage/checkout. Um restauro completo exige reconfigurá-los manualmente.
 
 ## 3. Validação semanal
 
-No ADMIN, após autenticar como Super Administrador, abrir **Backup e recuperação**. O sistema mostra a data do último arquivo encontrado no GitHub, o tamanho do arquivo e um aviso após sete dias. A estimativa MB/GB do painel é aproximada e inclui a base de dados, o Storage e uma margem para o código/histórico Git.
+No ADMIN, após autenticar como Super Administrador, abrir **Backup e recuperação**. O sistema mostra a data do último arquivo encontrado no GitHub, o tamanho do arquivo e um aviso após 30 horas. A estimativa MB/GB do painel é aproximada e inclui a base de dados, o Storage e uma margem para o código/histórico Git.
 
 Para verificar a cópia local: descarregar o artefacto ZIP do GitHub, extrair `.tla.enc` e `.sha256`, selecioná-los no formulário e validar SHA-256. A interface regista apenas neste navegador a data da última validação. **Não pode afirmar nem verificar que o ficheiro foi guardado noutros computadores.**
 
@@ -62,7 +62,7 @@ O comando desencripta num diretório temporário, valida a integridade GCM, comp
 **Nunca faça testes diretamente sobre o projeto de produção `zuhozwndujsnnxkrcopk`.**
 
 1. Identificar o último backup íntegro e guardar uma cópia imutável. A operação começa pelo botão **Restaurar sistema · recuperação protegida** do ADMIN para consultar as instruções, mas não apaga ou escreve dados no servidor.
-2. Criar um **novo projeto Supabase de staging** com custo conhecido e autorização do proprietário; preparar extensões e configuração conforme a [documentação oficial de migração Supabase](https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore).
+2. Criar um **novo projeto Supabase de recuperação** com custo conhecido e autorização do proprietário; preparar extensões e configuração conforme a [documentação oficial de migração Supabase](https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore).
 3. Num computador seguro, com Node.js 24 e `tar` instalados, desencriptar e extrair para uma pasta **nova**:
 
    ```powershell
@@ -108,5 +108,27 @@ O Supabase Security Advisor também sinalizou uma função pública `tla_v493_li
 - [ ] Validar `.sha256`, desencriptar e verificar todos os hashes localmente.
 - [ ] Restaurar uma cópia para **staging isolado**, inspecionar integridade e funcionalidades.
 - [ ] Confirmar CI Node 24 sem falhas e ausência de alterações em dados de produção.
-- [ ] Testar notificações de atraso semanal e recuperação com internet/Supabase indisponível.
+- [ ] Testar notificações de atraso diário e recuperação com internet/Supabase indisponível.
 - [ ] Definir política operacional de retenção, cópias secundárias e RPO/RTO.
+
+## Política de cópia externa
+
+Guardar semanalmente o ZIP cifrado e o checksum numa pasta privada do Google Drive, com MFA na conta e a chave de encriptação guardada separadamente. Confirmar no Admin depois de guardar. A confirmação é local ao navegador e não verifica o Google Drive. Artifacts antigos mantêm a expiração original; a limpeza controlada não deve apagar a última cópia utilizável. A recuperação real não exige que um ensaio tenha sido registado. A base ativa não é sobrescrita; recuperar para um projeto novo e comutar após validação. Os segredos e configurações externas continuam a exigir configuração manual.
+
+## Comando de recuperação real (operador)
+
+Num computador de confiança com Node 24, tar e psql, preparar um projeto Supabase **novo e vazio**, configurar as extensões requeridas e a CA de PostgreSQL para SSL verify-full. Definir, por via segura, `TLA_BACKUP_PASSPHRASE`, `TLA_RESTORE_TARGET_REF`, `TLA_RESTORE_TARGET_URL`, `TLA_RESTORE_TARGET_SERVICE_KEY`, `TLA_RESTORE_DB_URL` (ligação direta ou Session Pooler do projeto novo) e `TLA_RESTORE_APPROVAL=I_CONFIRM_STAGING_ONLY`. Executar:
+
+```bash
+node tools/disaster-recovery/restore.cjs /caminho/backup.tla.enc
+````
+
+O comando verifica o arquivo antes de restaurar, recusa a produção e bases não vazias, executa o SQL numa transação e restaura os objetos Storage, verificando hashes. Não exige um ensaio anterior. Em caso de erro no Storage, não executar novamente a fase SQL: extrair novamente o mesmo arquivo com `run.cjs extract` e retomar com `restore-storage.cjs`. Os dados temporários são removidos. Metadados geridos pelo fornecedor, propriedade de objetos, extensões, Auth, configuração de Edge Functions e secrets requerem validação/configuração manual. Não há comutação automática; confirmar RLS, login, ficheiros e funcionalidade no destino antes de mudar a configuração do portal. Não colocar a palavra-passe nem as credenciais na linha de comandos ou em logs. A operação real ainda não foi ensaiada end-to-end.
+
+## Otimização dos artifacts
+
+Novos backups: 14 dias. Evidências de QA regulares: 2 dias em sucesso, 7 em falha; evidências nativas: 3 em sucesso, 7 em falha. O workflow `tla-artifact-retention.yml` faz a limpeza diária de artifacts legados de nomes conhecidos, com modo de pré-visualização manual. Preserva a última evidência bem-sucedida de main durante 14 dias quando ainda disponível, os dois backups mais recentes e só elimina backups antigos se existir uma cópia oficial de main recente. Não elimina deploys, logs, caches, histórico Git ou nomes desconhecidos. A retenção dos logs da conta/repositório pode ser configurada pelo proprietário nas definições do GitHub. Não confundir o total de artifacts com faturação.
+
+## Cobertura dinâmica
+
+O workflow oficial captura o catálogo de tabelas aplicacionais antes e após os dumps e verifica cada tabela na estrutura e nos blocos COPY. O relatório V2 guarda contagens por módulo, incluindo outras tabelas aplicacionais detetadas. Relatórios antigos ou preflight sem inventário apresentam cobertura dinâmica não verificada. Não implica snapshot atómico entre PostgreSQL e Storage nem validação funcional do restauro. Os schemas geridos e as dependências externas requerem verificações próprias.

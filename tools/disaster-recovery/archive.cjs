@@ -135,6 +135,7 @@ async function verifyArchive(encryptedSource, passphrase) {
     const notes=await require("./check-notes-coverage.cjs").verifyNotesCoverage(path.join(unpacked,"database/schema.sql"),path.join(unpacked,"database/data.sql"),parsed.storage_buckets||[],parsed.storage_objects||[]);
     return {
       notes_coverage:notes,
+      module_coverage:await require("./inventory.cjs").verifyInventory(unpacked),
       format: parsed.format,
       created_utc: parsed.created_utc,
       git_sha: parsed.git_sha,

@@ -72,7 +72,7 @@ jobs:
         with:
           name: smart-install-demonstrations
           path: test-results/smart-install/
-          retention-days: 14
+          retention-days: ${{ job.status == 'success' && 2 || 7 }}
       - name: Responsive administrative header, keyboard and account drafts
         env:
           TLA_HEADER_BASELINE: http://127.0.0.1:8768
@@ -89,7 +89,7 @@ jobs:
         with:
           name: tla-admin-header-563
           path: test-results/admin-header/
-          retention-days: 14
+          retention-days: ${{ job.status == 'success' && 2 || 7 }}
       - name: Administrative login defaults and role-specific native validation
         run: node tests/tla-v575-admin-login.cjs
       - name: Event management order, keyboard, role visibility and comparative screenshots
@@ -181,7 +181,7 @@ jobs:
             test-results/v414*.png
             test-results/v415*.png
             test-results/v416*.png
-          retention-days: 7
+          retention-days: ${{ job.status == 'success' && 2 || 7 }}
           if-no-files-found: ignore
 
   public-windows:
@@ -237,4 +237,4 @@ jobs:
             test-results/v51-*.png
             test-results/v54-*.png
             test-results/v55-*.png
-          retention-days: 7
+          retention-days: ${{ job.status == 'success' && 2 || 7 }}
