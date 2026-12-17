@@ -136,6 +136,7 @@ jobs:
           echo "This verifies file integrity; it does not prove that a complete restore will succeed." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload encrypted offline backup
+        id: upload
         if: steps.preflight.outputs.ready == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -150,9 +151,15 @@ jobs:
 
       - name: Confirm produced artifact before completion
         if: steps.preflight.outputs.ready == 'true'
+        env:
+          TLA_ARTIFACT_ID: ${{ steps.upload.outputs.artifact-id }}
+          TLA_ARTIFACT_DIGEST: ${{ steps.upload.outputs.artifact-digest }}
         shell: bash
         run: |
           set -euo pipefail
+          # Distinguish the ZIP digest from the checksum of the encrypted payload.
+          [[ "$TLA_ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]
+          [[ "$TLA_ARTIFACT_DIGEST" =~ ^[a-fA-F0-9]{64}$ ]]
           # Checks an actual encrypted artifact was produced and uploaded.
           test -s "$TLA_BACKUP_OUTPUT_DIR/backup-report.json"
           shopt -s nullglob

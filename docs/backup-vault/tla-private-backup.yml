@@ -89,6 +89,21 @@ jobs:
         with:
           version: '2.81.1'
 
+      - name: Snapshot public source without database credentials
+        if: steps.preflight.outputs.ready == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "1eb33d3ca8217046d93c3ca1fd5f9e28eb944216"
+          mkdir -p "$TLA_BACKUP_STAGE_DIR/repository"
+          # Snapshot public code as data; never execute code from moving main with secrets.
+          git clone --mirror https://github.com/toplinkagency/portal.git "$RUNNER_TEMP/tla-portal-mirror"
+          source_sha="$(git -C "$RUNNER_TEMP/tla-portal-mirror" rev-parse refs/heads/main)"
+          [[ "$source_sha" =~ ^[a-f0-9]{40}$ ]]
+          echo "TLA_PORTAL_SNAPSHOT_SHA=$source_sha" >> "$GITHUB_ENV"
+          git -C "$RUNNER_TEMP/tla-portal-mirror" archive --format=tar --output="$TLA_BACKUP_STAGE_DIR/repository/source.tar" refs/heads/main
+          git -C "$RUNNER_TEMP/tla-portal-mirror" bundle create "$TLA_BACKUP_STAGE_DIR/repository/full-history.bundle" --all
+
       - name: Export database and exact repository source
         if: steps.preflight.outputs.ready == 'true'
         env:
@@ -118,13 +133,6 @@ jobs:
             echo "::error::Could not determine private notes backup scope"
             exit 1
           fi
-          # Snapshot public code as data; never execute code from moving main with secrets.
-          git clone --mirror https://github.com/toplinkagency/portal.git "$RUNNER_TEMP/tla-portal-mirror"
-          source_sha="$(git -C "$RUNNER_TEMP/tla-portal-mirror" rev-parse refs/heads/main)"
-          [[ "$source_sha" =~ ^[a-f0-9]{40}$ ]]
-          echo "TLA_PORTAL_SNAPSHOT_SHA=$source_sha" >> "$GITHUB_ENV"
-          git -C "$RUNNER_TEMP/tla-portal-mirror" archive --format=tar --output="$TLA_BACKUP_STAGE_DIR/repository/source.tar" refs/heads/main
-          git -C "$RUNNER_TEMP/tla-portal-mirror" bundle create "$TLA_BACKUP_STAGE_DIR/repository/full-history.bundle" --all
           test -s "$TLA_BACKUP_STAGE_DIR/database/schema.sql"
           test -s "$TLA_BACKUP_STAGE_DIR/database/data.sql"
           test -s "$TLA_BACKUP_STAGE_DIR/repository/source.tar"
@@ -145,6 +153,7 @@ jobs:
           echo "This verifies file integrity; it does not prove that a complete restore will succeed." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload encrypted offline backup
+        id: upload
         if: steps.preflight.outputs.ready == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -159,9 +168,15 @@ jobs:
 
       - name: Confirm produced artifact before completion
         if: steps.preflight.outputs.ready == 'true'
+        env:
+          TLA_ARTIFACT_ID: ${{ steps.upload.outputs.artifact-id }}
+          TLA_ARTIFACT_DIGEST: ${{ steps.upload.outputs.artifact-digest }}
         shell: bash
         run: |
           set -euo pipefail
+          # Distinguish the ZIP digest from the checksum of the encrypted payload.
+          [[ "$TLA_ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]
+          [[ "$TLA_ARTIFACT_DIGEST" =~ ^[a-fA-F0-9]{64}$ ]]
           # Checks an actual encrypted artifact was produced and uploaded.
           test -s "$TLA_BACKUP_OUTPUT_DIR/backup-report.json"
           shopt -s nullglob

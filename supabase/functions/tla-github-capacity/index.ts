@@ -5,6 +5,7 @@
  * in backend secret TLA_GITHUB_MONITOR_TOKEN permits richer official metrics.
  */
 import { sessionStatus } from "../_shared/admin-session.ts";
+import {readVaultStatus} from "./vault-metadata.mjs";
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
 import {
   GITHUB_REPO,GITHUB_OWNER,GITHUB_API,PAGES_ORIGIN,LIMITS,REFERENCE_VERIFIED_AT,
@@ -14,6 +15,7 @@ import {
 const SUPABASE_URL=Deno.env.get("SUPABASE_URL")||"";
 const SERVICE_KEY=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"";
 const GH_TOKEN=Deno.env.get("TLA_GITHUB_MONITOR_TOKEN")||"";
+const VAULT_TOKEN=Deno.env.get("TLA_BACKUP_VAULT_READ_TOKEN")||"";
 const client=SUPABASE_URL&&SERVICE_KEY?createClient(SUPABASE_URL,SERVICE_KEY,{
   auth:{persistSession:false,autoRefreshToken:false}
 }):null;
@@ -253,9 +255,10 @@ Deno.serve(async req=>{
  if(!payload||typeof payload!=="object"||Array.isArray(payload))
   return json({error:"Pedido inválido."},400,origin);
  const action=payload.action;
- if(!["get","refresh","alerts","mark_read"].includes(action))return json({error:"Ação inválida."},400,origin);
+ if(!["get","refresh","alerts","mark_read","backup_vault"].includes(action))return json({error:"Ação inválida."},400,origin);
  if(identity.cron&&action!=="refresh")return json({error:"Ação não autorizada."},403,origin);
  try{
+  if(action==="backup_vault")return json({success:true,vault:await readVaultStatus(VAULT_TOKEN)},200,origin);
   if(action==="alerts")return json({success:true,...await alerts(identity.actor)},200,origin);
   if(action==="mark_read")return json(await markAlerts(identity.actor,payload.id??null),200,origin);
   const force=action==="refresh"&&!identity.cron;
