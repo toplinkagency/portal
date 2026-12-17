@@ -9,6 +9,33 @@
   },
   "releases": [
     {
+      "version": "5.7.16",
+      "title": "Backup Center Redesign & Private Vault Cutover",
+      "changes": [
+        {
+          "type": "improvement",
+          "text": "Cofre privado em destaque, ações principais acessíveis, indicadores compactos e ferramentas secundárias recolhidas por defeito."
+        },
+        {
+          "type": "fix",
+          "text": "Todos os acordeões secundários recebem ícones, setas e estados acessíveis, sem expansão involuntária."
+        },
+        {
+          "type": "feature",
+          "text": "Histórico privado e capacidade do cofre separados das cópias públicas e da faturação."
+        },
+        {
+          "type": "security",
+          "text": "Transição protegida: mantém cópias públicas em área secundária até validar o agendamento privado, redundância e orçamento."
+        }
+      ],
+      "prs": [],
+      "commits": [],
+      "integrated": null,
+      "publication": null,
+      "organizerSummary": "Reorganização da Central de Backup e Recuperação."
+    },
+    {
       "version": "5.7.15",
       "title": "Backup Security & Private Vault",
       "changes": [

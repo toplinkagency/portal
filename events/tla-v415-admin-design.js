@@ -7,6 +7,11 @@
 const $=id=>document.getElementById(id);
 const NS="http://www.w3.org/2000/svg";
 const I={
+ "lock":[["rect",{x:5,y:10,width:14,height:11,rx:2}],["path",{d:"M8 10V7a4 4 0 0 1 8 0v3M12 14v3"}]],
+ "cloud":[["path",{d:"M7 18h11a4 4 0 0 0 0-8h-1a6 6 0 0 0-11.5 2A3 3 0 0 0 7 18Z"}]],
+ "download":[["path",{d:"M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"}]],
+ "chevrons-down":[["path",{d:"m7 6 5 5 5-5M7 13l5 5 5-5"}]],
+ "chevrons-up":[["path",{d:"m7 11 5-5 5 5m-10 7 5-5 5 5"}]],
  "portal-menu":[["path",{d:"M4 6h16M4 12h16M4 18h16"}]],
  "account-edit":[["path",{d:"M13 20H3v-2a5 5 0 0 1 5-5h3m5 7 5-5-3-3-5 5-1 4z"}],["circle",{cx:9,cy:7,r:4}]],
  "app-add":[["rect",{x:3,y:3,width:18,height:18,rx:3}],["path",{d:"M12 8v8m-4-4h8"}]],
@@ -179,30 +184,35 @@ function decorate(entry,node){
  });
 }
 function decorateSecondary(){
- for(const selector of [
-   "#create-admin-details",
-   "#v411-recovery-panel .v411-restore",
-   "#v411-recovery-panel .v415-backup-help"
- ]){
-   const details=document.querySelector(selector);
-   const summary=details?.querySelector(":scope > summary");
+ const selectors=["#create-admin-details","#v411-recovery-panel .v411-restore","#v411-recovery-panel .v415-backup-help"];
+ const sections=document.querySelectorAll(selectors.join(","));
+ for(const [index,details] of Array.from(sections).entries()){
+   const summary=details.querySelector(":scope > summary");
    if(!summary||summary.dataset.tlaDsSecondary==="true")continue;
+   const states=Array.from(summary.querySelectorAll("[data-backup-summary-state]"));
    const title=document.createElement("span");
-   title.textContent=(summary.textContent||"").replace(/^\+\s*/,"").trim();
+   title.className="tla-ds-sub-title";
+   const copy=summary.cloneNode(true);
+   copy.querySelectorAll("[data-backup-summary-state]").forEach(n=>n.remove());
+   title.textContent=(copy.textContent||"").replace(/^\+\s*/,"").trim();
    const arrow=icon("chevron-down","tla-ds-chevron");
-   summary.replaceChildren(title,arrow);
+   const leading=details.dataset.sectionIcon?[icon(details.dataset.sectionIcon)]:[];
+   summary.replaceChildren(...leading,title,...states,arrow);
    summary.classList.add("tla-ds-sub-summary");
    details.classList.add("tla-ds-subaccordion");
    summary.dataset.tlaDsSecondary="true";
    const body=summary.nextElementSibling;
-   if(body){
-     if(!body.id)body.id="tla-ds-sub-body-"+(details.id||selector.replace(/[^a-z]+/gi,"-"));
+   if(body&&body===details.lastElementChild){
+     if(!body.id)body.id="tla-ds-sub-body-"+(details.id||index);
      summary.setAttribute("aria-controls",body.id);
    }
    summary.setAttribute("aria-expanded",String(details.open));
-   details.addEventListener("toggle",()=>{
-     summary.setAttribute("aria-expanded",String(details.open));
-   });
+   details.addEventListener("toggle",()=>summary.setAttribute("aria-expanded",String(details.open)));
+ }
+ for(const target of document.querySelectorAll("#v411-recovery-panel [data-backup-icon]")){
+   if(target.dataset.backupIconReady==="true")continue;
+   target.dataset.backupIconReady="true";
+   target.prepend(icon(target.dataset.backupIcon));
  }
 }
 function syncAreas(){
