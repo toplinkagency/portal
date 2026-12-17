@@ -1,0 +1,112 @@
+"use strict";
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const path=require("node:path");
+const crypto=require("node:crypto");
+const {chromium,firefox,webkit,devices}=require("playwright");
+const BASE="http://127.0.0.1:8765";
+const OUT=path.resolve(__dirname,"../test-results");
+fs.mkdirSync(OUT,{recursive:true});
+const source=fs.readFileSync(path.resolve(__dirname,"../events/admin.html"),"utf8");
+const first=source.indexOf("<!-- V4.11 — BACKUP"),last=source.indexOf('<details id="version-history-panel"',first);
+assert.ok(first>=0&&last>first);
+const recovery=source.slice(first,last).replace('id="v411-recovery-panel" hidden','id="v411-recovery-panel"');
+const css=["tla-theme.css","tla-v47.css","tla-v49.css","tla-v410-admin-layout.css","tla-v411-recovery.css","tla-v414-ux.css","tla-v415-admin-design.css"].map(n=>'<link rel="stylesheet" href="'+BASE+'/'+n+'">').join("");
+const markup='<!doctype html><html lang="pt-PT"><head><meta name="viewport" content="width=device-width,initial-scale=1">'+css+
+ '<style>body{margin:0;background:#100b22;color:#eadeee;font-family:system-ui}#admin-panel{max-width:1220px;margin:auto;padding:12px;box-sizing:border-box}[hidden]{display:none!important}</style></head>'+
+ '<body class="admin-page"><main id="admin-panel"><strong id="admin-role">Super Administrador</strong><details id="v410-capacity-panel"><summary>Capacidade</summary><div id="v410-database-meter"><p>14,3 MB</p></div><div id="v410-storage-meter"><p>27 MB</p></div><p id="v410-capacity-status">Atualizado</p></details>'+recovery+'</main></body></html>';
+const date=delta=>new Date(Date.now()+delta).toISOString();
+const artifact={id:1234,run_id:5678,created_at:date(-3600000),expires_at:date(13*86400000),size_in_bytes:85640030};
+const response={success:true,vault:{repository:"toplinkagency/portal-backups",status:"available",artifact,history:[{id:5678,event:"workflow_dispatch",created_at:artifact.created_at,status:"completed",conclusion:"success",artifact_state:"available",size_in_bytes:artifact.size_in_bytes},{id:5677,event:"schedule",created_at:date(-86400000),status:"completed",conclusion:"failure",artifact_state:"unavailable"}],storage:{status:"available",count:1,bytes:artifact.size_in_bytes}},confirmation_status:"available",confirmation:{artifact_created_at:artifact.created_at,confirmed_at:date(-30000)},readiness:{recent_copies:1,scheduled_copy_verified:false,external_copy_confirmed:true,verified_operational:false}};
+async function run(engine,name,options={}){
+ const browser=await engine.launch({headless:true,...options.launch});
+ try{
+  const page=await browser.newPage({viewport:{width:1440,height:940},...options.context});
+  page.setDefaultTimeout(10000);const errors=[];page.on("pageerror",e=>errors.push(e.message));
+  await page.route("**/*",route=>{
+   const url=new URL(route.request().url());
+   if(url.hostname==="127.0.0.1")return url.pathname==="/v5716-backup-fixture"?route.fulfill({status:200,contentType:"text/html; charset=utf-8",body:markup}):route.continue();
+   if(url.hostname==="api.github.com")return route.fulfill({status:200,contentType:"application/json",headers:{"access-control-allow-origin":"*"},body:JSON.stringify({workflow_runs:[]})});
+   return route.abort("blockedbyclient");
+  });
+  await page.goto(BASE+"/v5716-backup-fixture");
+  await page.evaluate(data=>{
+   window.fixtureVault=data;
+   window.tlaV4Supabase={functions:{invoke:async(_name,{body})=>{
+    if(body.action==="backup_vault")return {data:window.fixtureVault,error:null};
+    if(body.action==="backup_external_confirm")return {data:{success:true,confirmation_status:"available",confirmation:window.fixtureVault.confirmation},error:null};
+    throw Error("Unexpected action");
+   }}};
+  },response);
+  await page.addScriptTag({url:BASE+"/tla-v415-admin-design.js"});
+  await page.addScriptTag({url:BASE+"/tla-v411-recovery.js"});
+  const panel=page.locator("#v411-recovery-panel");
+  assert.equal(await panel.evaluate(n=>n.open),false);
+  assert.equal(await page.locator("#v5715-vault-panel").isVisible(),false);
+  await panel.locator(":scope > summary").click();
+  await page.waitForFunction(()=>document.querySelector("#v5716-vault-badge")?.dataset.level==="normal");
+  assert.match(await page.locator("#v411-recovery-state").textContent(),/Cópia privada disponível/);
+  await page.waitForFunction(()=>document.querySelector("#v5716-public-state")?.textContent==="Sem backup válido");
+  assert.match(await page.locator("#v5716-public-state").textContent(),/Sem backup válido/);
+  assert.equal(await page.locator("#v5715-vault-download").getAttribute("href"),"https://github.com/toplinkagency/portal-backups/actions/runs/5678/artifacts/1234");
+  assert.equal(await page.locator("#v5716-external-badge").textContent(),"Confirmado");
+  assert.equal(await page.locator("#v5716-storage-count").textContent(),"1");
+  const panes=page.locator("#v5716-backup-tools details");
+  assert.equal(await panes.count(),7);
+  for(const d of await panes.all()){
+   assert.equal(await d.evaluate(n=>n.open),false);
+   assert.equal(await d.locator(":scope > summary .tla-ds-icon").count(),1);
+   assert.equal(await d.locator(":scope > summary .tla-ds-chevron").count(),1);
+   assert.equal(await d.locator(":scope > summary").getAttribute("aria-expanded"),"false");
+   assert.equal(await d.locator(":scope > .tla-backup-content").isVisible(),false);
+  }
+  assert.equal(await page.locator("#v5716-collapse-all").isDisabled(),true);
+  const setup=page.locator("#v5716-setup > summary");
+  await setup.focus();await page.keyboard.press("Enter");
+  await page.waitForFunction(()=>document.getElementById("v5716-setup").open);
+  assert.equal(await page.locator("#v5716-setup .tla-backup-content").isVisible(),true);
+  assert.equal(await page.locator("#v5716-history").evaluate(n=>n.open),false);
+  await page.locator("#v411-recovery-refresh").click();
+  await page.waitForFunction(()=>document.querySelector("#v5716-vault-badge")?.dataset.level==="normal"&&!document.getElementById("v411-recovery-refresh").disabled);
+  assert.equal(await page.locator("#v5716-setup").evaluate(n=>n.open),true);
+  assert.equal(await page.locator("#v5716-history").evaluate(n=>n.open),false);
+  await page.locator("#v5716-expand-all").click();
+  assert.equal(await panes.evaluateAll(ns=>ns.every(n=>n.open)),true);
+  assert.match(await page.locator("#v5716-private-history").textContent(),/Manual.*Concluído/);
+  assert.match(await page.locator("#v5716-private-history").textContent(),/Automático.*Falhou/);
+  const buf=Buffer.from("isolated synthetic checksum fixture");
+  await page.locator("#v411-encrypted-file").setInputFiles({name:"fixture.tla.enc",mimeType:"application/octet-stream",buffer:buf});
+  await page.locator("#v411-checksum-file").setInputFiles({name:"fixture.tla.enc.sha256",mimeType:"text/plain",buffer:Buffer.from(crypto.createHash("sha256").update(buf).digest("hex")+"  fixture.tla.enc\n")});
+  await page.locator("#v411-file-verify").click();
+  await page.waitForFunction(()=>document.getElementById("v411-file-message").textContent.includes("SHA-256 corresponde"));
+  for(const width of options.widths||[320,390,768,1440,1920]){
+   await page.setViewportSize({width,height:940});
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+3),name+" overflow expanded "+width);
+  }
+  await page.locator("#v5716-collapse-all").click();
+  assert.equal(await panes.evaluateAll(ns=>ns.every(n=>!n.open)),true);
+  for(const width of options.widths||[320,390,768,1440,1920]){
+   await page.setViewportSize({width,height:940});
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+3),name+" overflow collapsed "+width);
+   if([390,1440].includes(width))await panel.screenshot({path:path.join(OUT,"v5716-"+name+"-"+width+".png"),animations:"disabled"});
+  }
+  await page.evaluate(()=>{window.fixtureVault={success:true,vault:{repository:"toplinkagency/portal-backups",status:"unavailable",artifact:null},confirmation_status:"unavailable"};});
+  await page.locator("#v411-recovery-refresh").click();
+  await page.waitForFunction(()=>document.querySelector("#v5716-vault-badge")?.dataset.level==="warning");
+  assert.equal(await page.locator("#v5715-vault-download").getAttribute("href"),null);
+  assert.equal(await page.locator("#v5715-vault-confirm").isDisabled(),true);
+  assert.equal(await panes.evaluateAll(ns=>ns.every(n=>!n.open)),true);
+  await page.evaluate(()=>{document.getElementById("v411-recovery-panel").hidden=true;});
+  assert.equal(await panel.isVisible(),false);
+  assert.deepEqual(errors,[]);
+  console.log("V5.7.16 "+name+" private-first, independent states, disclosures, checksum, responsive PASS");
+ }finally{await browser.close();}
+}
+(async()=>{
+ if(process.env.TLA_EVENT_CHANNEL){await run(chromium,process.env.TLA_EVENT_CHANNEL,{launch:{channel:process.env.TLA_EVENT_CHANNEL}});return;}
+ await run(chromium,"chromium");
+ await run(firefox,"firefox");
+ await run(webkit,"webkit");
+ await run(chromium,"android-profile",{context:devices["Pixel 7"],widths:[360,390,412]});
+ await run(webkit,"ios-profile",{context:devices["iPhone 13"],widths:[375,390,430]});
+})().catch(err=>{console.error(err);process.exitCode=1;});

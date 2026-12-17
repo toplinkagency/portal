@@ -90,3 +90,68 @@
 #v411-recovery-panel .v5715-vault-link{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 13px;border:1px solid #735b80;border-radius:8px;color:#edd7a8;background:#30243f;text-decoration:none;font-size:12px;font-weight:800;overflow-wrap:anywhere}
 #v411-recovery-panel .v5715-vault-link[hidden]{display:none!important}
 #v5715-vault-status,#v5715-vault-external{overflow-wrap:anywhere}
+
+/* V5.7.16: private-first dashboard, collapsed native disclosures and mobile-safe controls. */
+#admin-panel #v411-recovery-panel:not([open])>.v411-recovery-body,
+#admin-panel #v411-recovery-panel .tla-backup-disclosure:not([open])>:not(summary){display:none!important}
+#admin-panel #v411-recovery-panel .tla-backup-center{min-width:0;display:grid;gap:12px;padding:12px 15px 16px}
+#v411-recovery-panel .tla-backup-vault{min-width:0;border:1px solid #76634b;border-radius:12px;background:#211a34;padding:14px}
+#v411-recovery-panel .tla-backup-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+#v411-recovery-panel h3{margin:0;color:#efd9a5;font-size:15px;line-height:1.4;font-weight:800}
+#v411-recovery-panel [data-backup-icon]{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:0}
+#v411-recovery-panel [data-backup-icon]>.tla-ds-icon{flex:none;width:17px;height:17px}
+#v411-recovery-panel .tla-backup-pill,
+#v411-recovery-panel [data-backup-summary-state]{font-size:11px;font-weight:750;line-height:1.4;overflow-wrap:anywhere;color:#d5c7e4}
+#v411-recovery-panel .tla-backup-pill{border:1px solid #685376;background:#171226;border-radius:999px;padding:5px 9px}
+#v411-recovery-panel [data-level=normal]{color:#93dfb6}
+#v411-recovery-panel [data-level=warning]{color:#f9c878}
+#v411-recovery-panel [data-level=critical]{color:#fb9898}
+#v411-recovery-panel .tla-backup-overview{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#v411-recovery-panel .tla-backup-overview dd{font-size:13px;font-weight:650}
+#v411-recovery-panel .tla-backup-status{font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+#admin-panel #v411-recovery-panel .tla-backup-primary{background:#d0ae67;color:#181322;border-color:#d0ae67}
+#admin-panel #v411-recovery-panel .tla-backup-primary:hover{background:#e2c47f}
+#v411-recovery-panel .tla-backup-primary-actions>*{min-height:44px}
+#v411-recovery-panel .tla-backup-transition{border-left:3px solid #a48a61;padding:9px 11px;background:#19142a;border-radius:4px}
+#v411-recovery-panel .tla-backup-transition strong{font-size:12px;color:#efd9a5}
+#v411-recovery-panel .tla-backup-transition p:last-child{margin-bottom:0}
+#v411-recovery-panel .tla-backup-section-toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+#v411-recovery-panel .tla-backup-toggle-actions{display:flex;flex-wrap:wrap;gap:6px}
+#v411-recovery-panel .tla-backup-toggle-actions button{min-height:44px;padding:8px 10px;font-size:12px}
+#v411-recovery-panel .tla-backup-tools{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0}
+#admin-panel #v411-recovery-panel .tla-backup-disclosure{padding:0;margin:0;border:1px solid #574868;border-radius:10px;background:#1a152b;min-width:0}
+#admin-panel #v411-recovery-panel .tla-backup-disclosure>summary{display:grid;grid-template-columns:19px minmax(0,1fr) auto 19px;align-items:center;gap:8px;min-height:48px;padding:10px 12px;box-sizing:border-box;font-size:13px}
+#admin-panel #v411-recovery-panel .tla-backup-disclosure>summary>.tla-ds-chevron{grid-column:4;grid-row:1;justify-self:end}
+#v411-recovery-panel .tla-backup-disclosure>summary>.tla-ds-sub-title{min-width:0;overflow-wrap:anywhere}
+#v411-recovery-panel .tla-backup-disclosure>summary>[data-backup-summary-state]{grid-column:3;text-align:right}
+#v411-recovery-panel .tla-backup-disclosure>summary:hover{background:#ffffff08}
+#v411-recovery-panel .tla-backup-content{min-width:0;padding:4px 12px 13px;border-top:1px solid #ffffff0d;overflow-wrap:anywhere}
+#v411-recovery-panel .tla-backup-content a{color:#efd9a5;overflow-wrap:anywhere}
+#v411-recovery-panel .tla-backup-content .v411-file-check{margin:8px 0 0}
+#v411-recovery-panel .tla-backup-content .v411-file-check label{display:block}
+#v411-recovery-panel .tla-backup-history{list-style:none;padding:0;margin:8px 0;display:grid;gap:5px}
+#v411-recovery-panel .tla-backup-history li{font-size:12px;padding:8px 9px;border-radius:6px;background:#ffffff05;overflow-wrap:anywhere}
+#v411-recovery-panel .tla-backup-history li a{display:block;text-decoration:none}
+#v411-recovery-panel .tla-backup-history li a:hover{text-decoration:underline}
+#v411-recovery-panel .tla-backup-legacy{border-style:dashed!important}
+#v411-recovery-panel button:disabled{opacity:.55;cursor:not-allowed}
+#v411-recovery-panel [hidden]{display:none!important}
+@media(min-width:1050px){#v411-recovery-panel .tla-backup-tools{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}#v411-recovery-panel .tla-backup-legacy{grid-column:1/-1}}
+@media(max-width:700px){#v411-recovery-panel .tla-backup-overview{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:460px){
+ #admin-panel #v411-recovery-panel .tla-backup-center{padding:9px;gap:10px}
+ #v411-recovery-panel .tla-backup-vault{padding:10px}
+ #v411-recovery-panel .tla-backup-overview{grid-template-columns:minmax(0,1fr)}
+ #v411-recovery-panel .tla-backup-primary-actions>*{width:100%;box-sizing:border-box}
+ #v411-recovery-panel .tla-backup-toggle-actions{width:100%}
+ #v411-recovery-panel .tla-backup-toggle-actions button{flex:1}
+ #admin-panel #v411-recovery-panel .tla-backup-disclosure>summary{grid-template-columns:19px minmax(0,1fr) 19px;gap:6px}
+ #admin-panel #v411-recovery-panel .tla-backup-disclosure>summary>.tla-ds-chevron{grid-column:3}
+ #v411-recovery-panel .tla-backup-disclosure>summary>[data-backup-summary-state]{grid-column:2;grid-row:2;text-align:left}
+ #v411-recovery-panel .tla-backup-content button{max-width:100%;white-space:normal}
+}
+
+/* Keep the native summary usable before the shared icon system initializes. */
+#admin-panel #v411-recovery-panel .tla-backup-disclosure>summary:not(.tla-ds-sub-summary){display:flex;flex-wrap:wrap;justify-content:space-between}
+#admin-panel #v411-recovery-panel .tla-backup-disclosure>summary:not(.tla-ds-sub-summary)::after{content:'⌄';margin-left:auto}
+#admin-panel #v411-recovery-panel .tla-backup-disclosure[open]>summary:not(.tla-ds-sub-summary)::after{transform:rotate(180deg)}

@@ -19,6 +19,7 @@ on:
       - ".github/workflows/tla-artifact-retention.yml"
       - "events/tla-v411-recovery.*"
       - "events/admin.html"
+      - "events/tla-v415-admin-design.js"
       - ".github/workflows/tla-disaster-backup.yml"
       - ".github/workflows/tla-v411-recovery-tests.yml"
   push:
@@ -39,6 +40,7 @@ on:
       - ".github/workflows/tla-artifact-retention.yml"
       - "events/tla-v411-recovery.*"
       - "events/admin.html"
+      - "events/tla-v415-admin-design.js"
       - ".github/workflows/tla-disaster-backup.yml"
       - ".github/workflows/tla-v411-recovery-tests.yml"
 
