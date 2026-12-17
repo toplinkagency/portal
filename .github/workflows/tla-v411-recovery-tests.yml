@@ -111,3 +111,30 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -c "alter default privileges in schema public grant all on tables to anon,authenticated,service_role;"
           psql -X -v ON_ERROR_STOP=1 -f docs/backup-vault/external-confirmation.sql
           psql -X -v ON_ERROR_STOP=1 -f tests/tla-v5715-attestation.sql
+      - name: Verify clone ACL reconciliation without changing live permissions
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$PGHOST" = 127.0.0.1
+          test "$PGDATABASE" = tla_vault_ci
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          dir=docs/backup-vault/schema-rehearsal
+          psql -X -v ON_ERROR_STOP=1 -c "create schema tla_finance; create table tla_finance.fixture(id integer); alter table tla_finance.fixture enable row level security;"
+          PGOPTIONS='-c default_transaction_read_only=on' psql -XqAt -v ON_ERROR_STOP=1 -f "$dir/effective-acl.sql" >"$work/before.json"
+          PGOPTIONS='-c default_transaction_read_only=on' psql -XqAt -v ON_ERROR_STOP=1 -f "$dir/export-relation-acls.sql" >"$work/replay.sql"
+          test -s "$work/replay.sql"
+          psql -X -v ON_ERROR_STOP=1 -c "grant all on schema tla_finance to anon,authenticated,service_role; grant all on table tla_finance.fixture,public.tla_backup_external_copies to anon,authenticated,service_role;"
+          psql -XqAt -v ON_ERROR_STOP=1 -f "$dir/effective-acl.sql" >"$work/drift.json"
+          if cmp -s "$work/before.json" "$work/drift.json"; then echo "Fixture must contain ACL drift"; exit 1; fi
+          psql -X -v ON_ERROR_STOP=1 -f "$work/replay.sql"
+          psql -XqAt -v ON_ERROR_STOP=1 -f "$dir/effective-acl.sql" >"$work/after.json"
+          cmp "$work/before.json" "$work/after.json"
+          psql -X -v ON_ERROR_STOP=1 -c "create role unexpected_acl_fixture nologin; grant select on tla_finance.fixture to unexpected_acl_fixture;"
+          if PGOPTIONS='-c default_transaction_read_only=on' psql -XqAt -v ON_ERROR_STOP=1 -f "$dir/export-relation-acls.sql" >"$work/rejected.sql" 2>"$work/error.log"; then echo "Unknown grant must fail closed"; exit 1; fi
+          grep -q REHEARSAL_UNEXPECTED_RELATION_ACL "$work/error.log"
+          psql -X -v ON_ERROR_STOP=1 -c "revoke select on tla_finance.fixture from unexpected_acl_fixture; grant select(id) on tla_finance.fixture to anon;"
+          if PGOPTIONS='-c default_transaction_read_only=on' psql -XqAt -v ON_ERROR_STOP=1 -f "$dir/export-relation-acls.sql" >"$work/rejected.sql" 2>"$work/error.log"; then echo "Column grant must fail closed"; exit 1; fi
+          grep -q REHEARSAL_UNEXPECTED_RELATION_ACL "$work/error.log"
+          echo "PRIVATE_CLONE_ACL_RECONCILIATION_OK"
+

@@ -84,12 +84,16 @@ jobs:
           run_live() {
             if ! psql -X -qAt -v ON_ERROR_STOP=1 "$TLA_BACKUP_DB_URL" -f "$1" >"$2" 2>"$stage/live.err"; then
               echo "Read-only production gate failed: $(basename "$1")"
+              # Emit only a fixed diagnostic label; never SQL bodies, details or credentials.
+              grep -oE 'ERROR:  (REHEARSAL_UNEXPECTED_RELATION_ACL|FINANCE_SCHEMA_MISSING|FINANCE_PRIVATE_TABLE_BOUNDARY|FINANCE_PRIVATE_SCHEMA_BOUNDARY|FINANCE_RPC_BOUNDARY|SECURITY_CONSUME_BOUNDARY|VAULT_ATTESTATION_BOUNDARY)' "$stage/live.err" | head -8 || true
               exit 1
             fi
           }
           run_live reviewed/financeiro/integration/v1110-release-privileges.sql "$stage/live-gate.out"
           run_live vault/rehearsal/security-boundary.sql "$stage/live-boundary.out"
           run_live reviewed/financeiro/integration/v1111-export-rehearsal-acls.sql "$stage/live-acl.sql"
+          run_live vault/rehearsal/export-relation-acls.sql "$stage/live-relation-acl.sql"
+          test -s "$stage/live-relation-acl.sql"
           run_live vault/rehearsal/effective-acl.sql "$stage/live-effective-acl.json"
           test -s "$stage/live-acl.sql"
           test -s "$stage/live-effective-acl.json"

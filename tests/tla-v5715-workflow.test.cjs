@@ -191,3 +191,15 @@ test("V5.7.17 private schema rehearsal isolates live secrets and binds an exact 
   assert.notEqual(run({TLA_MODE:"pilot"}).status,0);
  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 });
+
+test("V5.7.17: authoritative relation ACL export is read-only and replay precedes clone security checks",()=>{
+ const dir="docs/backup-vault/schema-rehearsal/";
+ const workflow=read(dir+"tla-schema-rehearsal.yml"),local=read(dir+"run-local.sh"),sql=read(dir+"export-relation-acls.sql");
+ assert.match(workflow,/run_live vault\/rehearsal\/export-relation-acls\.sql "\$stage\/live-relation-acl\.sql"/);
+ assert.ok(local.indexOf('run_file "$stage/live-relation-acl.sql"')>=0);
+ assert.ok(local.indexOf('run_file "$stage/live-relation-acl.sql"')<local.indexOf('run_file "$vault/rehearsal/security-boundary.sql"'));
+ assert.match(sql,/aclexplode/);assert.match(sql,/REHEARSAL_UNEXPECTED_RELATION_ACL/);
+ assert.match(sql,/a\.attacl is not null/);
+ assert.match(local,/VAULT_ATTESTATION_BOUNDARY/);
+ assert.match(local,/cmp -s "\$stage\/live-effective-acl.json" "\$stage\/clone-effective-acl.json"/);
+});

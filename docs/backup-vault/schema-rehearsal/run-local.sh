@@ -14,14 +14,22 @@ supabase start --exclude studio,imgproxy,realtime,edge-runtime,logflare,vector,s
 supabase status -o json >"$stage/status.json"
 db="$(node -e 'const u=JSON.parse(require("fs").readFileSync(process.argv[1])).DB_URL;if(!["localhost","127.0.0.1","[::1]"].includes(new URL(u).hostname))process.exit(1);process.stdout.write(u)' "$stage/status.json")"
 run_file(){
- if ! psql -X -qAt -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate "$db" -f "$1" >"$2" 2>"$stage/local.err"; then
+ local verbosity=sqlstate
+ case "$(basename "$1")" in security-boundary.sql|v1110-release-privileges.sql) verbosity=terse;; esac
+ if ! psql -X -qAt -v ON_ERROR_STOP=1 -v VERBOSITY="$verbosity" "$db" -f "$1" >"$2" 2>"$stage/local.err"; then
    echo "Local schema gate failed: $(basename "$1")"
    grep -oE ':[0-9]+: ERROR:  [0-9A-Z]{5}' "$stage/local.err" | head -8 || true
+   if [[ "$verbosity" == terse ]]; then
+     grep -oE 'ERROR:  (FINANCE_SCHEMA_MISSING|FINANCE_PRIVATE_TABLE_BOUNDARY|FINANCE_PRIVATE_SCHEMA_BOUNDARY|FINANCE_RPC_BOUNDARY|SECURITY_CONSUME_BOUNDARY|VAULT_ATTESTATION_BOUNDARY|FIN(110|117|119|1110)_[A-Z_]+)(: [0-9]+)?' "$stage/local.err" | head -8 || true
+   fi
    exit 1
  fi
 }
 run_file "$stage/schema.sql" "$stage/local.out"
 run_file "$stage/live-acl.sql" "$stage/local.out"
+# Restore authoritative direct schema/table ACLs lost or added by local defaults.
+# Only this loopback clone receives generated DDL; the live workflow merely exports metadata.
+run_file "$stage/live-relation-acl.sql" "$stage/local.out"
 run_file "$vault/rehearsal/security-boundary.sql" "$stage/local.out"
 run_file "$reviewed/financeiro/integration/v1110-release-privileges.sql" "$stage/local.out"
 run_file "$vault/rehearsal/effective-acl.sql" "$stage/clone-effective-acl.json"

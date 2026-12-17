@@ -25,9 +25,15 @@
           "text": "Validação privada do esquema e permissões em ambiente descartável, associada ao commit e aos ficheiros SQL revistos."
         }
       ],
-      "prs": [],
+      "prs": [
+        97
+      ],
       "commits": [
-        "30de4759272b052900e892816e3ecbb6945030b5"
+        "30de4759272b052900e892816e3ecbb6945030b5",
+        "95294fb417bffd7b4e8428af7c04310da1042c5d",
+        "0ff69cf61ac3b32005e7edd3dbc67f8dc2993c37",
+        "1db76401b6c6923780e2742e5dc31b9e041b87fa",
+        "4dd843ab3ec319aab9577c4f032287a31b187efb"
       ],
       "integrated": null,
       "publication": null,
