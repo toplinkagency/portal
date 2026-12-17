@@ -1,0 +1,125 @@
+name: TLA Private Vault — Schema and Permission Rehearsal
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "pilot (current schema; synthetic local test) or candidate (reviewed migration)"
+        type: choice
+        options: [pilot, candidate]
+        default: pilot
+        required: true
+      operation_id:
+        description: "Unique operation ID (candidate only)"
+        type: string
+        required: false
+      candidate_sha:
+        description: "Reviewed portal candidate commit (candidate only)"
+        type: string
+        required: false
+      manifest_path:
+        description: "Reviewed migration review manifest JSON path (candidate only)"
+        type: string
+        required: false
+      manifest_blob_sha:
+        description: "Exact Git blob SHA of review manifest (candidate only)"
+        type: string
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: tla-disaster-backup
+  cancel-in-progress: false
+
+jobs:
+  schema-only:
+    if: github.repository == 'toplinkagency/portal-backups' && github.ref == 'refs/heads/main' && github.event.repository.private == true && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Confirm private repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/toplinkagency/portal-backups --jq '.private')" = true
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          path: vault
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: toplinkagency/portal
+          ref: e1b14882802d5f8c40fab47824a2ede63137048b
+          persist-credentials: false
+          path: reviewed
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "24"
+      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1
+        with:
+          version: "2.81.1"
+      - name: Resolve reviewed request without production credentials
+        env:
+          TLA_MODE: ${{ inputs.mode }}
+          TLA_OPERATION: ${{ inputs.operation_id }}
+          TLA_CANDIDATE: ${{ inputs.candidate_sha }}
+          TLA_MANIFEST_PATH: ${{ inputs.manifest_path }}
+          TLA_MANIFEST_BLOB: ${{ inputs.manifest_blob_sha }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$RUNNER_TEMP/tla-schema-rehearsal"
+          git clone --mirror https://github.com/toplinkagency/portal.git "$RUNNER_TEMP/tla-schema-rehearsal/portal.git"
+          node vault/rehearsal/resolve.cjs
+      - name: Read-only production gate and schema-only export
+        env:
+          TLA_BACKUP_DB_URL: ${{ secrets.TLA_BACKUP_DB_URL }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$TLA_BACKUP_DB_URL"
+          stage="$RUNNER_TEMP/tla-schema-rehearsal"
+          export PGOPTIONS='-c default_transaction_read_only=on'
+          run_live() {
+            if ! psql -X -qAt -v ON_ERROR_STOP=1 "$TLA_BACKUP_DB_URL" -f "$1" >"$2" 2>"$stage/live.err"; then
+              echo "Read-only production gate failed: $(basename "$1")"
+              # Emit only a fixed diagnostic label; never SQL bodies, details or credentials.
+              grep -oE 'ERROR:  (REHEARSAL_UNEXPECTED_RELATION_ACL|FINANCE_SCHEMA_MISSING|FINANCE_PRIVATE_TABLE_BOUNDARY|FINANCE_PRIVATE_SCHEMA_BOUNDARY|FINANCE_RPC_BOUNDARY|SECURITY_CONSUME_BOUNDARY|VAULT_ATTESTATION_BOUNDARY)' "$stage/live.err" | head -8 || true
+              exit 1
+            fi
+          }
+          run_live reviewed/financeiro/integration/v1110-release-privileges.sql "$stage/live-gate.out"
+          run_live vault/rehearsal/security-boundary.sql "$stage/live-boundary.out"
+          run_live reviewed/financeiro/integration/v1111-export-rehearsal-acls.sql "$stage/live-acl.sql"
+          run_live vault/rehearsal/export-relation-acls.sql "$stage/live-relation-acl.sql"
+          test -s "$stage/live-relation-acl.sql"
+          run_live vault/rehearsal/effective-acl.sql "$stage/live-effective-acl.json"
+          test -s "$stage/live-acl.sql"
+          test -s "$stage/live-effective-acl.json"
+          if ! supabase db dump --db-url "$TLA_BACKUP_DB_URL" -f "$stage/schema.sql" >"$stage/dump.log" 2>&1; then
+            echo "Production schema-only export failed (details not printed)"
+            exit 1
+          fi
+          test -s "$stage/schema.sql"
+          run_live vault/rehearsal/effective-acl.sql "$stage/live-effective-after.json"
+          cmp -s "$stage/live-effective-acl.json" "$stage/live-effective-after.json"
+          echo "Read-only production Finance and backup permission gates passed."
+      - name: Validate exact SQL in disposable local Supabase (no production secrets)
+        run: bash vault/rehearsal/run-local.sh
+      - name: Publish only non-sensitive rehearsal receipt
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: tla-schema-rehearsal-${{ github.run_id }}
+          path: ${{ runner.temp }}/tla-schema-rehearsal/receipt.json
+          retention-days: 14
+          if-no-files-found: error
+      - name: Remove disposable database and schema files
+        if: always()
+        run: |
+          set -euo pipefail
+          stage="$RUNNER_TEMP/tla-schema-rehearsal"
+          if [[ -d "$stage/local/supabase" ]]; then
+            (cd "$stage/local" && supabase stop --no-backup >/dev/null 2>&1) || true
+          fi
+          rm -rf "$stage"

@@ -13,6 +13,10 @@ const css=[
  "tla-v411-recovery.css","tla-v414-ux.css","tla-v415-admin-design.css","tla-admin-header.css"
 ].map(name=>'<link rel="stylesheet" href="'+BASE+'/'+name+'">').join("");
 
+const source=fs.readFileSync(path.resolve(__dirname,"../events/admin.html"),"utf8");
+const first=source.indexOf("<!-- V4.11 — BACKUP"),last=source.indexOf('<details id="version-history-panel"',first);
+assert.ok(first>=0&&last>first);
+const recovery=source.slice(first,last).replace('id="v411-recovery-panel" hidden','id="v411-recovery-panel"');
 const html='<!doctype html><html lang="pt-PT"><head>'+
  '<meta name="viewport" content="width=device-width,initial-scale=1">'+css+
  '<style>body{margin:0;background:#100b22;color:#eadeee;font-family:system-ui}'+
@@ -28,20 +32,7 @@ const html='<!doctype html><html lang="pt-PT"><head>'+
  '<section id="v410-database-meter"><strong>Base de dados</strong><p>14,3 MB / 500 MB</p><progress value="3" max="100"></progress></section>'+
  '<section id="v410-storage-meter"><strong>Storage · Imagens</strong><p>42 MB / 1 GB</p><progress value="4" max="100"></progress></section></div>'+
  '<p id="v410-capacity-status">Dentro dos limites do plano Free.</p></div></details>'+
- '<details id="v411-recovery-panel"><summary><span>Backup e recuperação</span>'+
- '<span id="v411-recovery-state" data-level="neutral">A verificar...</span></summary>'+
- '<div class="v411-recovery-body"><p>Backups automáticos: segunda, quarta, sexta e domingo às 04:00 de Portugal.</p>'+
- '<p id="v415-backup-diagnostic">A consultar...</p>'+
- '<dl class="v411-recovery-facts"><div><dt>Última cópia gerada</dt><dd id="v411-last-backup">A consultar...</dd></div>'+
- '<div><dt>Tamanho previsto</dt><dd id="v411-size-estimate">A calcular...</dd></div>'+
- '<div><dt>Cópia local</dt><dd id="v411-local-status">Não verificada</dd></div></dl>'+
- '<div class="v411-recovery-actions"><a id="v411-workflow-link" href="#">Executar / descarregar backup no GitHub</a>'+
- '<button id="v411-recovery-refresh" type="button">Atualizar estado</button></div>'+
- '<details class="v415-backup-help"><summary>Primeira configuração e instruções de backup</summary>'+
- '<p>Configurar quatro segredos, executar workflow, descarregar arquivo cifrado.</p></details>'+
- '<fieldset class="v411-file-check"><legend>Verificar cópia local</legend>'+
- '<input id="v411-encrypted-file" type="file"><input id="v411-checksum-file" type="file">'+
- '<button id="v411-file-verify" type="button">Validar ficheiros</button><p id="v411-file-message"></p></fieldset></div></details>'+
+ recovery+
  '<details id="v496-notifications-panel" class="panel v47-top-section v496-notifications-panel">'+
  '<summary><span>Notificações</span><span id="v496-notifications-badge" hidden>0</span></summary>'+
  '<div class="v47-section-inner"><p>Sem notificações por ler.</p></div></details>'+
@@ -85,6 +76,7 @@ async function run(engine,name){
     return route.abort("blockedbyclient");
   });
   await page.goto(BASE+"/v415-fixture",{waitUntil:"domcontentloaded"});
+  await page.evaluate(()=>{window.tlaV4Supabase={functions:{invoke:async()=>({data:{success:true,vault:{repository:"toplinkagency/portal-backups",status:"no_recent_artifact",artifact:null},confirmation_status:"available",confirmation:null},error:null})}};});
   await page.addScriptTag({url:BASE+"/tla-v411-recovery.js"});
   await page.addScriptTag({url:BASE+"/tla-v415-admin-design.js"});
   await page.waitForFunction(()=>document.querySelectorAll(".tla-ds-accordion").length===7);
@@ -185,8 +177,8 @@ async function run(engine,name){
     window.TLA_V415_ADMIN_DESIGN.refresh();
   });
   await page.locator("#v411-recovery-panel > summary").click();
-  await page.waitForFunction(()=>document.querySelector("#v411-recovery-state")?.textContent==="Sem backup válido");
-  assert.match(await page.locator("#v415-backup-diagnostic").textContent(),/Nenhum ficheiro de backup/);
+  await page.waitForFunction(()=>document.querySelector("#v411-recovery-state")?.textContent==="Nenhuma cópia privada válida nas execuções consultadas.");
+  assert.match(await page.locator("#v5715-vault-status").textContent(),/Nenhuma cópia privada válida/);
   const widths=[320,360,375,390,412,430,768,1024,1440,1920];
   for(const width of widths){
     await page.setViewportSize({width,height:940});

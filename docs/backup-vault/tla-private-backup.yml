@@ -33,6 +33,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: tla-disaster-backup
@@ -44,6 +45,10 @@ jobs:
     name: Generate and verify encrypted disaster backup
     runs-on: ubuntu-latest
     timeout-minutes: 50
+    outputs:
+      artifact_id: ${{ steps.upload.outputs.artifact-id }}
+      artifact_digest: ${{ steps.upload.outputs.artifact-digest }}
+      external_confirmed: ${{ steps.external.outputs.confirmed }}
     env:
       TLA_BACKUP_PROJECT_REF: zuhozwndujsnnxkrcopk
 
@@ -61,6 +66,13 @@ jobs:
           repository: toplinkagency/portal
           ref: 1eb33d3ca8217046d93c3ca1fd5f9e28eb944216
           fetch-depth: 1
+
+      - name: Checkout trusted private capacity policy
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          path: vault-policy
 
       - name: Set up Node 24
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
@@ -241,6 +253,11 @@ jobs:
           fs.writeFileSync("preflight-receipt.json",JSON.stringify(receipt,null,2)+"\n",{mode:0o600});
           NODE
 
+      - name: Check capacity before encrypted upload (never deletes)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node vault-policy/capacity.cjs check
+
       - name: Upload encrypted offline backup
         id: upload
         if: steps.preflight.outputs.ready == 'true'
@@ -252,7 +269,7 @@ jobs:
             ${{ runner.temp }}/tla-backup-encrypted/*.sha256
             ${{ runner.temp }}/tla-backup-encrypted/backup-report.json
             ${{ runner.temp }}/tla-backup-encrypted/preflight-receipt.json
-          retention-days: 14
+          retention-days: 4
           if-no-files-found: error
           compression-level: 0
 
@@ -309,8 +326,52 @@ jobs:
           SQL
           echo "Notes backup freshness recorded; retention setting and scheduler unchanged." >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Check weekly external-copy attestation (read only)
+        id: external
+        env:
+          TLA_BACKUP_DB_URL: ${{ secrets.TLA_BACKUP_DB_URL }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          confirmed=false
+          if value="$(PGOPTIONS='-c default_transaction_read_only=on' psql -XqAt -v ON_ERROR_STOP=1 "$TLA_BACKUP_DB_URL" -c "select exists(select 1 from public.tla_backup_external_copies where repository='toplinkagency/portal-backups' and artifact_created_at <= now() and artifact_created_at > now()-interval '7 days' and confirmed_at <= now() and confirmed_at >= artifact_created_at and zip_digest ~ '^sha256:[a-f0-9]{64}$')" 2>/dev/null)" && [[ "$value" == t ]]; then
+            confirmed=true
+          else
+            echo "::warning::External-copy attestation missing or unavailable; automatic pruning disabled."
+          fi
+          echo "confirmed=$confirmed" >> "$GITHUB_OUTPUT"
+
       - name: Remove plaintext staging data
         if: always()
         shell: bash
         run: |
           rm -rf "$TLA_BACKUP_STAGE_DIR" "$TLA_BACKUP_OUTPUT_DIR" "$RUNNER_TEMP/tla-portal-mirror"
+
+  capacity-maintenance:
+    needs: encrypted-backup
+    if: needs.encrypted-backup.result == 'success' && needs.encrypted-backup.outputs.external_confirmed == 'true' && github.repository == 'toplinkagency/portal-backups' && github.ref == 'refs/heads/main' && github.event.repository.private == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "24"
+      - name: Prune only redundant verified artifacts (no database credentials)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TLA_ARTIFACT_ID: ${{ needs.encrypted-backup.outputs.artifact_id }}
+          TLA_ARTIFACT_DIGEST: ${{ needs.encrypted-backup.outputs.artifact_digest }}
+          TLA_EXTERNAL_CONFIRMED: ${{ needs.encrypted-backup.outputs.external_confirmed }}
+        run: |
+          # A maintenance error does not invalidate the already verified backup.
+          if ! node capacity.cjs prune; then
+            echo "::warning::Capacity maintenance incomplete; review vault usage. No further deletion attempted."
+            echo "Capacity maintenance incomplete; the encrypted backup succeeded." >> "$GITHUB_STEP_SUMMARY"
+          fi

@@ -1,5 +1,5 @@
 "use strict";
-/* Delete only named legacy QA/backup artifacts, never runs, logs, releases,
+/* Delete only named legacy QA artifacts, never runs, logs, releases,
  * caches, deployment artifacts or unknown names. New uploads expire natively. */
 const DAY=86400000;
 const BACKUP=/^(?:tla-disaster-backup|tla-v579-preflight-backup)-[0-9]+$/;
@@ -15,19 +15,7 @@ const QA=new Map([
 const sorted=a=>[...a].sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)||b.id-a.id);
 function plan(artifacts,runs,now=Date.now()){
  const active=sorted(artifacts.filter(a=>a.expired===false&&Number.isSafeInteger(a.id)&&a.id>0&&Number.isFinite(Date.parse(a.created_at))));
- const backups=active.filter(a=>BACKUP.test(a.name));
- // Protect two distinct successful official runs, not merely two artifact names.
- const official=backups.filter(a=>{
-  const r=runs.get(a.workflow_run?.id);
-  const age=now-Date.parse(a.created_at);
-  return a.name==="tla-disaster-backup-"+a.workflow_run?.id&&r?.head_branch==="main"&&r?.status==="completed"&&r?.conclusion==="success"&&r?.path===".github/workflows/tla-disaster-backup.yml"&&age>=0&&a.size_in_bytes>0&&Number.isFinite(Date.parse(a.expires_at))&&Date.parse(a.expires_at)>now;
- });
- const distinct=[...new Map([...official].reverse().map(a=>[a.workflow_run.id,a])).values()].sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at));
- const latestOfficial=distinct[0];
- const canDeleteBackup=Boolean(latestOfficial&&now-Date.parse(latestOfficial.created_at)<30*3600000&&distinct[1]&&now-Date.parse(distinct[1].created_at)<72*3600000&&distinct.slice(0,2).every(a=>Date.parse(a.expires_at)-now>48*3600000));
- const keep=new Set([...backups.slice(0,2),...distinct.slice(0,2)].map(a=>a.id));
- // Limit only backup deletion; unrelated QA cleanup retains its existing policy.
- const deleteBackupIds=new Set(canDeleteBackup?backups.filter(a=>!keep.has(a.id)&&now-Date.parse(a.created_at)>14*DAY).slice(-3).map(a=>a.id):[]);
+ // Historical backup artifacts are never explicitly deleted after private cutover.
  const keepMain=new Set();
  const seen=new Set();
  for(const a of active){
@@ -38,7 +26,7 @@ function plan(artifacts,runs,now=Date.now()){
  }
  return active.flatMap(a=>{
   const age=now-Date.parse(a.created_at);
-  if(BACKUP.test(a.name))return deleteBackupIds.has(a.id)?[a]:[];
+  if(BACKUP.test(a.name))return [];
   if(!QA.has(a.name))return [];
   const run=runs.get(a.workflow_run?.id);
   if(!run||run.status!=="completed")return [];
@@ -66,7 +54,7 @@ async function main(){
   if(page===100)throw Error("Incomplete artifact inventory; no deletion performed.");
  }
  const unique=[...new Map(all.map(a=>[a.id,a])).values()];
- const relevant=unique.filter(a=>a.expired===false&&(BACKUP.test(a.name)||QA.has(a.name)));
+ const relevant=unique.filter(a=>a.expired===false&&QA.has(a.name));
  const ids=[...new Set(relevant.map(a=>a.workflow_run?.id).filter(id=>Number.isSafeInteger(id)&&id>0))];
  const runs=new Map();
  for(let i=0;i<ids.length;i+=8){

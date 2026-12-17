@@ -9,6 +9,42 @@
   },
   "releases": [
     {
+      "version": "5.7.17",
+      "title": "Private Vault Final Security Cutover",
+      "changes": [
+        {
+          "type": "security",
+          "text": "Backups e validações privilegiadas passam para o cofre privado; workflows públicos históricos arquivados."
+        },
+        {
+          "type": "improvement",
+          "text": "Central de Backup com uma única origem operacional, sem controlos ou lembretes públicos duplicados."
+        },
+        {
+          "type": "security",
+          "text": "Validação privada do esquema e permissões em ambiente descartável, associada ao commit e aos ficheiros SQL revistos."
+        },
+        {
+          "type": "improvement",
+          "text": "Retenção de quatro dias para novas cópias, margem de capacidade, alertas e limpeza protegida para GitHub Free."
+        }
+      ],
+      "prs": [
+        97
+      ],
+      "commits": [
+        "30de4759272b052900e892816e3ecbb6945030b5",
+        "95294fb417bffd7b4e8428af7c04310da1042c5d",
+        "0ff69cf61ac3b32005e7edd3dbc67f8dc2993c37",
+        "1db76401b6c6923780e2742e5dc31b9e041b87fa",
+        "4dd843ab3ec319aab9577c4f032287a31b187efb",
+        "72f32d1a57be22b1ded15244179536e678e02a6c"
+      ],
+      "integrated": null,
+      "publication": null,
+      "organizerSummary": "Consolidação da proteção de backups num ambiente privado."
+    },
+    {
       "version": "5.7.16",
       "title": "Backup Center Redesign & Private Vault Cutover",
       "changes": [

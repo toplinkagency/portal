@@ -21,12 +21,13 @@ const response={success:true,vault:{repository:"toplinkagency/portal-backups",st
 async function run(engine,name,options={}){
  const browser=await engine.launch({headless:true,...options.launch});
  try{
+  let publicCalls=0;
   const page=await browser.newPage({viewport:{width:1440,height:940},...options.context});
   page.setDefaultTimeout(10000);const errors=[];page.on("pageerror",e=>errors.push(e.message));
   await page.route("**/*",route=>{
    const url=new URL(route.request().url());
    if(url.hostname==="127.0.0.1")return url.pathname==="/v5716-backup-fixture"?route.fulfill({status:200,contentType:"text/html; charset=utf-8",body:markup}):route.continue();
-   if(url.hostname==="api.github.com")return route.fulfill({status:200,contentType:"application/json",headers:{"access-control-allow-origin":"*"},body:JSON.stringify({workflow_runs:[]})});
+   if(url.hostname==="api.github.com"){publicCalls++;return route.abort("blockedbyclient");}
    return route.abort("blockedbyclient");
   });
   await page.goto(BASE+"/v5716-backup-fixture");
@@ -46,11 +47,32 @@ async function run(engine,name,options={}){
   await panel.locator(":scope > summary").click();
   await page.waitForFunction(()=>document.querySelector("#v5716-vault-badge")?.dataset.level==="normal");
   assert.match(await page.locator("#v411-recovery-state").textContent(),/Cópia privada disponível/);
-  await page.waitForFunction(()=>document.querySelector("#v5716-public-state")?.textContent==="Sem backup válido");
-  assert.match(await page.locator("#v5716-public-state").textContent(),/Sem backup válido/);
+  assert.match(await page.locator("#v5716-public > summary").textContent(),/Descontinuado/);
+  assert.equal(await page.locator("#v411-workflow-link,#v416-download-latest,#v5714-external-confirm").count(),0);
   assert.equal(await page.locator("#v5715-vault-download").getAttribute("href"),"https://github.com/toplinkagency/portal-backups/actions/runs/5678/artifacts/1234");
   assert.equal(await page.locator("#v5716-external-badge").textContent(),"Confirmado");
   assert.equal(await page.locator("#v5716-storage-count").textContent(),"1");
+  assert.equal(await page.locator("#v5717-capacity-badge").textContent(),"Dentro da meta");
+  assert.match(await page.locator("#v5716-storage-projection").textContent(),/342,6 MB/);
+  const levels=[[350e6,"Atenção · 70%+","warning"],[400e6,"Elevado · 80%+","warning"],[450e6,"Crítico · 90%+","critical"]];
+  for(const [bytes,label,level] of levels){
+   await page.evaluate(bytes=>{window.fixtureVault.vault.storage.bytes=bytes;},bytes);
+   await page.locator("#v411-recovery-refresh").click();
+   await page.waitForFunction(label=>document.getElementById("v5717-capacity-badge").textContent===label&&!document.getElementById("v411-recovery-refresh").disabled,label);
+   assert.equal(await page.locator("#v5717-capacity-badge").getAttribute("data-level"),level);
+   assert.equal(await page.locator("#v5717-capacity-percent").textContent(),String(bytes/5e6)+"%");
+   assert.equal(await page.locator("#v5717-capacity-progress").getAttribute("value"),String(bytes));
+   assert.ok(await page.evaluate(()=>Boolean(window.TLA_BACKUP_REMINDER.privateAlert())));
+  }
+  assert.match(await page.locator("#v5717-capacity-reserve").textContent(),/Insuficiente/);
+  await page.evaluate(()=>{window.fixtureVault.vault.storage={status:"unavailable"};});
+  await page.locator("#v411-recovery-refresh").click();
+  await page.waitForFunction(()=>document.getElementById("v5717-capacity-badge").textContent==="Indisponível");
+  assert.equal(await page.locator("#v5717-capacity-progress").getAttribute("hidden"),"");
+  await page.evaluate(data=>{window.fixtureVault=data;},response);
+  await page.locator("#v411-recovery-refresh").click();
+  await page.waitForFunction(()=>document.getElementById("v5717-capacity-badge").textContent==="Dentro da meta"&&!document.getElementById("v411-recovery-refresh").disabled);
+
   const panes=page.locator("#v5716-backup-tools details");
   assert.equal(await panes.count(),7);
   for(const d of await panes.all()){
@@ -98,6 +120,7 @@ async function run(engine,name,options={}){
   assert.equal(await panes.evaluateAll(ns=>ns.every(n=>!n.open)),true);
   await page.evaluate(()=>{document.getElementById("v411-recovery-panel").hidden=true;});
   assert.equal(await panel.isVisible(),false);
+  assert.equal(publicCalls,0,"Private-only operation must never poll public backup APIs");
   assert.deepEqual(errors,[]);
   console.log("V5.7.16 "+name+" private-first, independent states, disclosures, checksum, responsive PASS");
  }finally{await browser.close();}

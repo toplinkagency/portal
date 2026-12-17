@@ -7,8 +7,8 @@ const path=require("node:path");
 const vm=require("node:vm");
 const read=file=>fs.readFileSync(path.resolve(__dirname,"..",file),"utf8");
 
-test("V4.15: backup fails visibly without secrets and runs daily at 04:00 Lisbon with fourteen-day retention",()=>{
- const workflow=read(".github/workflows/tla-disaster-backup.yml");
+test("V4.15: backup fails visibly without secrets and runs daily at 04:00 Lisbon with four-day private retention",()=>{
+ const workflow=read("docs/backup-vault/tla-private-backup.yml");
  assert.match(workflow,/workflow_dispatch:/);
  assert.match(workflow,/cron:\s*["']0 4 \* \* \*["']/);
  assert.match(workflow,/timezone:\s*["']Europe\/Lisbon["']/);
@@ -19,7 +19,7 @@ test("V4.15: backup fails visibly without secrets and runs daily at 04:00 Lisbon
  assert.match(workflow,/Confirm produced artifact before completion/);
  assert.match(workflow,/Upload encrypted offline backup/);
  assert.match(workflow,/if-no-files-found: error/);
- assert.match(workflow,/retention-days:\s*14\b/);
+ assert.match(workflow,/retention-days:\s*4\b/);
  assert.doesNotMatch(workflow,/retention-days:\s*90\b/);
  assert.match(workflow,/TLA_BACKUP_PASSPHRASE/);
  assert.doesNotMatch(workflow,/ready=false[\s\S]*exit 0/);
@@ -29,12 +29,12 @@ test("V4.15: Super Admin backup feedback has exact short states and setup help",
  const html=read("events/admin.html");
  const recovery=read("events/tla-v411-recovery.js");
  assert.doesNotThrow(()=>new vm.Script(recovery));
- for(const state of ["Sem backup válido","Backup disponível","Backup desatualizado","Falha de execução","Estado desconhecido"])
+ for(const state of ["Nenhuma cópia privada válida","Cópia privada disponível","Cópia privada desatualizada","Última execução privada falhou","Estado privado desconhecido"])
    assert.ok(recovery.includes(state),state);
- assert.match(html,/id="v415-backup-diagnostic"/);
+ assert.match(html,/id="v5715-vault-status"/);
  assert.match(html,/Primeira configuração e instruções de backup/);
  assert.match(html,/04:00 de Portugal/);
- assert.match(html,/Criar novo backup no GitHub/);
+ assert.match(html,/Criar backup privado/);
  assert.match(html,/settings\/secrets\/actions/);
  assert.ok(html.includes('tla-v415-admin-design.js?v='+expectedRelease+'"'));
  assert.ok(html.includes('tla-v415-admin-design.css?v='+expectedRelease+'"'));
@@ -123,17 +123,19 @@ test("V4.16.0: Super Admin can directly download latest existing encrypted ZIP",
  const js=read("events/tla-v411-recovery.js");
  const css=read("events/tla-v411-recovery.css");
  assert.doesNotThrow(()=>new vm.Script(js));
- assert.match(html,/id="v416-download-latest"[^>]+hidden/);
- assert.match(html,/Descarregar último backup/);
- assert.match(html,/Criar novo backup no GitHub/);
- assert.ok(js.includes("function setLatestDownload(latest)"));
- assert.ok(js.includes("Number.isSafeInteger(runId)"));
- assert.ok(js.includes("Number.isSafeInteger(artifactId)"));
- assert.ok(js.includes("latest.valid.expired===false"));
+ assert.match(html,/id="v5715-vault-download"[^>]+hidden/);
+ assert.match(html,/Descarregar backup privado/);
+ assert.match(html,/Criar backup privado/);
+ assert.ok(js.includes("async function refreshPrivateVault()"));
+ assert.ok(js.includes("Number.isSafeInteger(a?.id)"));
+ assert.ok(js.includes("Number.isSafeInteger(a?.run_id)"));
+ assert.ok(js.includes("Date.parse(a.expires_at)>Date.now()"));
  assert.ok(js.includes("link.hidden=true;link.removeAttribute(\"href\")"));
- assert.ok(js.includes('"https://github.com/toplinkagency/portal/actions/runs/"'));
- assert.ok(js.includes("setLatestDownload(latest)"));
- assert.ok(css.includes('#v411-recovery-panel #v416-download-latest[hidden]'));
- // Existing readonly GitHub metadata fetch, no privileged GitHub token in Pages.
+ assert.ok(js.includes('"https://github.com/toplinkagency/portal-backups/actions/runs/"'));
+ assert.ok(js.includes('functions.invoke("tla-github-capacity"'));
+ assert.ok(css.includes('.v5715-vault-link[hidden]'));
+ assert.doesNotMatch(js,/api\.github\.com\/repos\/toplinkagency\/portal/);
+ assert.doesNotMatch(html,/id="(?:v416-download-latest|v411-workflow-link|v5714-external-confirm)"/);
+ // Private metadata uses the authenticated backend; no privileged GitHub token in Pages.
  assert.doesNotMatch(js,/Authorization\s*:|Bearer\s+|GITHUB_TOKEN|service_role/i);
 });

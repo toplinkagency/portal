@@ -75,7 +75,7 @@ test("V4.14: catalog removes category line without changing free totals or group
 test("V4.14: recovered backup panel is after capacity and Super Admin only",()=>{
  const html=read("events/admin.html");
  const recovery=read("events/tla-v411-recovery.js");
- const workflow=read(".github/workflows/tla-disaster-backup.yml");
+ const workflow=read("docs/backup-vault/tla-private-backup.yml");
  assert.ok(html.indexOf('id="v411-recovery-panel"')>html.indexOf('id="v410-capacity-panel"'));
  assert.ok(html.indexOf('id="v411-recovery-panel"')<html.indexOf('id="accounts-panel"'));
  assert.ok(html.includes('$("v411-recovery-panel").hidden = !isSuperAdmin;'));

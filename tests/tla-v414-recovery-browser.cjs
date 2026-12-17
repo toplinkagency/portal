@@ -30,15 +30,13 @@ const markup='<!doctype html><html lang="pt-PT"><head><meta name="viewport" cont
   await page.route(BASE+"/v414-backup-fixture",route=>route.fulfill({
     status:200,contentType:"text/html; charset=utf-8",body:markup
   }));
-  let fixtureRuns=[];
-  let fixtureArtifacts=[];
-  await page.route(/api\.github\.com\/repos\/toplinkagency\/portal\/actions\/workflows\/tla-disaster-backup\.yml\/runs/,
-    route=>route.fulfill({status:200,contentType:"application/json",headers:{"access-control-allow-origin":"*"},
-      body:JSON.stringify({workflow_runs:fixtureRuns})}));
-  await page.route(/api\.github\.com\/repos\/toplinkagency\/portal\/actions\/runs\/47716660732\/artifacts/,
-    route=>route.fulfill({status:200,contentType:"application/json",headers:{"access-control-allow-origin":"*"},
-      body:JSON.stringify({artifacts:fixtureArtifacts})}));
+  let publicCalls=0;
+  await page.route(/api\.github\.com/,route=>{publicCalls++;return route.abort("blockedbyclient");});
   await page.goto(BASE+"/v414-backup-fixture",{waitUntil:"domcontentloaded"});
+  await page.evaluate(()=>{
+    window.fixtureVault={success:true,vault:{repository:"toplinkagency/portal-backups",status:"not_configured",artifact:null},confirmation_status:"unavailable"};
+    window.tlaV4Supabase={functions:{invoke:async()=>({data:window.fixtureVault,error:null})}};
+  });
   await page.addScriptTag({url:BASE+"/tla-v411-recovery.js"});
   const section=page.locator("#v411-recovery-panel");
   assert.equal(await section.isVisible(),true);
@@ -47,33 +45,28 @@ const markup='<!doctype html><html lang="pt-PT"><head><meta name="viewport" cont
     return n.compareDocumentPosition(cap)&Node.DOCUMENT_POSITION_PRECEDING;
   }));
   await section.locator(":scope > summary").click();
-  await page.locator("#v5716-public > summary").click();
-  await page.waitForFunction(()=>document.querySelector("#v5716-public-state")?.textContent.includes("Sem backup válido"),
-    null,{timeout:5000});
-  assert.match(await page.locator("#v411-last-backup").textContent(),/Nenhum arquivo (?:encriptado )?confirmado/);
+  await page.waitForFunction(()=>document.querySelector("#v411-recovery-state")?.textContent.includes("ainda não configurado"));
   assert.match(await page.locator("#v411-size-estimate").textContent(),/MB/);
-  assert.equal(await page.locator("a#v411-workflow-link").getAttribute("href"),
-    "https://github.com/toplinkagency/portal/actions/workflows/tla-disaster-backup.yml");
-  const download=page.locator("#v416-download-latest");
+  const download=page.locator("#v5715-vault-download");
   assert.equal(await download.isVisible(),false,"No artifact must not show download");
-  fixtureRuns=[{id:47716660732,head_branch:"main",status:"completed",
-    conclusion:"success",created_at:"2026-12-06T23:30:59Z"}];
-  fixtureArtifacts=[{id:16016410027,name:"tla-disaster-backup-47716660732",
-    size_in_bytes:90362701,expired:false,created_at:"2026-12-06T23:32:00Z"}];
+  assert.equal(await page.locator("#v5714-external-confirm,#v411-workflow-link,#v416-download-latest").count(),0);
+  await page.evaluate(()=>{
+    window.fixtureVault={success:true,vault:{repository:"toplinkagency/portal-backups",status:"available",artifact:{id:1234,run_id:5678,size_in_bytes:90362701,created_at:new Date(Date.now()-10000).toISOString(),expires_at:new Date(Date.now()+86400000).toISOString()}},confirmation_status:"available",confirmation:null};
+  });
   await page.locator("#v411-recovery-refresh").click();
-  await page.waitForFunction(()=>!document.querySelector("#v416-download-latest")?.hidden);
-  assert.equal(await download.getAttribute("href"),
-    "https://github.com/toplinkagency/portal/actions/runs/47716660732/artifacts/16016410027");
+  await page.waitForFunction(()=>!document.querySelector("#v5715-vault-download")?.hidden);
+  assert.equal(await download.getAttribute("href"),"https://github.com/toplinkagency/portal-backups/actions/runs/5678/artifacts/1234");
   assert.equal(await download.getAttribute("target"),"_blank");
   assert.match(await download.getAttribute("rel"),/noopener/);
-  fixtureArtifacts=[{...fixtureArtifacts[0],expired:true}];
+  await page.evaluate(()=>{window.fixtureVault.vault.artifact.expires_at=new Date(Date.now()-1000).toISOString();});
   await page.locator("#v411-recovery-refresh").click();
-  await page.waitForFunction(()=>document.querySelector("#v416-download-latest")?.hidden);
-  assert.equal(await download.getAttribute("href"),null,"Stale link removed");
-  fixtureArtifacts=[{id:16016410027,name:"tla-disaster-backup-47716660732",
-    size_in_bytes:90362701,expired:false,created_at:"2026-12-06T23:32:00Z"}];
+  await page.waitForFunction(()=>document.querySelector("#v411-recovery-state")?.dataset.level==="warning");
+  assert.equal(await download.getAttribute("href"),null,"Expired private link removed");
+  assert.equal(await page.locator("#v5715-vault-confirm").isDisabled(),true);
+  await page.evaluate(()=>{window.fixtureVault.vault.artifact.expires_at=new Date(Date.now()+86400000).toISOString();});
   await page.locator("#v411-recovery-refresh").click();
-  await page.waitForFunction(()=>!document.querySelector("#v416-download-latest")?.hidden);
+  await page.waitForFunction(()=>!document.querySelector("#v5715-vault-download")?.hidden);
+  assert.equal(publicCalls,0,"No public backup fallback");
   for(const width of [320,390,1440,1920]){
     await page.setViewportSize({width,height:900});
     const dim=await page.evaluate(()=>({

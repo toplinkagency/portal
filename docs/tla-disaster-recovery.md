@@ -1,4 +1,4 @@
-# TLA Portal — Backup e recuperação V5.7.14
+# TLA Portal — Backup e recuperação V5.7.17
 
 **Estado:** mecanismo de recuperação por operador disponível; ensaio funcional completo não realizado. Não confundir integridade criptográfica com restauro validado.
 
@@ -12,7 +12,7 @@ O backup **não assegura 100% de disponibilidade**, não repara falhas no GitHub
 
 ## 1. Ativação do backup
 
-Configurar em **GitHub > Repository > Settings > Secrets and variables > Actions** estas quatro entradas (nunca num ficheiro do repositório, issue ou chat):
+Configurar exclusivamente em **portal-backups > Settings > Secrets and variables > Actions** estas quatro entradas (nunca num ficheiro do repositório, issue ou chat):
 
 | Secret | Valor a configurar |
 |---|---|
@@ -21,7 +21,7 @@ Configurar em **GitHub > Repository > Settings > Secrets and variables > Actions
 | `TLA_BACKUP_SERVICE_ROLE_KEY` | Chave privilegiada Supabase. **Nunca** na aplicação web |
 | `TLA_BACKUP_PASSPHRASE` | Palavra-passe forte, aleatória, com pelo menos 20 caracteres, guardada em gestor de palavras-passe e em segunda cópia offline |
 
-O workflow [TLA Disaster Backup](https://github.com/toplinkagency/portal/actions/workflows/tla-disaster-backup.yml) pode ser acionado manualmente por um responsável com permissões GitHub. Está também agendado para **todos os dias às 04:00 Europe/Lisbon**, e valida o próprio arquivo produzido.
+O workflow [TLA Disaster Backup](https://github.com/toplinkagency/portal-backups/actions/workflows/tla-disaster-backup.yml) pode ser acionado manualmente por um responsável com permissões GitHub. Está também agendado para **todos os dias às 04:00 Europe/Lisbon**, e valida o próprio arquivo produzido.
 
 **Falha segura:** quando faltam Secrets, o workflow publica um aviso de configuração e **não anuncia um backup concluído**. O painel considera válidos apenas arquivos de backup efetivamente publicados e não expirados.
 
@@ -37,7 +37,7 @@ Após execução e verificação:
 - `storage/buckets.json` e `storage/files/*`: metadados dos buckets e cópia byte a byte de cada objeto descarregado.
 - `manifest.json`: versão, data UTC, hash Git, inventário, byte count e SHA-256 de cada componente.
 
-O resultado é `TLA-Events-<data>.tla.enc` cifrado com **AES-256-GCM**, derivação scrypt e IV aleatório. O workflow publica também `.sha256` e um pequeno relatório não sensível `backup-report.json`. O GitHub Actions mantém o artefacto durante **14 dias para novos artifacts**, sujeito às políticas do serviço. As cópias devem ser descarregadas semanalmente e guardadas, de preferência, em dois locais separados.
+O resultado é `TLA-Events-<data>.tla.enc` cifrado com **AES-256-GCM**, derivação scrypt e IV aleatório. O workflow publica também `.sha256` e um pequeno relatório não sensível `backup-report.json`. O GitHub Actions mantém o artefacto durante **quatro dias para novos backups privados**, sujeito às políticas do serviço. As cópias devem ser descarregadas semanalmente e guardadas, de preferência, em dois locais separados.
 
 **Nunca exportados automaticamente:** API secrets, palavras-passe dos serviços externos, DNS, regras Cloudflare, contas de e-mail e dados não representados pelo dump SQL/Storage/checkout. Um restauro completo exige reconfigurá-los manualmente.
 
@@ -106,14 +106,14 @@ O Supabase Security Advisor também sinalizou uma função pública `tla_v493_li
 - [ ] Configurar os quatro Secrets e verificar que nenhuma chave entra no HTML ou nos logs.
 - [ ] Executar workflow manual real, confirmar `backup-report.json` e descarregar o arquivo.
 - [ ] Validar `.sha256`, desencriptar e verificar todos os hashes localmente.
-- [ ] Restaurar uma cópia para **staging isolado**, inspecionar integridade e funcionalidades.
+- [ ] Ensaio funcional opcional em **staging isolado**; não é condição para ativação do backup.
 - [ ] Confirmar CI Node 24 sem falhas e ausência de alterações em dados de produção.
 - [ ] Testar notificações de atraso diário e recuperação com internet/Supabase indisponível.
 - [ ] Definir política operacional de retenção, cópias secundárias e RPO/RTO.
 
 ## Política de cópia externa
 
-Guardar semanalmente o ZIP cifrado e o checksum numa pasta privada do Google Drive, com MFA na conta e a chave de encriptação guardada separadamente. Confirmar no Admin depois de guardar. A confirmação é local ao navegador e não verifica o Google Drive. Artifacts antigos mantêm a expiração original; a limpeza controlada não deve apagar a última cópia utilizável. A recuperação real não exige que um ensaio tenha sido registado. A base ativa não é sobrescrita; recuperar para um projeto novo e comutar após validação. Os segredos e configurações externas continuam a exigir configuração manual.
+Guardar semanalmente o ZIP cifrado e o checksum numa pasta privada do Google Drive, com MFA na conta e a chave de encriptação guardada separadamente. Confirmar no Admin depois de guardar. A confirmação de cópia externa é centralizada no servidor e não verifica diretamente o Google Drive. A validação SHA-256 local continua específica do navegador. Artifacts antigos mantêm a expiração original; a limpeza controlada não deve apagar a última cópia utilizável. A recuperação real não exige que um ensaio tenha sido registado. A base ativa não é sobrescrita; recuperar para um projeto novo e comutar após validação. Os segredos e configurações externas continuam a exigir configuração manual.
 
 ## Comando de recuperação real (operador)
 
@@ -127,7 +127,7 @@ O comando verifica o arquivo antes de restaurar, recusa a produção e bases nã
 
 ## Otimização dos artifacts
 
-Novos backups: 14 dias. Evidências de QA regulares: 2 dias em sucesso, 7 em falha; evidências nativas: 3 em sucesso, 7 em falha. O workflow `tla-artifact-retention.yml` faz a limpeza diária de artifacts legados de nomes conhecidos, com modo de pré-visualização manual. Preserva a última evidência bem-sucedida de main durante 14 dias quando ainda disponível, os dois backups mais recentes e só elimina backups antigos se existir uma cópia oficial de main recente. Não elimina deploys, logs, caches, histórico Git ou nomes desconhecidos. A retenção dos logs da conta/repositório pode ser configurada pelo proprietário nas definições do GitHub. Não confundir o total de artifacts com faturação.
+Novos backups privados: quatro dias. Backups anteriores mantêm a expiração original. Evidências de QA regulares: 2 dias em sucesso, 7 em falha; evidências nativas: 3 em sucesso, 7 em falha. O workflow `tla-artifact-retention.yml` faz a limpeza diária de artifacts legados de nomes conhecidos, com modo de pré-visualização manual. A limpeza pública é apenas QA e nunca elimina explicitamente backups históricos; a expiração nativa continua a aplicar-se. A manutenção privada protege duas cópias recentes e outras cópias críticas, só elimina redundâncias após upload válido e confirmação externa recente, com limite de duas eliminações por execução. Ver [política Free Tier](backup-vault/FREE-TIER.md). Não elimina deploys, logs, caches, histórico Git ou nomes desconhecidos. A retenção dos logs da conta/repositório pode ser configurada pelo proprietário nas definições do GitHub. Não confundir o total de artifacts com faturação.
 
 ## Cobertura dinâmica
 
