@@ -279,7 +279,11 @@ Deno.serve(async req=>{
  try{
   if(action==="backup_vault"){
    const [vault,confirmation]=await Promise.all([readVaultStatus(VAULT_TOKEN),externalConfirmation()]);
-   return json({success:true,vault,...confirmation},200,origin);
+   const copy=confirmation.confirmation;
+   const externalCurrent=confirmation.confirmation_status==="available"&&Boolean(copy)&&Date.now()-Date.parse(copy.artifact_created_at)>=0&&Date.now()-Date.parse(copy.artifact_created_at)<7*86400000;
+   const readiness={recent_copies:vault.checks?.recent_copies??0,scheduled_copy_verified:vault.checks?.scheduled_copy_verified===true,external_copy_confirmed:externalCurrent,
+    verified_operational:vault.status==="available"&&(vault.checks?.recent_copies??0)>=2&&vault.checks?.scheduled_copy_verified===true&&externalCurrent};
+   return json({success:true,vault,...confirmation,readiness},200,origin);
   }
   if(action==="backup_external_confirm"){
    const result=await confirmExternal(identity,payload);

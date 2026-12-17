@@ -28,3 +28,13 @@ test("private vault reports actual artifacts only, rejects expired or untrusted 
  assert.equal((await get(mock({artifacts:[{...artifact,created_at:date(-40)}]}))).status,"stale");
  assert.equal((await get(mock({runs:[{...run,id:124,created_at:date(-.5),conclusion:"failure"},run]}))).status,"latest_failed");
 });
+
+test("cutover readiness counts distinct recent runs and requires an actual scheduled artifact",async()=>{
+ const second={...run,id:124,event:"workflow_dispatch",created_at:date(-5)};
+ const secondArtifact={...artifact,id:235,name:"tla-disaster-backup-124",workflow_run:{id:124},created_at:date(-4)};
+ const request=async url=>({ok:true,json:async()=>url.endsWith(VAULT_REPO)?{full_name:VAULT_REPO,private:true}:url.includes("/runs/123/artifacts")?{artifacts:[artifact]}:url.includes("/runs/124/artifacts")?{artifacts:[secondArtifact]}:{workflow_runs:[run,second]}});
+ const result=await readVaultStatus("read-only-test-token",{request,now});
+ assert.equal(result.checks.recent_copies,2);assert.equal(result.checks.scheduled_copy_verified,true);
+ const only=await readVaultStatus("read-only-test-token",{request:mock({runs:[{...run,event:"workflow_dispatch"}]}),now});
+ assert.equal(only.checks.recent_copies,1);assert.equal(only.checks.scheduled_copy_verified,false);
+});
