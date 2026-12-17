@@ -113,4 +113,33 @@ do $$ begin
  begin perform public.tla_session_pre_request();raise exception 'session bypassed';exception when sqlstate 'PT401' then null;end;
 end $$;
 reset role;
+-- Storage RLS must narrow existing grants, without affecting public asset visibility.
+select set_config('tla.fixture_session','valid',false);
+select set_config('tla.fixture_actor','00000000-0000-4000-8000-000000000002',false);
+update tla_operations.module_state set mode='online' where module in ('admin_access','events_admin','notes','global');
+set role authenticated;
+do $$ begin
+ if public.tla_operational_module_status('notes')->>'mode'<>'online' then raise exception 'organizer notes status denied';end if;
+ begin perform public.tla_operational_module_status('financeiro');raise exception 'organizer finance status allowed';exception when insufficient_privilege then null;end;
+end $$;
+insert into storage.objects values(1,'tla-event-banners');
+reset role;
+update tla_operations.module_state set mode='read_only' where module='events_admin';
+set role authenticated;
+do $$ declare affected int;begin
+ begin insert into storage.objects values(2,'tla-event-banners');raise exception 'read-only storage insert allowed';exception when insufficient_privilege then null;end;
+ update storage.objects set bucket_id='tla-event-banners' where id=1;get diagnostics affected=row_count;
+ if affected<>0 then raise exception 'read-only storage update allowed';end if;
+ delete from storage.objects where id=1;get diagnostics affected=row_count;
+ if affected<>0 then raise exception 'read-only storage delete allowed';end if;
+ if not exists(select 1 from storage.objects where id=1) then raise exception 'asset read unexpectedly denied';end if;
+ insert into storage.objects values(3,'tla-notes-private');
+end $$;
+reset role;
+update tla_operations.module_state set mode='emergency' where module='global';
+set role authenticated;
+do $$ begin
+ begin insert into storage.objects values(4,'tla-notes-private');raise exception 'emergency storage write allowed';exception when insufficient_privilege then null;end;
+end $$;
+reset role;
 \echo V590_MAINTENANCE_FIXTURE_OK

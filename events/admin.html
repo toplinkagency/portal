@@ -1369,6 +1369,7 @@ async function startNotes(userId,isSuperAdmin=false){
   const {data,error}=await supabase.rpc("tla_notes_status");
   if(generation!==notesGeneration)return;
   if(isSuperAdmin&&!error){const state=$("tla-notes-capacity-state");state.textContent=data===true?"Ativo":"Desativado";state.dataset.level=data===true?"normal":"neutral";}
+  if(error?.code==="PT503"){setNotesVisible(true);hideNotesNotifications();for(const b of [notesButton,notesNav])b.title="Notas em manutenção. Consulte a disponibilidade.";if(isSuperAdmin){const state=$("tla-notes-capacity-state");state.textContent="Manutenção";state.dataset.level="warning";}return;}
   if(error||data!==true){setNotesVisible(false);hideNotesNotifications();notesWorkspace?.destroy();notesWorkspace=null;return;}
   setNotesVisible(true);
   if(!notesNotificationTimer)notesNotificationTimer=setInterval(()=>void refreshNotesNotifications(),60000);
@@ -1384,7 +1385,9 @@ async function openNotes(initialView="active"){
   const {createNotesWorkspace}=await import("./tla-notes-workspace.js");
   if(generation!==notesGeneration)return;
   const {data,error}=await supabase.rpc("tla_notes_status");
-  if(generation!==notesGeneration||error||data!==true)return;
+  if(generation!==notesGeneration)return;
+  if(error?.code==="PT503"){const availability=await supabase.rpc("tla_operational_module_status",{p_module:"notes"});if(generation!==notesGeneration)return;alert(availability.data?.message||"Notas temporariamente em manutenção. Tente novamente mais tarde.");return;}
+  if(error||data!==true)return;
   notesWorkspace=createNotesWorkspace(supabase,()=>{notesWorkspace=null;void refreshNotesNotifications();});
   $("admin-portal-menu").open=false;
   await notesWorkspace.open(initialView);

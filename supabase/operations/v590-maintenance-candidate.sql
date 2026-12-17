@@ -203,7 +203,7 @@ declare s tla_operations.module_state;
 begin
  if auth.uid() is null or not public.tla_session_allowed() then raise insufficient_privilege;end if;
  if p_module is null or p_module not in ('events_admin','notes','financeiro','automation','admin_access') then raise insufficient_privilege;end if;
- if not exists(select 1 from public.admin_users where user_id=auth.uid() and is_active and account_status='active' and not must_change_password and role in ('admin','super_admin')) then raise insufficient_privilege;end if;
+ if not exists(select 1 from public.admin_users where user_id=auth.uid() and is_active and account_status='active' and not must_change_password and role in ('organizer','super_admin')) then raise insufficient_privilege;end if;
  if p_module in ('financeiro','automation') and not public.tla_v49_is_super_admin() then raise insufficient_privilege;end if;
  s:=tla_operations.effective_scope(p_module,'authenticated');
  return jsonb_build_object('mode',tla_operations.effective(s,statement_timestamp()),'title',s.title,'message',s.message,'ends_at',s.ends_at,'checked_at',statement_timestamp());
@@ -296,4 +296,29 @@ create trigger tla_v590_maintenance_write before insert or update or delete or t
 create trigger tla_v590_maintenance_write before insert or update or delete or truncate on public.event_permissions for each statement execute function tla_operations.guard_write('events_admin');
 create trigger tla_v590_maintenance_write before insert or update or delete or truncate on public.tla_event_asset_cleanup for each statement execute function tla_operations.guard_write('events_admin');
 create trigger tla_v590_maintenance_write before insert or update or delete or truncate on public.tla_admin_event_view_prefs for each statement execute function tla_operations.guard_write('events_admin');
+-- Restrictive policies only narrow existing Storage authorization; public
+-- banner/mascot downloads remain public. Service role bypasses RLS, so its
+-- private attachment operations must also be authorized at their Edge gateway.
+create function public.tla_operational_storage_write_allowed(p_bucket text)
+returns boolean language plpgsql stable security definer set search_path='' as $$
+declare s tla_operations.module_state; scope text;
+begin
+ scope:=case p_bucket when 'tla-event-banners' then 'events_admin' when 'tla-neo-poses' then 'events_admin' when 'tla-notes-private' then 'notes' else null end;
+ if scope is null then return true;end if;
+ if auth.uid() is null or not public.tla_session_allowed() then return false;end if;
+ select * into s from tla_operations.module_state where module='admin_access';
+ if not found or tla_operations.effective(s,statement_timestamp()) in ('read_only','maintenance','emergency') then return false;end if;
+ s:=tla_operations.effective_scope(scope,'authenticated');
+ return tla_operations.effective(s,statement_timestamp()) in ('online','notice');
+end $$;
+revoke all on function public.tla_operational_storage_write_allowed(text) from public,anon,authenticated,service_role;
+grant execute on function public.tla_operational_storage_write_allowed(text) to authenticated;
+create policy tla_v590_storage_insert on storage.objects as restrictive for insert to authenticated
+ with check (public.tla_operational_storage_write_allowed(bucket_id));
+create policy tla_v590_storage_update on storage.objects as restrictive for update to authenticated
+ using (public.tla_operational_storage_write_allowed(bucket_id))
+ with check (public.tla_operational_storage_write_allowed(bucket_id));
+create policy tla_v590_storage_delete on storage.objects as restrictive for delete to authenticated
+ using (public.tla_operational_storage_write_allowed(bucket_id));
+
 commit;
