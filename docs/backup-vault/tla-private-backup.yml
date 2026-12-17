@@ -334,12 +334,7 @@ jobs:
         run: |
           set -euo pipefail
           confirmed=false
-          if value="$(PGOPTIONS='-c default_transaction_read_only=on' psql -XqAt -v ON_ERROR_STOP=1 "$TLA_BACKUP_DB_URL" -c "select exists(select 1 from public.tla_backup_external_copies where repository='toplinkagency/portal-backups' and artifact_created_at <= now() and artifact_created_at > now()-interval '7 days' and confirmed_at <= now() and confirmed_at >= artifact_created_at and zip_digest ~ '^sha256:[a-f0-9]{64}
-        if: always()
-        shell: bash
-        run: |
-          rm -rf "$TLA_BACKUP_STAGE_DIR" "$TLA_BACKUP_OUTPUT_DIR" "$RUNNER_TEMP/tla-portal-mirror"
-)" 2>/dev/null)" && [[ "$value" == t ]]; then
+          if value="$(PGOPTIONS='-c default_transaction_read_only=on' psql -XqAt -v ON_ERROR_STOP=1 "$TLA_BACKUP_DB_URL" -c "select exists(select 1 from public.tla_backup_external_copies where repository='toplinkagency/portal-backups' and artifact_created_at <= now() and artifact_created_at > now()-interval '7 days' and confirmed_at <= now() and confirmed_at >= artifact_created_at and zip_digest ~ '^sha256:[a-f0-9]{64}$')" 2>/dev/null)" && [[ "$value" == t ]]; then
             confirmed=true
           else
             echo "::warning::External-copy attestation missing or unavailable; automatic pruning disabled."

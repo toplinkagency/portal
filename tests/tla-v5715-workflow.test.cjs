@@ -240,3 +240,21 @@ test("Free tier: capacity guard and post-success retention protect redundancy an
  assert.match(maintenance,/needs.encrypted-backup.outputs.external_confirmed == 'true'/);
  assert.doesNotMatch(maintenance,/secrets\.|TLA_BACKUP_DB_URL|TLA_BACKUP_SERVICE_ROLE_KEY/);
 });
+
+test("Free tier: external attestation SQL and cleanup remain distinct, valid shell steps",()=>{
+ const cp=require("node:child_process");
+ const wf=read("docs/backup-vault/tla-private-backup.yml");
+ const start=wf.indexOf("      - name: Check weekly external-copy attestation (read only)");
+ const end=wf.indexOf("      - name: Remove plaintext staging data",start);
+ assert.ok(start>=0&&end>start);
+ const fragment=wf.slice(start,end);
+ const lines=fragment.slice(fragment.indexOf("        run: |")+ "        run: |".length).trimEnd().split("\n").slice(1);
+ assert.ok(lines.every(l=>!l.trim()||l.startsWith("          ")));
+ const script=lines.map(l=>l.slice(10)).join("\n");
+ assert.ok(script.includes("zip_digest ~ '^sha256:[a-f0-9]{64}$'"));
+ assert.match(script,/default_transaction_read_only=on/);
+ assert.doesNotMatch(script,/rm -rf|^\s*if: always\(\)/m);
+ assert.equal(wf.split('rm -rf "$TLA_BACKUP_STAGE_DIR"').length,2);
+ const result=cp.spawnSync("bash",["-n"],{input:script,encoding:"utf8"});
+ assert.equal(result.status,0,result.stderr);
+});
