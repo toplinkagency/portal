@@ -14,3 +14,8 @@ create function public.tla_v42_set_admin_status(uuid,text,text) returns jsonb la
 create function public.tla_v4_set_organizer_access(uuid,uuid,boolean) returns jsonb language sql as $$select '{}'::jsonb$$;
 create function public.tla_admin_login_state_v2() returns setof public.admin_users
 language sql stable security definer set search_path='' as $$select * from public.admin_users where user_id=auth.uid()$$;
+
+-- Exact production role predicate used by operational status; no authorization stub.
+create or replace function public.tla_v49_is_super_admin() returns boolean language sql stable security definer set search_path='' as $function$
+ select exists(select 1 from public.admin_users a where a.user_id=auth.uid() and a.role='super_admin' and a.is_active=true and a.account_status='active' and a.must_change_password=false)
+$function$;

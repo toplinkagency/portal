@@ -1,6 +1,6 @@
 "use strict";
 const assert=require("node:assert/strict"),path=require("node:path"),{randomUUID}=require("node:crypto");
-const {createClient}=require("@supabase/supabase-js");
+const {createClient}=require("@supabase/supabase-js"),{execFileSync}=require("node:child_process");
 process.loadEnvFile(path.join(process.env.RUNNER_TEMP,"auth-test.env"));
 const api=process.env.API_URL;assert.equal(api,"http://127.0.0.1:54321");
 const opts={auth:{persistSession:false,autoRefreshToken:false}};
@@ -33,7 +33,23 @@ async function main(){
   assert.equal((await rejected.json()).error,"Origem inválida.");
  }
  assert.equal((await rpc(a,"attachments",{p_document:docId})).items[0].status,"pending");
- const accepted=await fetch(api+"/functions/v1/tla-notes-attachments",{method:"POST",headers:{...uploadHeaders,origin:"https://toplinkagency.github.io"},body:bytes});
+ // Exercise the new gate on the REAL authenticated Edge path and database RPC.
+ const localSql=sql=>execFileSync("psql",["postgresql://postgres:postgres@127.0.0.1:54322/postgres","-X","-v","ON_ERROR_STOP=1","-c",sql],{stdio:"pipe"});
+ const send=()=>fetch(api+"/functions/v1/tla-notes-attachments",{method:"POST",headers:{...uploadHeaders,origin:"https://toplinkagency.github.io"},body:bytes});
+ const moduleStatus=async(module)=>a.rpc("tla_operational_module_status",{p_module:module});
+ assert.equal((await moduleStatus("notes")).data?.mode,"online");
+ assert.ok((await moduleStatus("financeiro")).error,"Organizer cannot inspect Financeiro status");
+ try{
+  for(const [scope,mode] of [["notes","read_only"],["notes","maintenance"],["admin_access","read_only"],["global","emergency"]]){
+   localSql("update tla_operations.module_state set mode='"+mode+"' where module='"+scope+"';");
+   const denied=await send();assert.equal(denied.status,503,scope+" "+mode+" must block the real upload");
+   assert.equal((await denied.json()).code,"TLA_MAINTENANCE");
+   localSql("update tla_operations.module_state set mode='online' where module='"+scope+"';");
+   assert.equal((await rpc(a,"attachments",{p_document:docId})).items[0].status,"pending","Denied upload cannot change attachment reservation");
+   assert.ok((await service.storage.from("tla-notes-private").download(row.object_path)).error,"Denied upload cannot create object");
+  }
+ }finally{localSql("update tla_operations.module_state set mode='online' where module in ('notes','admin_access','global');");}
+ const accepted=await send();
  assert.equal(accepted.status,200);assert.equal((await accepted.json()).status,"ready");
  assert.equal((await rpc(a,"attachments",{p_document:docId})).items[0].status,"ready");
  for(const c of [b,superAdmin,client()]){await deny(c,"attachment_access",{p_id:id});assert.ok((await invoke(c,id,"download")).error);}

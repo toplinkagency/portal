@@ -106,3 +106,9 @@ grant insert on public.tla_backup_external_copies to service_role;
 grant execute on function auth.uid() to authenticated,anon,service_role;
 -- Reproduce the legacy automatic public grants: the candidate must explicitly revoke them.
 alter default privileges in schema public grant execute on functions to anon,authenticated,service_role;
+
+-- Synthetic worker entrypoints; production entrypoints unchanged.
+create table public.v590_worker_calls(module text);
+create function tla_automation.tick() returns integer language plpgsql as $$begin insert into public.v590_worker_calls values('automation');return 1;end$$;
+create function tla_finance.sync_reminders(p_now timestamptz) returns void language plpgsql as $$begin insert into public.v590_worker_calls values('financeiro');end$$;
+create function tla_notes.process_reminders(p_owner uuid) returns integer language plpgsql as $$begin insert into public.v590_worker_calls values('notes');return 1;end$$;

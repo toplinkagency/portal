@@ -142,4 +142,27 @@ do $$ begin
  begin insert into storage.objects values(4,'tla-notes-private');raise exception 'emergency storage write allowed';exception when insufficient_privilege then null;end;
 end $$;
 reset role;
+-- Scheduler must skip restricted business work and resume without changing cron.
+update tla_operations.module_state set mode='online';
+do $$ begin
+ if tla_operations.run_scheduled('automation')<>'executed' then raise exception 'online automation not run';end if;
+ if tla_operations.run_scheduled('financeiro')<>'executed' then raise exception 'online finance not run';end if;
+ if tla_operations.run_scheduled('notes')<>'executed' then raise exception 'online notes not run';end if;
+end $$;
+update tla_operations.module_state set mode='read_only' where module='financeiro';
+update tla_operations.module_state set mode='maintenance' where module='events_public';
+do $$ begin
+ if tla_operations.run_scheduled('automation')<>'paused' then raise exception 'automation not paused';end if;
+ if tla_operations.run_scheduled('financeiro')<>'paused' then raise exception 'finance not paused';end if;
+ if tla_operations.run_scheduled('notes')<>'executed' then raise exception 'independent notes blocked';end if;
+end $$;
+update tla_operations.module_state set mode='emergency' where module='global';
+do $$ begin
+ if tla_operations.run_scheduled('automation')<>'paused' or tla_operations.run_scheduled('financeiro')<>'paused' or tla_operations.run_scheduled('notes')<>'paused' then raise exception 'global worker pause failed';end if;
+ if (select count(*) from public.v590_worker_calls)<>4 then raise exception 'unexpected scheduler side effect';end if;
+end $$;
+update tla_operations.module_state set mode='online';
+do $$ begin
+ if tla_operations.run_scheduled('financeiro')<>'executed' then raise exception 'scheduler resume failed';end if;
+end $$;
 \echo V590_MAINTENANCE_FIXTURE_OK

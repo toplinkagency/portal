@@ -151,18 +151,19 @@ revoke all on function tla_operations.request_scope(text,text) from public,anon,
 
 create function tla_operations.effective_scope(p_module text,p_role text)
 returns tla_operations.module_state language plpgsql stable security invoker set search_path='' as $$
-declare s tla_operations.module_state;
+declare s tla_operations.module_state; a tla_operations.module_state;
 begin
  select * into s from tla_operations.module_state where module='global';
  if not found then raise exception using errcode='PT503',message='TLA_MAINTENANCE';end if;
  if tla_operations.effective(s,statement_timestamp())='emergency' then return s;end if;
- if p_role='authenticated' and p_module<>'events_public' then
-  select * into s from tla_operations.module_state where module='admin_access';
-  if not found then raise exception using errcode='PT503',message='TLA_MAINTENANCE';end if;
-  if tla_operations.effective(s,statement_timestamp()) in ('maintenance','emergency') then return s;end if;
- end if;
  select * into s from tla_operations.module_state where module=p_module;
  if not found then raise exception using errcode='PT503',message='TLA_MAINTENANCE';end if;
+ if p_role='authenticated' and p_module<>'events_public' and p_module<>'admin_access' then
+  select * into a from tla_operations.module_state where module='admin_access';
+  if not found then raise exception using errcode='PT503',message='TLA_MAINTENANCE';end if;
+  if tla_operations.effective(a,statement_timestamp()) in ('maintenance','emergency') then return a;end if;
+  if tla_operations.effective(a,statement_timestamp())='read_only' and tla_operations.effective(s,statement_timestamp()) in ('online','notice') then return a;end if;
+ end if;
  return s;
 end $$;
 revoke all on function tla_operations.effective_scope(text,text) from public,anon,authenticated,service_role;
@@ -201,7 +202,7 @@ create function public.tla_operational_module_status(p_module text)
 returns jsonb language plpgsql stable security definer set search_path='' as $$
 declare s tla_operations.module_state;
 begin
- if auth.uid() is null or not public.tla_session_allowed() then raise insufficient_privilege;end if;
+ if auth.uid() is null or public.tla_session_allowed() is distinct from true then raise insufficient_privilege;end if;
  if p_module is null or p_module not in ('events_admin','notes','financeiro','automation','admin_access') then raise insufficient_privilege;end if;
  if not exists(select 1 from public.admin_users where user_id=auth.uid() and is_active and account_status='active' and not must_change_password and role in ('organizer','super_admin')) then raise insufficient_privilege;end if;
  if p_module in ('financeiro','automation') and not public.tla_v49_is_super_admin() then raise insufficient_privilege;end if;
@@ -320,5 +321,32 @@ create policy tla_v590_storage_update on storage.objects as restrictive for upda
  with check (public.tla_operational_storage_write_allowed(bucket_id));
 create policy tla_v590_storage_delete on storage.objects as restrictive for delete to authenticated
  using (public.tla_operational_storage_write_allowed(bucket_id));
+
+-- Candidate scheduler wrapper. Bind existing jobs only after exact-schema rehearsal.
+-- Run as the existing database owner; no grant to HTTP API roles.
+create function tla_operations.run_scheduled(p_module text)
+returns text language plpgsql security invoker set search_path='' as $$
+declare s tla_operations.module_state; scopes text[]; seen int:=0; permitted boolean:=true;
+begin
+ if p_module is null or p_module not in ('automation','financeiro','notes') then raise exception using errcode='22023',message='Unknown scheduled module';end if;
+ scopes:=case when p_module='automation' then array['automation','events_admin','events_public'] else array[p_module] end;
+ select * into s from tla_operations.module_state where module='global' for share;
+ if not found or tla_operations.effective(s,clock_timestamp())='emergency' then permitted:=false;end if;
+ for s in select * from tla_operations.module_state where module=any(scopes) order by module for share loop
+  seen:=seen+1;
+  if tla_operations.effective(s,clock_timestamp()) not in ('online','notice') then permitted:=false;end if;
+ end loop;
+ if seen<>cardinality(scopes) then permitted:=false;end if;
+ if not permitted then return 'paused';end if;
+ begin
+  case p_module
+   when 'automation' then perform tla_automation.tick();
+   when 'financeiro' then perform tla_finance.sync_reminders(statement_timestamp());
+   when 'notes' then perform tla_notes.process_reminders(null::uuid);
+  end case;
+ exception when sqlstate 'PT503' then return 'paused';end;
+ return 'executed';
+end $$;
+revoke all on function tla_operations.run_scheduled(text) from public,anon,authenticated,service_role;
 
 commit;
