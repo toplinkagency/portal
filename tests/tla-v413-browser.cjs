@@ -53,6 +53,7 @@ async function run(engine,name){
   await page.route("**/*",async route=>{
     const url=new URL(route.request().url());
     if(url.hostname==="127.0.0.1")return route.continue();
+    if(url.pathname==="/rest/v1/rpc/tla_operational_public_status")return route.fulfill({headers:{"access-control-allow-origin":"*","access-control-allow-headers":"apikey, content-type","access-control-allow-methods":"POST, OPTIONS"},...(route.request().method()==="OPTIONS"?{status:204}:{json:{mode:"online"}})});
     const headers={"access-control-allow-origin":"*","content-type":"application/json"};
     if(url.pathname.endsWith("/functions/v1/tla-public-event"))
       return route.fulfill({status:200,headers,body:JSON.stringify(EVENT)});

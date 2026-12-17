@@ -46,6 +46,7 @@ jobs:
           node --check events/tla-v590-maintenance.js
           node --check events/tla-v590-public-status.js
           node --check events/tla-v411-recovery.js
+          node tests/v590-sql-delimiters.cjs
           node tools/build-events.cjs
       - name: Verify authorization, isolation, scheduling and emergency controls
         run: |

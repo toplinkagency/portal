@@ -32,6 +32,7 @@ async function serveApi(page){
  await page.route("**/*",route=>{
   const u=new URL(route.request().url());
   if(u.hostname==="127.0.0.1")return route.continue();
+  if(u.pathname==="/rest/v1/rpc/tla_operational_public_status")return route.fulfill({headers:{"access-control-allow-origin":"*","access-control-allow-headers":"apikey, content-type","access-control-allow-methods":"POST, OPTIONS"},...(route.request().method()==="OPTIONS"?{status:204}:{json:{mode:"online"}})});
   if(u.pathname.endsWith("/functions/v1/tla-public-event"))
     return route.fulfill({status:200,contentType:"application/json",
       headers:{"access-control-allow-origin":"*"},body:JSON.stringify(EVENT)});

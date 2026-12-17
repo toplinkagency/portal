@@ -48,7 +48,19 @@ jobs:
           export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME" ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
           mkdir -p "$ANDROID_AVD_HOME"
           sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
-          "$sdk/sdkmanager" --install 'emulator' 'platform-tools' 'system-images;android-36;google_apis_playstore;x86_64' >/dev/null
+          # Retry only transient SDK downloads; the emulator and all Chrome assertions remain mandatory.
+          installed=false
+          for attempt in 1 2 3; do
+            if timeout 240 "$sdk/sdkmanager" --install 'emulator' 'platform-tools' 'system-images;android-36;google_apis_playstore;x86_64' >"/tmp/tla-sdk-$attempt.log" 2>&1; then
+              installed=true
+              break
+            fi
+            tail -n 25 "/tmp/tla-sdk-$attempt.log"
+            if [ "$attempt" -lt 3 ]; then sleep "$((attempt * 10))"; fi
+          done
+          [ "$installed" = true ] || { echo "Android SDK installation failed after three attempts"; exit 1; }
+          test -x "$ANDROID_HOME/emulator/emulator"
+          test -x "$ANDROID_HOME/platform-tools/adb"
           echo no | "$sdk/avdmanager" create avd -n tla-guide -k 'system-images;android-36;google_apis_playstore;x86_64' -d pixel_6 --path "$ANDROID_AVD_HOME/tla-guide.avd"
           test -s "$ANDROID_AVD_HOME/tla-guide.avd/config.ini"
           printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-36\n' "$ANDROID_AVD_HOME/tla-guide.avd" > "$ANDROID_AVD_HOME/tla-guide.ini"

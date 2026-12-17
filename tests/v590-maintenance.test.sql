@@ -93,24 +93,24 @@ insert into public.registrations values(6);
 reset role;
 set role authenticated;
 select set_config('request.path','/rpc/tla_admin_list_registrations',false);
-do $ begin
+do $$ begin
  begin perform public.tla_session_pre_request();raise exception 'admin read allowed';exception when sqlstate 'PT503' then null;end;
-end $;
+end $$;
 select set_config('request.path','/rpc/tla_operational_admin_status',false);
 select public.tla_session_pre_request();
 reset role;
 update tla_operations.module_state set mode='maintenance' where module='admin_access';
 set role authenticated;
 select set_config('request.path','/rpc/tla_notes_read',false);
-do $ begin
+do $$ begin
  begin perform public.tla_session_pre_request();raise exception 'admin access maintenance bypassed';exception when sqlstate 'PT503' then null;end;
  if public.tla_operational_module_status('notes')->>'mode'<>'maintenance' then raise exception 'admin access status mismatch';end if;
-end $;
+end $$;
 select set_config('request.path','/rpc/tla_operational_change',false);
 select public.tla_session_pre_request();
 select set_config('tla.fixture_session','invalid',false);
-do $ begin
+do $$ begin
  begin perform public.tla_session_pre_request();raise exception 'session bypassed';exception when sqlstate 'PT401' then null;end;
-end $;
+end $$;
 reset role;
 \echo V590_MAINTENANCE_FIXTURE_OK
