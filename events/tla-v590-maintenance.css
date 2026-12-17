@@ -1,9 +1,12 @@
 /* V5.9.0 — operational controls, independent of recovery tools. */
-#v590-maintenance{margin:0 0 12px;border:1px solid #685376;border-radius:12px;background:#151426;padding:0;min-width:0}
-#v590-maintenance>summary{padding:14px;color:#efd9a5;cursor:pointer;font-weight:800}
-#v590-maintenance .v590-body{padding:0 14px 14px}
+#admin-panel .tla-ds-accordion>.v590-body{padding:10px 16px 16px;border-top:1px solid #3a304d;box-sizing:border-box;min-width:0}
+#v590-maintenance .v590-toolbar{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+#admin-panel #v590-maintenance:not([open])>.v590-body{display:none!important}
+#admin-panel .tla-ds-summary>#v590-quick-state[data-level=normal]{color:var(--tla-ds-green)}
+#admin-panel .tla-ds-summary>#v590-quick-state[data-level=warning]{color:var(--tla-ds-amber)}
+#admin-panel .tla-ds-summary>#v590-quick-state[data-level=critical]{color:var(--tla-ds-red)}
 #v590-maintenance .v590-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-#v590-maintenance .v590-card{padding:12px;border:1px solid #574868;border-radius:9px;min-width:0}
+#v590-maintenance .v590-card{padding:12px;border:1px solid var(--tla-ds-line,#574868);border-radius:var(--tla-ds-radius,12px);background:var(--tla-ds-raised,#211931);min-width:0}
 #v590-maintenance label{display:block;margin:8px 0;color:#e5d8ed;font-size:13px}
 #v590-maintenance input:not([type=checkbox]),#v590-maintenance select,#v590-maintenance textarea{display:block;width:100%;box-sizing:border-box;min-height:44px;margin-top:4px}
 #v590-maintenance button,#v590-quick button,#v590-public-status button{min-height:44px}

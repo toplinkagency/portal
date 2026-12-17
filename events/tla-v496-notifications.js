@@ -51,9 +51,9 @@ function pendingNotices(rows){
     };
   });
 }
-function externalBackupNotices(){if(role!=="super")return [];const result=[];const privateAlert=window.TLA_BACKUP_REMINDER?.privateAlert();if(privateAlert)result.push({id:"backup:private-status",kind:"backup_status",title:privateAlert.title,read_at:null,created_at:null});if(window.TLA_BACKUP_REMINDER?.privateDue())result.push({id:"backup:private-external",kind:"backup_external",private_copy:true,read_at:null,created_at:null});return result;}
+function externalBackupNotices(){if(role!=="super")return [];const result=[];const privateAlert=window.TLA_BACKUP_REMINDER?.privateAlert();if(privateAlert)result.push({id:"backup:private-status",kind:"backup_status",title:privateAlert.title,detail:privateAlert.detail,read_at:null,created_at:null});if(window.TLA_BACKUP_REMINDER?.privateDue())result.push({id:"backup:private-external",kind:"backup_external",private_copy:true,read_at:null,created_at:null});return result;}
 function display(n){
-  if(n.kind==="backup_status")return {title:"Backup · "+n.title,detail:"Consulte a última execução e a última cópia disponível na Central de Backup.",icon:"alert-circle"};
+  if(n.kind==="backup_status")return {title:"Backup · "+n.title,detail:n.detail||"Consulte a última execução e a última cópia disponível na Central de Backup.",icon:"alert-circle"};
   if(n.kind==="backup_external")return {title:"Guardar backup no Google Drive",detail:"Confirme a cópia privada semanal na Central de Backup. O lembrete usa o registo centralizado.",icon:"database"};
   if(n.kind==="withdrawal_requested")return {title:"Pedido de desistência",detail:n.event_name||"Evento TLA",icon:"clipboard-list"};
   if(n.automation)return {title:n.kind==="full"?"Evento lotado":"Falha na automatização",detail:n.event_name,icon:n.kind==="full"?"users-round":"alert-circle"};

@@ -139,3 +139,13 @@ test("V4.16.0: Super Admin can directly download latest existing encrypted ZIP",
  // Private metadata uses the authenticated backend; no privileged GitHub token in Pages.
  assert.doesNotMatch(js,/Authorization\s*:|Bearer\s+|GITHUB_TOKEN|service_role/i);
 });
+
+test("V5.9.1: operational controller is available before administrative authentication",()=>{
+ const html=read("events/admin.html");
+ const config=JSON.parse(read("events/app-version.json"));
+ const tag='<script src="./tla-v590-maintenance.js?v='+config.appVersion+'"></script>';
+ const controller=html.indexOf(tag),auth=html.indexOf('<script type="module">');
+ assert.ok(controller>0&&auth>controller,"Maintenance controller must load before the authentication module");
+ assert.equal((html.match(/<script[^>]+src="\.\/tla-v590-maintenance\.js\?v=[^"]+"/g)||[]).length,1);
+ assert.ok(html.includes('window.TLA_MAINTENANCE?.start(supabase,user.id,isSuperAdmin)'));
+});
