@@ -8,6 +8,9 @@
  document.addEventListener("click",event=>{if(currentMode!=="online"&&currentMode!=="notice"&&event.target?.closest?.("#confirmation-submit,#fixed-registration,#v411-registration-open")){event.preventDefault();event.stopImmediatePropagation();}},true);
  function render(next){
   currentMode=next.mode;
+  // Initial checking is represented in HTML before the first paint. Only
+  // a settled response (including a failure/offline) ends that initial state.
+  document.body.removeAttribute("data-tla-operational-checking");
   const restricted=["maintenance","emergency","unknown"].includes(next.mode);
   document.body.toggleAttribute("data-tla-operational-readonly",next.mode==="read_only");
   root.hidden=next.mode==="online";main.toggleAttribute("data-tla-maintenance-hidden",restricted);main.inert=restricted;
@@ -28,6 +31,7 @@
  }
  button.addEventListener("click",refresh);window.addEventListener("online",refresh);window.addEventListener("offline",()=>{generation++;pending=false;button.disabled=false;render({mode:"unknown",message:"Sem ligação à internet."});});
  document.addEventListener("visibilitychange",()=>{if(!document.hidden)void refresh();});
- render({mode:"unknown",message:"A verificar disponibilidade da plataforma."});
+ // The static document is already fail-closed; do not briefly reveal it
+ // or relayout the footer while the first availability request is pending.
  setInterval(()=>{if(!document.hidden)void refresh();},60000);void refresh();
 })();

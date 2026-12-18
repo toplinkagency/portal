@@ -592,10 +592,10 @@
   <link rel="stylesheet" href="./tla-backdrop.css?v=5.7.14">
   <link rel="stylesheet" href="./tla-result.css?v=5.7.14">
 <link rel="stylesheet" href="./tla-install-assistant.css?v=5.7.14"><script defer src="./tla-install-assistant.js?v=5.7.14"></script>
-</head>
-<body class="tla-public tla-backdrop">
 <link rel="stylesheet" href="./tla-v590-maintenance.css?v=5.7.14">
 <script src="./tla-v590-public-status.js?v=5.7.14" defer></script>
+</head>
+<body class="tla-public tla-backdrop" data-tla-operational-blocked data-tla-operational-checking>
  
 
 <header class="topbar">
@@ -621,11 +621,12 @@
 
 
 
-  <section id="v590-public-status" role="status" aria-live="polite" hidden>
-  <h2 id="v590-public-title">A verificar disponibilidade</h2><p id="v590-public-message"></p><p id="v590-public-until"></p>
-  <button type="button" id="v590-public-retry">Verificar disponibilidade</button>
+  <section id="v590-public-status" role="status" aria-live="polite">
+  <h2 id="v590-public-title">A verificar disponibilidade</h2><p id="v590-public-message">A verificar disponibilidade da plataforma.</p><p id="v590-public-until"></p>
+  <button type="button" id="v590-public-retry" disabled>Verificar disponibilidade</button>
+  <noscript>Ative o JavaScript para consultar a disponibilidade dos eventos.</noscript>
 </section>
-  <main class="container">
+  <main class="container" data-tla-maintenance-hidden inert>
 
     <section class="hero v493-hero">
       <div class="v493-hero-copy">

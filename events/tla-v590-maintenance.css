@@ -20,6 +20,10 @@
 @media(max-width:720px){#v590-maintenance .v590-grid{grid-template-columns:minmax(0,1fr)}#v590-maintenance .v590-body{padding:0 10px 10px}#v590-maintenance button{width:100%}#v590-public-status{margin:12px;padding:18px}}
 
 body[data-tla-operational-blocked] :is(.mobile-dock,#fixed-registration,#back-to-top){display:none!important}
+/* The copyright footer is not part of the loading panel. Keep its layout
+   space but avoid flashing it above the catalog while the first check runs.
+   After any settled result the ordinary footer is visible again. */
+body.tla-public[data-tla-operational-checking]>.footer{visibility:hidden}
 
 body[data-tla-operational-readonly] :is(#registration-form,#registration-confirmation,#v47-waitlist-form,#v576-form,#v411-registration-open,#fixed-registration){display:none!important}
 #v590-quick-emergency[data-active=true]{border-color:#e5a56a;color:#ffe0ba}

@@ -83,7 +83,39 @@ async function testEngine(engine,name){
    const ctx=await browser.newContext({viewport:{width:390,height:844},timezoneId:"Europe/Lisbon",reducedMotion:"reduce"});
    const counters=await fixture(ctx),page=await ctx.newPage(),errors=[];
    page.on("pageerror",error=>errors.push(error.message));page.setDefaultTimeout(7500);
-   await page.goto(origin+"/");await page.locator(".catalog-card").first().waitFor();
+   // A delayed initial operational response must not expose the catalog,
+   // registration controls or a transient footer before availability is known.
+   let releaseInitial;
+   const initialGate=new Promise(resolve=>{releaseInitial=resolve;});
+   let initialRequested=false,initialFailed=true;
+   const statusRoute="**/rpc/tla_operational_public_status";
+   await page.route(statusRoute,async route=>{
+     const headers={"access-control-allow-origin":"*","access-control-allow-headers":"*","access-control-allow-methods":"POST, OPTIONS"};
+     if(route.request().method()==="OPTIONS")return route.fulfill({status:204,headers});
+     if(!initialRequested){initialRequested=true;await initialGate;}
+     return route.fulfill(initialFailed?{status:503,headers,json:{}}:{headers,json:{mode:"online"}});
+   });
+   try{
+     await page.goto(origin+"/",{waitUntil:"domcontentloaded"});
+     await page.locator("body[data-tla-operational-checking]").waitFor();
+     assert.equal(await page.locator("#v590-public-status").isVisible(),true);
+     assert.equal(await page.locator("main").evaluate(n=>n.inert),true);
+     assert.equal(await page.locator("main").isVisible(),false);
+     assert.equal(await page.locator("footer").isVisible(),false);
+     assert.equal(await page.locator("#v590-public-retry").isDisabled(),true);
+     assert.equal(counters.writes,0);
+   }finally{releaseInitial();}
+   await page.locator("#v590-public-title").getByText("Disponibilidade não confirmada",{exact:true}).waitFor();
+   await page.locator("#v590-public-retry").waitFor();
+   assert.equal(await page.locator("body").getAttribute("data-tla-operational-checking"),null);
+   assert.equal(await page.locator("footer").isVisible(),true);
+   assert.equal(await page.locator("main").isVisible(),false);
+   initialFailed=false;
+   await page.locator("#v590-public-retry").click();
+   await page.locator(".catalog-card").first().waitFor();
+   assert.equal(await page.locator("main").evaluate(n=>n.inert),false);
+   assert.equal(await page.locator("footer").isVisible(),true);
+   await page.unroute(statusRoute);
    assert.equal(await page.locator(".catalog-card").count(),3);
    let operationalMode="maintenance";
    await page.route("**/rpc/tla_operational_public_status",route=>route.fulfill({headers:{"access-control-allow-origin":"*","access-control-allow-headers":"*","access-control-allow-methods":"POST, OPTIONS"},...(route.request().method()==="OPTIONS"?{status:204}:{json:{mode:operationalMode,title:"Manutenção QA",message:"Aviso de teste"}})}));

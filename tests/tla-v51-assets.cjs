@@ -4,10 +4,13 @@ const fs=require("node:fs/promises");
 const path=require("node:path");
 const crypto=require("node:crypto");
 const base=process.argv[2]?new URL("events/",process.argv[2]):null;
+const health=process.argv[3]==="--health";
+if(health)assert.equal(base?.href,"https://toplinkagency.github.io/portal/events/","Health check targets the official public deployment only");
+else assert.equal(process.argv.length<=3,true,"Unknown smoke option");
 const root=path.resolve(__dirname,"../.site/events");
 const source=require("../events/app-version.json");
 const version=source.appVersion;
-const {pages,verifyManifest,verifyPageIdentity}=require("../tools/release-contract.cjs");
+const {pages,verifyManifest,verifyHealthManifest,verifyPageIdentity}=require("../tools/release-contract.cjs");
 async function read(name){
   assert.match(name,/^[a-zA-Z0-9._-]+$/);
   if(!base)return fs.readFile(path.join(root,name));
@@ -19,7 +22,8 @@ async function read(name){
 async function verify(){
   const [v,doc,web]=await Promise.all(["version.json","index.html","site.webmanifest"].map(read));
   const release=JSON.parse(v),manifest=JSON.parse(web),html=doc.toString("utf8");
-  verifyManifest(release,source,process.env.GITHUB_SHA);
+  if(health)verifyHealthManifest(release,source);
+  else verifyManifest(release,source,process.env.GITHUB_SHA);
   verifyPageIdentity(html,release,pages[0]);
   assert.ok(html.includes('rel="manifest" href="./site.webmanifest"'));
   assert.equal(manifest.id,"/portal/events/");
@@ -63,6 +67,6 @@ async function verify(){
     const bytes=await read(name),hash=crypto.createHash("sha256").update(bytes).digest("hex").slice(0,14);
     assert.ok(name.includes("."+hash+"."),"Invalid published digest for "+name);
   }
-  console.log("Public assets verified",JSON.stringify({appVersion:version,gitSha:release.gitSha,buildId:release.buildId,files:new Set(refs).size}));
+  console.log(health?"Public release identity and catalog health verified (not exact main SHA or authenticated health)":"Public assets verified",JSON.stringify({checkedAt:new Date().toISOString(),appVersion:version,gitSha:release.gitSha,buildId:release.buildId,files:new Set(refs).size}));
 }
-(async()=>{for(let attempt=1;;attempt++){try{await verify();return;}catch(e){if(!base||attempt>=15)throw e;console.log("Waiting for the deployed assets",attempt);await new Promise(r=>setTimeout(r,5000));}}})().catch(err=>{console.error(err);process.exitCode=1;});
+(async()=>{for(let attempt=1;;attempt++){try{await verify();return;}catch(e){if(!base||attempt>=(health?3:15))throw e;console.log("Waiting for the deployed assets",attempt);await new Promise(r=>setTimeout(r,5000));}}})().catch(err=>{console.error(err);process.exitCode=1;});

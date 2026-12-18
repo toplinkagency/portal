@@ -36,4 +36,12 @@ function verifyPageIdentity(html, manifest, page) {
   }
 }
 
-module.exports = { pages, verifyManifest, verifyPageIdentity };
+// A scheduled health probe verifies the deployed release/version and all
+// linked identities; main can contain documentation-only commits after deploy.
+// Never use this mode as the exact-SHA publication gate.
+function verifyHealthManifest(manifest, source) {
+  verifyManifest(manifest, source);
+  assert.match(manifest.gitSha, /^[a-f0-9]{40}$/, "Missing or invalid deployed commit");
+}
+
+module.exports = { pages, verifyManifest, verifyHealthManifest, verifyPageIdentity };
