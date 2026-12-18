@@ -269,22 +269,32 @@ async function adminSyncTest(browser){
  await page.evaluate(()=>{
   window.__events=[{event_id:"event-1",event_status:"open",registrations_count:0,
    rounds_count:2,archived:false,event_name:"Demo",event_date:"2026-12-09"}];
-  window.__refreshCount=0;window.__dirty=false;
+  window.__refreshCount=0;window.__dirty=false;window.__reads=0;window.__applied=[];
   window.TLA_APP_UPDATES={isDirty:()=>window.__dirty};
-  window.tlaV4Supabase={rpc:async name=>name==="tla_admin_list_events"
-   ?{data:window.__events,error:null}:{data:null,error:{message:"Wrong RPC"}}};
-  window.loadAdminEvents=async()=>{
-   window.__refreshCount++;
-   window.TLA_V497_ADMIN_SYNC.snapshot(window.__events);
+  window.tlaV4Supabase={rpc:async name=>{
+   if(name!=="tla_admin_list_events")return {data:null,error:{message:"Wrong RPC"}};
+   window.__reads++;
+   if(window.__hold)return new Promise(resolve=>{window.__finish=()=>resolve({data:window.__events,error:null});});
+   return {data:window.__events,error:null};
+  }};
+  window.__load=async rows=>{
+   const token=window.TLA_V497_ADMIN_SYNC.begin();
+   try{
+    const data=Array.isArray(rows)?rows:(await window.tlaV4Supabase.rpc("tla_admin_list_events")).data;
+    window.__refreshCount++;window.__applied.push(data[0].registrations_count);
+    window.TLA_V497_ADMIN_SYNC.snapshot(data);return true;
+   }finally{window.TLA_V497_ADMIN_SYNC.end(token);}
   };
  });
  await page.addScriptTag({url:BASE+"/tla-v497-admin-sync.js"});
- await page.evaluate(()=>window.TLA_V497_ADMIN_SYNC.snapshot(window.__events));
+ await page.evaluate(()=>{window.TLA_V497_ADMIN_SYNC.start(window.tlaV4Supabase,window.__load);window.TLA_V497_ADMIN_SYNC.snapshot(window.__events);});
  await page.evaluate(async()=>{
   window.__events=[{...window.__events[0],registrations_count:3}];
   await window.TLA_V497_ADMIN_SYNC.check();
  });
  assert.equal(await page.evaluate(()=>window.__refreshCount),1);
+ assert.equal(await page.evaluate(()=>window.__reads),1,"Background sync must reuse the authorized list response");
+ assert.deepEqual(await page.evaluate(()=>window.__applied),[3]);
  await page.evaluate(async()=>{
   window.__events=[{...window.__events[0],registrations_count:4}];
   document.querySelector(".event-card").dataset.v481Collapsed="false";
@@ -299,6 +309,8 @@ async function adminSyncTest(browser){
  page.once("dialog",dialog=>dialog.accept());
  await page.locator("#v497-admin-data-refresh").click();
  await page.waitForFunction(()=>window.__refreshCount===2);
+ assert.equal(await page.evaluate(()=>window.__reads),3,"Manual confirmation obtains a new authorized read");
+ assert.deepEqual(await page.evaluate(()=>window.__applied),[3,4]);
  await page.evaluate(async()=>{
   document.querySelector(".event-card").dataset.v481Collapsed="true";
   window.__dirty=true;
@@ -307,8 +319,33 @@ async function adminSyncTest(browser){
  });
  assert.equal(await page.evaluate(()=>window.__refreshCount),2);
  assert.equal(await page.locator("#v497-admin-data-notice").isVisible(),true);
+ await page.evaluate(()=>{
+  window.__dirty=false;window.__hold=true;
+  window.__pending=window.TLA_V497_ADMIN_SYNC.check();
+ });
+ await page.waitForFunction(()=>typeof window.__finish==="function");
+ await page.evaluate(async()=>{
+  window.TLA_V497_ADMIN_SYNC.stop();
+  window.TLA_V497_ADMIN_SYNC.start(window.tlaV4Supabase,window.__load);
+  window.TLA_V497_ADMIN_SYNC.snapshot(window.__events);
+  window.__finish();await window.__pending;
+ });
+ assert.equal(await page.evaluate(()=>window.__refreshCount),2,"Late response from a previous session must not render");
+ assert.equal(await page.locator("#v497-admin-data-notice").isVisible(),false);
+ await page.evaluate(()=>{
+  window.__events=[{...window.__events[0],registrations_count:7}];
+  delete window.__finish;window.__pending=window.TLA_V497_ADMIN_SYNC.check();
+ });
+ await page.waitForFunction(()=>typeof window.__finish==="function");
+ await page.evaluate(async()=>{
+  const token=window.TLA_V497_ADMIN_SYNC.begin();
+  window.TLA_V497_ADMIN_SYNC.snapshot(window.__events);
+  window.TLA_V497_ADMIN_SYNC.end(token);
+  window.__finish();await window.__pending;
+ });
+ assert.equal(await page.evaluate(()=>window.__refreshCount),2,"Late background response cannot replace a newer list");
  await page.close();
- console.log("V4.9.7 admin safe auto refresh, open cards, dirty forms and manual confirm PASS");
+ console.log("V5.10 admin safe single-read auto refresh, open cards, dirty forms, manual confirm and session isolation PASS");
 }
 (async()=>{
  const browser=await chromium.launch({headless:true});

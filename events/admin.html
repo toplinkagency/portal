@@ -1327,6 +1327,7 @@
 <script src="./tla-changelog.js?v=5.9.1"></script>
 <script src="./tla-security.js?v=5.9.1"></script>
 <script src="./tla-v590-maintenance.js?v=5.9.1"></script>
+<script src="./tla-v497-admin-sync.js?v=5.9.1"></script>
 <script type="module">
 
 import { createClient } from
@@ -1438,7 +1439,11 @@ function setMessage(id, message, ok = false) {
 }
 
 
+let adminListRequest=0;
+function resetAdminListSync(){adminListRequest++;window.TLA_V497_ADMIN_SYNC?.stop();}
+
 function showLogin(message = "") {
+  resetAdminListSync();
   stopNotes();
   window.TLASecurity.stop();
   $("retry-session").hidden=true;
@@ -1458,6 +1463,7 @@ function showLogin(message = "") {
 
 
 function showAdmin(user, admin) {
+  resetAdminListSync();
   $("admin-profile-menu").hidden = false;
   $("tla-update-header").hidden = false;
   $("admin-profile-menu").open = false;
@@ -1492,6 +1498,7 @@ function showAdmin(user, admin) {
 
   $("login-panel").hidden = true;
   $("admin-panel").hidden = false;
+  window.TLA_V497_ADMIN_SYNC?.start(supabase,rows=>loadAdminEvents(rows));
   window.TLA_MAINTENANCE?.start(supabase,user.id,isSuperAdmin);
 
   if (isSuperAdmin) clearResetCredentials();
@@ -1511,6 +1518,7 @@ function showAdmin(user, admin) {
 
 
 function showFirstPassword() {
+  resetAdminListSync();
   stopNotes();
   $("admin-profile-menu").open=false;
   $("admin-profile-menu").hidden=true;
@@ -2504,28 +2512,27 @@ function confirmReleaseV496(eventName,scope,count){
   });
 }
 
-async function loadAdminEvents() {
+async function loadAdminEvents(preloaded) {
+  if($("admin-panel").hidden)return false;
+  const request=++adminListRequest,sync=window.TLA_V497_ADMIN_SYNC,token=sync?.begin();
+  const current=()=>request===adminListRequest&&!$("admin-panel").hidden;
+  try {
   const list = $("admin-events");
   const archiveList = $("archive-events");
   list.replaceChildren();
   archiveList.replaceChildren();
   $("archive-status").textContent="A carregar arquivo...";
-
-  $("events-status").textContent =
-    "A carregar eventos...";
-
-  const { data, error } = await supabase.rpc(
-    "tla_admin_list_events"
-  );
-
-  if (error) {
-    $("events-status").textContent =
-      "Não foi possível carregar os eventos.";
+  $("events-status").textContent="A carregar eventos...";
+  // Only the session-bound synchronization callback passes an authorized
+  // result here. Ordinary refresh actions always obtain a new server read.
+  const {data,error}=Array.isArray(preloaded)?{data:preloaded,error:null}:await supabase.rpc("tla_admin_list_events");
+  if(!current())return false;
+  if(error||!Array.isArray(data)){
+    $("events-status").textContent="Não foi possível carregar os eventos.";
     $("archive-status").textContent="Não foi possível carregar o arquivo.";
-    return;
+    return false;
   }
-
-  const events = Array.isArray(data) ? data : [];
+  const events=data;
   window.TLA_V497_ADMIN_SYNC?.snapshot(events);
   window.TLA_V414_ADMIN_VIEWS?.snapshot(events);
   window.TLA_AUTOMATION?.snapshot(events);
@@ -3598,8 +3605,11 @@ refreshRoundPanel = async () => {
     archiveList.append(empty);
   }
   await refreshPendingSummary();
+  if(!current())return false;
   window.TLA_V496_NOTIFICATIONS?.refresh();
   void window.TLA_V420_LIFECYCLE?.renderPending();
+  return true;
+  } finally {sync?.end(token);}
 }
 
 // ========================================
@@ -4183,7 +4193,6 @@ initialize();
 <script src="./tla-v495-select.js?v=5.9.1" defer></script>
 <script src="./tla-v496-notifications.js?v=5.9.1" defer></script>
 <script src="./tla-v497-admin-ui.js?v=5.9.1" defer></script>
-<script src="./tla-v497-admin-sync.js?v=5.9.1" defer></script>
 <script src="./tla-v498-layout.js?v=5.9.1" defer></script>
 <script src="./tla-v410-admin-layout.js?v=5.9.1" defer></script>
 <script src="./tla-v410-capacity.js?v=5.9.1" defer></script>

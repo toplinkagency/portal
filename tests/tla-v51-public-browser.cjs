@@ -37,9 +37,9 @@ async function fixture(context){
  });return counts;
 }
 async function shot(page,name){await page.screenshot({path:path.join(out,"v51-"+name+".png"),animations:"disabled"});}
-async function measure(browser,site,label){
+async function measure(browser,site,label,{runs=3,log=true}={}){
  const samples=[];
- for(let run=0;run<3;run++){
+ for(let run=0;run<runs;run++){
    const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:"reduce"});
    const counters=await fixture(context);const page=await context.newPage();
    let requestCount=0,pageErrors=0,httpErrors=0;
@@ -57,17 +57,18 @@ async function measure(browser,site,label){
    await page.goto(site+"/",{waitUntil:"domcontentloaded"});await page.locator(".catalog-card").first().waitFor();
    const catalogReadyMs=await page.evaluate(()=>performance.now());
    await page.waitForLoadState("networkidle");
+   const initialCls=await page.evaluate(()=>window.lab.cls);
    await page.locator("#catalog-refresh").click();await page.waitForLoadState("networkidle");
    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
    const timings=await page.evaluate(()=>({...window.lab,domMs:performance.getEntriesByType("navigation")[0].domContentLoadedEventEnd,
      navigationBytes:performance.getEntriesByType("navigation")[0].transferSize,
      resourceEntries:performance.getEntriesByType("resource").length,
      bytes:performance.getEntriesByType("resource").reduce((n,r)=>n+(r.transferSize||0),0)}));
-   samples.push({...timings,catalogReadyMs,requestCount,pageErrors,httpErrors,api:{...counters}});
+   samples.push({...timings,initialCls,catalogReadyMs,requestCount,pageErrors,httpErrors,api:{...counters}});
    if(!run&&label==="before"){await shot(page,"before-mobile");await page.setViewportSize({width:1440,height:900});await shot(page,"before-desktop");}
    await context.close();
  }
- console.log("PUBLIC_LAB_"+label.toUpperCase()+" "+JSON.stringify(samples));
+ if(log)console.log("PUBLIC_LAB_"+label.toUpperCase()+" "+JSON.stringify(samples));
  return samples;
 }
 async function fits(page,label){
@@ -212,17 +213,28 @@ async function testEngine(engine,name){
        // Retain the immutable historical comparison and add the exact release baseline.
        const exact=new URL(process.env.TLA_V510_BASELINE);
        assert.equal(exact.origin,"http://127.0.0.1:8770");
-       report.v510Baseline=await measure(browser,exact.origin,"v510-baseline");
-     }
-     report.after=await measure(browser,origin,"after");
+       // Balance order effects; each pair uses new contexts and the same browser.
+       report.v510Baseline=[];report.after=[];report.v510Pairs=[];
+       for(let pair=0;pair<6;pair++){
+         const order=pair%2===0?["baseline","candidate"]:["candidate","baseline"];
+         const sample={order};
+         for(const name of order){
+           const [value]=await measure(browser,name==="baseline"?exact.origin:origin,name,{runs:1,log:false});
+           sample[name]=value;
+         }
+         report.v510Pairs.push(sample);report.v510Baseline.push(sample.baseline);report.after.push(sample.candidate);
+       }
+       console.log("PUBLIC_LAB_V510-BASELINE "+JSON.stringify(report.v510Baseline));
+       console.log("PUBLIC_LAB_AFTER "+JSON.stringify(report.after));
+     }else report.after=await measure(browser,origin,"after");
      if(report.v510Baseline){
-       const median=values=>values.slice().sort((a,b)=>a-b)[Math.floor(values.length/2)];
-       const metrics=["lcp","cls","interaction","domMs","catalogReadyMs","bytes","navigationBytes","resourceEntries","requestCount","pageErrors","httpErrors","longTasks","longTaskMs"];
-       report.v510Comparison={method:"Three fresh mobile Chromium contexts, local source HTTP servers, identical synthetic API fixture. Not production Core Web Vitals or field INP.",baselineSha:"4c8f7188aa3fc6ed0e3be99ae12afbf7d309ecd3",candidateSha:process.env.GITHUB_SHA||null,metrics:{}};
+       const median=values=>{const sorted=values.slice().sort((a,b)=>a-b),mid=Math.floor(sorted.length/2);return sorted.length%2?sorted[mid]:(sorted[mid-1]+sorted[mid])/2;};
+       const metrics=["lcp","initialCls","cls","interaction","domMs","catalogReadyMs","bytes","navigationBytes","resourceEntries","requestCount","pageErrors","httpErrors","longTasks","longTaskMs"];
+       report.v510Comparison={method:"Six alternating paired fresh mobile Chromium contexts per version, local source HTTP servers, identical synthetic API fixture. Not production Core Web Vitals or field INP.",baselineSha:"4c8f7188aa3fc6ed0e3be99ae12afbf7d309ecd3",candidateHeadSha:process.env.TLA_V510_HEAD_SHA||null,testedSha:process.env.GITHUB_SHA||null,metrics:{}};
        for(const metric of metrics){
          const before=report.v510Baseline.map(x=>x[metric]),after=report.after.map(x=>x[metric]);
          if(before.every(Number.isFinite)&&after.every(Number.isFinite)){
-           const a=median(before),b=median(after);report.v510Comparison.metrics[metric]={before:a,after:b,delta:b-a};
+           const a=median(before),b=median(after);report.v510Comparison.metrics[metric]={before:a,after:b,delta:b-a,pairedMedianDelta:median(after.map((v,i)=>v-before[i]))};
          }
        }
        console.log("TLA_V510_COMPARISON "+JSON.stringify(report.v510Comparison));

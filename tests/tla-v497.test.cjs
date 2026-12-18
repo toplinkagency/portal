@@ -90,7 +90,11 @@ test("V4.9.7: admin updates event summaries safely without discarding in-progres
  assert.match(js,/tla_admin_list_events/);
  assert.match(js,/data-v481-collapsed="false"/);
  assert.match(js,/TLA_APP_UPDATES\?\.isDirty/);
- assert.match(js,/await window\.loadAdminEvents\(\)/);
+ assert.match(js,/await scope\.load\(rows\)/);
+ assert.match(js,/await refreshNow\(false,data\)/);
+ assert.match(html,/TLA_V497_ADMIN_SYNC\?\.start\(supabase,rows=>loadAdminEvents\(rows\)\)/);
+ assert.match(html,/Array\.isArray\(preloaded\)\?/);
+ assert.match(html,/function resetAdminListSync\(\)/);
  assert.match(js,/visibilitychange/);
  assert.match(js,/60000/);
  assert.match(html,/id="v497-admin-data-notice"/);
