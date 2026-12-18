@@ -10,10 +10,14 @@ const source=fs.readFileSync(path.resolve(__dirname,"../events/admin.html"),"utf
 const first=source.indexOf("function confirmReleaseV496(");
 const last=source.indexOf("// ========================================\n// CRIAR EVENTO",first);
 assert.ok(first>0&&last>first);
-const production=source.slice(first,last);
+// Import the real session revision/reset state together with the production loader.
+const stateStart=source.indexOf("let adminListRequest=0;");
+const stateEnd=source.indexOf("function showLogin(",stateStart);
+assert.ok(stateStart>=0&&stateEnd>stateStart&&stateEnd<first,"Production session state must be found");
+const production=source.slice(stateStart,stateEnd)+"\n"+source.slice(first,last);
 const fixture=[
 '<!doctype html><html lang="pt-PT"><head>',
-'<meta name="viewport" content="width=device-width,initial-scale=1">',
+'<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">',
 '<link rel="stylesheet" href="'+BASE+'/tla-theme.css">',
 '<link rel="stylesheet" href="'+BASE+'/tla-v47.css">',
 '<link rel="stylesheet" href="'+BASE+'/tla-v471.css">',
@@ -38,6 +42,7 @@ const fixture=[
 '<details id="accounts-panel" class="panel v47-top-section"><summary>Gestão de Administradores</summary></details>',
 '<details id="events-section" class="panel v47-top-section" open>',
 '<summary>Gestão de eventos</summary><div class="v47-section-inner">',
+'<div id="v497-admin-data-notice" hidden><span id="v497-admin-data-label"></span><button id="v497-admin-data-refresh" type="button">Atualizar gestão</button></div>',
 '<p id="events-status"></p><div id="admin-events"></div></div></details>',
 '<details id="archive-section" class="panel v47-top-section" open>',
 '<summary>Arquivo <span id="archive-count"></span></summary><div class="v47-section-inner">',
@@ -71,7 +76,11 @@ function setup(){
  window.supabase={
   rpc:async(name,args)=>{
    window.__operations.push(name);
-   if(name==="tla_admin_list_events")return {data:window.__events.map(e=>({...e})),error:null};
+   if(name==="tla_admin_list_events"){
+    const rows=window.__events.map(e=>({...e}));
+    if(window.__holdList)return new Promise(resolve=>{window.__finishList=()=>resolve({data:rows,error:null});});
+    return {data:rows,error:null};
+   }
    if(name==="tla_admin_operate"){
     const e=window.__events.find(e=>e.event_id===args.p_event_id);
     if(!e)return {data:null,error:{message:"Evento não encontrado"}};
@@ -126,12 +135,25 @@ function setup(){
   await page.setContent(fixture,{waitUntil:"domcontentloaded"});
   await page.addScriptTag({url:BASE+"/tla-v415-admin-design.js"});
   await page.addScriptTag({content:"("+setup.toString()+")();\n"+production});
-  await page.evaluate(()=>loadAdminEvents());
+  await page.addScriptTag({url:BASE+"/tla-v497-admin-sync.js"});
+  await page.evaluate(async()=>{
+    window.TLA_V497_ADMIN_SYNC.start(window.supabase,rows=>loadAdminEvents(rows));
+    await loadAdminEvents();
+  });
   assert.equal(await page.locator("#admin-events .event-card").count(),0);
   assert.equal(await page.locator("#archive-events .event-card").count(),2);
   assert.equal(await page.locator("#archive-count").textContent(),"(2)");
   assert.match(await page.locator("#archive-events").textContent(),/A validar/);
   await page.screenshot({path:path.join(OUT,"v496-archive-desktop.png"),fullPage:true});
+  // Verify the actual production callback, not a separately mocked loader.
+  const reads=await page.evaluate(()=>window.__operations.filter(n=>n==="tla_admin_list_events").length);
+  await page.evaluate(async()=>{
+    window.__events[0].registrations_count=4;
+    await window.TLA_V497_ADMIN_SYNC.check();
+  });
+  assert.equal(await page.evaluate(()=>window.__operations.filter(n=>n==="tla_admin_list_events").length),reads+1,
+    "The production synchronization path must use one authorized list RPC");
+  assert.match(await page.locator("#archive-events .event-card").first().textContent(),/4 inscrições ativas/);
   // Organizers retain read access to their completed events until Super Admin
   // actually archives them, but cannot access the review/archive section.
   await page.evaluate(async()=>{
@@ -229,7 +251,29 @@ function setup(){
   });
   await page.waitForFunction(()=>document.getElementById("v496-notifications-badge").hidden);
   assert.equal(await page.locator("#v496-notifications-panel").evaluate(n=>n.open),false);
+  // Start a real production load, change the authenticated session while it is
+  // pending, and ensure the old response cannot reintroduce previous cards.
+  await page.evaluate(()=>{
+    document.getElementById("admin-role").textContent="Super Administrador";
+    document.getElementById("archive-section").hidden=false;
+    resetAdminListSync();
+    window.TLA_V497_ADMIN_SYNC.start(window.supabase,rows=>loadAdminEvents(rows));
+    window.__holdList=true;window.__pendingList=loadAdminEvents();
+  });
+  await page.waitForFunction(()=>typeof window.__finishList==="function");
+  await page.evaluate(async()=>{
+    resetAdminListSync();
+    document.getElementById("admin-role").textContent="Administrador";
+    document.getElementById("archive-section").hidden=true;
+    window.TLA_V497_ADMIN_SYNC.start(window.supabase,rows=>loadAdminEvents(rows));
+    window.__holdList=false;window.__events=[];
+    await loadAdminEvents();
+    window.__finishList();window.__staleResult=await window.__pendingList;
+  });
+  assert.equal(await page.evaluate(()=>window.__staleResult),false);
+  assert.equal(await page.locator("#admin-events .event-card").count(),0);
+  assert.equal(await page.locator("#archive-events .event-card").count(),0);
   await page.close();
-  console.log("TLA V4.9.6 archive, notifications and modal visual QA PASS");
+  console.log("TLA V4.9.6 archive, notifications and modal visual QA PASS; V5.10 real loader single-read and stale-session isolation PASS");
  }finally{await browser.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});

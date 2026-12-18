@@ -236,7 +236,10 @@ jobs:
           assert.match(accountList,/card\.dataset\.accountId = account\.user_id/);
           assert.doesNotMatch(accountList,/event\.event_id/);
           assert.match(accountList,/tla_v42_set_admin_status/);
-          const eventList=admin.slice(admin.indexOf("async function loadAdminEvents()"),admin.indexOf("// CRIAR EVENTO",admin.indexOf("async function loadAdminEvents()")));
+          const eventStart=admin.indexOf("async function loadAdminEvents(");
+          const eventEnd=admin.indexOf("// CRIAR EVENTO",eventStart);
+          assert.ok(eventStart>=0&&eventEnd>eventStart,"Production event loader source must be found");
+          const eventList=admin.slice(eventStart,eventEnd);
           assert.match(eventList,/card\.dataset\.eventId = event\.event_id/);
           assert.match(adminScript,/\.event-card\[data-event-id\]/);
           assert.match(migration,/tla_v42_set_admin_status/);
