@@ -14,8 +14,9 @@ async function run(engine){
  const page=await browser.newPage();
  const errors=[];page.on("pageerror",e=>errors.push(e.message));
  try{
-  await page.route(BASE+"/v510-maintenance-fixture",route=>route.fulfill({contentType:"text/html",body:'<!doctype html><main id="admin-panel"><span id="admin-role">Super Administrador</span>'+markup+'</main>'}));
+  await page.route(BASE+"/v510-maintenance-fixture",route=>route.fulfill({contentType:"text/html; charset=utf-8",body:'<!doctype html><html lang="pt-PT"><head><meta charset="utf-8"></head><body><main id="admin-panel"><span id="admin-role">Super Administrador</span>'+markup+'</main></body></html>'}));
   await page.goto(BASE+"/v510-maintenance-fixture");
+  assert.equal(await page.evaluate(()=>document.characterSet),"UTF-8","Fixture and external scripts must be decoded as UTF-8");
   await page.evaluate(modules=>{
    const realNow=Date.now;window.offset=0;Date.now=()=>realNow()+window.offset;
    window.calls=0;window.writes=0;window.fixtureMode="ok";
@@ -37,7 +38,7 @@ async function run(engine){
   const panel=page.locator("#v590-maintenance");
   await panel.locator(":scope > summary").click();
   await page.waitForFunction(()=>document.getElementById("v590-quick-state").dataset.level==="normal");
-  assert.notEqual(await page.locator("#v590-last-check").textContent(),"Não confirmado");
+  assert.match(await page.locator("#v590-last-check").textContent(),/ \(Portugal\)$/,"A successful read must display the verified timestamp");
   const refresh=page.locator("#v590-refresh");
   await page.evaluate(()=>{window.fixtureMode="pending";});
   await refresh.click();
