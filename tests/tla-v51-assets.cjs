@@ -5,7 +5,9 @@ const path=require("node:path");
 const crypto=require("node:crypto");
 const base=process.argv[2]?new URL("events/",process.argv[2]):null;
 const root=path.resolve(__dirname,"../.site/events");
-const version=require("../events/app-version.json").appVersion;
+const source=require("../events/app-version.json");
+const version=source.appVersion;
+const {pages,verifyManifest,verifyPageIdentity}=require("../tools/release-contract.cjs");
 async function read(name){
   assert.match(name,/^[a-zA-Z0-9._-]+$/);
   if(!base)return fs.readFile(path.join(root,name));
@@ -17,9 +19,8 @@ async function read(name){
 async function verify(){
   const [v,doc,web]=await Promise.all(["version.json","index.html","site.webmanifest"].map(read));
   const release=JSON.parse(v),manifest=JSON.parse(web),html=doc.toString("utf8");
-  assert.equal(release.appVersion,version);
-  if(process.env.GITHUB_SHA)assert.equal(release.gitSha,process.env.GITHUB_SHA);
-  assert.ok(html.includes('name="tla-build-id" content="'+release.buildId+'"'));
+  verifyManifest(release,source,process.env.GITHUB_SHA);
+  verifyPageIdentity(html,release,pages[0]);
   assert.ok(html.includes('rel="manifest" href="./site.webmanifest"'));
   assert.equal(manifest.id,"/portal/events/");
   for(const field of ["start_url","scope"])assert.equal(manifest[field],"./");
@@ -41,6 +42,8 @@ async function verify(){
   const admin=JSON.parse(await read("admin.webmanifest"));assert.notEqual(admin.id,manifest.id);assert.equal(admin.start_url,"./admin.html");assert.equal(admin.scope,"./admin.html");assert.equal(admin.display,"standalone");
   for(const icon of admin.icons)refs.push(icon.src.replace(/^\.\//,""));
   const [adminPage,resetPage]=await Promise.all(["admin.html","reset-password.html"].map(read));
+  verifyPageIdentity(adminPage.toString("utf8"),release,pages[1]);
+  verifyPageIdentity(resetPage.toString("utf8"),release,pages[2]);
   function linked(source,asset,ext){
     const match=source.match(new RegExp("\\./("+asset+"\\.[0-9a-f]{14}\\."+ext+")"));
     assert.ok(match,asset+" missing from the deployed page");refs.push(match[1]);return match[1];

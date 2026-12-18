@@ -25,12 +25,18 @@
           "text": "Verificação pós-publicação do Financeiro usa a versão definida no build, sem alterar os testes de autorização."
         }
       ],
-      "prs": [],
-      "commits": [
-        "1fd72394a62c994e0aaf6e066f80f633ad45e287"
+      "prs": [
+        101
       ],
-      "integrated": null,
-      "publication": null,
+      "commits": [
+        "839ec407fbf853849d305b37e912270b6fe91983",
+        "4c8f7188aa3fc6ed0e3be99ae12afbf7d309ecd3"
+      ],
+      "integrated": "2026-12-17T18:33:57Z",
+      "publication": {
+        "run": 50127543305,
+        "date": "2026-12-17T18:34:40Z"
+      },
       "organizerSummary": "Uniformização da interface administrativa e melhoria da clareza das mensagens."
     },
     {
@@ -62,11 +68,13 @@
         100
       ],
       "commits": [
-        "63c0b69c7ad4c5067f4132b222b2171efd342663"
+        "63c0b69c7ad4c5067f4132b222b2171efd342663",
+        "1fd72394a62c994e0aaf6e066f80f633ad45e287"
       ],
-      "integrated": null,
+      "integrated": "2026-12-17T17:54:17Z",
       "publication": null,
-      "organizerSummary": "Novos avisos e controlos de manutenção, com proteção das operações e melhoria dos procedimentos de recuperação."
+      "organizerSummary": "Novos avisos e controlos de manutenção, com proteção das operações e melhoria dos procedimentos de recuperação.",
+      "note": "Integração e deploy efetuados; verificação pública aprovada, mas o smoke test do Financeiro falhou na execução 50119406975. Validação integral confirmada apenas na atualização 5.9.1."
     },
     {
       "version": "5.8.0",
@@ -93,10 +101,14 @@
         98
       ],
       "commits": [
-        "3f7888ba66fc36de7c4efce4066ebe1398e4bf26"
+        "3f7888ba66fc36de7c4efce4066ebe1398e4bf26",
+        "15eb4358268417d6a4e3b1af44c0deb4c70fe763"
       ],
-      "integrated": null,
-      "publication": null,
+      "integrated": "2026-12-17T14:43:44Z",
+      "publication": {
+        "run": 50079171949,
+        "date": "2026-12-17T14:44:10Z"
+      },
       "organizerSummary": "Melhoria da proteção operacional e dos procedimentos de recuperação."
     },
     {

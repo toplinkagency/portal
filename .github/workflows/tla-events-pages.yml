@@ -11,6 +11,9 @@ on:
       - "tools/validate-install-evidence.cjs"
       - "docs/qa/verified-install-captures.json"
       - "tools/build-events.cjs"
+      - "tools/module-fingerprint.cjs"
+      - "tools/release-contract.cjs"
+      - "tools/disaster-recovery/**"
       - ".github/workflows/tla-events-pages.yml"
       - "tests/**"
   pull_request:
@@ -23,6 +26,9 @@ on:
       - "tools/validate-install-evidence.cjs"
       - "docs/qa/verified-install-captures.json"
       - "tools/build-events.cjs"
+      - "tools/module-fingerprint.cjs"
+      - "tools/release-contract.cjs"
+      - "tools/disaster-recovery/**"
       - ".github/workflows/tla-events-pages.yml"
       - "tests/**"
   workflow_dispatch:
@@ -40,11 +46,13 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-      - name: Validate release history
-        run: node tools/validate-changelog.cjs
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
+      - name: Validate release history and deployment identity contract
+        run: |
+          node tools/validate-changelog.cjs
+          node --test tests/tla-v510-release-contract.test.cjs
       - name: Validate round capacity and frontend contracts
         run: |
           node tests/rounds-generator.test.cjs
