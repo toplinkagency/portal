@@ -9,6 +9,54 @@
   },
   "releases": [
     {
+      "version": "5.10.0",
+      "title": "Platform Reliability & Performance",
+      "changes": [
+        {
+          "type": "improvement",
+          "text": "Sincronização de eventos em sessão administrativa reaproveita a consulta já validada, evita pedidos duplicados e rejeita respostas de sessões anteriores."
+        },
+        {
+          "type": "fix",
+          "text": "Atualização de módulos com limite de espera, verificação do destino e deduplicação de pedidos simultâneos."
+        },
+        {
+          "type": "security",
+          "text": "Estado operacional exige informação recente e confirmada antes de permitir alterações; formulários em edição ficam protegidos de atualizações involuntárias."
+        },
+        {
+          "type": "fix",
+          "text": "Portal público inicia em verificação de disponibilidade, sem expor temporariamente formulários indisponíveis, com recuperação em caso de falha de ligação."
+        },
+        {
+          "type": "improvement",
+          "text": "Estimativa de capacidade utiliza a maior cópia observada ainda válida e identifica a limitação da amostra; retenção protegida permanece inalterada."
+        },
+        {
+          "type": "infra",
+          "text": "Verificação diária e somente leitura da disponibilidade pública e identidade dos recursos; validação pós-publicação continua vinculada ao commit exato."
+        },
+        {
+          "type": "infra",
+          "text": "Versões independentes, testes de identidade e regressão, comparação emparelhada de performance e registo de evidências de publicação."
+        }
+      ],
+      "prs": [
+        102
+      ],
+      "commits": [
+        "dc4af79a913e46700ca8305b39745685e1af232e",
+        "12297575019198828498ad256f937170fb041f95",
+        "f28f8f39cee3f1c3d579de15fc9289d622e3417c",
+        "0f6e2c5fcda3074285a556dc61d485b66c8c7443",
+        "34b70bcf3ac38b4fff816fd7c5a69a7f4f476d48"
+      ],
+      "integrated": null,
+      "publication": null,
+      "organizerSummary": "Melhor estabilidade no carregamento dos eventos, atualização administrativa mais segura e proteção das alterações em curso. A consulta de eventos e as regras de participação permanecem inalteradas.",
+      "note": "Candidata: Portal/Admin 5.10.0; Events 5.7.15; recuperação de palavra-passe 5.7.14; Financeiro 1.1.14. A publicação só será registada após confirmação do deployment e dos smoke tests."
+    },
+    {
       "version": "5.9.1",
       "title": "Admin UI consistency & backup capacity clarity",
       "changes": [

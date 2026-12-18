@@ -81,8 +81,8 @@ test("Admin release preserves independent public and reset versions",()=>{
  const source=JSON.parse(fs.readFileSync(path.join(root,"events/version.json")));
  const manifest=JSON.parse(read("version.json"));
  assert.equal(config.appVersion,require("./release-version.cjs"));
- assert.equal(config.eventsVersion,"5.7.14");
- assert.equal(config.resetVersion,"5.7.13");
+ assert.equal(config.eventsVersion,"5.7.15");
+ assert.equal(config.resetVersion,"5.7.14");
  for(const key of ["eventsVersion","resetVersion"]){assert.equal(source[key],config[key]);assert.equal(manifest[key],config[key]);}
  assert.equal(source.adminVersion,config.appVersion);
  assert.equal(manifest.adminVersion,config.appVersion);

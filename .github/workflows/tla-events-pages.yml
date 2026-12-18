@@ -67,8 +67,7 @@ jobs:
         run: node --test financeiro/integration/production-build.test.cjs financeiro/integration/assemble-release-migration.test.cjs
       - name: Confirm public manifest and matching PWA assets
         run: node tests/tla-v51-assets.cjs
-      - name: Require reviewed native captures before publishing
-        if: github.event_name != 'pull_request'
+      - name: Require reviewed native captures before publishing (including PR candidate)
         env:
           TLA_RELEASE_REVIEW: "true"
         run: node tools/validate-install-evidence.cjs

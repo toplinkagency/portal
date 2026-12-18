@@ -118,13 +118,14 @@ async function run(engine,name,options={}){
   await page.locator("#v411-checksum-file").setInputFiles({name:"fixture.tla.enc.sha256",mimeType:"text/plain",buffer:Buffer.from(crypto.createHash("sha256").update(buf).digest("hex")+"  fixture.tla.enc\n")});
   await page.locator("#v411-file-verify").click();
   await page.waitForFunction(()=>document.getElementById("v411-file-message").textContent.includes("SHA-256 corresponde"));
-  for(const width of options.widths||[320,390,768,1440,1920]){
+  for(const width of options.widths||[320,390,768,1049,1050,1440,1920]){
    await page.setViewportSize({width,height:940});
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+3),name+" overflow expanded "+width);
+   if(width>=1050){const box=await page.locator("#v5716-restore").boundingBox(),grid=await page.locator("#v5716-backup-tools").boundingBox();assert.ok(box&&grid&&Math.abs(box.width-grid.width)<3,"Recovery Assistant must span full grid");}
   }
   await page.locator("#v5716-collapse-all").click();
   assert.equal(await panes.evaluateAll(ns=>ns.every(n=>!n.open)),true);
-  for(const width of options.widths||[320,390,768,1440,1920]){
+  for(const width of options.widths||[320,390,768,1049,1050,1440,1920]){
    await page.setViewportSize({width,height:940});
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+3),name+" overflow collapsed "+width);
    if(width>=1050){const box=await page.locator("#v5716-restore").boundingBox(),grid=await page.locator("#v5716-backup-tools").boundingBox();assert.ok(box&&grid&&Math.abs(box.width-grid.width)<3,"Recovery Assistant must span full grid");}
