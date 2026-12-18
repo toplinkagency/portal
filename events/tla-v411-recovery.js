@@ -24,6 +24,17 @@
    for(const id of ["v580-sample","v580-success","v580-scheduled","v580-expiry","v580-growth","v580-checked","v580-security-vault","v580-security-external","v590-security-redundancy","v590-security-scheduled","v590-security-digest"])setText(id,"Não confirmado");
    setText("v580-recommended","Cópia recomendada: não confirmada.");
  }
+ // The server exposes a bounded run sample, not the full private inventory.
+ // Use the largest observed live backup instead of assuming the newest is largest.
+ function observedReservation(v){
+   const now=Date.now(),sizes=[];
+   const collect=a=>{if(Number.isSafeInteger(a?.size_in_bytes)&&a.size_in_bytes>0&&Number.isFinite(Date.parse(a.expires_at))&&Date.parse(a.expires_at)>now)sizes.push(a.size_in_bytes);};
+   collect(v?.artifact);
+   for(const a of Array.isArray(v?.history)?v.history:[])if(a.artifact_state==="available")collect(a);
+   if(!sizes.length)return null;
+   const size=Math.max(...sizes),estimate=size+Math.max(1_000_000,Math.ceil(size/10));
+   return Number.isSafeInteger(estimate)?estimate:null;
+ }
  function renderIntelligence(data){
    resetIntelligence();
    const v=data?.vault,r=data?.readiness,a=v?.artifact,history=Array.isArray(v?.history)?v.history:[];
@@ -40,7 +51,7 @@
    else if(v?.status==="no_recent_artifact"){label="Crítico";level="critical";reasons.push("Nenhum arquivo disponível nas execuções consultadas.");}
    else if(!complete||!usable||!confirmedDigest){reasons.push("Inventário, redundância, digest ZIP ou confirmação externa não verificados.");}
    else{
-     const size=a.size_in_bytes,reservation=Number.isSafeInteger(size)&&size>0?size+Math.max(1_000_000,Math.ceil(size/10)):null;
+     const reservation=observedReservation(v);
      if(v.status==="stale")reasons.push("Última cópia desatualizada.");
      if(v.status==="latest_failed")reasons.push("Última execução não concluída com sucesso.");
      if(r.recent_copies<2)reasons.push("Menos de duas cópias recentes confirmadas na amostra.");
@@ -132,11 +143,10 @@
    setText("v5717-capacity-percent",String(rounded)+"%");
    setText("v5717-capacity-headroom",formatBytes(Math.max(0,VAULT_UPLOAD_LIMIT-s.bytes)));
    if(meter){meter.hidden=false;meter.value=Math.min(s.bytes,VAULT_REFERENCE);}
-   const size=v?.artifact?.size_in_bytes;
-   const estimate=Number.isSafeInteger(size)&&size>0?size+Math.max(1_000_000,Math.ceil(size/10)):null;
+   const estimate=observedReservation(v);
    const projected=estimate===null?null:s.bytes+estimate;
    const reserve=projected!==null&&projected<=VAULT_UPLOAD_LIMIT;
-   setText("v5717-capacity-reserve",projected===null?"Não estimada":reserve?"Disponível · "+formatBytes(estimate)+" estimados":"Insuficiente · rever capacidade");
+   setText("v5717-capacity-reserve",projected===null?"Não estimada":reserve?"Disponível na estimativa · "+formatBytes(estimate):"Insuficiente · rever capacidade");
    setText("v5717-capacity-message",projected!==null&&!reserve?capacityExplanation(s.bytes,estimate):s.bytes>=VAULT_TARGET?"Ocupação acima da meta operacional. As cópias protegidas são mantidas.":"Capacidade do cofre dentro da meta; não é uma confirmação de faturação.");
    if(projected!==null&&!reserve)return {level:"critical",title:"Próximo backup pode ficar sem espaço",detail:capacityExplanation(s.bytes,estimate)};
    if(severity!=="normal")return {level:severity,title:"Cofre privado · armazenamento "+label};

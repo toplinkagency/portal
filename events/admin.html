@@ -649,6 +649,7 @@
   <summary><span>Controlo operacional e manutenção</span><span id="v590-quick-state" data-level="neutral" role="status">A verificar…</span></summary>
   <div class="v590-body">
     <p id="v590-feedback" role="status" aria-live="polite">A consultar estado...</p>
+    <p>Última verificação do estado: <span id="v590-last-check">Não confirmado</span></p>
     <p class="v590-warning">A emergência global suspende as operações abrangidas e preserva o acesso aos controlos de recuperação e aos backups. Não desliga o alojamento nem garante o isolamento de serviços externos.</p>
     <div id="v590-quick" class="v590-toolbar" hidden><button id="v590-refresh" class="secondary" type="button">Atualizar estado</button><button type="button" class="secondary" id="v590-quick-emergency" disabled>Emergência global</button></div>
     <div id="v590-cards" class="v590-grid"></div>
@@ -846,7 +847,7 @@
             <div><dt>Projeção · 4 cópias</dt><dd id="v5716-storage-projection">A consultar...</dd></div>
             <div><dt>Utilização do limite de referência</dt><dd id="v5717-capacity-percent">A consultar...</dd></div>
             <div><dt>Margem até ao limite de upload</dt><dd id="v5717-capacity-headroom">A consultar...</dd></div>
-            <div><dt>Reserva para próxima cópia</dt><dd id="v5717-capacity-reserve">A consultar...</dd></div>
+            <div><dt>Reserva estimada · amostra de backups</dt><dd id="v5717-capacity-reserve">A consultar...</dd></div>
             <div><dt>Estimativa antes de compressão</dt><dd id="v411-size-estimate">A calcular...</dd></div>
           </dl>
           <progress id="v5717-capacity-progress" aria-label="Ocupação do cofre face à referência de 500 MB" max="500000000" hidden></progress>

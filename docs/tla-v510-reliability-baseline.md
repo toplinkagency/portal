@@ -18,6 +18,14 @@ Status: draft; not approved for publication. Baseline is the V5.9.1 merge commit
 
 - Extend the existing public browser lab, retaining the historical baseline and adding the exact V5.9.1 snapshot. Same synthetic catalog, three fresh mobile Chromium contexts, local source HTTP servers. Capture resource/API counts, timings, errors and long tasks; compare medians. Source lab measurements are not compiled-site payloads or real field INP. No results claimed until the corresponding CI execution finishes.
 
+## First comparable public lab evidence (PR run 50196575239)
+All six PR workflows succeeded for head 027cd3ee2aca5b2e8421c810692e7055fd465774 (GitHub tested merge SHA 045ada11bf8107d6057332b5049b855c5dd30d9c). Three fresh mobile Chromium contexts, synthetic catalog and local source HTTP servers. Medians: LCP 272 → 264 ms; DOMContentLoaded 237.6 → 221.4 ms; catalog ready 269.2 → 251.5 ms; resource transfer 688991 → 689786 bytes; requests 54 → 54; CLS 0.0000167 → 0.0000167; page/HTTP errors 0 → 0. Long tasks 0 → 1 (66 ms); sample too small to establish causation; reassess final candidate. No field INP or statistically established speedup.
+
+## Operational reliability candidate
+- Maintenance status now distinguishes fresh server evidence from stale/failed observations. Five-minute local freshness window, no extra polling; a 10-second read deadline, one pending read per session, stale results cannot re-enable controls after sign-out. Explicit refresh asks before replacing edited forms; failed refresh preserves them and blocks submit until confirmed. Existing password proof and optimistic revision remain required. No automatic mutation retry.
+- Vault reserve estimate uses the largest unexpired backup in the returned run sample (not just the latest); the UI labels the sample limitation. The private workflow still uses its full inventory and remains authoritative. No deletion, retention, quota or backend change.
+- New synthetic cross-engine tests cover status freshness, duplicate refresh, network failure, draft retention and role isolation, plus a larger older backup case.
+
 ## Remaining acceptance gates
 - Measure comparable before/after browser metrics and request counts, including authenticated modules with synthetic data; document field vs lab limitations. No performance gain has been measured yet.
 - Complete CSS/JS and request audit; retain independent module lifecycle. Avoid speculative changes.

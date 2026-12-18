@@ -54,6 +54,12 @@ async function run(engine,name,options={}){
   assert.equal(await page.locator("#v5716-storage-count").textContent(),"1");
   assert.equal(await page.locator("#v5717-capacity-badge").textContent(),"Dentro da meta");
   assert.match(await page.locator("#v5716-storage-projection").textContent(),/342,6 MB/);
+  // A larger older live artifact must influence reservation, not the most recent alone.
+  await page.evaluate(()=>{window.fixtureVault.vault.storage.bytes=340e6;window.fixtureVault.vault.history.push({id:5676,event:"schedule",status:"completed",conclusion:"success",created_at:new Date(Date.now()-86400000).toISOString(),artifact_state:"available",size_in_bytes:110e6,expires_at:new Date(Date.now()+86400000).toISOString()});});
+  await page.locator("#v411-recovery-refresh").click();
+  await page.waitForFunction(()=>document.getElementById("v5717-capacity-reserve").textContent.includes("Insuficiente")&&!document.getElementById("v411-recovery-refresh").disabled);
+  assert.match(await page.locator("#v5717-capacity-message").textContent(),/121 MB necessários/);
+  await page.evaluate(()=>{window.fixtureVault.vault.history.pop();});
   const levels=[[350e6,"Atenção · 70%+","warning"],[400e6,"Elevado · 80%+","warning"],[450e6,"Crítico · 90%+","critical"]];
   for(const [bytes,label,level] of levels){
    await page.evaluate(bytes=>{window.fixtureVault.vault.storage.bytes=bytes;},bytes);

@@ -119,6 +119,9 @@ jobs:
       - name: V5.7.16 private-first backup center and collapsed tools (desktop and mobile profiles)
         run: node tests/tla-v5716-backup-browser.cjs
 
+      - name: V5.10 operational status freshness and isolated role/draft checks
+        run: node tests/tla-v510-maintenance-browser.cjs
+
       - name: V4.15 unified ADMIN design system, backup states and responsive QA
         run: node tests/tla-v415-browser.cjs
 
