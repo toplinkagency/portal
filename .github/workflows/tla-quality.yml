@@ -10,6 +10,8 @@ on:
       - "docs/backup-vault/**"
       - "tests/tla-v5715-workflow.test.cjs"
       - "tools/validate-changelog.cjs"
+      - "tools/release-contract.cjs"
+      - "tests/tla-v510-release-contract.test.cjs"
       - "tests/tla-v413-edge-smoke*.cjs"
       - "tools/validate-install-evidence.cjs"
       - "docs/qa/verified-install-captures.json"
@@ -23,6 +25,8 @@ on:
       - "docs/backup-vault/**"
       - "tests/tla-v5715-workflow.test.cjs"
       - "tools/validate-changelog.cjs"
+      - "tools/release-contract.cjs"
+      - "tests/tla-v510-release-contract.test.cjs"
       - "tests/tla-v413-edge-smoke*.cjs"
       - "tools/validate-install-evidence.cjs"
       - "docs/qa/verified-install-captures.json"
@@ -42,16 +46,18 @@ jobs:
 
     steps:
       - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
 
       - name: Check native evidence for the Smart Install release
         env:
           TLA_RELEASE_REVIEW: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
         run: node tools/validate-install-evidence.cjs
-      - name: Validate release history
-        run: node tools/validate-changelog.cjs
-      - uses: actions/setup-node@v6
-        with:
-          node-version: "24"
+      - name: Validate release history and deployment identity contract
+        run: |
+          node tools/validate-changelog.cjs
+          node --test tests/tla-v510-release-contract.test.cjs
 
       - name: Validate release schema and regression tests
         run: |
@@ -230,7 +236,10 @@ jobs:
           assert.match(accountList,/card\.dataset\.accountId = account\.user_id/);
           assert.doesNotMatch(accountList,/event\.event_id/);
           assert.match(accountList,/tla_v42_set_admin_status/);
-          const eventList=admin.slice(admin.indexOf("async function loadAdminEvents()"),admin.indexOf("// CRIAR EVENTO",admin.indexOf("async function loadAdminEvents()")));
+          const eventStart=admin.indexOf("async function loadAdminEvents(");
+          const eventEnd=admin.indexOf("// CRIAR EVENTO",eventStart);
+          assert.ok(eventStart>=0&&eventEnd>eventStart,"Production event loader source must be found");
+          const eventList=admin.slice(eventStart,eventEnd);
           assert.match(eventList,/card\.dataset\.eventId = event\.event_id/);
           assert.match(adminScript,/\.event-card\[data-event-id\]/);
           assert.match(migration,/tla_v42_set_admin_status/);

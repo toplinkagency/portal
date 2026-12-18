@@ -1,0 +1,28 @@
+name: TLA — Public Release Health (read-only)
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tla-public-health
+  cancel-in-progress: false
+
+jobs:
+  public-release:
+    if: github.repository == 'toplinkagency/portal' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Verify published release, module identity, assets and catalog
+        run: node tests/tla-v51-assets.cjs https://toplinkagency.github.io/portal/ --health

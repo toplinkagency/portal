@@ -94,7 +94,17 @@ jobs:
         run: node tests/tla-v575-admin-login.cjs
       - name: Event management order, keyboard, role visibility and comparative screenshots
         run: node tests/event-management-browser.cjs
+      - name: Serve the exact V5.9.1 baseline for comparable reliability measurements
+        run: |
+          git fetch --no-tags --depth=1 origin 4c8f7188aa3fc6ed0e3be99ae12afbf7d309ecd3
+          mkdir -p "$RUNNER_TEMP/tla-v510-before"
+          git archive 4c8f7188aa3fc6ed0e3be99ae12afbf7d309ecd3 events | tar -x -C "$RUNNER_TEMP/tla-v510-before"
+          python3 -m http.server 8770 --bind 127.0.0.1 --directory "$RUNNER_TEMP/tla-v510-before/events" > /tmp/tla-v510-baseline.log 2>&1 &
+          curl --retry 8 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8770/ >/dev/null
       - name: Public portal, calendar, PWA, layouts and comparative timings
+        env:
+          TLA_V510_BASELINE: http://127.0.0.1:8770
+          TLA_V510_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: xvfb-run -a node tests/tla-v51-public-browser.cjs
       - name: Named sponsors and optional waiting-list contact across browsers
         run: node tests/sponsor-browser.cjs
@@ -109,6 +119,9 @@ jobs:
 
       - name: V5.7.16 private-first backup center and collapsed tools (desktop and mobile profiles)
         run: node tests/tla-v5716-backup-browser.cjs
+
+      - name: V5.10 operational status freshness and isolated role/draft checks
+        run: node tests/tla-v510-maintenance-browser.cjs
 
       - name: V4.15 unified ADMIN design system, backup states and responsive QA
         run: node tests/tla-v415-browser.cjs

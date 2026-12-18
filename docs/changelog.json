@@ -9,6 +9,58 @@
   },
   "releases": [
     {
+      "version": "5.10.0",
+      "title": "Platform Reliability & Performance",
+      "changes": [
+        {
+          "type": "improvement",
+          "text": "Sincronização de eventos em sessão administrativa reaproveita a consulta já validada, evita pedidos duplicados e rejeita respostas de sessões anteriores."
+        },
+        {
+          "type": "fix",
+          "text": "Atualização de módulos com limite de espera, verificação do destino e deduplicação de pedidos simultâneos."
+        },
+        {
+          "type": "security",
+          "text": "Estado operacional exige informação recente e confirmada antes de permitir alterações; formulários em edição ficam protegidos de atualizações involuntárias."
+        },
+        {
+          "type": "fix",
+          "text": "Portal público inicia em verificação de disponibilidade, sem expor temporariamente formulários indisponíveis, com recuperação em caso de falha de ligação."
+        },
+        {
+          "type": "improvement",
+          "text": "Estimativa de capacidade utiliza a maior cópia observada ainda válida e identifica a limitação da amostra; retenção protegida permanece inalterada."
+        },
+        {
+          "type": "infra",
+          "text": "Verificação diária e somente leitura da disponibilidade pública e identidade dos recursos; validação pós-publicação continua vinculada ao commit exato."
+        },
+        {
+          "type": "infra",
+          "text": "Versões independentes, testes de identidade e regressão, comparação emparelhada de performance e registo de evidências de publicação."
+        },
+        {
+          "type": "fix",
+          "text": "Painel de segurança e recuperação ajusta controlos e grelha em ecrãs estreitos, com regressão específica para Chrome e Edge."
+        }
+      ],
+      "prs": [
+        102
+      ],
+      "commits": [
+        "dc4af79a913e46700ca8305b39745685e1af232e",
+        "12297575019198828498ad256f937170fb041f95",
+        "f28f8f39cee3f1c3d579de15fc9289d622e3417c",
+        "0f6e2c5fcda3074285a556dc61d485b66c8c7443",
+        "34b70bcf3ac38b4fff816fd7c5a69a7f4f476d48"
+      ],
+      "integrated": null,
+      "publication": null,
+      "organizerSummary": "Melhor estabilidade no carregamento dos eventos, atualização administrativa mais segura e proteção das alterações em curso. A consulta de eventos e as regras de participação permanecem inalteradas.",
+      "note": "Candidata: Portal/Admin 5.10.0; Events 5.7.15; recuperação de palavra-passe 5.7.14; Financeiro 1.1.14. A publicação só será registada após confirmação do deployment e dos smoke tests."
+    },
+    {
       "version": "5.9.1",
       "title": "Admin UI consistency & backup capacity clarity",
       "changes": [
@@ -25,12 +77,18 @@
           "text": "Verificação pós-publicação do Financeiro usa a versão definida no build, sem alterar os testes de autorização."
         }
       ],
-      "prs": [],
-      "commits": [
-        "1fd72394a62c994e0aaf6e066f80f633ad45e287"
+      "prs": [
+        101
       ],
-      "integrated": null,
-      "publication": null,
+      "commits": [
+        "839ec407fbf853849d305b37e912270b6fe91983",
+        "4c8f7188aa3fc6ed0e3be99ae12afbf7d309ecd3"
+      ],
+      "integrated": "2026-12-17T18:33:57Z",
+      "publication": {
+        "run": 50127543305,
+        "date": "2026-12-17T18:34:40Z"
+      },
       "organizerSummary": "Uniformização da interface administrativa e melhoria da clareza das mensagens."
     },
     {
@@ -62,11 +120,13 @@
         100
       ],
       "commits": [
-        "63c0b69c7ad4c5067f4132b222b2171efd342663"
+        "63c0b69c7ad4c5067f4132b222b2171efd342663",
+        "1fd72394a62c994e0aaf6e066f80f633ad45e287"
       ],
-      "integrated": null,
+      "integrated": "2026-12-17T17:54:17Z",
       "publication": null,
-      "organizerSummary": "Novos avisos e controlos de manutenção, com proteção das operações e melhoria dos procedimentos de recuperação."
+      "organizerSummary": "Novos avisos e controlos de manutenção, com proteção das operações e melhoria dos procedimentos de recuperação.",
+      "note": "Integração e deploy efetuados; verificação pública aprovada, mas o smoke test do Financeiro falhou na execução 50119406975. Validação integral confirmada apenas na atualização 5.9.1."
     },
     {
       "version": "5.8.0",
@@ -93,10 +153,14 @@
         98
       ],
       "commits": [
-        "3f7888ba66fc36de7c4efce4066ebe1398e4bf26"
+        "3f7888ba66fc36de7c4efce4066ebe1398e4bf26",
+        "15eb4358268417d6a4e3b1af44c0deb4c70fe763"
       ],
-      "integrated": null,
-      "publication": null,
+      "integrated": "2026-12-17T14:43:44Z",
+      "publication": {
+        "run": 50079171949,
+        "date": "2026-12-17T14:44:10Z"
+      },
       "organizerSummary": "Melhoria da proteção operacional e dos procedimentos de recuperação."
     },
     {

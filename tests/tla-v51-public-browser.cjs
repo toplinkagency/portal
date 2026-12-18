@@ -37,27 +37,38 @@ async function fixture(context){
  });return counts;
 }
 async function shot(page,name){await page.screenshot({path:path.join(out,"v51-"+name+".png"),animations:"disabled"});}
-async function measure(browser,site,label){
+async function measure(browser,site,label,{runs=3,log=true}={}){
  const samples=[];
- for(let run=0;run<3;run++){
+ for(let run=0;run<runs;run++){
    const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:"reduce"});
-   await fixture(context);const page=await context.newPage();
+   const counters=await fixture(context);const page=await context.newPage();
+   let requestCount=0,pageErrors=0,httpErrors=0;
+   page.on("request",()=>requestCount++);
+   page.on("pageerror",()=>pageErrors++);
+   page.on("response",response=>{if(response.status()>=400)httpErrors++;});
    await page.addInitScript(()=>{
-     window.lab={lcp:null,cls:0,interaction:null,shifts:[]};
+     window.lab={lcp:null,cls:0,interaction:null,shifts:[],longTasks:0,longTaskMs:0};
      for(const [type,apply] of [["largest-contentful-paint",e=>window.lab.lcp=e.startTime],
        ["layout-shift",e=>{if(!e.hadRecentInput){window.lab.cls+=e.value;window.lab.shifts.push([Math.round(e.value*1000)/1000,(e.sources||[]).map(s=>[s.node?.id||s.node?.className||s.node?.nodeName, Math.round(s.previousRect.y), Math.round(s.currentRect.y)]).slice(0,4)]);}}],
-       ["event",e=>{if(e.interactionId)window.lab.interaction=Math.max(window.lab.interaction||0,e.duration);}]])
+       ["event",e=>{if(e.interactionId)window.lab.interaction=Math.max(window.lab.interaction||0,e.duration);}],
+       ["longtask",e=>{window.lab.longTasks++;window.lab.longTaskMs+=e.duration;}]])
        if(PerformanceObserver.supportedEntryTypes.includes(type))new PerformanceObserver(list=>list.getEntries().forEach(apply)).observe({type,buffered:true,durationThreshold:16});
    });
-   await page.goto(site+"/",{waitUntil:"networkidle"});await page.locator(".catalog-card").first().waitFor();
+   await page.goto(site+"/",{waitUntil:"domcontentloaded"});await page.locator(".catalog-card").first().waitFor();
+   const catalogReadyMs=await page.evaluate(()=>performance.now());
+   await page.waitForLoadState("networkidle");
+   const initialCls=await page.evaluate(()=>window.lab.cls);
    await page.locator("#catalog-refresh").click();await page.waitForLoadState("networkidle");
    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
-   samples.push(await page.evaluate(()=>({...window.lab,domMs:performance.getEntriesByType("navigation")[0].domContentLoadedEventEnd,
-     bytes:performance.getEntriesByType("resource").reduce((n,r)=>n+(r.transferSize||0),0)})));
+   const timings=await page.evaluate(()=>({...window.lab,domMs:performance.getEntriesByType("navigation")[0].domContentLoadedEventEnd,
+     navigationBytes:performance.getEntriesByType("navigation")[0].transferSize,
+     resourceEntries:performance.getEntriesByType("resource").length,
+     bytes:performance.getEntriesByType("resource").reduce((n,r)=>n+(r.transferSize||0),0)}));
+   samples.push({...timings,initialCls,catalogReadyMs,requestCount,pageErrors,httpErrors,api:{...counters}});
    if(!run&&label==="before"){await shot(page,"before-mobile");await page.setViewportSize({width:1440,height:900});await shot(page,"before-desktop");}
    await context.close();
  }
- console.log("PUBLIC_LAB_"+label.toUpperCase()+" "+JSON.stringify(samples));
+ if(log)console.log("PUBLIC_LAB_"+label.toUpperCase()+" "+JSON.stringify(samples));
  return samples;
 }
 async function fits(page,label){
@@ -72,7 +83,39 @@ async function testEngine(engine,name){
    const ctx=await browser.newContext({viewport:{width:390,height:844},timezoneId:"Europe/Lisbon",reducedMotion:"reduce"});
    const counters=await fixture(ctx),page=await ctx.newPage(),errors=[];
    page.on("pageerror",error=>errors.push(error.message));page.setDefaultTimeout(7500);
-   await page.goto(origin+"/");await page.locator(".catalog-card").first().waitFor();
+   // A delayed initial operational response must not expose the catalog,
+   // registration controls or a transient footer before availability is known.
+   let releaseInitial;
+   const initialGate=new Promise(resolve=>{releaseInitial=resolve;});
+   let initialRequested=false,initialFailed=true;
+   const statusRoute="**/rpc/tla_operational_public_status";
+   await page.route(statusRoute,async route=>{
+     const headers={"access-control-allow-origin":"*","access-control-allow-headers":"*","access-control-allow-methods":"POST, OPTIONS"};
+     if(route.request().method()==="OPTIONS")return route.fulfill({status:204,headers});
+     if(!initialRequested){initialRequested=true;await initialGate;}
+     return route.fulfill(initialFailed?{status:503,headers,json:{}}:{headers,json:{mode:"online"}});
+   });
+   try{
+     await page.goto(origin+"/",{waitUntil:"domcontentloaded"});
+     await page.locator("body[data-tla-operational-checking]").waitFor();
+     assert.equal(await page.locator("#v590-public-status").isVisible(),true);
+     assert.equal(await page.locator("main").evaluate(n=>n.inert),true);
+     assert.equal(await page.locator("main").isVisible(),false);
+     assert.equal(await page.locator("footer").isVisible(),false);
+     assert.equal(await page.locator("#v590-public-retry").isDisabled(),true);
+     assert.equal(counters.writes,0);
+   }finally{releaseInitial();}
+   await page.getByRole("heading",{name:"Disponibilidade não confirmada",exact:true}).waitFor();
+   await page.locator("#v590-public-retry").waitFor();
+   assert.equal(await page.locator("body").getAttribute("data-tla-operational-checking"),null);
+   assert.equal(await page.locator("footer").isVisible(),true);
+   assert.equal(await page.locator("main").isVisible(),false);
+   initialFailed=false;
+   await page.locator("#v590-public-retry").click();
+   await page.locator(".catalog-card").first().waitFor();
+   assert.equal(await page.locator("main").evaluate(n=>n.inert),false);
+   assert.equal(await page.locator("footer").isVisible(),true);
+   await page.unroute(statusRoute);
    assert.equal(await page.locator(".catalog-card").count(),3);
    let operationalMode="maintenance";
    await page.route("**/rpc/tla_operational_public_status",route=>route.fulfill({headers:{"access-control-allow-origin":"*","access-control-allow-headers":"*","access-control-allow-methods":"POST, OPTIONS"},...(route.request().method()==="OPTIONS"?{status:204}:{json:{mode:operationalMode,title:"Manutenção QA",message:"Aviso de teste"}})}));
@@ -196,7 +239,39 @@ async function testEngine(engine,name){
    await page.waitForFunction(()=>!document.body.classList.contains("public-stale"));
    assert.equal(await page.locator('[data-filter="open"]').isDisabled(),false);
    assert.equal(counters.writes,0);
-   if(name==="chromium"){report.before=await measure(browser,baseline,"before");report.after=await measure(browser,origin,"after");}
+   if(name==="chromium"){
+     report.before=await measure(browser,baseline,"before");
+     if(process.env.TLA_V510_BASELINE){
+       // Retain the immutable historical comparison and add the exact release baseline.
+       const exact=new URL(process.env.TLA_V510_BASELINE);
+       assert.equal(exact.origin,"http://127.0.0.1:8770");
+       // Balance order effects; each pair uses new contexts and the same browser.
+       report.v510Baseline=[];report.after=[];report.v510Pairs=[];
+       for(let pair=0;pair<6;pair++){
+         const order=pair%2===0?["baseline","candidate"]:["candidate","baseline"];
+         const sample={order};
+         for(const name of order){
+           const [value]=await measure(browser,name==="baseline"?exact.origin:origin,name,{runs:1,log:false});
+           sample[name]=value;
+         }
+         report.v510Pairs.push(sample);report.v510Baseline.push(sample.baseline);report.after.push(sample.candidate);
+       }
+       console.log("PUBLIC_LAB_V510-BASELINE "+JSON.stringify(report.v510Baseline));
+       console.log("PUBLIC_LAB_AFTER "+JSON.stringify(report.after));
+     }else report.after=await measure(browser,origin,"after");
+     if(report.v510Baseline){
+       const median=values=>{const sorted=values.slice().sort((a,b)=>a-b),mid=Math.floor(sorted.length/2);return sorted.length%2?sorted[mid]:(sorted[mid-1]+sorted[mid])/2;};
+       const metrics=["lcp","initialCls","cls","interaction","domMs","catalogReadyMs","bytes","navigationBytes","resourceEntries","requestCount","pageErrors","httpErrors","longTasks","longTaskMs"];
+       report.v510Comparison={method:"Six alternating paired fresh mobile Chromium contexts per version, local source HTTP servers, identical synthetic API fixture. Not production Core Web Vitals or field INP.",baselineSha:"4c8f7188aa3fc6ed0e3be99ae12afbf7d309ecd3",candidateHeadSha:process.env.TLA_V510_HEAD_SHA||null,testedSha:process.env.GITHUB_SHA||null,metrics:{}};
+       for(const metric of metrics){
+         const before=report.v510Baseline.map(x=>x[metric]),after=report.after.map(x=>x[metric]);
+         if(before.every(Number.isFinite)&&after.every(Number.isFinite)){
+           const a=median(before),b=median(after);report.v510Comparison.metrics[metric]={before:a,after:b,delta:b-a,pairedMedianDelta:median(after.map((v,i)=>v-before[i]))};
+         }
+       }
+       console.log("TLA_V510_COMPARISON "+JSON.stringify(report.v510Comparison));
+     }
+   }
    if(name==="webkit"){
      const iphone=await browser.newContext({...devices["iPhone 13"],locale:"pt-BR"});
      try{

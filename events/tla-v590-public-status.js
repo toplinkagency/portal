@@ -6,14 +6,17 @@
  const writeForms=new Set(["registration-form","v47-waitlist-form","v576-form"]);
  document.addEventListener("submit",event=>{if(currentMode!=="online"&&currentMode!=="notice"&&writeForms.has(event.target?.id)){event.preventDefault();event.stopImmediatePropagation();}},true);
  document.addEventListener("click",event=>{if(currentMode!=="online"&&currentMode!=="notice"&&event.target?.closest?.("#confirmation-submit,#fixed-registration,#v411-registration-open")){event.preventDefault();event.stopImmediatePropagation();}},true);
- function render(next){
+ function render(next,{initial=false}={}){
   currentMode=next.mode;
+  // Initial checking is represented in HTML before the first paint. Only
+  // a settled response (including a failure/offline) ends that initial state.
+  document.body.toggleAttribute("data-tla-operational-checking",initial);
   const restricted=["maintenance","emergency","unknown"].includes(next.mode);
   document.body.toggleAttribute("data-tla-operational-readonly",next.mode==="read_only");
   root.hidden=next.mode==="online";main.toggleAttribute("data-tla-maintenance-hidden",restricted);main.inert=restricted;
   document.body.toggleAttribute("data-tla-operational-blocked",restricted);
   if(restricted){const dialog=document.getElementById("public-dialog");if(dialog?.open)dialog.close();}
-  title.textContent=next.mode==="unknown"?"Disponibilidade não confirmada":next.title||"Aviso da plataforma";
+  title.textContent=initial?"A verificar disponibilidade":next.mode==="unknown"?"Disponibilidade não confirmada":next.title||"Aviso da plataforma";
   message.textContent=next.message||"Tente novamente mais tarde.";
   until.textContent=next.ends_at&&Number.isFinite(Date.parse(next.ends_at))?"Previsão: "+new Intl.DateTimeFormat("pt-BR",{dateStyle:"short",timeStyle:"short",timeZone:"America/Sao_Paulo"}).format(new Date(next.ends_at))+" (Brasília)":"";
   if(next.mode==="read_only")message.textContent+=" · Apenas consultas; alterações temporariamente suspensas.";
@@ -28,6 +31,7 @@
  }
  button.addEventListener("click",refresh);window.addEventListener("online",refresh);window.addEventListener("offline",()=>{generation++;pending=false;button.disabled=false;render({mode:"unknown",message:"Sem ligação à internet."});});
  document.addEventListener("visibilitychange",()=>{if(!document.hidden)void refresh();});
- render({mode:"unknown",message:"A verificar disponibilidade da plataforma."});
+ // Keep older cached HTML fail-closed too, without ending the initial state.
+ render({mode:"unknown",message:"A verificar disponibilidade da plataforma."},{initial:true});
  setInterval(()=>{if(!document.hidden)void refresh();},60000);void refresh();
 })();
