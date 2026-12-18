@@ -52,6 +52,8 @@ async function verify(){
     const match=source.match(new RegExp("\\./("+asset+"\\.[0-9a-f]{14}\\."+ext+")"));
     assert.ok(match,asset+" missing from the deployed page");refs.push(match[1]);return match[1];
   }
+  linked(html,"tla-v590-public-status","js");
+  assert.equal(linked(html,"tla-v590-maintenance","css"),linked(adminPage.toString(),"tla-v590-maintenance","css"));
   const backdrop=linked(html,"tla-backdrop","css");
   assert.equal(linked(adminPage.toString(),"tla-backdrop","css"),backdrop);
   assert.equal(linked(resetPage.toString(),"tla-backdrop","css"),backdrop);

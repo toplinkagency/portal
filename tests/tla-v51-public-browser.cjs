@@ -105,7 +105,7 @@ async function testEngine(engine,name){
      assert.equal(await page.locator("#v590-public-retry").isDisabled(),true);
      assert.equal(counters.writes,0);
    }finally{releaseInitial();}
-   await page.locator("#v590-public-title").getByText("Disponibilidade não confirmada",{exact:true}).waitFor();
+   await page.getByRole("heading",{name:"Disponibilidade não confirmada",exact:true}).waitFor();
    await page.locator("#v590-public-retry").waitFor();
    assert.equal(await page.locator("body").getAttribute("data-tla-operational-checking"),null);
    assert.equal(await page.locator("footer").isVisible(),true);
