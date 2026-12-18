@@ -15,7 +15,8 @@ test("V4.9.7: app update checks deployment proof, supports unknown old build, av
  assert.match(js,/currentBuild=moduleBuild\|\|\(build\.startsWith\("__TLA_"\)\?"":build\)/);
  assert.match(js,/const moduleKey=IS_ADMIN\?'adminBuildId'/);
  assert.match(js,/async function verifyHtml\(next\)/);
- assert.match(js,/await verifyHtml\(available\)/);
+ assert.match(js,/await verifyHtml\(target\)/);
+ assert.match(js,/stillAvailable\(target\)/);
  assert.match(js,/tla_html_probe/);
  assert.match(js,/cache:"no-store"/);
  assert.match(js,/function unsafe\(\)/);
@@ -118,7 +119,7 @@ test("V1.1.13: actual watcher ignores unrelated builds, verifies own HTML before
   window.setInterval=()=>0;window.addEventListener=()=>{};
   const location={pathname:'/portal/events/'+page,href:'https://fixture.invalid/portal/events/'+page,replace:url=>navigations.push(url)};
   const fetch=async url=>{requests.push(url);return {ok:true,json:async()=>manifest,text:async()=>html}};
-  vm.runInNewContext(source,{window,document,location,fetch,URL,sessionStorage:{getItem:()=>null,setItem:()=>{}},setTimeout,clearTimeout,queueMicrotask});
+  vm.runInNewContext(source,{window,document,location,fetch,URL,sessionStorage:{getItem:()=>null,setItem:()=>{}},setTimeout,clearTimeout,queueMicrotask,AbortSignal});
   await window.TLA_APP_UPDATES.check();
   return {navigations,requests};
  };
@@ -130,4 +131,48 @@ test("V1.1.13: actual watcher ignores unrelated builds, verifies own HTML before
  const changed=await make({page:'admin.html',meta:'admin-old',manifest,html:own('admin-b')});assert.equal(changed.navigations.length,1);assert.match(changed.navigations[0],/tla_build=admin-b/);
  const stale=await make({page:'admin.html',meta:'admin-old',manifest,html:own('admin-old')});assert.equal(stale.navigations.length,0);assert.equal(stale.requests.length,2);
  const legacy=await make({page:'index.html',meta:null,manifest,html:own('events-a')});assert.equal(legacy.navigations.length,1);assert.match(legacy.navigations[0],/tla_build=events-a/);
+});
+
+
+test("V5.10.0: timed out release checks are retryable and overlapping probes are deduplicated",async()=>{
+ const source=read("events/tla-v494-update.js");
+ const navigations=[],requests=[],listeners=new Map(),window={},document={
+  readyState:"complete",hidden:false,forms:[],
+  body:{classList:{contains:()=>true}},
+  querySelector:q=>q.includes("tla-module-build-id")?{content:"admin-old"}:q.includes("tla-build-id")?{content:"legacy"}:q.includes("tla-app-version")?{content:"5.9.1"}:null,
+  getElementById:()=>null,addEventListener:()=>{}
+ };
+ window.setInterval=()=>0;window.addEventListener=(name,cb)=>listeners.set(name,cb);
+ const location={pathname:"/portal/events/admin.html",href:"https://fixture.invalid/portal/events/admin.html",replace:url=>navigations.push(url)};
+ let manifestFails=true,probeFails=true,resolveProbe,probeStarted;
+ const started=new Promise(resolve=>{probeStarted=resolve});
+ const fetch=async(url,options)=>{
+  assert.ok(options.signal,"Every release request must be bounded");
+  requests.push(url);
+  if(String(url).includes("version.json")){
+   if(manifestFails)throw Error("simulated network timeout");
+   return {ok:true,json:async()=>({appVersion:"5.10.0",buildId:"global-new",adminBuildId:"admin-new"})};
+  }
+  if(probeFails)throw Error("simulated HTML timeout");
+  probeStarted();
+  await new Promise(resolve=>{resolveProbe=resolve});
+  return {ok:true,text:async()=>'<meta name="tla-module-build-id" content="admin-new">'};
+ };
+ vm.runInNewContext(source,{window,document,location,fetch,URL,sessionStorage:{getItem:()=>null,setItem:()=>{}},setTimeout,clearTimeout,queueMicrotask,AbortSignal});
+ await window.TLA_APP_UPDATES.check();
+ assert.equal(navigations.length,0);
+ manifestFails=false;
+ await window.TLA_APP_UPDATES.check();
+ assert.equal(navigations.length,0,"Failed HTML proof must never navigate");
+ probeFails=false;
+ const retry=window.TLA_APP_UPDATES.check();
+ await started;
+ // Recent successful manifest check causes focus to request the same HTML proof.
+ listeners.get("focus")();
+ assert.equal(requests.filter(url=>String(url).includes("tla_html_probe")).length,2,"Only one new probe may be in flight");
+ resolveProbe();
+ await retry;
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(navigations.length,1);
+ assert.match(navigations[0],/tla_build=admin-new/);
 });

@@ -14,6 +14,8 @@ Status: draft; not approved for publication. Baseline is the V5.9.1 merge commit
 - Make Node 24 setup precede release validation in both existing workflows; trigger builds when fingerprinting/recovery build tooling changes.
 - Reconcile historical changelog entries only with observed deployment steps and successful smoke evidence.
 
+- Shared update watcher: source audit confirmed unbounded manifest/HTML fetches, duplicate concurrent HTML probes, and the possibility that a verified target is replaced while awaiting a response. Added request deadlines, in-flight probe deduplication, and exact target revalidation before navigation. No change to business writes or update cadence. Added isolated timeout/retry and overlapping-probe regression tests; results pending CI.
+
 ## Remaining acceptance gates
 - Measure comparable before/after browser metrics and request counts, including authenticated modules with synthetic data; document field vs lab limitations. No performance gain has been measured yet.
 - Complete CSS/JS and request audit; retain independent module lifecycle. Avoid speculative changes.
@@ -22,4 +24,4 @@ Status: draft; not approved for publication. Baseline is the V5.9.1 merge commit
 - Complete regression, responsive QA, exact candidate commit checks and post-deploy smoke. Record V5.10.0 version metadata only when the release candidate is prepared, and publication timestamp only after verified deployment. Keep draft until acceptance gates pass.
 
 ## Rollback
-The initial changes affect tests, workflow triggers and documentation only. Revert the candidate commit if necessary; no schema, user data, backup policy, authentication or business-rule changes.
+The initial changes affect tests, workflow triggers, shared update detection and documentation. Revert the candidate commit if necessary; no schema, user data, backup policy, authentication or business-rule changes.

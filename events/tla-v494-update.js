@@ -13,9 +13,11 @@
  const moduleBuild=document.querySelector('meta[name="tla-module-build-id"]')?.content||'';
  const currentBuild=moduleBuild||(build.startsWith("__TLA_")?"":build);
  const INTERVAL_MS=60000;
+ const REQUEST_TIMEOUT_MS=10000;
  const lastGuardKey="tla-update-last-reload-v2-"+moduleKey;
  const deploymentProofTTL=30000;
  let verified=null;
+ const pendingProbes=new Map();
  let lastCheckedAt=0;
  let checking=null;
  let available=null;
@@ -119,21 +121,30 @@
  // Confirm the target HTML has actually reached the edge before navigating.
  // GitHub Pages may temporarily serve a new manifest with old cached HTML.
  async function verifyHtml(next){
-   if(verified?.id===next.buildId&&Date.now()-verified.when<deploymentProofTTL)
+   const key=(next.moduleIdentity?"module:":"legacy:")+next.buildId;
+   if(verified?.id===key&&Date.now()-verified.when<deploymentProofTTL)
      return true;
-   const pageFile=location.pathname.endsWith("/")?"index.html":
-     (location.pathname.split("/").pop()||"index.html");
-   const url=new URL("./"+pageFile,location.href);
-   url.searchParams.set("tla_html_probe",next.buildId);
-   url.searchParams.set("at",Date.now().toString(36));
-   const response=await fetch(url.href,{cache:"no-store",redirect:"follow",
-     headers:{"Accept":"text/html"}});
-   if(!response.ok)throw Error("Nova página ainda não disponível");
-   const html=await response.text();
-   const match=next.moduleIdentity?html.match(/<meta\s+name=["']tla-module-build-id["']\s+content=["']([^"']+)/i):html.match(/<meta\s+name=["']tla-build-id["']\s+content=["']([^"']+)/i);
-   if(match?.[1]!==next.buildId)return false;
-   verified={id:next.buildId,when:Date.now()};
-   return true;
+   if(pendingProbes.has(key))return pendingProbes.get(key);
+   const request=(async()=>{
+     const pageFile=location.pathname.endsWith("/")?"index.html":
+       (location.pathname.split("/").pop()||"index.html");
+     const url=new URL("./"+pageFile,location.href);
+     url.searchParams.set("tla_html_probe",next.buildId);
+     url.searchParams.set("at",Date.now().toString(36));
+     const response=await fetch(url.href,{cache:"no-store",redirect:"follow",
+       headers:{"Accept":"text/html"},signal:AbortSignal.timeout(REQUEST_TIMEOUT_MS)});
+     if(!response.ok)throw Error("Nova página ainda não disponível");
+     const html=await response.text();
+     const match=next.moduleIdentity?html.match(/<meta\s+name=["']tla-module-build-id["']\s+content=["']([^"']+)/i):html.match(/<meta\s+name=["']tla-build-id["']\s+content=["']([^"']+)/i);
+     if(match?.[1]!==next.buildId)return false;
+     verified={id:key,when:Date.now()};
+     return true;
+   })();
+   pendingProbes.set(key,request);
+   try{return await request;}finally{pendingProbes.delete(key);}
+ }
+ function stillAvailable(next){
+   return available?.buildId===next.buildId&&Boolean(available.moduleIdentity)===Boolean(next.moduleIdentity);
  }
  function navigate(next,force=false){
    if(refreshing)return;
@@ -168,14 +179,19 @@
        if(unsafe()&&!confirm("Há alterações que ainda não foram salvas ou uma operação em andamento. "+
          "Quer atualizar mesmo assim? Você pode perder os dados preenchidos."))return;
        if(!available)return;
+       const target=available;
        apply.disabled=true;
        try{
-         if(!await verifyHtml(available)){
+         if(!await verifyHtml(target)){
            setStatus("A publicação ainda está em andamento. Verifique a atualização novamente.");
            return;
          }
+         if(!stillAvailable(target)){
+           setStatus("A versão disponível mudou. Verifique a atualização novamente.");
+           return;
+         }
          deferred=false;
-         navigate(available,true);
+         navigate(target,true);
        }catch{
          setStatus("Ainda não foi possível confirmar a nova página.");
        }finally{apply.disabled=false;}
@@ -196,9 +212,10 @@
  async function maybeApply(){
    if(!available||refreshing)return;
    if(unsafe()||deferred){if(!deferred)showPrompt();return;}
-   if(guardMatches(available.buildId)){showPrompt();return;}
+   const target=available;
+   if(guardMatches(target.buildId)){showPrompt();return;}
    try{
-     if(!await verifyHtml(available)){
+     if(!await verifyHtml(target)){
        setStatus("Nova versão detectada. Aguardando a conclusão da publicação.");
        return;
      }
@@ -206,8 +223,8 @@
      setStatus("Nova versão detectada. Verificando a disponibilidade da página.");
      return;
    }
-   if(!available||unsafe()||deferred)return;
-   navigate(available);
+   if(!stillAvailable(target)||unsafe()||deferred)return;
+   navigate(target);
  }
  async function check(force=false){
    if(checking)return checking;
@@ -218,10 +235,9 @@
        const nonce=Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
        const response=await fetch("./version.json?b="+nonce,{
          method:"GET",cache:"no-store",
-         headers:{"Accept":"application/json"}
+         headers:{"Accept":"application/json"},signal:AbortSignal.timeout(REQUEST_TIMEOUT_MS)
        });
        if(!response.ok)throw Error("Arquivo de versão indisponível");
-       lastCheckedAt=Date.now();
        const manifest=await response.json();
        const moduleIdentity=typeof manifest?.[moduleKey]==="string"&&/^[a-zA-Z0-9._-]+$/.test(manifest[moduleKey]);
        const next=moduleIdentity?{...manifest,buildId:manifest[moduleKey],moduleIdentity:true}:manifest;
@@ -230,6 +246,7 @@
           !/^[a-zA-Z0-9._-]+$/.test(next.buildId)){
          throw Error("Manifesto de versão inválido");
        }
+       lastCheckedAt=Date.now();
        if(next.buildId!==currentBuild){
          available=next;
          setStatus("Nova versão disponível.");
