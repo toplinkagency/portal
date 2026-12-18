@@ -41,19 +41,29 @@ async function measure(browser,site,label){
  const samples=[];
  for(let run=0;run<3;run++){
    const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:"reduce"});
-   await fixture(context);const page=await context.newPage();
+   const counters=await fixture(context);const page=await context.newPage();
+   let requestCount=0,pageErrors=0,httpErrors=0;
+   page.on("request",()=>requestCount++);
+   page.on("pageerror",()=>pageErrors++);
+   page.on("response",response=>{if(response.status()>=400)httpErrors++;});
    await page.addInitScript(()=>{
-     window.lab={lcp:null,cls:0,interaction:null,shifts:[]};
+     window.lab={lcp:null,cls:0,interaction:null,shifts:[],longTasks:0,longTaskMs:0};
      for(const [type,apply] of [["largest-contentful-paint",e=>window.lab.lcp=e.startTime],
        ["layout-shift",e=>{if(!e.hadRecentInput){window.lab.cls+=e.value;window.lab.shifts.push([Math.round(e.value*1000)/1000,(e.sources||[]).map(s=>[s.node?.id||s.node?.className||s.node?.nodeName, Math.round(s.previousRect.y), Math.round(s.currentRect.y)]).slice(0,4)]);}}],
-       ["event",e=>{if(e.interactionId)window.lab.interaction=Math.max(window.lab.interaction||0,e.duration);}]])
+       ["event",e=>{if(e.interactionId)window.lab.interaction=Math.max(window.lab.interaction||0,e.duration);}],
+       ["longtask",e=>{window.lab.longTasks++;window.lab.longTaskMs+=e.duration;}]])
        if(PerformanceObserver.supportedEntryTypes.includes(type))new PerformanceObserver(list=>list.getEntries().forEach(apply)).observe({type,buffered:true,durationThreshold:16});
    });
-   await page.goto(site+"/",{waitUntil:"networkidle"});await page.locator(".catalog-card").first().waitFor();
+   await page.goto(site+"/",{waitUntil:"domcontentloaded"});await page.locator(".catalog-card").first().waitFor();
+   const catalogReadyMs=await page.evaluate(()=>performance.now());
+   await page.waitForLoadState("networkidle");
    await page.locator("#catalog-refresh").click();await page.waitForLoadState("networkidle");
    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
-   samples.push(await page.evaluate(()=>({...window.lab,domMs:performance.getEntriesByType("navigation")[0].domContentLoadedEventEnd,
-     bytes:performance.getEntriesByType("resource").reduce((n,r)=>n+(r.transferSize||0),0)})));
+   const timings=await page.evaluate(()=>({...window.lab,domMs:performance.getEntriesByType("navigation")[0].domContentLoadedEventEnd,
+     navigationBytes:performance.getEntriesByType("navigation")[0].transferSize,
+     resourceEntries:performance.getEntriesByType("resource").length,
+     bytes:performance.getEntriesByType("resource").reduce((n,r)=>n+(r.transferSize||0),0)}));
+   samples.push({...timings,catalogReadyMs,requestCount,pageErrors,httpErrors,api:{...counters}});
    if(!run&&label==="before"){await shot(page,"before-mobile");await page.setViewportSize({width:1440,height:900});await shot(page,"before-desktop");}
    await context.close();
  }
@@ -196,7 +206,28 @@ async function testEngine(engine,name){
    await page.waitForFunction(()=>!document.body.classList.contains("public-stale"));
    assert.equal(await page.locator('[data-filter="open"]').isDisabled(),false);
    assert.equal(counters.writes,0);
-   if(name==="chromium"){report.before=await measure(browser,baseline,"before");report.after=await measure(browser,origin,"after");}
+   if(name==="chromium"){
+     report.before=await measure(browser,baseline,"before");
+     if(process.env.TLA_V510_BASELINE){
+       // Retain the immutable historical comparison and add the exact release baseline.
+       const exact=new URL(process.env.TLA_V510_BASELINE);
+       assert.equal(exact.origin,"http://127.0.0.1:8770");
+       report.v510Baseline=await measure(browser,exact.origin,"v510-baseline");
+     }
+     report.after=await measure(browser,origin,"after");
+     if(report.v510Baseline){
+       const median=values=>values.slice().sort((a,b)=>a-b)[Math.floor(values.length/2)];
+       const metrics=["lcp","cls","interaction","domMs","catalogReadyMs","bytes","navigationBytes","resourceEntries","requestCount","pageErrors","httpErrors","longTasks","longTaskMs"];
+       report.v510Comparison={method:"Three fresh mobile Chromium contexts, local source HTTP servers, identical synthetic API fixture. Not production Core Web Vitals or field INP.",baselineSha:"4c8f7188aa3fc6ed0e3be99ae12afbf7d309ecd3",candidateSha:process.env.GITHUB_SHA||null,metrics:{}};
+       for(const metric of metrics){
+         const before=report.v510Baseline.map(x=>x[metric]),after=report.after.map(x=>x[metric]);
+         if(before.every(Number.isFinite)&&after.every(Number.isFinite)){
+           const a=median(before),b=median(after);report.v510Comparison.metrics[metric]={before:a,after:b,delta:b-a};
+         }
+       }
+       console.log("TLA_V510_COMPARISON "+JSON.stringify(report.v510Comparison));
+     }
+   }
    if(name==="webkit"){
      const iphone=await browser.newContext({...devices["iPhone 13"],locale:"pt-BR"});
      try{

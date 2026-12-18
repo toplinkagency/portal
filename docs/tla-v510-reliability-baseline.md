@@ -16,6 +16,8 @@ Status: draft; not approved for publication. Baseline is the V5.9.1 merge commit
 
 - Shared update watcher: source audit confirmed unbounded manifest/HTML fetches, duplicate concurrent HTML probes, and the possibility that a verified target is replaced while awaiting a response. Added request deadlines, in-flight probe deduplication, and exact target revalidation before navigation. No change to business writes or update cadence. Added isolated timeout/retry and overlapping-probe regression tests; results pending CI.
 
+- Extend the existing public browser lab, retaining the historical baseline and adding the exact V5.9.1 snapshot. Same synthetic catalog, three fresh mobile Chromium contexts, local source HTTP servers. Capture resource/API counts, timings, errors and long tasks; compare medians. Source lab measurements are not compiled-site payloads or real field INP. No results claimed until the corresponding CI execution finishes.
+
 ## Remaining acceptance gates
 - Measure comparable before/after browser metrics and request counts, including authenticated modules with synthetic data; document field vs lab limitations. No performance gain has been measured yet.
 - Complete CSS/JS and request audit; retain independent module lifecycle. Avoid speculative changes.

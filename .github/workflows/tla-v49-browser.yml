@@ -94,7 +94,16 @@ jobs:
         run: node tests/tla-v575-admin-login.cjs
       - name: Event management order, keyboard, role visibility and comparative screenshots
         run: node tests/event-management-browser.cjs
+      - name: Serve the exact V5.9.1 baseline for comparable reliability measurements
+        run: |
+          git fetch --no-tags --depth=1 origin 4c8f7188aa3fc6ed0e3be99ae12afbf7d309ecd3
+          mkdir -p "$RUNNER_TEMP/tla-v510-before"
+          git archive 4c8f7188aa3fc6ed0e3be99ae12afbf7d309ecd3 events | tar -x -C "$RUNNER_TEMP/tla-v510-before"
+          python3 -m http.server 8770 --bind 127.0.0.1 --directory "$RUNNER_TEMP/tla-v510-before/events" > /tmp/tla-v510-baseline.log 2>&1 &
+          curl --retry 8 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8770/ >/dev/null
       - name: Public portal, calendar, PWA, layouts and comparative timings
+        env:
+          TLA_V510_BASELINE: http://127.0.0.1:8770
         run: xvfb-run -a node tests/tla-v51-public-browser.cjs
       - name: Named sponsors and optional waiting-list contact across browsers
         run: node tests/sponsor-browser.cjs
