@@ -249,7 +249,7 @@
     const emergency = states.get("global").effective === "emergency";
     const count = data.states.filter(s => s.module !== "global" && s.effective !== "online").length;
     summary(emergency ? "Emergência ativa" : count ? count + (count === 1 ? " módulo com restrições ou aviso" :
-      " módulos com restrições ou avisos") : "Sem restrições", emergency ? "critical" : count ? "warning" : "normal");
+      " módulos com restrições ou avisos") : "Operacional", emergency ? "critical" : count ? "warning" : "normal");
     const quick = $("v590-quick-emergency");
     quick.dataset.active = String(emergency);
     quick.textContent = emergency ? "Preparar reposição" : "Preparar emergência";
@@ -334,7 +334,7 @@
     const token = generation;
     busy = true;
     actions();
-    let sent = false, reload = false;
+    let sent = false, reload = false, saved = false;
     try {
       const proof = await window.TLASecurity.proof("maintenance_change", owner, "Confirmar alteração operacional", {requirePassword:true});
       if (!proof || token !== generation || !allowed()) return;
@@ -356,6 +356,7 @@
         notice.textContent = result.error?.code === "40001" ? "O estado mudou noutro dispositivo. Reveja o rascunho." :
           "Alteração não confirmada. Verifique o estado antes de repetir.";
       } else {
+        saved = true;
         card.dirty = false;
         reason.value = "";
         notice.textContent = "Alteração registada. A verificar o estado…";
@@ -372,6 +373,10 @@
         actions();
         // Reconcile an uncertain response with one read. Never retry a write.
         if (sent || reload) await refresh();
+        const updated = cards.get(scope);
+        if (saved && token === generation && allowed() && fresh() && updated?.revision === revision + 1) {
+          updated.notice.textContent = "Alteração confirmada. Estado do módulo: " + modes[updated.current.effective] + ".";
+        }
       }
     }
   }

@@ -29,7 +29,9 @@
           "text": "A preparação de uma emergência global é separada da ativação e da reposição manual. As alterações exigem motivo, confirmação de identidade e verificação da versão do módulo."
         }
       ],
-      "prs": [],
+      "prs": [
+        103
+      ],
       "commits": [
         "974221adf690dbdadcb517afe7ccea136b7b1b58"
       ],
