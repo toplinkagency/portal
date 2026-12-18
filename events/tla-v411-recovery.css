@@ -94,7 +94,7 @@
 /* V5.7.16: private-first dashboard, collapsed native disclosures and mobile-safe controls. */
 #admin-panel #v411-recovery-panel:not([open])>.v411-recovery-body,
 #admin-panel #v411-recovery-panel .tla-backup-disclosure:not([open])>:not(summary){display:none!important}
-#admin-panel #v411-recovery-panel .tla-backup-center{min-width:0;display:grid;gap:12px;padding:12px 15px 16px}
+#admin-panel #v411-recovery-panel .tla-backup-center{min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:12px 15px 16px}
 #v411-recovery-panel .tla-backup-vault{min-width:0;border:1px solid #76634b;border-radius:12px;background:#211a34;padding:14px}
 #v411-recovery-panel .tla-backup-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
 #v411-recovery-panel h3{margin:0;color:#efd9a5;font-size:15px;line-height:1.4;font-weight:800}
@@ -149,6 +149,16 @@
  #admin-panel #v411-recovery-panel .tla-backup-disclosure>summary>.tla-ds-chevron{grid-column:3}
  #v411-recovery-panel .tla-backup-disclosure>summary>[data-backup-summary-state]{grid-column:2;grid-row:2;text-align:left}
  #v411-recovery-panel .tla-backup-content button{max-width:100%;white-space:normal}
+ /* Native controls and flex/grid items must fit the available track, including
+    Windows scrollbars and localized control labels. Do not clip the panel. */
+ #v411-recovery-panel :is(.tla-backup-heading,.tla-backup-section-toolbar,.tla-backup-toggle-actions,.v411-recovery-actions){min-width:0;max-width:100%}
+ #v411-recovery-panel :is(.tla-backup-heading,.tla-backup-section-toolbar,.tla-backup-toggle-actions,.v411-recovery-actions)>*{min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere;white-space:normal}
+ #v411-recovery-panel .tla-backup-content :is(button,a,select,legend){min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+ #v411-recovery-panel .tla-backup-content button{min-height:44px}
+ #admin-panel #v411-recovery-panel .v411-file-check{margin-inline:0;padding-inline:8px;min-inline-size:0}
+ #admin-panel #v411-recovery-panel .v411-file-check input[type=file]{min-inline-size:0;width:100%;max-inline-size:100%;font-size:11px;padding-inline:4px}
+ #v411-recovery-panel .v411-file-check input[type=file]::file-selector-button{font-size:inherit;padding-inline:4px}
+ #v411-recovery-panel .v580-checklist label{min-width:0;overflow-wrap:anywhere}
 }
 
 /* Keep the native summary usable before the shared icon system initializes. */

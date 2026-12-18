@@ -18,6 +18,30 @@ const markup='<!doctype html><html lang="pt-PT"><head><meta name="viewport" cont
 const date=delta=>new Date(Date.now()+delta).toISOString();
 const artifact={id:1234,run_id:5678,created_at:date(-3600000),expires_at:date(13*86400000),size_in_bytes:85640030};
 const response={success:true,vault:{repository:"toplinkagency/portal-backups",status:"available",artifact,history:[{id:5678,event:"workflow_dispatch",created_at:artifact.created_at,status:"completed",conclusion:"success",artifact_state:"available",size_in_bytes:artifact.size_in_bytes},{id:5677,event:"schedule",created_at:date(-86400000),status:"completed",conclusion:"failure",artifact_state:"unavailable"}],storage:{status:"available",count:1,bytes:artifact.size_in_bytes}},confirmation_status:"available",confirmation:{artifact_created_at:artifact.created_at,confirmed_at:date(-30000)},readiness:{recent_copies:1,scheduled_copy_verified:false,external_copy_confirmed:true,verified_operational:false}};
+// Check the actual viewport after the browser has applied the resize and
+// delivered layout frames. Keep the existing 3px rounding tolerance.
+async function assertFits(page,name,width,state){
+ await page.setViewportSize({width,height:940});
+ const result=await page.evaluate(async()=>{
+  await document.fonts.ready;
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  const root=document.documentElement;
+  const viewport=root.clientWidth,scroll=root.scrollWidth;
+  const offenders=[...document.querySelectorAll("#admin-panel,#admin-panel *")].map(node=>{
+   const rect=node.getBoundingClientRect(),style=getComputedStyle(node);
+   return {id:node.id,tag:node.tagName,cls:typeof node.className==="string"?node.className:"",
+    left:Math.round(rect.left),right:Math.round(rect.right),width:Math.round(rect.width),
+    client:node.clientWidth,scroll:node.scrollWidth,display:style.display,minWidth:style.minWidth};
+  }).filter(n=>n.width>0&&n.display!=="none"&&(n.right>viewport+3||n.left< -3||(n.client>0&&n.scroll>n.client+3))).slice(0,30);
+  return {innerWidth,viewport,scroll,offenders};
+ });
+ assert.equal(result.innerWidth,width,name+" unexpected viewport");
+ if(result.scroll>result.viewport+3){
+  console.error("RECOVERY_LAYOUT_OVERFLOW "+JSON.stringify({name,state,width,...result}));
+  await page.screenshot({path:path.join(OUT,"v5716-"+name+"-"+state+"-"+width+"-overflow.png"),animations:"disabled",fullPage:true});
+ }
+ assert.ok(result.scroll<=result.viewport+3,name+" overflow "+state+" "+width+" "+JSON.stringify(result));
+}
 async function run(engine,name,options={}){
  const browser=await engine.launch({headless:true,...options.launch});
  try{
@@ -119,15 +143,15 @@ async function run(engine,name,options={}){
   await page.locator("#v411-file-verify").click();
   await page.waitForFunction(()=>document.getElementById("v411-file-message").textContent.includes("SHA-256 corresponde"));
   for(const width of options.widths||[320,390,768,1049,1050,1440,1920]){
-   await page.setViewportSize({width,height:940});
-   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+3),name+" overflow expanded "+width);
+   await assertFits(page,name,width,"expanded");
    if(width>=1050){const box=await page.locator("#v5716-restore").boundingBox(),grid=await page.locator("#v5716-backup-tools").boundingBox();assert.ok(box&&grid&&Math.abs(box.width-grid.width)<3,"Recovery Assistant must span full grid");}
   }
+  // Revisit the minimum desktop viewport after wide layouts, not only once.
+  if(!options.widths)await assertFits(page,name,320,"expanded-after-desktop");
   await page.locator("#v5716-collapse-all").click();
   assert.equal(await panes.evaluateAll(ns=>ns.every(n=>!n.open)),true);
   for(const width of options.widths||[320,390,768,1049,1050,1440,1920]){
-   await page.setViewportSize({width,height:940});
-   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+3),name+" overflow collapsed "+width);
+   await assertFits(page,name,width,"collapsed");
    if(width>=1050){const box=await page.locator("#v5716-restore").boundingBox(),grid=await page.locator("#v5716-backup-tools").boundingBox();assert.ok(box&&grid&&Math.abs(box.width-grid.width)<3,"Recovery Assistant must span full grid");}
    if([390,1440].includes(width))await panel.screenshot({path:path.join(OUT,"v5716-"+name+"-"+width+".png"),animations:"disabled"});
   }

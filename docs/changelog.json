@@ -39,6 +39,10 @@
         {
           "type": "infra",
           "text": "Versões independentes, testes de identidade e regressão, comparação emparelhada de performance e registo de evidências de publicação."
+        },
+        {
+          "type": "fix",
+          "text": "Painel de segurança e recuperação ajusta controlos e grelha em ecrãs estreitos, com regressão específica para Chrome e Edge."
         }
       ],
       "prs": [
