@@ -274,7 +274,7 @@ async function adminSyncTest(browser){
   window.tlaV4Supabase={rpc:async name=>{
    if(name!=="tla_admin_list_events")return {data:null,error:{message:"Wrong RPC"}};
    window.__reads++;
-   if(window.__hold)return new Promise(resolve=>{window.__finish=()=>resolve({data:window.__events,error:null});});
+   if(window.__hold){const rows=structuredClone(window.__events);return new Promise(resolve=>{window.__finish=()=>resolve({data:rows,error:null});});}
    return {data:window.__events,error:null};
   }};
   window.__load=async rows=>{
@@ -326,6 +326,7 @@ async function adminSyncTest(browser){
  await page.waitForFunction(()=>typeof window.__finish==="function");
  await page.evaluate(async()=>{
   window.TLA_V497_ADMIN_SYNC.stop();
+  window.__events=[{...window.__events[0],registrations_count:10}];
   window.TLA_V497_ADMIN_SYNC.start(window.tlaV4Supabase,window.__load);
   window.TLA_V497_ADMIN_SYNC.snapshot(window.__events);
   window.__finish();await window.__pending;
@@ -339,6 +340,7 @@ async function adminSyncTest(browser){
  await page.waitForFunction(()=>typeof window.__finish==="function");
  await page.evaluate(async()=>{
   const token=window.TLA_V497_ADMIN_SYNC.begin();
+  window.__events=[{...window.__events[0],registrations_count:11}];
   window.TLA_V497_ADMIN_SYNC.snapshot(window.__events);
   window.TLA_V497_ADMIN_SYNC.end(token);
   window.__finish();await window.__pending;

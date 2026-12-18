@@ -1440,7 +1440,12 @@ function setMessage(id, message, ok = false) {
 
 
 let adminListRequest=0;
-function resetAdminListSync(){adminListRequest++;window.TLA_V497_ADMIN_SYNC?.stop();}
+function resetAdminListSync(){
+  adminListRequest++;window.TLA_V497_ADMIN_SYNC?.stop();
+  // Do not display the previous session's event cards while the new list loads.
+  $("admin-events").replaceChildren();$("archive-events").replaceChildren();
+  $("archive-count").textContent="";
+}
 
 function showLogin(message = "") {
   resetAdminListSync();
@@ -2437,7 +2442,9 @@ async function refreshPendingSummary() {
   const panel=$("admin-panel");
   const notice=$("pending-review-notice");
   if (panel.hidden || !notice) return;
+  const request=adminListRequest;
   const {data,error}=await supabase.rpc("tla_v44_pending_summary");
+  if(request!==adminListRequest||panel.hidden)return;
   if (error || !Array.isArray(data)) {
     // A falta de ligação nunca deve impedir a lista de eventos de carregar.
     notice.hidden=true;
