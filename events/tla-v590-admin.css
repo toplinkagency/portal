@@ -1,0 +1,96 @@
+/* Admin only. Public availability keeps its independent asset fingerprint. */
+#admin-panel #v590-maintenance {
+  --op-line:var(--tla-ds-line,#584969);
+  --op-muted:var(--tla-ds-muted,#bfb1cc);
+  --op-gold:var(--tla-ds-gold,#e5c27b);
+  overflow-wrap:anywhere;
+}
+#v590-maintenance .v590-body { container-type:inline-size }
+#admin-panel #v590-maintenance [hidden] { display:none!important }
+#v590-maintenance .v590-status,
+#v590-maintenance .v590-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 }
+#v590-maintenance .v590-status { justify-content:space-between; margin-block:6px 12px }
+#v590-maintenance .v590-status>div:first-child { flex:1 1 270px }
+#admin-panel #v590-maintenance p { margin:0; color:var(--op-muted); line-height:1.55; font-size:14px }
+#admin-panel #v590-maintenance .v590-meta { margin-top:3px; font-size:12px }
+#admin-panel #v590-maintenance .v590-warning { margin-bottom:16px; font-size:13px }
+#admin-panel #v590-maintenance .v590-grid { grid-template-columns:minmax(0,1fr); gap:8px }
+#admin-panel #v590-maintenance .v590-section {
+  margin:0; padding:0; background:var(--tla-ds-raised,#211931);
+  border:1px solid var(--op-line); border-radius:12px; min-width:0; scroll-margin-top:80px;
+}
+#admin-panel #v590-maintenance .v590-section>summary {
+  display:grid; grid-template-columns:minmax(0,1fr) fit-content(55%) 12px; gap:10px;
+  min-height:54px; align-items:center; padding:12px 16px; cursor:pointer; list-style:none;
+  color:var(--tla-ds-text,#f2ecf7); font-size:15px; font-weight:650; line-height:1.4;
+  border-radius:11px; background:transparent;
+}
+#v590-maintenance .v590-section>summary::-webkit-details-marker { display:none }
+#v590-maintenance .v590-section>summary::after {
+  content:""; width:7px; height:7px; border:solid currentColor; border-width:0 2px 2px 0;
+  transform:rotate(45deg); justify-self:center;
+}
+#v590-maintenance .v590-section[open]>summary::after { transform:rotate(225deg) }
+#admin-panel #v590-maintenance .v590-section>summary:hover { background:#312640 }
+#admin-panel #v590-maintenance summary:focus-visible { outline:3px solid var(--op-gold); outline-offset:-3px }
+#v590-maintenance .v590-state { font-size:13px; font-weight:600; text-align:right }
+#v590-maintenance .v590-state[data-level=normal] { color:#a4e7c4 }
+#v590-maintenance .v590-state[data-level=critical] { color:#ffaaaa }
+#v590-maintenance .v590-state[data-level=warning],
+#v590-maintenance .v590-draft { color:#f0c47e }
+#v590-maintenance .v590-draft { display:block; font-size:12px; font-weight:500 }
+#admin-panel #v590-maintenance .v590-section:not([open])>.v590-card { display:none!important }
+#admin-panel #v590-maintenance .v590-card {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; align-items:center;
+  padding:16px; margin:0; border:0; border-top:1px solid var(--op-line); border-radius:0 0 11px 11px;
+}
+#admin-panel #v590-maintenance .v590-card>* { margin:0; min-width:0; max-width:100% }
+#v590-maintenance .v590-card>:not(.v590-field),
+#v590-maintenance .v590-card .v590-message,
+#v590-maintenance .v590-card .v590-reason { grid-column:1/-1 }
+#v590-maintenance .v590-card .v590-title { grid-column:2; grid-row:1 }
+#v590-maintenance .v590-card .v590-conflict:not([hidden])~.v590-title { grid-row:2 }
+#admin-panel #v590-maintenance .v590-card :is(input:not([type=checkbox]),textarea,select) {
+  min-width:0; max-width:100%; min-height:44px; margin:5px 0 0; padding:10px 12px; font-size:16px;
+  font-weight:400; color:#f5eefb; line-height:1.4;
+}
+#admin-panel #v590-maintenance .v590-card textarea { resize:vertical; min-height:76px }
+#admin-panel #v590-maintenance .v590-switch {
+  display:flex; gap:10px; align-items:center; flex-wrap:wrap; min-height:44px;
+  font-size:14px; cursor:pointer; color:#efe9f5;
+}
+#v590-maintenance .v590-switch strong { font-size:13px; color:var(--op-muted) }
+#v590-maintenance .v590-switch input:checked~strong { color:#a4e7c4 }
+#admin-panel #v590-maintenance .v590-switch input[type=checkbox] {
+  appearance:none!important; flex:0 0 44px; width:44px!important; min-width:44px!important;
+  height:26px!important; min-height:26px!important; margin:0!important; padding:2px!important;
+  border:2px solid #bfb1cc!important; border-radius:20px!important;
+  background:#393049!important; cursor:pointer; box-sizing:border-box;
+}
+#admin-panel #v590-maintenance .v590-switch input::before {
+  content:""; display:block; width:18px; height:18px; border-radius:50%; background:#f6f1fb;
+}
+#admin-panel #v590-maintenance .v590-switch input:checked { background:#9ae3c1!important; border-color:#9ae3c1!important }
+#admin-panel #v590-maintenance .v590-switch input:checked::before { transform:translateX(18px); background:#142a25 }
+#admin-panel #v590-maintenance .v590-switch:hover input { outline:1px solid #f6f1fb; outline-offset:2px }
+#admin-panel #v590-maintenance .v590-switch input:focus-visible { outline:3px solid var(--op-gold); outline-offset:3px }
+#admin-panel #v590-maintenance .v590-card button { justify-self:start; white-space:normal; overflow-wrap:anywhere }
+#admin-panel #v590-maintenance .v590-card button[data-mode=emergency] { background:#ffb6b6; color:#36131c }
+#admin-panel #v590-maintenance :is(.v590-notice,.v590-lock,.v590-conflict p) { color:#ffd193 }
+#v590-maintenance .v590-notice:empty { display:none }
+#v590-maintenance .v590-conflict button { margin-top:8px }
+#v590-maintenance .v590-grid+details { margin-top:14px }
+#v590-maintenance .v590-history li { padding-block:5px }
+@container (max-width:620px) {
+  #admin-panel #v590-maintenance .v590-card { grid-template-columns:minmax(0,1fr); padding:12px; gap:12px }
+  #admin-panel #v590-maintenance .v590-card>.v590-title { grid-column:1; grid-row:auto }
+  #admin-panel #v590-maintenance .v590-toolbar { width:100% }
+  #admin-panel #v590-maintenance button { width:100%; white-space:normal }
+  #admin-panel #v590-maintenance .v590-section>summary { grid-template-columns:minmax(0,1fr) 12px; gap:3px 8px; padding:10px 12px }
+  #v590-maintenance .v590-state { grid-column:1; text-align:left }
+  #v590-maintenance .v590-section>summary::after { grid-column:2; grid-row:1/3 }
+}
+@media (forced-colors:active) {
+  #admin-panel #v590-maintenance .v590-switch input[type=checkbox] { appearance:auto!important }
+  #admin-panel #v590-maintenance .v590-switch input::before { display:none }
+}

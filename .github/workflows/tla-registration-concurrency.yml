@@ -32,6 +32,8 @@ on:
       - "events/tla-notes-export.js"
       - "events/tla-notes-planning.js"
       - "tests/notes-attachments.cjs"
+      - "tests/v590-*.cjs"
+      - "events/tla-v590-*"
       - "events/tla-notes-attachments.js"
       - "tests/notes-workspace-browser.cjs"
       - "events/tla-notes-workspace.*"
@@ -111,7 +113,7 @@ jobs:
           # Run every QA script in dependency order, preserving a failing exit status.
           # A browser regression must not suppress independent Auth/Storage diagnostics.
           result=0
-          for script in security-productivity-auth notes-auth notes-workspace-browser notes-attachments notes-reminders notes-export notes-capacity notes-retention notes-attachment-lifecycle notes-backup-integration notes-browser-matrix; do
+          for script in security-productivity-auth notes-auth notes-workspace-browser notes-attachments notes-reminders notes-export notes-capacity notes-retention notes-attachment-lifecycle notes-backup-integration notes-browser-matrix v590-maintenance-rehearsal; do
             echo "::group::QA ${script}"
             limit=150
             if [ "$script" = notes-browser-matrix ]; then limit=390; fi

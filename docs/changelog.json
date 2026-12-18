@@ -9,6 +9,36 @@
   },
   "releases": [
     {
+      "version": "5.10.1",
+      "title": "Controlo operacional e manutenção",
+      "changes": [
+        {
+          "type": "design",
+          "text": "O painel e os sete módulos começam recolhidos. Cada cabeçalho mostra o estado confirmado e assinala os rascunhos."
+        },
+        {
+          "type": "fix",
+          "text": "O painel volta a consultar o servidor ao reabrir com informação antiga e durante a edição. Preserva os rascunhos e identifica conflitos entre dispositivos."
+        },
+        {
+          "type": "fix",
+          "text": "O interruptor de reativação automática indica se está ligado ou desligado nos modos Aviso, Somente leitura e Manutenção. A reativação exige uma data de fim futura."
+        },
+        {
+          "type": "security",
+          "text": "A preparação de uma emergência global é separada da ativação e da reposição manual. As alterações exigem motivo, confirmação de identidade e verificação da versão do módulo."
+        }
+      ],
+      "prs": [
+        103
+      ],
+      "commits": [
+        "974221adf690dbdadcb517afe7ccea136b7b1b58"
+      ],
+      "integrated": null,
+      "publication": null
+    },
+    {
       "version": "5.10.0",
       "title": "Platform Reliability & Performance",
       "changes": [
