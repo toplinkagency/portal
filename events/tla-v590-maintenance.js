@@ -14,7 +14,8 @@
  function actionState(){
   const blocked=!allowed()||busy||!!reading||!fresh();
   const quick=$("v590-quick-emergency");if(quick)quick.disabled=blocked;
-  for(const button of $("v590-cards")?.querySelectorAll('button[type="submit"]')||[])button.disabled=blocked;
+  const cards=$("v590-cards");if(cards)cards.inert=!!reading||busy;
+  for(const button of cards?.querySelectorAll('button[type="submit"]')||[])button.disabled=blocked;
  }
  function invalidate(label="Informação desatualizada"){
   const summary=$("v590-quick-state");if(summary){summary.textContent=label;summary.dataset.level="warning";}
@@ -37,7 +38,7 @@
  const allowed=()=>!!db&&!!owner&&!$("admin-panel")?.hidden&&$("admin-role")?.textContent.trim()==="Super Administrador";
  const message=t=>{if($("v590-feedback"))$("v590-feedback").textContent=t;};
  function openControl(){const panel=$("v590-maintenance");document.querySelector('#v5-nav [data-view="management"]')?.click();panel.open=true;panel.scrollIntoView({block:"start"});return panel;}
- function stop(){generation++;db=null;owner=null;busy=false;reading=null;checkedAt=null;drafts.clear();checkTime();if($("v590-refresh"))$("v590-refresh").disabled=false;const panel=$("v590-maintenance"),summary=$("v590-quick-state");if(panel)panel.open=false;if(summary){summary.textContent="A verificar…";summary.dataset.level="neutral";}if($("v590-quick-emergency"))$("v590-quick-emergency").disabled=true;for(const id of ["v590-maintenance","v590-quick"]){const n=$(id);if(n)n.hidden=true;} $("v590-cards")?.replaceChildren();$("v590-history")?.replaceChildren();}
+ function stop(){generation++;db=null;owner=null;busy=false;reading=null;checkedAt=null;drafts.clear();checkTime();if($("v590-refresh"))$("v590-refresh").disabled=false;const panel=$("v590-maintenance"),summary=$("v590-quick-state");if(panel)panel.open=false;if(summary){summary.textContent="A verificar…";summary.dataset.level="neutral";}if($("v590-quick-emergency"))$("v590-quick-emergency").disabled=true;for(const id of ["v590-maintenance","v590-quick"]){const n=$(id);if(n)n.hidden=true;} if($("v590-cards")){$("v590-cards").inert=false;$("v590-cards").replaceChildren();}$("v590-history")?.replaceChildren();}
  function field(form,name,label,tag,value,options){const wrapper=el("label",label),node=el(tag);node.name=name;if(options){for(const [v,t] of options){const o=el("option",t);o.value=v;node.append(o);}}if(tag==="input"&&name==="auto_resume"){node.type="checkbox";node.checked=!!value;}else{if(tag==="input")node.type=name.endsWith("_at")?"datetime-local":"text";node.value=value??"";}wrapper.append(node);form.append(wrapper);return node;}
  function render(data){
   if(!Array.isArray(data?.states)||data.states.length!==Object.keys(labels).length||new Set(data.states.map(s=>s.module)).size!==Object.keys(labels).length||data.states.some(s=>!labels[s.module]||!modes[s.mode]||!modes[s.effective]||!Number.isSafeInteger(s.revision)))throw Error("Estado não verificável.");

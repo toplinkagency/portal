@@ -26,6 +26,10 @@ All six PR workflows succeeded for head 027cd3ee2aca5b2e8421c810692e7055fd465774
 - Vault reserve estimate uses the largest unexpired backup in the returned run sample (not just the latest); the UI labels the sample limitation. The private workflow still uses its full inventory and remains authoritative. No deletion, retention, quota or backend change.
 - New synthetic cross-engine tests cover status freshness, duplicate refresh, network failure, draft retention and role isolation, plus a larger older backup case.
 
+## Browser QA failure and corrective candidate
+Run 50199502479 (head f28f8f39) passed public Windows, public browser/PWA, dashboard, automation and private vault cross-engine tests. The new maintenance fixture timed out awaiting the failed-refresh state immediately after a native confirmation (line 49). The log did not record dialog outcome, request count or page errors, so the exact cause is not proven. The corrective fixture drives explicit accept/decline decisions at the confirmation boundary, asserts the prompt, exact request counts, failure state, retained draft, disabled write controls, successful refresh and late response isolation, and emits state diagnostics per engine. No test assertion or production confirmation is removed. Forms are inert while a read or write is in flight, avoiding unintentional edits during a pending refresh.
+Second public lab (same source assets as first candidate, except admin-only changes): LCP 304 → 312 ms; DOMContentLoaded 127.7 → 264.4 ms; catalog ready 202.8 → 305.1 ms; CLS, counts and HTTP/page errors unchanged. Large variation across the three samples and between runs; no consistent improvement proven, and candidate catalog timing requires reassessment. 
+
 ## Remaining acceptance gates
 - Measure comparable before/after browser metrics and request counts, including authenticated modules with synthetic data; document field vs lab limitations. No performance gain has been measured yet.
 - Complete CSS/JS and request audit; retain independent module lifecycle. Avoid speculative changes.
